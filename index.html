@@ -50,9 +50,15 @@ header p.hook{margin:10px 0 0;color:var(--ink);font-size:12px;letter-spacing:.3e
 /* CONTROLS (Zac 12-15): closed until someone presses CONTROLS; one sheet over the page, on a computer and a phone alike */
 .ctlbtn{margin:14px auto 0;display:block;background:none;border:1px solid #303034;border-radius:99px;color:var(--mute);font:700 10px/1 ui-monospace,"SF Mono",Menlo,monospace;letter-spacing:.24em;padding:8px 14px 7px;cursor:pointer}
 .ctlbtn:hover{color:var(--ink);border-color:#55555a}
+/* the retro lettering (js/retro.js): each word a small drawing that sits on the line like text; the words themselves stay for screen readers */
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+svg.rw{display:inline-block;vertical-align:-.04em;overflow:visible}
+kbd svg.rw{vertical-align:middle}
 /* UNDER THE HANDHELD, SMALL, EVERYWHERE (Zac 12-15): the byline in white, CONTROLS in orange */
 .phfoot{display:flex;flex-direction:column;align-items:center;gap:7px;position:absolute;left:0;right:0;top:calc(100% + 18px)}
-body.phone .phfoot,body.appmode .phfoot{top:calc(100% + var(--up) / 2);transform:translateY(-50%)}
+body.phone .phfoot,body.appmode .phfoot{top:calc(100% + var(--up) * .34);transform:translateY(-50%);gap:6px}
+body.phone .phfoot p,body.appmode .phfoot p{font-size:8px}
+body.phone .phfoot .ctlbtn,body.appmode .phfoot .ctlbtn{font-size:7.5px;padding:4px 9px 3px}
 .phfoot p{margin:0;color:var(--ink);font-size:9px;letter-spacing:.24em}
 .phfoot .ctlbtn{margin:0;color:var(--ember);border-color:var(--ember);font-size:8.5px;padding:5px 10px 4px;letter-spacing:.22em}
 .phfoot .ctlbtn:hover{color:#fff;border-color:#fff}
@@ -162,7 +168,7 @@ body.appmode .testbar,body.appmode header{display:none}
   <div class="grp"><h2>Effects</h2>
     <div class="row"><span class="keys"><kbd class="o">A</kbd><kbd>B</kbd><kbd>X</kbd><kbd>Y</kbd></span><span>Hold one to open its rack: A DRIVE · B SPACE · X MOTION · Y FILTER</span></div>
     <div class="row"><span class="keys"><kbd>▲</kbd><kbd>▼</kbd></span><span>While holding: the lit effect up / down, 10% a step</span></div>
-    <div class="row"><span class="keys"><kbd>◀</kbd><kbd>▶</kbd></span><span>While holding: pick one of the rack’s three effects</span></div>
+    <div class="row"><span class="keys"><kbd>◀</kbd><kbd>▶</kbd></span><span>While holding: pick one of its three effects</span></div>
     <div class="row"><span class="keys"><kbd class="w">TAP</kbd></span><span>A quick tap with nothing changed switches that rack off. Let go after a change and it stays on</span></div>
   </div>
   <div class="grp"><h2>Menu</h2>
@@ -204,6 +210,7 @@ body.appmode .testbar,body.appmode header{display:none}
 <script src="js/arp.js"></script>
 <script src="js/audio.js"></script>
 <script src="js/gfx.js"></script>
+<script src="js/retro.js"></script>
 <script src="js/scenes.js"></script>
 <script src="js/main.js"></script>
 <script>

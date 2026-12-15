@@ -2,7 +2,7 @@
 (function (A) {
 'use strict';
 const T = A.theory, R = A.arp, AU = A.audio, G = A.gfx, SC = A.scenes;
-const RAMP = G.RAMP, EMB = G.EMBER, W = G.W, H = G.H, VERSION = '2.17.0';   // keep in step with sw.js and the Android / iOS version
+const RAMP = G.RAMP, EMB = G.EMBER, W = G.W, H = G.H, VERSION = '2.18.0';   // keep in step with sw.js and the Android / iOS version
 const WHITE = RAMP[9], LIGHT = RAMP[7], MID = RAMP[5], DIM = RAMP[3], INK = RAMP[0];
 
 const cv = document.getElementById('screen'), hiCv = document.getElementById('hi');

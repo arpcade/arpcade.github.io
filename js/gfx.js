@@ -298,5 +298,5 @@ Vec.prototype.glitch = function (amt, t) { const x = this.ctx, w = this.cv.width
   for (let q = 0; q < 10; q++) { const y = (hash(q, seed) * h) | 0, bh = (4 + hash(q, seed + 3) * 22 * this.k / 4) | 0, sh = ((hash(q, seed + 7) - .5) * 160 * amt * this.k / 4) | 0; if (sh) x.drawImage(this.cv, 0, y, w, bh, sh, y, w, bh) }
   x.setTransform(this.k, 0, 0, this.k, 0, 0) };
 Hi.prototype.glitch = Vec.prototype.glitch;
-A.gfx = { Gfx, Hi, Vec, W, H, HW, HH, RAMP, EMBER, EMBER_DIM, hash, vnoise, fbm, fsin, fcos, ramp, palette, GRAY, blendPal };
+A.gfx = { strokesOf, Gfx, Hi, Vec, W, H, HW, HH, RAMP, EMBER, EMBER_DIM, hash, vnoise, fbm, fsin, fcos, ramp, palette, GRAY, blendPal };
 })(typeof window !== 'undefined' ? (window.ARP = window.ARP || {}) : (globalThis.ARP = globalThis.ARP || {}));
