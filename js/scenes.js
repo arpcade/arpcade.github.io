@@ -433,11 +433,11 @@ Saturn.prototype.draw = function (g, c) {
   if (h0.fresh) { this.rip.push({t0: t, v: h0.vel}); this.flash = 1 } this.flash *= Math.pow(.86, c.steps || 1); this.rip = this.rip.filter(q => t - q.t0 < .7).slice(-3);
   // ── the chart it is all drawn on: stars as plus marks, the graticule of the orbital plane, a scale ring lettered by step, the axes, crop marks ──
   { const p = v.pen(C.g3); p.beginPath(); for (const s of this.stars) { p.moveTo(s[0] - 1.3, s[1]); p.lineTo(s[0] + 1.3, s[1]); p.moveTo(s[0], s[1] - 1.3); p.lineTo(s[0], s[1] + 1.3) } p.stroke() }
-  /* THE HARMONIC MOONS. The plane is ruled with evenly spaced orbits — more of them with every level, the three sequencer rings always among them —
+  /* THE HARMONIC MOONS. The plane is ruled with evenly spaced orbits — more of them as the level climbs (Zac 12-16: stripped back a bit — 4·7·10·10·13·16·16·19, was 4…25; always 3k+1 so the sequencer rings stay on the grid), the three sequencer rings always among them —
      and each orbit carries one moon and its twin on the far side. The outermost moon goes round once in eight bars, the next one in twice, the next
      three times… the innermost fastest, as real moons do. Strings join neighbours. From that one rule the strings wind into spirals and open into
      stars, every bar line lands on a symmetric figure, and every eighth bar all of them lie along the centre line. */
-  const bars = c.bars || 0, HN = 3 * Math.max(1, Math.min(8, c.cx)) + 1, hr = this.hr || (this.hr = new Float32Array(26).fill(R + 6)), hm = this.hm || (this.hm = new Float32Array(78)), ez = Math.min(1, .14 * (c.steps || 1));
+  const bars = c.bars || 0, HN = 3 * Math.ceil(.7 * Math.max(1, Math.min(8, c.cx))) + 1, hr = this.hr || (this.hr = new Float32Array(26).fill(R + 6)), hm = this.hm || (this.hm = new Float32Array(78)), ez = Math.min(1, .14 * (c.steps || 1));
   for (let i = 0; i < 25; i++) { if (i < HN) { hr[i] += (128 - i * 78 / (HN - 1) - hr[i]) * ez; const a = PI - (i + 1) * TAU * bars / 8; hm[i * 3] = Math.cos(a) * hr[i]; hm[i * 3 + 1] = Math.sin(a) * hr[i] * tilt; hm[i * 3 + 2] = Math.sin(a) } else hr[i] = R + 6 }   // a new orbit opens out from the planet
   { const p = v.pen(C.g4); p.beginPath(); for (let i = 0; i < HN; i++) { p.moveTo(cx + hr[i], cy); p.ellipse(cx, cy, hr[i], hr[i] * tilt, 0, 0, TAU) } p.stroke() }
   { const p = v.pen(C.g4); p.setLineDash([.7, 2.6]); p.beginPath();
