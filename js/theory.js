@@ -131,5 +131,48 @@ function buildChord(rootPc, qualityIndex, base) {
   return QUALITIES[qualityIndex].iv.map(i => r + i);
 }
 
-A.theory = { NOTE, BOTH, QUALITIES, FAMILIES, pc, noteName, fullName, rootName, spell, nameChord, buildChord };
+/* ───────── KEYS AND PROGRESSIONS (Zac 12-16: "known, secured, understood, reliable — nobody goes 'these chords don't go together'") ─────────
+   The progressions are the standard ones taught and used everywhere, written in Roman numerals so they work in any key. Every chord of every
+   progression is checked (tests/progressions_test.js) to lie inside the scale it belongs to — the key's own major or natural minor, or, where a
+   progression names it, the harmonic minor (its major V) or the dorian (its major IV). */
+const SCALES = {major: [0, 2, 4, 5, 7, 9, 11], minor: [0, 2, 3, 5, 7, 8, 10], harmonic: [0, 2, 3, 5, 7, 8, 11], dorian: [0, 2, 3, 5, 7, 9, 10], minorV: [0, 2, 3, 5, 7, 8, 10, 11]};
+const MODES = ['MAJOR', 'MINOR'];
+const NUMERALS = [{I: [0, ''], ii: [2, 'm'], iii: [4, 'm'], IV: [5, ''], V: [7, ''], vi: [9, 'm'], Imaj7: [0, 'maj7'], ii7: [2, 'm7'], iii7: [4, 'm7'], IVmaj7: [5, 'maj7'], V7: [7, '7'], vi7: [9, 'm7']},
+                  {i: [0, 'm'], i7: [0, 'm7'], iv: [5, 'm'], iv7: [5, 'm7'], v: [7, 'm'], V: [7, ''], V7: [7, '7'], III: [3, ''], VI: [8, ''], VII: [10, ''], IV7: [5, '7'], 'iiø7': [2, 'm7♭5']}];
+const PROGRESSIONS = [
+  // MAJOR KEYS
+  {name: 'POP', mode: 0, roman: 'I V vi IV', rate: 1, scale: 'major'},              // the most used progression in popular music
+  {name: 'DOO-WOP', mode: 0, roman: 'I vi IV V', rate: 1, scale: 'major'},          // the 1950s progression
+  {name: 'SENSITIVE', mode: 0, roman: 'vi IV I V', rate: 1, scale: 'major'},        // the same four chords, started on the minor
+  {name: 'ANTHEM', mode: 0, roman: 'IV I V vi', rate: 1, scale: 'major'},
+  {name: 'ROCK', mode: 0, roman: 'I IV V IV', rate: 1, scale: 'major'},
+  {name: 'TURNAROUND', mode: 0, roman: 'I vi ii V', rate: 1, scale: 'major'},       // the circle of fifths home
+  {name: 'TWO FIVE ONE', mode: 0, roman: 'ii7 V7 Imaj7 Imaj7', rate: 1, scale: 'major'},   // the jazz cadence
+  {name: 'ROYAL ROAD', mode: 0, roman: 'IVmaj7 V7 iii7 vi7', rate: 1, scale: 'major'},     // the J-pop and city-pop progression
+  {name: 'CANON', mode: 0, roman: 'I V vi iii IV I IV V', rate: 1, scale: 'major'},        // Pachelbel's
+  {name: 'LUSH', mode: 0, roman: 'Imaj7 IVmaj7', rate: 2, scale: 'major'},          // two chords, deep house
+  // MINOR KEYS
+  {name: 'EPIC', mode: 1, roman: 'i VI III VII', rate: 1, scale: 'minor'},          // the minor pop and trance progression
+  {name: 'AEOLIAN', mode: 1, roman: 'i VII VI VII', rate: 1, scale: 'minor'},
+  {name: 'RISE', mode: 1, roman: 'VI VII i i', rate: 1, scale: 'minor'},            // the climb home
+  {name: 'CADENCE', mode: 1, roman: 'i VI VII i', rate: 1, scale: 'minor'},
+  {name: 'NATURAL', mode: 1, roman: 'i iv v i', rate: 1, scale: 'minor'},
+  {name: 'ANDALUSIAN', mode: 1, roman: 'i VII VI V', rate: 1, scale: 'minorV'},     // the flamenco descent, ending on the major V
+  {name: 'DRAMA', mode: 1, roman: 'i iv VI V', rate: 1, scale: 'harmonic'},
+  {name: 'MINOR TWO FIVE', mode: 1, roman: 'iiø7 V7 i i', rate: 1, scale: 'harmonic'},
+  {name: 'DEEP', mode: 1, roman: 'i7 iv7', rate: 2, scale: 'minor'},                // two minor sevenths: deep house, minimal, drum and bass
+  {name: 'DORIAN', mode: 1, roman: 'i7 IV7', rate: 2, scale: 'dorian'},             // the dorian vamp
+].map(p => Object.assign(p, {chords: p.roman.split(' ').map(r => NUMERALS[p.mode][r])}));
+const progsFor = mode => PROGRESSIONS.filter(p => p.mode === mode);
+/* a progression in a key, as playable notes: every chord in root position, its root between G2 and F♯3 (where the chord library puts them) */
+function buildProgression(key, p) { return p.chords.map(([semi, sym]) => { const r = pc(key + semi); return buildChord(r, QUALITIES.findIndex(q => q.sym === sym), r > 6 ? 36 : 48) }) }
+/* the name of a key: G♯ MINOR, A♭ MAJOR */
+const keyName = (key, mode) => (mode ? ROOT_MIN : ROOT_MAJ)[pc(key)] + ' ' + MODES[mode];
+/* any chord as a Roman numeral in a key: upper case major, lower case minor, ° diminished, ø half diminished */
+const ROMAN = ['I', 'II', 'II', 'III', 'III', 'IV', 'V', 'V', 'VI', 'VI', 'VII', 'VII'], ACC = [['', '♭', '', '♭', '', '', '♯', '', '♭', '', '♭', ''], ['', '♭', '', '', '♯', '', '♭', '', '', '♯', '', '♯']];
+function romanOf(notes, key, mode) { const nm = nameChord(notes); if (nm.root == null || nm.quality == null) return '—'; const d = pc(nm.root - key), q = nm.quality, base = (mode && (d === 6) ? 'V' : ROMAN[d]);
+  const minor = /^m(?!aj)/.test(q) || q === 'dim' || q === 'dim7', num = ACC[mode][d] + (minor ? base.toLowerCase() : base);
+  if (q === 'dim') return num + '°'; if (q === 'dim7') return num + '°7'; if (q === 'm7♭5') return num + 'ø7';
+  return num + (minor ? q.replace(/^m/, '') : q) }
+A.theory = { NOTE, BOTH, QUALITIES, FAMILIES, SCALES, MODES, PROGRESSIONS, progsFor, buildProgression, keyName, romanOf, pc, noteName, fullName, rootName, spell, nameChord, buildChord };
 })(typeof window !== 'undefined' ? (window.ARP = window.ARP || {}) : (globalThis.ARP = globalThis.ARP || {}));

@@ -4,7 +4,7 @@
 set -e
 cd "${0:A:h}/.."
 gh api orgs/arpcade >/dev/null 2>&1 || { echo "No 'arpcade' organization yet — create it at https://github.com/organizations/plan first."; exit 1; }
-for t in theory_test arp_test glyphs_test scenes_test; do node tests/$t.js | grep -qE 'fails 0|arp ok|all glyphs present|solids ok' || { echo "test $t failed"; exit 1; }; done
+for t in theory_test arp_test glyphs_test scenes_test progressions_test; do node tests/$t.js | grep -qE 'fails 0|arp ok|all glyphs present|solids ok|progressions ok' || { echo "test $t failed"; exit 1; }; done
 # the behaviour gate: sound, sequencer, inputs and saved settings, run in a hidden muted browser
 node tests/drive.mjs "file://$PWD/index.html?skipintro" /tmp/arpcade-gate 600 1000 tests/regress.json > /tmp/arpcade-gate.log 2>&1 || true; cat /tmp/arpcade-gate.log
 # a pass is: the browser reported no errors, every check said ok, and nothing said FAIL — anything else (a crash, an empty log, a caught frame error) stops the release

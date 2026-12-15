@@ -2,7 +2,7 @@
 (function (A) {
 'use strict';
 const T = A.theory, R = A.arp, AU = A.audio, G = A.gfx, SC = A.scenes;
-const RAMP = G.RAMP, EMB = G.EMBER, W = G.W, H = G.H, VERSION = '2.9.0';   // keep in step with sw.js and the Android / iOS version
+const RAMP = G.RAMP, EMB = G.EMBER, W = G.W, H = G.H, VERSION = '2.10.0';   // keep in step with sw.js and the Android / iOS version
 const WHITE = RAMP[9], LIGHT = RAMP[7], MID = RAMP[5], DIM = RAMP[3], INK = RAMP[0];
 
 const cv = document.getElementById('screen'), hiCv = document.getElementById('hi');
@@ -17,14 +17,14 @@ const S = {
   slots: [[57, 60, 64], [53, 57, 60, 64], [48, 52, 55, 59], [55, 59, 62]], orders: [[], [], [], []], slot: 0,
   octs: [0, 1, null], octSel: 0,
   rack: 'a', rackSel: {a: 0, b: 0, x: 0, y: 0}, swirl: {a: false, b: false, x: false, y: false}, held: null, heldUsed: false, heldWasOn: false, centerUntil: 0,
-  toast: '', toastUntil: 0, mlv: 0, ctl: 0, cand: 0, prog: 0, drums: 0, drumLv: 1, exportBars: 2, exporting: false, exportMsg: '', exportMsgUntil: 0, lockT: 0, saveSel: 0, saveMsg: '', saveMsgUntil: 0, replaceUntil: 0, undo: null, menuIdx: 1, cursor: 60, libRoot: 9, libQ: 1, libCol: 0, layout: 'right',
+  toast: '', toastUntil: 0, mlv: 0, ctl: 0, cand: 0, key: 9, mode: 1, progIdx: -1, progSig: '', auto: false, prog: 1, drums: 0, drumLv: 1, exportBars: 2, exporting: false, exportMsg: '', exportMsgUntil: 0, lockT: 0, saveSel: 0, saveMsg: '', saveMsgUntil: 0, replaceUntil: 0, undo: null, menuIdx: 1, cursor: 60, libRoot: 9, libQ: 1, libCol: 0, layout: 'right',
   glitchT0: -9, glitchLen: 0, I: 0,
   shape: [0, 1, 2].map(() => [0, 1, 2].map(() => [5, 5, 5, 5])),   // per sound: TONE, PUNCH, MOVE, TAIL (0..10, 5 = as designed)
   rate: 1, gate: 5, swing: 0, field: 0,
 };
 const RACKKEYS = ['a', 'b', 'x', 'y'], NOTE_LO = 36, NOTE_HI = 84, MAX_NOTES = 8;   // chords live on the editor's four octaves; RANGE moves them anywhere
 /* settings survive between visits (this browser only); a blocked or empty store just means defaults */
-const SAVE_KEY = 'arpcade.v1', SAVED = ['engine', 'sound', 'pattern', 'dir', 'cx', 'octs', 'bpm', 'slots', 'orders', 'slot', 'layout', 'rackSel', 'rack', 'shape', 'rate', 'gate', 'swing', 'prog', 'drums', 'drumLv'];
+const SAVE_KEY = 'arpcade.v1', SAVED = ['engine', 'sound', 'pattern', 'dir', 'cx', 'octs', 'bpm', 'slots', 'orders', 'slot', 'layout', 'rackSel', 'rack', 'shape', 'rate', 'gate', 'swing', 'prog', 'drums', 'drumLv', 'key', 'mode', 'progIdx', 'progSig', 'auto'];
 /* every saved value is checked on the way in: a damaged or older save can change a setting back to its default, never break the game */
 const int = (v, lo, hi, d) => { if (typeof v !== 'number' && (typeof v !== 'string' || v.trim() === '')) return d; v = Math.round(+v); return Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : d };
 function loadSettings() { try { const o = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); if (o && typeof o === 'object') applySettings(o, false) } catch (e) {} }
@@ -54,7 +54,9 @@ function applySettings(o, live) {
     if (Array.isArray(o.shape)) S.shape = [0, 1, 2].map(e => [0, 1, 2].map(n => [0, 1, 2, 3].map(k => int(((o.shape[e] || [])[n] || [])[k], 0, 10, 5))));
     if (o.wets && typeof o.wets === 'object') for (const id in au.wets) { const w = int(o.wets[id], 0, 100, 0); if (live) au.setWet(id, w); else au.wets[id] = w }
     if (o.swirl && typeof o.swirl === 'object') for (const r of RACKKEYS) S.swirl[r] = o.swirl[r] === true;
-    if (o.prog !== undefined) S.prog = [0, 1, 2, 4].includes(o.prog) ? o.prog : 0;   // chords change by themselves every 1, 2 or 4 bars (0 = by hand)
+    if (o.prog !== undefined) S.prog = [1, 2, 4].includes(o.prog) ? o.prog : 1;      // AUTO steps the chords every 1, 2 or 4 bars
+    S.auto = o.auto !== undefined ? o.auto === true : [1, 2, 4].includes(o.prog);      // (saves from 2.6–2.9 kept AUTO off as prog 0)
+    S.key = int(o.key, 0, 11, S.key); S.mode = int(o.mode, 0, 1, S.mode); S.progIdx = int(o.progIdx, -1, T.progsFor(S.mode).length - 1, -1); S.progSig = typeof o.progSig === 'string' ? o.progSig : '';
     if (o.drums !== undefined) S.drums = int(o.drums, 0, 9, 0);                       // which beat plays underneath (0 = none)
     if (o.drumLv !== undefined) S.drumLv = int(o.drumLv, 0, 2, 1);                    // and how much of it: simple, layered or full
     if (live) au.setTempo(S.bpm); else au.bpm = S.bpm;
@@ -65,7 +67,7 @@ loadSettings(); setInterval(saveSettings, 2000); addEventListener('pagehide', sa
 /* SAVES (Zac 12-15): eight slots that each keep a whole sound exactly as it was when it was saved — engine, sound and its four dials, groove, rate,
    gate, swing, direction, level, range, tempo, every chord and every effect level. They live in their own store, apart from the settings, and every
    value is checked again on the way back in, so a damaged slot can never break the instrument. */
-const SAVES_KEY = 'arpcade.saves.v1', NSAVES = 8, PATCH = ['engine', 'sound', 'pattern', 'dir', 'cx', 'octs', 'bpm', 'slots', 'orders', 'slot', 'shape', 'rate', 'gate', 'swing', 'prog', 'drums', 'drumLv'];
+const SAVES_KEY = 'arpcade.saves.v1', NSAVES = 8, PATCH = ['engine', 'sound', 'pattern', 'dir', 'cx', 'octs', 'bpm', 'slots', 'orders', 'slot', 'shape', 'rate', 'gate', 'swing', 'prog', 'drums', 'drumLv', 'key', 'mode', 'progIdx', 'progSig', 'auto'];
 function capture() { const o = {}; PATCH.forEach(k => o[k] = S[k]); o.dirId = R.DIRECTIONS[S.dir].id; o.patId = R.PATTERNS[S.pattern].id; o.wets = au.wets; o.swirl = S.swirl; return JSON.parse(JSON.stringify(o)) }
 /* what a slot's card and row show, worked out once when the slot is read or written */
 function patchInfo(p) { try { const e = int(p.engine, 0, 2, 0), sn = int((p.sound || [])[e], 0, 2, 0), pat = R.PATTERNS.find(d => d.id === p.patId), dir = R.DIRECTIONS.find(d => d.id === p.dirId), cx = int(p.cx, 1, 8, 1);
@@ -167,7 +169,7 @@ async function renderLoop() { const {L, grid, step, bars, barSec} = loopPlan(), 
   const slot0 = S.slot, shape = shapeNow(), notes = [], eng = S.engine, snd = S.sound[eng]; let P = pool(), order = drawnOrder();
   for (let pass = 0; pass < 2; pass++) { const pk = new R.Picker(), base = lead + pass * bars * barSec;
     for (let k = 0; k < bars * grid; k++) { const sw = (k % 2 === 1 && swing > .5) ? (swing - .5) * 2 * step : 0, t0 = base + k * step + sw;
-      if (k % grid === 0) { if (S.prog && S.slots.length > 1) { S.slot = (slot0 + Math.floor(k / grid / S.prog)) % S.slots.length; P = pool(); order = drawnOrder() } oa.repeat(t0, barSec, au.wets.rpt) }
+      if (k % grid === 0) { if (S.auto && S.slots.length > 1) { S.slot = (slot0 + Math.floor(k / grid / S.prog)) % S.slots.length; P = pool(); order = drawnOrder() } oa.repeat(t0, barSec, au.wets.rpt) }
       emitStep(k, t0, step, L, P, order, shape, pk, (t, m, v, d, o) => { oa.note(t, m, v, d, eng, snd, o); if (pass) notes.push({t: t - base, m, v, d}) }) } }
   S.slot = slot0;   // (the render walked the chords; the instrument is back on the one it was on)
   const buf = await oc.startRendering(), off = Math.round(lead * sr) + n, F = Math.min(960, n >> 3), ch = [0, 1].map(c => { const d = buf.getChannelData(c), out = d.slice(off, off + n);
@@ -210,7 +212,7 @@ function schedule() {
   let P = pool(), order = drawnOrder(); const shape = shapeNow();
   while (nextT < horizon) {
     const sw = (stepNo % 2 === 1 && swing > .5) ? (swing - .5) * 2 * step : 0, t0 = nextT + sw;
-    if (stepNo % grid === 0) { if (S.prog && S.slots.length > 1 && barNo > 0 && barNo % S.prog === 0) { S.slot = (S.slot + 1) % S.slots.length; P = pool(); order = drawnOrder() }   // the chords step on by themselves
+    if (stepNo % grid === 0) { if (S.auto && S.slots.length > 1 && barNo > 0 && barNo % S.prog === 0) { S.slot = (S.slot + 1) % S.slots.length; P = pool(); order = drawnOrder() }   // the chords step on by themselves
       barNo++; barTimes.push(t0); au.repeat(t0, grid * step, au.wets.rpt) }   // each bar line: plan this bar's stutter, if REPEAT is up
     stepLog.push({t: t0, n: stepNo, grid, dur: step});
     emitStep(stepNo, t0, step, L, P, order, shape, picker, (t, m, v, d, o) => au.note(t, m, v, d, S.engine, S.sound[S.engine], o), e => events.push(e));
@@ -254,7 +256,7 @@ function octStep(d) { const i = S.octSel, cur = S.octs[i]; let nx;
        turns as you press. A locks it in and moves on to the next control; after the last one you are back on the list. B is always one step back.
    pick: a choice (n options) · value: something that turns · act: a button. box = where it sits on the page [x, y, w, h], from the page's corner. */
 const macro = (n, k) => ({n, step: d => { const sh = shapeNow(), v = clamp(sh[k] + d, 0, 10); if (v === sh[k]) return; sh[k] = v; if (!S.playing) preview() }, repeat: true});
-const OCTS = [-3, -2, -1, 0, 1, 2, 3, null];
+const OCTS = [-3, -2, -1, 0, 1, 2, 3, null]; let peekFrom = 0;   // (the value an open choice will replace, for pages that preview it)
 const pickOf = (n, count, get, put, box, more) => Object.assign({n, k: 'pick', count, get, put, box}, more || {});
 const CTL = {
   RESET: [{n: 'RESET', k: 'act', act: () => resetAll(), box: () => [PW / 2 - 36, 16, 72, 70]}],
@@ -269,10 +271,12 @@ const CTL = {
           {ok: i => OCTS[i] !== null || S.octs.some((o, k) => k !== r && o !== null)})),   // at least one keyboard stays on
   TEMPO: [Object.assign({n: 'BPM', k: 'value', step: d => setBpm(S.bpm + d), repeat: true}, {box: () => [14, 6, PW - 28, 120]}), {n: 'TAP', k: 'act', act: () => tapTempo(), box: () => [PW - 40, 128, 38, 16]}],
   DRUMS: [pickOf('BEAT', () => BEATS.length, () => S.drums, i => { S.drums = i }, () => [2, 76, PW - 4, 32]), pickOf('LEVEL', () => 3, () => S.drumLv, i => { S.drumLv = i }, () => [2, 108, PW - 4, 32])],
-  CHORDS: [pickOf('CHORD', () => S.slots.length, () => S.slot, i => { S.slot = i }, () => [2, 2, PW - 4, Math.ceil(S.slots.length / 4) * 32 + 2], {done: () => { if (!S.playing) preview() },
-            hit: (x, y) => { const i = Math.floor((x - 4) / ((PW - 20) / 4 + 4)) + 4 * Math.floor((y - 6) / 32); return i < S.slots.length ? i : -1 }}),
-           {n: 'EDIT', k: 'act', act: () => { S.screen = 'chords'; S.cursor = S.slots[S.slot][0] || 60 }, box: () => { const y = 8 + Math.ceil(S.slots.length / 4) * 32; return [2, y, PW - 4, 76] }},
-           pickOf('AUTO', () => 4, () => [0, 1, 2, 4].indexOf(S.prog), i => { S.prog = [0, 1, 2, 4][i] }, () => [2, PH - 16, PW - 4, 15])],
+  CHORDS: [pickOf('KEY', () => 12, () => S.key, i => { S.key = i }, () => [2, 2, PW / 2 - 3, 30], {done: old => { if (S.key === old) return;
+              if (progActive()) applyProg(); else { const dk = ((S.key - old + 18) % 12) - 6; S.slots = S.slots.map(c => { let m = c.map(n => n + dk); while (Math.max(...m) > NOTE_HI) m = m.map(n => n - 12); while (Math.min(...m) < NOTE_LO) m = m.map(n => n + 12); return m }); S.orders = S.orders.map((o, k) => o.map(n => n + dk)) } }, then: 'open'}),   // a new key: the chords move with it; then the scale is waiting, then the progressions
+           pickOf('MODE', () => 2, () => S.mode, i => { S.mode = i }, () => [PW / 2 + 1, 2, PW / 2 - 3, 30], {done: old => { if (S.mode !== old) S.progIdx = -1 }, then: 'open'}),
+           pickOf('PROGRESSION', () => T.progsFor(S.mode).length, () => Math.max(0, S.progIdx), i => { S.progIdx = i }, () => [2, 36, PW - 4, 50], {done: () => applyProg()}),
+           {n: 'EDIT', k: 'act', act: () => { S.screen = 'chords'; S.cursor = S.slots[S.slot][0] || 60 }, box: () => [2, 90, PW - 4, Math.ceil(S.slots.length / 4) * 30 + 4]},
+           pickOf('AUTO', () => 4, () => S.auto ? [1, 2, 4].indexOf(S.prog) + 1 : 0, i => { S.auto = i > 0; if (i) S.prog = [1, 2, 4][i - 1] }, () => [2, PH - 18, PW - 4, 16])],
   SAVES: [{n: 'SLOT', k: 'saves', step: d => { S.saveSel = (S.saveSel + d + NSAVES) % NSAVES; S.replaceUntil = 0 }, box: () => [2, 86, PW - 4, 96], hit: (x, y) => Math.floor((y - 88.5) / 11.5)}],
   EXPORT: [pickOf('BARS', () => EXPORT_BARS.length, () => S.exportBars, i => { S.exportBars = i }, () => [2, 74, PW - 4, 32]), {n: 'EXPORT', k: 'act', act: () => exportNow(), box: () => [PW / 2 - 28, 6, 56, 46]}],
   BUTTONS: [pickOf('LAYOUT', () => 2, () => S.layout === 'bottom' ? 1 : 0, i => { S.layout = i ? 'bottom' : 'right' }, () => [2, 6, PW - 4, 76])],
@@ -285,10 +289,17 @@ function openCtl(j) { const c = ctlsOf(MENU[S.menuIdx])[j]; if (!c) return; S.ct
 function enterPage() { const cs = ctlsOf(MENU[S.menuIdx]); if (!cs.length) { const it = MENU[S.menuIdx]; if (it.open) it.open(); return } S.ctl = 0; S.mlv = 1; if (cs[0].k !== 'act') openCtl(0) }
 /* A on an open control: it is set, and the next one is waiting (opened at once when the page says so); after the last one, back to the list */
 function commitCtl() { const cs = ctlsOf(MENU[S.menuIdx]), c = cs[S.ctl];
-  if (c.k === 'pick') { if (c.ok && !c.ok(S.cand)) { toast('ONE KEYBOARD STAYS ON'); return } c.put(S.cand); if (c.done) c.done() }
+  if (c.k === 'pick') { if (c.ok && !c.ok(S.cand)) { toast('ONE KEYBOARD STAYS ON'); return } const old = c.get(); c.put(S.cand); if (c.done) c.done(old) }
   if (S.ctl >= cs.length - 1) { S.mlv = 0; return }
   S.ctl++; S.mlv = 1; if (c.then === 'open') openCtl(S.ctl) }
 function menuBack() { if (S.mlv === 2) { S.mlv = ctlsOf(MENU[S.menuIdx]).length > 1 ? 1 : 0 } else if (S.mlv === 1) S.mlv = 0; else resume() }
+/* L / R (Zac 12-16): one chord at a time, and one step past the last chord is AUTO — the chords then step on by themselves */
+function chordStep(d, quiet) { const n = S.slots.length + 1, cur = S.auto ? n - 1 : S.slot, nx = (cur + d + n) % n;
+  if (nx === n - 1) { S.auto = true; if (!quiet) toast('AUTO · EVERY ' + (S.prog > 1 ? S.prog + ' BARS' : 'BAR')) } else { S.auto = false; S.slot = nx; if (!quiet) toast(chordName()) }
+  if (!S.playing && !S.auto) preview() }
+const progActive = () => S.progIdx >= 0 && S.progSig === JSON.stringify(S.slots);
+/* a progression goes in: its chords replace the chord list, and AUTO plays them at the progression's own pace */
+function applyProg() { const p = T.progsFor(S.mode)[S.progIdx]; if (!p) return; S.slots = T.buildProgression(S.key, p); S.orders = S.slots.map(() => []); S.slot = 0; S.prog = p.rate; S.auto = true; S.progSig = JSON.stringify(S.slots); if (!S.playing) preview() }
 function play(on) {
   if (on && !au.ready()) { try { au.unlock() } catch (e) {} }
   S.playing = on; if (!on) au.repeatOff();
@@ -309,6 +320,7 @@ const MENU = [
   /* ENGINE (Zac 12-16): choose the engine, A locks it in and drops to its three sounds, choose one, A again and you are done */
   {k: 'ENGINE',    fields: [{n: 'ENGINE', hint: '◀▶ ENGINE · A CHOOSE', step: d => { S.engine = (S.engine + d + 3) % 3; glitch(.7); if (!S.playing) preview() }},
                              {n: 'SOUND', hint: '◀▶ SOUND · A DONE', step: d => { S.sound[S.engine] = (S.sound[S.engine] + d + 3) % 3; preview() }}]},
+  {k: 'CHORDS',    step: d => { S.slot = (S.slot + d + S.slots.length) % S.slots.length; if (!S.playing) preview() }, open: () => { S.screen = 'chords'; S.cursor = S.slots[S.slot][0] || 60 }, hint: '◀▶ CHORD · A EDIT · Y AUTO'},
   {k: 'SOUND',     fields: [{n: 'SOUND', step: d => { S.sound[S.engine] = (S.sound[S.engine] + d + 3) % 3; preview() }}, macro('TONE', 0), macro('PUNCH', 1), macro('MOVE', 2), macro('TAIL', 3)]},
   {k: 'PATTERN',   fields: [{n: 'GROOVE', step: d => { S.pattern = (S.pattern + d + R.PATTERNS.length) % R.PATTERNS.length }},
                              {n: 'RATE', step: d => { S.rate = clamp(S.rate + d, 0, 2) }}, {n: 'GATE', step: d => { S.gate = clamp(S.gate + d, 0, 10) }, repeat: true}, {n: 'SWING', step: d => { S.swing = clamp(S.swing + d, 0, 7) }}]},
@@ -316,7 +328,6 @@ const MENU = [
   {k: 'RANGE',     step: d => octStep(d), open: () => { S.octSel = (S.octSel + 1) % 3 }, hint: '◀▶ OCTAVE · A NEXT'},
   {k: 'TEMPO',     step: d => setBpm(S.bpm + d), repeat: true, open: () => tapTempo(), hint: '◀▶ BPM · A TAP'},
   {k: 'DRUMS',     fields: [{n: 'BEAT', step: d => { S.drums = (S.drums + d + BEATS.length) % BEATS.length }}, {n: 'LEVEL', hint: '◀▶ LEVEL · A NEXT', step: d => { S.drumLv = (S.drumLv + d + 3) % 3 }}]},
-  {k: 'CHORDS',    step: d => { S.slot = (S.slot + d + S.slots.length) % S.slots.length; if (!S.playing) preview() }, open: () => { S.screen = 'chords'; S.cursor = S.slots[S.slot][0] || 60 }, hint: '◀▶ CHORD · A EDIT · Y AUTO'},
   {k: 'SAVES',     step: d => { S.saveSel = (S.saveSel + d + NSAVES) % NSAVES; S.replaceUntil = 0 }, open: () => saveAct('a'), hint: () => S.undo ? 'A LOAD · Y SAVE · X UNDO' : saves[S.saveSel] ? '◀▶ SLOT · A LOAD · Y SAVE' : '◀▶ SLOT · A SAVE'},
   {k: 'EXPORT',    step: d => { S.exportBars = (S.exportBars + d + EXPORT_BARS.length) % EXPORT_BARS.length }, open: () => exportNow(), hint: '◀▶ BARS · A EXPORT'},
   {k: 'BUTTONS',   step: () => { S.layout = S.layout === 'bottom' ? 'right' : 'bottom' }, hint: '◀▶ SWAP'},
@@ -364,7 +375,7 @@ function press(k, rep) {
       return }
     if (k === 'up' || k === 'down') { if (rep) return; const was = tierOf(S.cx); S.cx = Math.max(1, Math.min(8, S.cx + (k === 'up' ? 1 : -1))); if (tierOf(S.cx) !== was) glitch(.45); toast('COMPLEXITY ' + S.cx + ' · ' + R.LEVEL_NAMES[S.cx - 1]) }
     else if (k === 'left' || k === 'right') { if (rep) return; S.dir = (S.dir + (k === 'right' ? 1 : R.DIRECTIONS.length - 1)) % R.DIRECTIONS.length; toast(R.DIRECTIONS[S.dir].name) }
-    else if (k === 'l' || k === 'r') { S.slot = (S.slot + (k === 'r' ? 1 : S.slots.length - 1)) % S.slots.length; toast(chordName()); if (!S.playing) preview() }
+    else if ((k === 'l' || k === 'r') && !rep) chordStep(k === 'r' ? 1 : -1);
     else if ((k === 'l2' || k === 'r2') && !rep) { S.pattern = (S.pattern + (k === 'r2' ? 1 : R.PATTERNS.length - 1)) % R.PATTERNS.length; toast('GROOVE · ' + R.PATTERNS[S.pattern].name) }   // back triggers: the groove
     else if (k === 'select') play(!S.playing);
     else if (k === 'start') pause();
@@ -373,7 +384,7 @@ function press(k, rep) {
   if (s === 'menu') {
     const it = MENU[S.menuIdx], cs = ctlsOf(it), c = cs[S.ctl], arrow = k === 'up' || k === 'down' || k === 'left' || k === 'right', d = k === 'right' || k === 'down' ? 1 : -1;
     if (k === 'select' && !rep) play(!S.playing);
-    else if ((k === 'l' || k === 'r') && !rep) { S.slot = (S.slot + (k === 'r' ? 1 : S.slots.length - 1)) % S.slots.length; if (!S.playing) preview() }   // the shoulders do the same job on every screen
+    else if ((k === 'l' || k === 'r') && !rep) chordStep(k === 'r' ? 1 : -1, true);   // the shoulders do the same job on every screen
     else if ((k === 'l2' || k === 'r2') && !rep) S.pattern = (S.pattern + (k === 'r2' ? 1 : R.PATTERNS.length - 1)) % R.PATTERNS.length;
     else if (k === 'start' && !rep) resume();
     else if (k === 'b' && !rep) menuBack();
@@ -605,6 +616,7 @@ function drawPlay(t, c) {
   hi.veil(0, 210, W, 30);
   { const nm = chordName(), right = hi.textW(R.PATTERNS[S.pattern].name + ' · ' + R.DIRECTIONS[S.dir].name) + 16, big = hi.textW(nm, 2) <= W - right - 16;
     hi.text(nm, 8, big ? 217 : 220, {c: WHITE, sc: big ? 2 : 1}) }
+  hi.text('AUTO', 8 + S.slots.length * 8 + 2, 233, {c: S.auto ? EMB : DIM, sc: .5, track: 1});
   for (let i = 0; i < S.slots.length; i++) hi.text(i === S.slot ? '●' : '○', 8 + i * 8, 234 - 2, {c: i === S.slot ? EMB : MID});
   hi.text('CX' + S.cx + ' ' + R.LEVEL_NAMES[S.cx - 1], W - 8, 217, {c: WHITE, align: 'r'});
   hi.text(R.PATTERNS[S.pattern].name + ' · ' + R.DIRECTIONS[S.dir].name, W - 8, 228, {c: LIGHT, align: 'r'});
@@ -624,7 +636,7 @@ function drawMenu(t) {
   hi.veil(0, 0, W, H, true);
   const L = live(), it = S.menuIdx;
   const cs = ctlsOf(MENU[it]), cc = cs[S.ctl], inPage = S.mlv > 0 && !!cc;
-  hi.text('PAUSE', 12, 9, {c: WHITE, track: 2});
+  hi.text('MENU', 12, 9, {c: WHITE, track: 2});
   hi.text((S.playing ? '▶ ' : '❚❚ ') + S.bpm, W - 12, 9, {c: S.playing ? WHITE : MID, align: 'r'});
   for (let b = 0; b < 4; b++) { const x = W - 80 + b * 6; if (b === L.beat % 4) hi.rect(x, 10, 3.5, 3.5, L.on ? EMB : MID); else hi.frame(x, 10, 3.5, 3.5, HD) }
   hi.uline(8, 21, W - 8, 21, HD);
@@ -636,8 +648,8 @@ function drawMenu(t) {
   hi.frame(PX - 4, PY - 4, PW + 8, PH + 8, inPage ? EMB : HD);   // the box lights orange once it is opened
   for (const [x, y, dx, dy] of [[PX - 4, PY - 4, 1, 1], [PX + PW + 4, PY - 4, -1, 1], [PX - 4, PY + PH + 4, 1, -1], [PX + PW + 4, PY + PH + 4, -1, -1]]) { hi.uline(x, y, x + dx * 6, y, inPage ? EMB : HL); hi.uline(x, y, x, y + dy * 6, HL) }
   S.field = inPage && cc ? S.ctl : -1; if (MENU[it].k === 'RANGE' && inPage) S.octSel = S.ctl;
-  const peek = S.mlv === 2 && cc && cc.k === 'pick', real = peek ? cc.get() : 0; if (peek) cc.put(S.cand);   // an open choice: the page shows the marked option (the music keeps what is set)
-  [pgReset, pgEngine, pgSound, pgPattern, pgDirection, pgRange, pgTempo, pgDrums, pgChords, pgSaves, pgExport, pgButtons, pgResume, pgQuit][it](L, t);
+  const peek = S.mlv === 2 && cc && cc.k === 'pick', real = peek ? cc.get() : 0; if (peek) { peekFrom = real; cc.put(S.cand) }   // an open choice: the page shows the marked option (the music keeps what is set)
+  ({RESET: pgReset, ENGINE: pgEngine, CHORDS: pgChords, SOUND: pgSound, PATTERN: pgPattern, DIRECTION: pgDirection, RANGE: pgRange, TEMPO: pgTempo, DRUMS: pgDrums, SAVES: pgSaves, EXPORT: pgExport, BUTTONS: pgButtons, RESUME: pgResume, QUIT: pgQuit})[MENU[it].k](L, t);
   if (peek) cc.put(real);
   if (inPage && cc) { const [bx, by, bw, bh] = cc.box(), open = S.mlv === 2, col = open ? EMB : WHITE; hi.frame(PX + bx, PY + by, bw, bh, col);
     if (open && cc.k !== 'act') { hi.text('◀', PX + bx - 1, PY + by + bh / 2 - 3.5, {c: EMB, align: 'r'}); hi.text('▶', PX + bx + bw + 1.5, PY + by + bh / 2 - 3.5, {c: EMB}) }   // arrows either side of what is open
@@ -841,18 +853,21 @@ function pgTempo(L) {
   hi.frame(PX + PW - 38, PY + 130, 34, 12, HD); hi.text('TAP', PX + PW - 21, PY + 133, {c: nowS() - (S.tapFlash || 0) < .15 ? EMB : LIGHT, align: 'c'});
   ledger('ONE STEP', Math.round(st * 1000) + ' MS', PY + 156, true); ledger('ONE BAR', (st * g).toFixed(2) + ' S', PY + 170, true);
 }
-function pgChords(L) {
-  const n = S.slots.length, tw = (PW - 8 - 3 * 4) / 4, playing = L.ev ? L.ev.slot : -1, cur = S.slots[S.slot];
-  S.slots.forEach((c, i) => { const x = PX + 4 + (i % 4) * (tw + 4), y = PY + 6 + Math.floor(i / 4) * 32, sel = i === S.slot;
-    hi.frame(x, y, tw, 26, sel ? HL : HD); if (i === playing) hi.uline(x + 4, y + 26, x + tw - 4, y + 26, EMB);
-    hi.text(String(i + 1), x + 3, y + 3, {c: sel ? MID : DIM, sc: .5});
-    let nm = T.nameChord(c).name; while (hi.textW(nm) > tw - 6 && nm.length > 1) nm = nm.slice(0, -1);
-    hi.text(nm, x + tw / 2, y + 10, {c: sel ? WHITE : MID, align: 'c'}) });
-  const rows = Math.ceil(n / 4), ky = PY + 12 + rows * 32, lo = 12 * Math.floor(Math.min(...cur) / 12), on = new Set(cur), nm = T.nameChord(cur), q = T.QUALITIES.find(x => x.sym === nm.quality);
-  keyboard(PX + 8, ky, 12, 34, lo, on, L.ev && L.ev.slot === S.slot ? cur.find(m => ((m - L.ev.midi) % 12 + 12) % 12 === 0) : -1, true, 2);   // the chord tone sounding now
-  label(nm.name, ky + 44, WHITE);
-  hi.text(S.prog ? 'AUTO · NEXT CHORD EVERY ' + (S.prog > 1 ? S.prog + ' BARS' : 'BAR') : 'AUTO OFF · L R CHANGE THE CHORD', PC, PY + PH - 9, {c: S.prog ? EMB : DIM, sc: .5, align: 'c', track: 1});
-  hi.text(cur.map(T.noteName).join('  '), PC, ky + 58, {c: LIGHT, align: 'c'}); if (q) hi.text(q.name.toUpperCase(), PC, ky + 70, {c: DIM, align: 'c'});
+/* CHORDS: the key on top (KEY and MAJOR / MINOR), the progressions that belong to it, the chords themselves as cards — each with its Roman
+   numeral in the key — and AUTO at the foot. While a choice is open the cards show what it would give. */
+function pgChords(L) { const ps = T.progsFor(S.mode), cc = CTL.CHORDS[S.ctl], open = S.mlv === 2 && cc && ['KEY', 'MODE', 'PROGRESSION'].includes(cc.n), pv = S.progIdx >= 0 && ps[S.progIdx];
+  const dk = open && cc.n === 'KEY' ? ((S.key - peekFrom + 18) % 12) - 6 : 0;   // choosing a key: your own chords are shown moved into it
+  const shown = open && pv && (cc.n === 'PROGRESSION' || progActive()) ? T.buildProgression(S.key, pv) : dk ? S.slots.map(c => c.map(n => n + dk)) : S.slots, playing = L.ev ? L.ev.slot : -1;
+  hi.text('KEY', PX + 6, PY + 5, {c: DIM, sc: .5, track: 1}); hi.text(T.keyName(S.key, S.mode).split(' ')[0], PX + PW / 4, PY + 13, {c: WHITE, sc: 2, align: 'c'});
+  hi.text('SCALE', PX + PW / 2 + 5, PY + 5, {c: DIM, sc: .5, track: 1}); hi.text(T.MODES[S.mode], PX + PW * 3 / 4, PY + 16, {c: WHITE, align: 'c'});
+  hi.text('PROGRESSION', PX + 6, PY + 39, {c: DIM, sc: .5, track: 1});
+  if (pv && (open || progActive())) { label(pv.name, PY + 48, WHITE); hi.text(pv.roman.replace(/ /g, '  '), PC, PY + 61, {c: LIGHT, align: 'c'}); hi.text('◀ ' + ps[(S.progIdx + ps.length - 1) % ps.length].name, PX + 6, PY + 74, {c: DIM, sc: .5}); hi.text(ps[(S.progIdx + 1) % ps.length].name + ' ▶', PX + PW - 6, PY + 74, {c: DIM, sc: .5, align: 'r'}) }
+  else { label('YOUR OWN CHORDS', PY + 50, LIGHT); hi.text('A ON PROGRESSION TO CHOOSE ONE', PC, PY + 66, {c: DIM, sc: .5, align: 'c', track: 1}) }
+  const tw = (PW - 20) / 4; shown.forEach((c, i) => { const x = PX + 4 + (i % 4) * (tw + 4), y = PY + 94 + Math.floor(i / 4) * 30, sel = i === S.slot && !open;
+    hi.frame(x, y, tw, 26, sel ? HL : HD); if (i === playing && !open) hi.uline(x + 4, y + 26, x + tw - 4, y + 26, EMB);
+    let nm = T.nameChord(c).name; while (hi.textW(nm) > tw - 4 && nm.length > 1) nm = nm.slice(0, -1);
+    hi.text(nm, x + tw / 2, y + 5, {c: sel ? WHITE : LIGHT, align: 'c'}); hi.text(T.romanOf(c, S.key, S.mode), x + tw / 2, y + 17, {c: MID, sc: .5, align: 'c'}) });
+  hi.text(S.auto ? 'AUTO · NEXT CHORD EVERY ' + (S.prog > 1 ? S.prog + ' BARS' : 'BAR') : 'AUTO OFF', PC, PY + PH - 13, {c: S.auto ? EMB : DIM, align: 'c'});
 }
 /* SAVES: the chosen slot's card on top (its world, sound, chords, feel, effects), the eight slots as a ledger below */
 function pgSaves(L, t) {
