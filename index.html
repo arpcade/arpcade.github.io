@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>ARPCADE</title>
+<meta name="description" content="An arpeggiator you play like a game. A Bazooka Zac production.">
+<meta name="theme-color" content="#000000">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/svg+xml" href="img/logo-mark.svg">
+<link rel="icon" type="image/png" sizes="32x32" href="img/favicon-32.png">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta property="og:title" content="ARPCADE">
+<meta property="og:description" content="An arpeggiator you play like a game. A Bazooka Zac production.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://arpcade.github.io/">
+<meta property="og:image" content="https://arpcade.github.io/img/share.png">
+<meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://arpcade.github.io/img/share.png">
+<style>
+:root{--bg:#000;--body:#1d1d20;--body2:#151517;--edge:#2b2b2f;--ink:#e9e6df;--mute:#8a8885;--ember:#fb5701;--btn:#e8e4dc}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:500 14px/1.4 ui-monospace,"SF Mono",Menlo,monospace;letter-spacing:.06em}
+body{display:flex;flex-direction:column;align-items:center;padding:20px 16px 40px;min-height:100%;overscroll-behavior:none}
+.testbar{width:calc(100% + 32px);margin:-20px -16px 14px;padding:8px 16px;text-align:center;background:#ff5c22;color:#140600;font-size:11px;font-weight:700;letter-spacing:.24em}
+header{text-align:center;margin:6px 0 18px}
+header .mark{display:block;width:44px;height:44px;margin:0 auto 14px;image-rendering:pixelated}
+header h1{margin:0;font-size:22px;letter-spacing:.42em;font-weight:700}
+header p{margin:6px 0 0;color:var(--mute);font-size:11px;letter-spacing:.24em}
+#hear{display:inline-flex;align-items:center;gap:10px;margin:0 0 22px;padding:12px 22px;border-radius:999px;border:1px solid var(--edge);background:#131315;color:var(--ink);font:inherit;font-size:12px;letter-spacing:.2em;cursor:pointer}
+#hear i{width:10px;height:10px;border-radius:50%;background:var(--ember);box-shadow:0 0 12px var(--ember)}
+#hear.on{border-color:#3a3a3e;color:var(--mute)} #hear.on i{background:#4a4a4e;box-shadow:none}
+/* ── the handheld: Zac's device art, the game lives in its glass ── */
+.dev{position:relative;width:min(520px,100%,calc((100svh - 150px) * .7156));aspect-ratio:1336/1867;background:url(img/device.jpg) center/100% 100% no-repeat;user-select:none;-webkit-user-select:none;touch-action:none}
+.glass{position:absolute;left:8.907%;top:7.124%;width:82.111%;height:45.046%;background:#0c0c0d;display:flex;align-items:center}
+.stack{position:relative;width:100%;aspect-ratio:4/3}
+#screen{position:absolute;inset:0;width:100%;height:100%;display:block;image-rendering:pixelated;image-rendering:crisp-edges}
+#hi{position:absolute;inset:0;width:100%;height:100%;display:block;cursor:pointer;touch-action:none}
+#screen{background:#000}
+#world{position:absolute;inset:0;width:100%;height:100%;display:block}
+#hi.soft{image-rendering:auto}
+.z{position:absolute;border:0;padding:0;margin:0;background:transparent;cursor:pointer;touch-action:none;outline:none}
+.z.c{border-radius:50%}.z.r{border-radius:6px}.z.p{border-radius:99px}.z.s{border-radius:6px 6px 0 0}
+.z.down{background:rgba(0,0,0,.34);box-shadow:inset 0 3px 6px rgba(0,0,0,.5)}
+.z.p.down{background:none}.z.p.down:after{content:"";position:absolute;left:12%;right:12%;top:30%;bottom:22%;border-radius:99px;background:rgba(0,0,0,.4);transform:rotate(-34deg)}
+.z.c.down{transform:scale(.97)}
+.z:focus-visible{box-shadow:0 0 0 2px #ff5c22}
+.help{width:min(520px,100%);margin:26px 0 0;display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.grp{background:#0d0d0e;border:1px solid #232326;border-radius:14px;padding:14px 14px 10px}
+.grp.wide{grid-column:1/-1}
+.grp:not(.wide) .row{grid-template-columns:78px 1fr}
+.grp h2{margin:0 0 10px;font-size:10px;letter-spacing:.3em;text-transform:uppercase;color:var(--ember);font-weight:700}
+.row{display:grid;grid-template-columns:112px 1fr;align-items:center;gap:12px;padding:6px 0;border-top:1px solid #18181a;font-size:12px;line-height:1.45;color:#b9b6b0;letter-spacing:.02em}
+.grp h2+.row{border-top:0}
+.keys{display:flex;gap:4px}
+kbd{display:inline-flex;align-items:center;justify-content:center;min-width:24px;height:24px;padding:0 7px;border-radius:7px;background:#1c1c1f;border:1px solid #303034;border-bottom-width:2px;color:var(--ink);font:700 10px/1 ui-monospace,"SF Mono",Menlo,monospace;letter-spacing:.08em}
+kbd.o{background:var(--ember);border-color:#c2410c;color:#1a0700}
+kbd.dot{border-radius:50%;width:24px;padding:0}
+.dotc{color:var(--ink);font-weight:400}
+.kb{display:grid;grid-template-columns:1fr 1fr;column-gap:20px}.kb h2{grid-column:1/-1}.kb .row:nth-of-type(2){border-top:0}
+@media (max-width:480px){.help{grid-template-columns:1fr}.kb{grid-template-columns:1fr}.kb .row:nth-of-type(2){border-top:1px solid #18181a}}
+/* screen-only mode: the Nova, any controller, or F — the game fills the display at 4:3, nothing else */
+body.full{padding:0;justify-content:center;background:#000}
+body.full .testbar,body.full header,body.full #hear,body.full .help,body.full .z{display:none}
+body.full .dev{width:min(100vw,133.333vh);aspect-ratio:4/3;background:none}
+body.full .glass{position:static;width:100%;height:100%;background:#000}
+body.full .stack{width:100%;height:100%}
+@media (max-width:480px){body{padding:12px 10px 30px}.testbar{width:calc(100% + 20px);margin:-12px -10px 12px}}
+/* inside the phone app: only the handheld, fitted to the screen (the website's banner, heading and help stay on the website) */
+body.appmode{padding:0;justify-content:center;min-height:100svh;background:#000}
+body.appmode .testbar,body.appmode header,body.appmode #hear,body.appmode .help{display:none}
+body.appmode .dev{width:min(100vw,calc(100svh * .7156))}
+</style>
+</head>
+<body>
+<script>(function(){var q=location.search,b=document.body.classList;if(/[?&](nova|full)(&|=|$)/.test(q))b.add('full');if(/[?&]ios(&|=|$)/.test(q))b.add('appmode')})()</script>
+<div class="testbar">AN ACTIVE TEST</div>
+<header><img class="mark" src="img/logo-mark.svg" alt="" width="44" height="44"><h1>ARPCADE</h1><p>A BAZOOKA ZAC PRODUCTION</p></header>
+<button id="hear"><i></i><span>Press to hear it</span></button>
+<div class="dev">
+  <div class="glass"><div class="stack"><canvas id="screen" width="320" height="240"></canvas><canvas id="world"></canvas><canvas id="hi"></canvas></div></div>
+    <button class="z r" data-k="up" aria-label="up" style="left:20.060%;top:60.739%;width:7.485%;height:5.838%"></button>
+    <button class="z r" data-k="down" aria-label="down" style="left:20.060%;top:71.934%;width:7.485%;height:5.838%"></button>
+    <button class="z r" data-k="left" aria-label="left" style="left:11.901%;top:66.577%;width:8.159%;height:5.356%"></button>
+    <button class="z r" data-k="right" aria-label="right" style="left:27.545%;top:66.577%;width:8.159%;height:5.356%"></button>
+    <button class="z c" data-k="home" aria-label="home" style="left:46.407%;top:60.096%;width:7.186%;height:5.142%"></button>
+    <button class="z c" data-k="x" aria-label="x" style="left:71.781%;top:59.614%;width:8.683%;height:6.106%"></button>
+    <button class="z c" data-k="y" aria-label="y" style="left:62.350%;top:66.310%;width:8.608%;height:6.106%"></button>
+    <button class="z c" data-k="a" aria-label="a" style="left:81.213%;top:66.310%;width:8.757%;height:6.106%"></button>
+    <button class="z c" data-k="b" aria-label="b" style="left:71.781%;top:73.058%;width:8.683%;height:6.106%"></button>
+    <button class="z p" data-k="select" aria-label="select" style="left:36.826%;top:83.235%;width:10.180%;height:4.821%"></button>
+    <button class="z p" data-k="start" aria-label="start" style="left:51.048%;top:83.235%;width:10.180%;height:4.821%"></button>
+    <button class="z s" data-k="l" aria-label="l" style="left:17.814%;top:0.107%;width:8.683%;height:2.785%"></button>
+    <button class="z s" data-k="r" aria-label="r" style="left:73.503%;top:0.107%;width:8.533%;height:2.785%"></button>
+</div>
+<section class="help" aria-label="Controls">
+  <div class="grp"><h2>Play</h2>
+    <div class="row"><span class="keys"><kbd>SELECT</kbd></span><span>Play / stop</span></div>
+    <div class="row"><span class="keys"><kbd>START</kbd></span><span>Menu (the music keeps going)</span></div>
+    <div class="row"><span class="keys"><kbd class="dot">●</kbd></span><span>Next engine: bass, beds, lead</span></div>
+  </div>
+  <div class="grp"><h2>Shape</h2>
+    <div class="row"><span class="keys"><kbd>▲</kbd><kbd>▼</kbd></span><span>Complexity</span></div>
+    <div class="row"><span class="keys"><kbd>◀</kbd><kbd>▶</kbd></span><span>Direction</span></div>
+    <div class="row"><span class="keys"><kbd>L</kbd><kbd>R</kbd></span><span>Switch chord</span></div>
+    <div class="row"><span class="keys"><kbd>L2</kbd><kbd>R2</kbd></span><span>Switch groove</span></div>
+  </div>
+  <div class="grp wide"><h2>Effects</h2>
+    <div class="row"><span class="keys"><kbd class="o">A</kbd><kbd>B</kbd><kbd>X</kbd><kbd>Y</kbd></span><span>Hold one to open its rack of three effects. No controller? Tap once to hold, tap again to let go.</span></div>
+    <div class="row"><span class="keys"><kbd>▲</kbd><kbd>▼</kbd></span><span>While holding: wetness up / down</span></div>
+    <div class="row"><span class="keys"><kbd>◀</kbd><kbd>▶</kbd></span><span>While holding: the rack's other two effects</span></div>
+    <div class="row"><span class="keys"><kbd>STICK</kbd></span><span>While holding: swirl all three together. Touch the d-pad to go back.</span></div>
+  </div>
+  <div class="grp wide kb"><h2>Keyboard</h2>
+    <div class="row"><span class="keys"><kbd>←↑↓→</kbd></span><span>D-pad</span></div>
+    <div class="row"><span class="keys"><kbd>A</kbd><kbd>B</kbd><kbd>X</kbd><kbd>Y</kbd></span><span>Face buttons</span></div>
+    <div class="row"><span class="keys"><kbd>Q</kbd><kbd>E</kbd></span><span>L / R</span></div>
+    <div class="row"><span class="keys"><kbd>Z</kbd><kbd>C</kbd></span><span>L2 / R2</span></div>
+    <div class="row"><span class="keys"><kbd>SPACE</kbd></span><span>Select</span></div>
+    <div class="row"><span class="keys"><kbd>ENTER</kbd></span><span>Start</span></div>
+    <div class="row"><span class="keys"><kbd>H</kbd></span><span><b class="dotc">●</b> engine</span></div>
+    <div class="row"><span class="keys"><kbd>F</kbd></span><span>Screen only</span></div>
+  </div>
+</section>
+<script src="js/sfx.js"></script>
+<script src="js/theory.js"></script>
+<script src="js/arp.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/gfx.js"></script>
+<script src="js/scenes.js"></script>
+<script src="js/main.js"></script>
+<script>
+(function(){
+  const q = new URLSearchParams(location.search);
+  const full = on => document.body.classList.toggle('full', on);
+  if (q.has('nova') || q.has('full')) full(true);
+  if (q.has('ios')) document.body.classList.add('appmode');
+  // installed as an app on a landscape screen (the Nova and friends): screen only
+  if (q.has('app') && innerWidth > innerHeight) full(true);
+  if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) navigator.serviceWorker.register('sw.js').catch(() => {});
+  addEventListener('gamepadconnected', () => full(true));
+  // the fine layer stays pixel-sharp when shown at its size or bigger; smaller than that it's smoothed so hairlines never drop out
+  const hiC = document.getElementById('hi'), fit = () => hiC.classList.toggle('soft', hiC.clientWidth < 600);
+  addEventListener('resize', fit); new MutationObserver(fit).observe(document.body, {attributes: true}); setTimeout(fit, 0);
+  addEventListener('keydown', e => { if (e.key === 'f' || e.key === 'F') full(!document.body.classList.contains('full')) });
+})();
+</script>
+</body>
+</html>

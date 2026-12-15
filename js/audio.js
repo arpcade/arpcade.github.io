@@ -1,0 +1,376 @@
+/* ARPCADE · sound: 3 engines × 3 sounds, 4 effect racks × 3 effects, one master.
+   Signal: voices → A DRIVE → Y FILTER → X MOTION → B SPACE → glue compressor → limiter → out (+ analyser for the visuals). */
+(function (A) {
+'use strict';
+
+const ENGINES = [
+  {id:'bass', name:'BASS', sounds:[
+    {name:'SUB ORBIT',  mono:true},
+    {name:'ACID RING',  mono:true},
+    {name:'DARK MATTER',mono:true}]},
+  {id:'beds', name:'BEDS', sounds:[
+    {name:'TIDAL PAD'},
+    {name:'GLASS BED'},
+    {name:'CHOIR HAZE'}]},
+  {id:'lead', name:'LEAD', sounds:[
+    {name:'WINGBEAT'},
+    {name:'STAR PLUCK'},
+    {name:'STARBURST'}]},
+];
+
+/* rack letter → its three effects, in the order the panel shows them: the MIDDLE one is the rack's main effect, the one the panel opens on
+   (Zac 12-15). Each effect: wet 0..100, 0 = bypassed. `wire` is the order the sound runs through them, which is not the order on the panel. */
+const RACKS = {
+  a: {name:'DRIVE',  fx:[{id:'crush', name:'BITCRUSH', short:'BIT'}, {id:'dist', name:'DISTORT', short:'DST'}, {id:'fold', name:'WAVEFOLD', short:'FLD'}], wire:['dist', 'crush', 'fold']},
+  b: {name:'SPACE',  fx:[{id:'ping',  name:'PING PONG',short:'PNG'}, {id:'delay',name:'DELAY',   short:'DLY'}, {id:'verb', name:'REVERB',   short:'VRB'}], wire:['delay', 'ping', 'verb']},
+  x: {name:'MOTION', fx:[{id:'phase',name:'PHASER',  short:'PHS'}, {id:'rpt',   name:'REPEAT',   short:'RPT'}, {id:'trem', name:'TREMOLO',  short:'TRM'}], wire:['phase', 'rpt', 'trem']},
+  y: {name:'FILTER', fx:[{id:'lp',   name:'LOW PASS',short:'LPF'}, {id:'hp',    name:'HIGH PASS',short:'HPF'}, {id:'wah',  name:'WAH',      short:'WAH'}], wire:['lp', 'hp', 'wah']},
+};
+const CHAIN = ['a', 'y', 'x', 'b'];
+
+function Audio() {
+  this.ac = null; this.bpm = 112; this.fx = {}; this.level = 0; this.wets = {}; this.dead = false;
+  for (const r in RACKS) RACKS[r].fx.forEach(f => this.wets[f.id] = 0);
+}
+Audio.prototype.ready = function () { return !!this.ac && this.ac.state === 'running' };
+/* safe everywhere: a device with no sound support simply plays silently (the picture and the controls still work) */
+Audio.prototype.unlock = function () {
+  if (this.dead) return null;
+  try { if (!this.ac) this.build(); if (this.ac.state !== 'running') { const p = this.ac.resume(); if (p && p.catch) p.catch(() => {}) } }
+  catch (e) { this.ac = null; this.dead = true }
+  return this.ac;
+};
+/* the moment that's coming out of the speaker right now (scheduled time minus the output delay): what the visuals follow.
+   The audio clock itself only ticks once per sound buffer — every 20 ms or so on a handheld — which is far too coarse to move a picture
+   by: anything riding it would lurch. So it is tied to the screen's own fine clock: the gap between the two is tracked (it rides the top of
+   the audio clock's staircase and follows slow drift), and the picture reads the fine clock plus that gap. Smooth, and still in step. */
+Audio.prototype.heard = function () { const ac = this.ac; if (!ac) return this.now(); const lat = ac.outputLatency || ac.baseLatency || 0;
+  if (ac.state !== 'running') { this.gap = undefined; return ac.currentTime - lat }
+  const wall = performance.now() / 1000, gap = ac.currentTime - wall;
+  if (this.gap === undefined || Math.abs(gap - this.gap) > .08) this.gap = gap; else if (gap > this.gap) this.gap = gap; else this.gap += (gap - this.gap) * .002;
+  return wall + this.gap - lat };
+Audio.prototype.now = function () { return this.ac ? this.ac.currentTime : performance.now() / 1000 };
+
+function curve(fn, n) { const c = new Float32Array(n || 2048); for (let i = 0; i < c.length; i++) { const x = i / (c.length - 1) * 2 - 1; c[i] = fn(x) } return c }
+
+/* ── wave shapes: five frames per family, dark → bright. A sound's TONE dial picks the frame, so turning it
+   re-shapes the wave itself (the wavetable idea), not just a filter. The browser band-limits them per pitch. ── */
+function makeWaves(ac) {
+  const mk = (N, amp) => { const re = new Float32Array(N + 1), im = new Float32Array(N + 1); for (let n = 1; n <= N; n++) im[n] = amp(n); return ac.createPeriodicWave(re, im) };
+  const five = fn => [0, 1, 2, 3, 4].map(fn);
+  return {
+    saw: five(k => mk(10 + k * 9, n => Math.pow(n, -(1.9 - k * .22)))),                       // a soft, round saw → a full bright one
+    sq:  five(k => mk(11 + k * 9, n => n % 2 ? Math.pow(n, -(1.8 - k * .2)) : 0)),            // hollow → buzzy square
+    pulse: five(k => { const d = [.5, .38, .25, .18, .125][k]; return mk(40, n => Math.sin(n * Math.PI * d) / n) }),   // the arcade's own wave: a square narrowing to a thin, nasal pulse
+    /* struck glass: the exact spectrum of one tone bending another (FM, 1 : 2), worked out once and kept as a wave, so every note
+       gets that bell-like ring from a plain oscillator instead of paying for the bending sample by sample */
+    glass: five(k => { const I = .8 + k * .55, N = 256, re = new Float32Array(25), im = new Float32Array(25);
+      for (let h = 1; h < 25; h++) { let a = 0, b = 0; for (let i = 0; i < N; i++) { const th = i / N * Math.PI * 2, v = Math.sin(th + I * Math.sin(2 * th)); a += v * Math.cos(h * th); b += v * Math.sin(h * th) } re[h] = a * 2 / N; im[h] = b * 2 / N }
+      return ac.createPeriodicWave(re, im) }),
+  };
+}
+
+/* build() either finishes or leaves no trace: a browser missing one piece (say, stereo panners) gets a silent game, not half a sound engine */
+Audio.prototype.build = function (offline) { try { this.wire(offline); if (!offline) this.enableLimiter() } catch (e) { try { if (!offline && this.ac && this.ac.close) this.ac.close() } catch (x) {} this.ac = null; this.voiceBus = null; this.dead = true; throw e } };
+Audio.prototype.wire = function (offline) {   // offline: an OfflineAudioContext, for measuring in tests
+  try { if (navigator.audioSession) navigator.audioSession.type = 'playback' } catch (e) {}   // iPhone: play even with the silent switch on
+  // 'balanced': measured on the Nova — 'interactive' = a 4 ms buffer (crackles), 'playback' = 232 ms delay (laggy), 'balanced' = 20 ms buffer, 48 ms total
+  const ac = this.ac = offline || new (window.AudioContext || window.webkitAudioContext)({latencyHint: 'balanced'});
+  this.voices = []; this.fx = {}; this.last = [null, null, null];
+  const g = v => { const n = ac.createGain(); n.gain.value = v; return n };
+  this.W = makeWaves(ac);
+  { const n = ac.sampleRate, b = ac.createBuffer(1, n, n), d = b.getChannelData(0); let seed = 22222;   // one second of noise, shared by every pluck
+    for (let i = 0; i < n; i++) { seed = (seed * 16807) % 2147483647; d[i] = seed / 1073741823.5 - 1 } this.noise = b }
+  this.voiceBus = g(1);
+  /* the pads' own width: two short, slowly drifting echoes far left and right. One fixed, tiny cost for the whole engine
+     instead of a stack of extra oscillators on every note. */
+  { const bus = this.bedsBus = g(1), wide = g(.26), lfo = ac.createOscillator(); lfo.frequency.value = .31; lfo.start(); bus.connect(this.voiceBus);
+    [[.011, -.85, .0016], [.017, .85, -.0016]].forEach(([t, pan, dep]) => { const d = ac.createDelay(.05), p = ac.createStereoPanner(), m = g(dep);
+      d.delayTime.value = t; p.pan.value = pan; lfo.connect(m); m.connect(d.delayTime); bus.connect(d); d.connect(p); p.connect(wide) });
+    wide.connect(this.voiceBus) }
+  /* five fixed seats from left to right for each of the two stereo engines: a note just plugs into its seat, so placing it costs nothing */
+  const seats = dest => [-.6, -.3, 0, .3, .6].map(p => { const n = ac.createStereoPanner(); n.pan.value = p; n.connect(dest); return n });
+  this.seats = [null, seats(this.bedsBus), seats(this.voiceBus)];
+  // ── an effect slot = dry + wet paths summed; wet path built per effect ──
+  const slot = (wetIn, wetOut, opts) => {
+    const inp = g(1), out = g(1), dry = g(1), wet = g(0);
+    inp.connect(dry); dry.connect(out); wetOut.connect(wet); wet.connect(out);   // the wet branch is only fed while the effect is on (see route)
+    return Object.assign({inp, out, dry, wet, wetIn, on: false, off: 0}, opts || {});
+  };
+  const fx = this.fx;
+  // DRIVE
+  { const ws = ac.createWaveShaper(); ws.curve = curve(x => Math.tanh(x * 6) * .8); ws.oversample = '2x';
+    const pre = g(1), post = g(.7); pre.connect(ws); ws.connect(post); fx.dist = slot(pre, post, {pre}); }
+  { const ws = ac.createWaveShaper(); ws.curve = curve(x => Math.round(x * 6) / 6, 4096);
+    const lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 7000; ws.connect(lp); fx.crush = slot(ws, lp, {ws}); }
+  { const ws = ac.createWaveShaper(); ws.curve = curve(x => Math.sin(x * Math.PI * 2.4) * .75); ws.oversample = '2x';
+    const pre = g(1); pre.connect(ws); fx.fold = slot(pre, ws, {pre}); }
+  // FILTER (wet = how far the filter closes / opens)
+  { const f = ac.createBiquadFilter(); f.type = 'lowpass'; f.Q.value = 6; fx.lp = slot(f, f, {f}); }
+  { const f = ac.createBiquadFilter(); f.type = 'highpass'; f.Q.value = 4; fx.hp = slot(f, f, {f}); }
+  { const f = ac.createBiquadFilter(); f.type = 'bandpass'; f.Q.value = 7; f.frequency.value = 900;
+    const lfo = ac.createOscillator(), dep = g(700); lfo.frequency.value = this.bpm / 60 / 2; lfo.connect(dep); dep.connect(f.frequency); lfo.start();
+    const up = g(2.2); f.connect(up); fx.wah = slot(f, up, {f, lfo}); }
+  // MOTION
+  { const inp = g(1); let prev = inp; const lfo = ac.createOscillator(), dep = g(900); lfo.frequency.value = this.bpm / 60 / 8; lfo.connect(dep); lfo.start();
+    for (let i = 0; i < 8; i++) { const ap = ac.createBiquadFilter(); ap.type = 'allpass'; ap.frequency.value = 500 + i * 220; ap.Q.value = .7; dep.connect(ap.frequency); prev.connect(ap); prev = ap }
+    // the feedback loop goes through a one-block delay: every browser requires a delay inside a loop (without it some play the phaser silent)
+    const fb = g(.35), loop = ac.createDelay(.05); loop.delayTime.value = 128 / ac.sampleRate; prev.connect(fb); fb.connect(loop); fx.phase = slot(inp, prev, {lfo, loop, loopTo: inp}); }   // the loop is closed only while the phaser is on (see route): a loop left closed keeps the processor busy for ever
+  /* REPEAT (beat repeat): a delay line that always holds the last moments of what you hear. At the end of each bar the door in front of it shuts
+     and its feedback opens, so that last slice goes round and round in time — a stutter — until the bar line, when everything opens again.
+     The windows are planned bar by bar by repeat() below. The loop is only closed while the effect is on (see route). */
+  { const gate = g(1), dl = ac.createDelay(2), fbk = g(0); gate.connect(dl); dl.connect(fbk); fx.rpt = slot(gate, dl, {gate, dl, fbk, loop: fbk, loopTo: dl}); }
+  { const vca = g(1), lfo = ac.createOscillator(), dep = g(0); lfo.type = 'square'; lfo.frequency.value = this.bpm / 60 * 2; lfo.start();
+    const lp = ac.createBiquadFilter(); lp.frequency.value = 40; // soften the square so the chop does not click
+    lfo.connect(lp); lp.connect(dep); dep.connect(vca.gain); fx.trem = slot(vca, vca, {lfo, vca, dep}); }   // dep = how deep the chop goes: it follows the dial
+  // SPACE
+  { const inp = g(1), d = ac.createDelay(4), fb = g(.48), lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 3200;
+    d.delayTime.value = this.step() * 3; inp.connect(d); d.connect(lp); lp.connect(fb); fb.connect(d); fx.delay = slot(inp, lp, {d}); }
+  { const inp = g(1), out = g(1), dl = ac.createDelay(4), dr = ac.createDelay(4), fl = g(.55), fr = g(.55), pl = ac.createStereoPanner(), pr = ac.createStereoPanner();
+    pl.pan.value = -1; pr.pan.value = 1; dl.delayTime.value = this.step() * 2; dr.delayTime.value = this.step() * 2;
+    inp.connect(dl); dl.connect(fl); fl.connect(dr); dr.connect(fr); fr.connect(dl); dl.connect(pl); dr.connect(pr); pl.connect(out); pr.connect(out);
+    fx.ping = slot(inp, out, {dl, dr}); }
+  /* the reverb: a hall drawn by hand — a few early reflections, then a tail that grows darker as it fades (highs die first,
+     as they do in a real room), different in each ear so it sits wide */
+  { const conv = ac.createConvolver(), sr = ac.sampleRate, len = Math.floor(sr * 2.4), ir = ac.createBuffer(2, len, sr);
+    for (let c = 0; c < 2; c++) { const dd = ir.getChannelData(c); let seed = 7919 + c * 104729, lp = 0;
+      const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 1073741823.5 - 1 };
+      for (let i = 0; i < len; i++) { const t = i / len, k = .08 + .82 * Math.pow(1 - t, 2.2);   // the one-pole lowpass closes as the tail decays
+        lp += (rnd() - lp) * k; dd[i] = lp * Math.pow(1 - t, 3.2) * (i < sr * .012 ? i / (sr * .012) : 1) * (1.6 - .6 * k) }
+      for (const [ms, a] of c ? [[19, .5], [31, -.38], [47, .3], [71, -.2]] : [[17, .5], [29, -.4], [43, .3], [67, -.22]]) dd[Math.floor(sr * ms / 1000)] += a }
+    conv.buffer = ir; const out = g(1.4); conv.connect(out); fx.verb = slot(conv, out); }
+  // a clean low end: delay, ping-pong and reverb hear nothing below ~150 Hz, so the bass never turns to mud
+  for (const id of ['delay', 'ping', 'verb']) { const sl = fx[id], hp = ac.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 150; hp.Q.value = .6; hp.connect(sl.wetIn); sl.wetIn = hp }
+  // chain the racks in order; inside a rack its three effects run in series
+  let node = this.voiceBus;
+  CHAIN.forEach(r => RACKS[r].wire.forEach(id => { node.connect(fx[id].inp); node = fx[id].out }));
+  const glue = ac.createDynamicsCompressor(); glue.threshold.value = -18; glue.ratio.value = 2.5; glue.attack.value = .01; glue.release.value = .18;
+  // a true limiter (no soft knee): it holds the peaks itself, so the clipper after it is only a safety net that normal playing never reaches
+  const lim = ac.createDynamicsCompressor(); lim.threshold.value = -3; lim.knee.value = 0; lim.ratio.value = 20; lim.attack.value = .001; lim.release.value = .08;
+  const clip = ac.createWaveShaper(); clip.curve = curve(x => Math.abs(x) < .7 ? x : Math.sign(x) * (.7 + .28 * Math.tanh((Math.abs(x) - .7) / .28)), 4096);   // no oversampling: with the limiter in front it almost never bends anything, and oversampling would cost on every sample
+  const post = g(Math.pow(10, -1.71 / 20));   // the browser's limiter adds 1.71 dB of make-up gain at these settings: taken back out, so every level sits exactly where it was tuned.
+  /* LOUDNESS (2.5.0, measured): a +4 dB lift was tried two ways — 2 dB after the limiter and 2 dB into it. Both failed the checks below this file's
+     tests keep: the room above the limiter is what lets an overload or a dense chord at full punch bend softly instead of flat-topping. Left as tuned.
+     The clean way to more level is a look-ahead limiter of our own, not more gain. */
+  this.master = g(MASTER); node.connect(glue); glue.connect(this.master); this.master.connect(lim); lim.connect(post); post.connect(clip); clip.connect(ac.destination);
+  this.analyser = ac.createAnalyser(); this.analyser.fftSize = 1024; clip.connect(this.analyser);
+  this.tail = {lim};   // (enableLimiter swaps this stage for the look-ahead limiter)
+  this.drumBus = g(1); this.drumBus.connect(glue);   // DRUMS skip the effect racks and join the mix at the glue compressor
+  /* Zac's sound effects get Cosmic Creatures' own chain, not the synth's: the -3 dB master trim, then a hard limiter at -0.5 dB
+     (Godot's AudioEffectHardLimiter, release 0.12 s). A knee-less, instant compressor with the browser's look-ahead is the
+     closest match — it catches the +13.7 dB sub boom cleanly instead of letting it slam the synth's soft-clipper. */
+  this.sfxBus = g(Math.pow(10, -3 / 20));
+  const hard = ac.createDynamicsCompressor(); hard.threshold.value = -0.5; hard.knee.value = 0; hard.ratio.value = 20; hard.attack.value = 0; hard.release.value = .12;
+  this.sfxBus.connect(hard); hard.connect(ac.destination); hard.connect(this.analyser); this.sfxLimiter = hard;
+  this.abuf = new Float32Array(this.analyser.fftSize); this.fbuf = new Uint8Array(this.analyser.frequencyBinCount);
+  for (const id in this.wets) this.setWet(id, this.wets[id]);
+};
+Audio.prototype.step = function () { return 60 / this.bpm / 4 };
+/* REPEAT's plan for one bar. For every 10 % of the dial: how many sixteenths at the end of the bar the stutter takes over, and how long the slice
+   it repeats is (in sixteenths). Low = a quick flick before the bar line; high = half the bar and more, chopped fine. */
+const RPT = [[1, .5], [2, 1], [2, .5], [4, 1], [4, .5], [8, 2], [8, 1], [8, .5], [12, 1], [16, 1]];
+Audio.prototype.repeat = function (t0, barSec, w) { const s = this.fx.rpt; this.rptBar = [t0, barSec]; if (!this.ac || !s || !(w > 0)) return;
+  const [W, S] = RPT[Math.max(0, Math.min(9, Math.round(w / 10) - 1))], six = barSec / 16, slice = Math.min(1.9, S * six), r = .004, b = t0 + barSec, a = Math.max(this.ac.currentTime + .01, b - W * six);
+  if (b - a < slice * .9) return;
+  s.dl.delayTime.setValueAtTime(slice, Math.max(0, a - r));
+  for (const [p, on, off] of [[s.gate.gain, 0, 1], [s.fbk.gain, 1, 0], [s.wet.gain, 1, 0], [s.dry.gain, 0, 1]]) { p.setValueAtTime(off, Math.max(0, a - r)); p.linearRampToValueAtTime(on, a); p.setValueAtTime(on, b - r); p.linearRampToValueAtTime(off, b) }
+  for (let q = a + slice; q < b - .012; q += slice) { s.wet.gain.setValueAtTime(1, q - r); s.wet.gain.linearRampToValueAtTime(0, q); s.wet.gain.linearRampToValueAtTime(1, q + r) }   // a tiny dip at every seam of the loop, so the splice never clicks
+};
+Audio.prototype.repeatOff = function () { const s = this.fx.rpt; if (!this.ac || !s) return; const t = this.ac.currentTime;
+  for (const [p, v] of [[s.gate.gain, 1], [s.fbk.gain, 0], [s.wet.gain, 0], [s.dry.gain, 1]]) { p.cancelScheduledValues(t); p.setTargetAtTime(v, t, .004) } };
+/* DRUMS: six voices made right here, no samples. kind: 0 kick · 1 snare · 2 closed hat · 3 open hat · 4 clap · 5 rim. */
+const DRUM_LEVEL = .5;
+Audio.prototype.drum = function (time, kind, vel) { const ac = this.ac; if (!ac || !this.drumBus) return; const v = (vel == null ? 1 : vel) * DRUM_LEVEL, out = this.drumBus, noise = this.noise;
+  const tone = (type, f0, f1, dur, lv, dec) => { const o = ac.createOscillator(), og = ac.createGain(); o.type = type; o.frequency.setValueAtTime(f0, time); o.frequency.exponentialRampToValueAtTime(f1, time + dur);
+    og.gain.setValueAtTime(0, time); og.gain.linearRampToValueAtTime(lv, time + .002); og.gain.setTargetAtTime(0, time + .004 + dur * .4, dec); o.connect(og); og.connect(out); o.start(time); o.stop(time + dur + dec * 6 + .05) };
+  const hiss = (type, hz, q, lv, dec, at) => { const nz = ac.createBufferSource(), f = ac.createBiquadFilter(), ng = ac.createGain(), t = time + (at || 0); nz.buffer = noise; f.type = type; f.frequency.value = hz; f.Q.value = q;
+    ng.gain.setValueAtTime(lv, t); ng.gain.setTargetAtTime(0, t + .003, dec); nz.connect(f); f.connect(ng); ng.connect(out); nz.start(t, (t * 7.3) % .7); nz.stop(t + dec * 7 + .03) };
+  if (kind === 0) tone('sine', 165, 48, .11, v, .075);                                                                  // 0 kick: a sine that drops
+  else if (kind === 1) { hiss('highpass', 900, .7, v * .7, .045); tone('triangle', 230, 170, .06, v * .5, .03) }       // 1 snare: noise and a short tone
+  else if (kind === 2) hiss('highpass', 7500, .7, v * .3, .014);                                                        // 2 closed hat: a tick of bright noise
+  else if (kind === 3) hiss('highpass', 6500, .7, v * .26, .075);                                                       // 3 open hat: the same, left to ring
+  else if (kind === 4) { for (const at of [0, .011, .022]) hiss('bandpass', 1300, 1.2, v * .55, at === .022 ? .05 : .006, at) }   // 4 clap: three quick bursts, the last one ringing
+  else tone('triangle', 1750, 1500, .012, v * .5, .008) };                                                              // 5 rim: a short woody click
+/* THE LOOK-AHEAD LIMITER (2.6.0): the clean way to more level. It reads the sound two thousandths of a second before it plays it, so it has
+   already turned a peak down, smoothly, by the time the peak arrives: no overshoot for a clipper to flatten. With it in place the whole
+   instrument is lifted LOUD_DB and held under −1 dBFS. It runs as an audio worklet; where a device cannot load one, nothing changes and
+   the limiter and level of before stay exactly as they were. */
+const LOUD_DB = 4, LIMITER_SRC = `class ArpLimiter extends AudioWorkletProcessor {
+  constructor() { super(); this.L = Math.max(16, Math.round(sampleRate * .002)); this.bl = new Float32Array(this.L); this.br = new Float32Array(this.L); this.i = 0; this.g = 1; this.m = 1; this.hold = 0;
+    this.att = 1 - Math.exp(-4.5 / this.L); this.rel = 1 - Math.exp(-1 / (sampleRate * .12)); this.C = .891 }
+  process(ins, outs) { const a = ins[0], o = outs[0]; if (!a || !a.length) return true; const l = a[0], r = a[1] || a[0], ol = o[0], or = o[1], L = this.L, C = this.C;
+    for (let n = 0; n < l.length; n++) { const p = Math.max(Math.abs(l[n]), Math.abs(r[n])), t = p > C ? C / p : 1;
+      if (t <= this.m) { this.m = t; this.hold = L } else if (this.hold > 0) this.hold--; else this.m += (1 - this.m) * this.rel;
+      this.g += (this.m - this.g) * (this.m < this.g ? this.att : this.rel);
+      const x = this.bl[this.i] * this.g, y = this.br[this.i] * this.g; this.bl[this.i] = l[n]; this.br[this.i] = r[n]; this.i = (this.i + 1) % L;
+      ol[n] = x > C ? C : x < -C ? -C : x; if (or) or[n] = y > C ? C : y < -C ? -C : y }
+    return true } }
+registerProcessor('arp-limiter', ArpLimiter);`;
+Audio.prototype.enableLimiter = async function () { const ac = this.ac; if (!ac || !this.tail || this.limOn) return !!this.limOn; if (!ac.audioWorklet || typeof AudioWorkletNode === 'undefined') return false;
+  try { /* the worklet's code travels inside the page (as a data address first: that also loads where the game runs from local files, as it does inside
+       the apps; a blob address is the second try) */
+    try { await ac.audioWorklet.addModule('data:application/javascript;charset=utf-8,' + encodeURIComponent(LIMITER_SRC)) }
+    catch (e1) { const url = URL.createObjectURL(new Blob([LIMITER_SRC], {type: 'application/javascript'})); try { await ac.audioWorklet.addModule(url) } finally { URL.revokeObjectURL(url) } }
+    const node = new AudioWorkletNode(ac, 'arp-limiter', {numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [2]}), boost = ac.createGain(); boost.gain.value = Math.pow(10, LOUD_DB / 20);
+    this.master.disconnect(this.tail.lim); this.master.connect(boost); boost.connect(node); node.connect(ac.destination); node.connect(this.analyser); this.limOn = true }
+  catch (e) { this.limOn = false; this.limError = String(e && e.message || e) }
+  return this.limOn };
+Audio.prototype.setTempo = function (bpm) {
+  this.bpm = bpm; if (!this.ac || !this.fx.delay) return; const t = this.ac.currentTime, fx = this.fx;
+  fx.delay.d.delayTime.setTargetAtTime(this.step() * 3, t, .05);
+  fx.ping.dl.delayTime.setTargetAtTime(this.step() * 2, t, .05); fx.ping.dr.delayTime.setTargetAtTime(this.step() * 2, t, .05);
+  fx.wah.lfo.frequency.setTargetAtTime(bpm / 60 / 2, t, .05); fx.phase.lfo.frequency.setTargetAtTime(bpm / 60 / 8, t, .05);
+  fx.trem.lfo.frequency.setTargetAtTime(bpm / 60 * 2, t, .05);
+};
+/* wet 0..100. For distortion-type effects the amount also pushes the drive; filters move their cutoff. */
+/* true bypass: an effect at 0 is cut off from the signal, so it costs nothing. */
+function route(s, on) {
+  if (on) { clearTimeout(s.off); if (!s.on) { s.inp.connect(s.wetIn); if (s.loop) s.loop.connect(s.loopTo); s.on = true } }
+  else if (s.on) { clearTimeout(s.off); s.off = setTimeout(() => { if (s.on) { try { s.inp.disconnect(s.wetIn); if (s.loop) s.loop.disconnect(s.loopTo) } catch (e) {} s.on = false } }, 150) }   // after the 20 ms fade
+}
+Audio.prototype.setWet = function (id, w) {
+  this.wets[id] = w; if (!this.ac || !this.fx[id]) return; const s = this.fx[id], t = this.ac.currentTime, x = w / 100;
+  route(s, w > 0);
+  const mix = (wet, dry) => { s.wet.gain.setTargetAtTime(wet, t, .02); s.dry.gain.setTargetAtTime(dry, t, .02) };
+  switch (id) {
+    case 'dist': s.pre.gain.setTargetAtTime(1 + x * 5, t, .02); mix(x * .3, 1 - x * .85); break;
+    case 'crush': mix(x, 1 - x); break;
+    case 'fold': s.pre.gain.setTargetAtTime(.6 + x * 2.4, t, .02); mix(x * .28, 1 - x * .8); break;
+    case 'lp': s.f.frequency.setTargetAtTime(20000 * Math.pow(220 / 20000, x), t, .03); mix(w ? 1 : 0, w ? 0 : 1); break;
+    case 'hp': s.f.frequency.setTargetAtTime(20 * Math.pow(2400 / 20, x), t, .03); mix(w ? 1 : 0, w ? 0 : 1); break;
+    case 'wah': mix(x, 1 - x * .7); break;
+    case 'phase': mix(x, 1 - x * .35); break;
+    case 'rpt': this.repeatOff(); if (w > 0 && this.rptBar) this.repeat(this.rptBar[0], this.rptBar[1], w); break;   // re-planned for the bar that is playing, so the dial answers at once
+    case 'trem': s.vca.gain.setTargetAtTime(1 - x * .5, t, .02); s.dep.gain.setTargetAtTime(x * .5, t, .02); mix(w ? 1 : 0, w ? 0 : 1); break;   // 10% = a gentle pulse, 100% = a full chop, never louder than dry
+    case 'delay': case 'ping': mix(x * .75, 1); break;
+    case 'verb': mix(x * .9, 1 - x * .25); break;
+  }
+};
+
+/* ── voices ──
+   Every sound has four shaping dials, 0..10, 5 = the sound as designed:
+     TONE   the wave's shape and brightness          PUNCH  how hard the note starts (soft swell ↔ snap)
+     MOVE   the life in it (width, drift, glide)     TAIL   how long it rings after the note ends                         */
+const MAX_VOICES = 24, MASTER = 1.2,  DEF_SHAPE = [5, 5, 5, 5];
+/* attack, decay, sustain, release of each sound at its designed setting (the SOUND page draws these) */
+const ENV = [[[.004, .18, .55, .12], [.003, .1, .4, .08], [.005, .2, .8, .09]],
+             [[.16, .5, .8, 1.4], [.006, .5, .35, 1.8], [.22, .6, .85, 1.5]],
+             [[.003, .15, .45, .16], [.002, .08, .12, .25], [.004, .22, .55, .28]]];
+const PEAK = [[.42, .34, .38], [.32, .36, .5], [.3, .32, .3]];
+/* what the four dials do to an envelope: shared by the voices and by the drawing of them */
+function shaped(eng, snd, sh) { sh = sh || DEF_SHAPE; const e = ENV[eng][snd], punch = (sh[1] - 5) / 5, tail = (sh[3] - 5) / 5;
+  return {a: Math.max(.002, e[0] * Math.pow(2, -punch * 2.4)), d: e[1] * (1 + Math.max(0, tail) * .8), s: e[2], r: e[3] * Math.pow(2, tail * 1.8)} }
+/* per-sound loudness trim (dB), measured so every sound sits at the same level */
+const TRIM = [[-4.72, -0.67, -3.5], [5.0, -0.76, 4.66], [14, 9.02, 6.9]].map(r => r.map(db => Math.pow(10, db / 20)));
+const VOWEL = [[300, 870], [460, 850], [620, 1000], [730, 1250], [560, 1800]];   // CHOIR HAZE: oo → oh → ah → eh as TONE turns up
+Audio.prototype.note = function (time, midi, vel, dur, eng, snd, o) {
+  const ac = this.ac; if (!ac || !this.voiceBus) return;
+  o = o || {}; const sh = o.shape || DEF_SHAPE, W = this.W;
+  const tone = (sh[0] - 5) / 5, punch = (sh[1] - 5) / 5, move = sh[2] / 5, tail = (sh[3] - 5) / 5;   // -1..1, -1..1, 0..2, -1..1
+  const bright = Math.pow(2, tone * 1.5), envAmt = 1 + punch * .5, fr = Math.max(0, Math.min(4, Math.round(sh[0] / 10 * 4)));
+  const E = shaped(eng, snd, sh), lv = vel * TRIM[eng][snd], f = 440 * Math.pow(2, (midi - 69) / 12);
+  const cut = hz => Math.min(17000, Math.max(40, hz));
+  const amp = ac.createGain(), flt = ac.createBiquadFilter(); amp.gain.value = 0; flt.connect(amp);
+  amp.connect(eng ? this.seats[eng][Math.max(0, Math.min(4, Math.round((o.pan || 0) / .3) + 2))] : this.voiceBus);   // pads and leads take one of five seats across the stereo field; the bass stays dead centre
+  const oscs = []; let into = flt;
+  const osc = (wave, det, level, freq) => { const x = ac.createOscillator(), og = ac.createGain(); if (typeof wave === 'string') x.type = wave; else x.setPeriodicWave(wave);
+    x.frequency.value = freq || f; x.detune.value = (det || 0) + (eng ? Math.random() * 6 - 3 : 0);   // pads and leads drift a few cents per note: alive, never out of tune
+    og.gain.value = level; x.connect(og); og.connect(into); oscs.push(x); x.og = og; return x };
+  const off = time + Math.max(dur, E.a);   // a note never lets go before it has arrived (a short note with a slow attack used to hang)
+  const env = () => { const pk = PEAK[eng][snd] * lv; amp.gain.setValueAtTime(0, time); amp.gain.linearRampToValueAtTime(pk, time + E.a);
+    amp.gain.setTargetAtTime(pk * E.s, time + E.a, E.d); amp.gain.setTargetAtTime(0, off, E.r / 3) };
+  const vibrato = (hz, cents, after) => { if (cents <= 0) return; const v = ac.createOscillator(), vd = ac.createGain(); v.frequency.value = hz; vd.gain.value = 0;
+    vd.gain.setValueAtTime(0, time + after); vd.gain.linearRampToValueAtTime(cents, time + after + .25); v.connect(vd); oscs.forEach(x => vd.connect(x.detune)); v.start(time); v.stop(off + E.r * 2.5 + .05) };
+  if (eng === 0) { // ── BASS ──
+    if (snd === 0) { osc(W.saw[fr], 0, .45); osc('sine', -1200, .7); if (move > 1) osc(W.saw[fr], 9, .16 * (move - 1));   // SUB ORBIT: a round saw over a pure sub
+      flt.type = 'lowpass'; flt.Q.value = 4;
+      flt.frequency.setValueAtTime(cut(180 * bright), time); flt.frequency.linearRampToValueAtTime(cut((960 * vel + 300) * bright * envAmt), time + .008); flt.frequency.setTargetAtTime(cut(260 * bright), time + .01, .09) }
+    else if (snd === 1) { const x = osc(W.saw[Math.min(4, fr + 1)], 0, .55); flt.type = 'lowpass'; flt.Q.value = 17 + punch * 3;   // ACID RING: one saw, a squelching filter, and a slide between notes
+      flt.frequency.setValueAtTime(cut(200 * bright), time); flt.frequency.linearRampToValueAtTime(cut((3950 * vel + 400) * bright * envAmt), time + .006); flt.frequency.setTargetAtTime(cut(220 * bright), time + .008, .07);
+      const pv = this.last[0]; if (move > 0 && pv && time - pv.t < .4 && pv.f !== f) { x.frequency.setValueAtTime(pv.f, time); x.frequency.exponentialRampToValueAtTime(f, time + .012 + .03 * move) } }
+    else { [-1, 1].forEach(k => osc(W.saw[fr], k * (7 + 11 * move), .3)); osc('sine', -1200, .5); flt.type = 'lowpass'; flt.Q.value = 3 + Math.max(0, punch) * 3;   // DARK MATTER (2.5.1, replaces SQUARE MOON): two saws pulled apart so they grind against each other, over a pure sub — the dark, moving bass of jungle and drum and bass. MOVE pulls them further apart.
+      const c = cut((420 + 520 * vel) * bright); flt.frequency.setValueAtTime(cut(c * (1.9 + 1.2 * Math.max(0, punch))), time); flt.frequency.exponentialRampToValueAtTime(c, time + .14) }
+    this.last[0] = {t: time, f};
+  } else if (eng === 1) { // ── BEDS ──
+    if (snd === 0) { [-11, -4, 3, 10].forEach(d => osc(W.saw[fr], d * move, .13)); flt.type = 'lowpass'; flt.Q.value = .8;   // TIDAL PAD: four saws that open like a tide coming in
+      const c = cut(1900 * bright); flt.frequency.setValueAtTime(cut(c * .6), time); flt.frequency.linearRampToValueAtTime(c, time + .2 + E.a * 1.5) }   // a ramp that ends: once open, the filter rests (a filter that never stops moving costs the processor on every sample)
+    else if (snd === 1) { flt.type = 'lowpass'; flt.frequency.value = cut(6000 * bright);   // GLASS BED: struck glass — bright and bell-like at the strike, a pure tone as it rings
+      const ring = osc(W.glass[fr], 3 * move, 0); osc('sine', 0, .36); ring.og.gain.setValueAtTime(.3 * envAmt, time); ring.og.gain.exponentialRampToValueAtTime(.035, time + .9);
+      const tick = osc('sine', 0, 0, f * 4.07); tick.og.gain.setValueAtTime(.07 * envAmt, time); tick.og.gain.exponentialRampToValueAtTime(.0005, time + .3); tick.early = time + .35 }
+    else { const mix = ac.createGain(), f2 = ac.createBiquadFilter(), g2 = ac.createGain(), vq = Math.max(0, Math.min(3.999, (sh[0] / 10) * 4)), vi = vq | 0, vu = vq - vi;   // CHOIR HAZE: three saws sung through two vowel formants
+      const F1 = VOWEL[vi][0] + (VOWEL[vi + 1][0] - VOWEL[vi][0]) * vu, F2 = VOWEL[vi][1] + (VOWEL[vi + 1][1] - VOWEL[vi][1]) * vu;
+      into = mix; [-9, 0, 9].forEach(d => osc(W.saw[2], d * move, .14)); mix.connect(flt); mix.connect(f2); f2.connect(g2); g2.connect(amp);
+      flt.type = 'bandpass'; flt.Q.value = 3.2; flt.frequency.value = F1 + (midi % 12) * 12; f2.type = 'bandpass'; f2.Q.value = 5; f2.frequency.value = F2 + (midi % 12) * 18; g2.gain.value = .7;
+      }
+  } else { // ── LEAD ──
+    if (snd === 0) { osc(W.pulse[fr], 0, .24); osc(W.pulse[Math.max(0, fr - 1)], 9 * move, .16); flt.type = 'lowpass'; flt.Q.value = 1.5;   // WINGBEAT: the arcade lead — two pulse waves of different widths beating against each other like wings
+      flt.frequency.setValueAtTime(cut(9000 * bright * envAmt), time); flt.frequency.exponentialRampToValueAtTime(cut(4200 * bright), time + .12) }
+    else if (snd === 1) { osc(W.saw[fr], 0, .3); osc(W.saw[fr], 1205, .1 * Math.min(1.5, move)); flt.type = 'lowpass'; flt.Q.value = 6;   // STAR PLUCK: a plucked string with a pick's tick on the front
+      flt.frequency.setValueAtTime(cut(7800 * bright * envAmt), time); flt.frequency.setTargetAtTime(cut(700 * bright), time + .004, .06);
+      const nz = ac.createBufferSource(), nb = ac.createBiquadFilter(), ng = ac.createGain(); nz.buffer = this.noise; nb.type = 'bandpass'; nb.frequency.value = 4200; nb.Q.value = .9;
+      ng.gain.setValueAtTime(.5 * envAmt, time); ng.gain.setTargetAtTime(0, time, .011); nz.connect(nb); nb.connect(ng); ng.connect(flt); nz.start(time, Math.random() * .8); nz.stop(time + .12) }
+    else { [-27, -12, 0, 12, 27].forEach((d, k) => osc(W.saw[fr], d * (.45 + .55 * move), k === 2 ? .2 : .13)); flt.type = 'lowpass'; flt.Q.value = 1.2;   // STARBURST (2.5.1, replaces COMET): five saws fanned apart — the wide, bright stab of rave and big breakdowns. MOVE fans them wider.
+      flt.frequency.setValueAtTime(cut(11000 * bright * envAmt), time); flt.frequency.exponentialRampToValueAtTime(cut(3800 * bright), time + .18) }
+  }
+  env();
+  const end = off + E.r * 2.5;
+  oscs.forEach(x => { x.start(time); x.stop(x.early || end) });
+  oscs[0].onended = () => { try { amp.disconnect() } catch (e) {} };
+  // voice limit: long pad tails can pile up at high complexity; past the limit the oldest note fades out in ~30 ms
+  const now = ac.currentTime; this.voices = this.voices.filter(v => v.end > now); this.voices.push({amp, oscs, end, start: time});
+  while (this.voices.length > MAX_VOICES) { const v = this.voices.shift(), at = Math.max(now, v.start);
+    const p = v.amp.gain; if (p.cancelAndHoldAtTime) p.cancelAndHoldAtTime(at); else p.cancelScheduledValues(at);   // hold the level it has reached (cancelling alone would snap a note still fading in to silence: a click)
+    p.setTargetAtTime(0, at, .01); v.oscs.forEach(x => { try { x.stop(at + .08) } catch (e) {} }) }
+};
+
+/* ── Zac's sound effects (intro + start), decoded once from js/sfx.js. Levels = his Cosmic Creatures dials exactly
+   (dial → dB: -30 + v·0.42, plus his master 81 = +4.2 dB): they go through the same final limiter + soft clip. ── */
+const SFX_DB = {erupt: -6.9, impact: -1.44, impact_boom: 13.68, click: -14.88, ko_chime: -14.88};
+Audio.prototype.loadSfx = function () {
+  if (this.sfxLoading || !this.ac || !window.ARP_SFX) return this.sfxLoading;
+  const ac = this.ac; this.sfx = {};
+  const dec = b64 => { const bin = atob(b64), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+    return new Promise((ok, no) => ac.decodeAudioData(u.buffer, ok, no)) };
+  this.sfxLoading = Promise.all(Object.keys(window.ARP_SFX).map(k => dec(window.ARP_SFX[k]).then(b => { this.sfx[k] = b }).catch(() => {})));
+  return this.sfxLoading;
+};
+/* play one at an exact audio time; returns a handle that can be faded out */
+Audio.prototype.playSfx = function (name, when) {
+  const ac = this.ac, buf = this.sfx && this.sfx[name]; if (!ac || !buf) return null;
+  const src = ac.createBufferSource(), g = ac.createGain(); src.buffer = buf; g.gain.value = Math.pow(10, (SFX_DB[name] || 0) / 20);
+  src.connect(g); g.connect(this.sfxBus || this.master); src.start(Math.max(ac.currentTime, when || 0));
+  return {src, g};
+};
+/* THE INTRO, PRE-MIXED: the 81/81 sounds at their exact times and dials, through Cosmic Creatures' own chain — the -3 dB master
+   trim, then a true look-ahead hard limiter (ceiling -0.5 dB, release 0.12 s, like Godot's AudioEffectHardLimiter) done sample
+   by sample here. Nothing reaches a clipper, so the +13.7 dB sub boom stays whole. Played back as one finished buffer. */
+Audio.prototype.renderIntro = function (cues, secs) {
+  if (this.introBuf) return Promise.resolve(this.introBuf);
+  const sr = this.ac.sampleRate, len = Math.ceil(sr * secs), oc = new OfflineAudioContext(2, len, sr), trim = Math.pow(10, -3 / 20);
+  for (const [name, at] of cues) { const buf = this.sfx[name]; if (!buf) continue; const s = oc.createBufferSource(), g = oc.createGain();
+    s.buffer = buf; g.gain.value = Math.pow(10, (SFX_DB[name] || 0) / 20) * trim; s.connect(g); g.connect(oc.destination); s.start(at) }
+  return oc.startRendering().then(b => { hardLimit(b, -0.5, .005, .12); this.introBuf = b; return b });
+};
+function hardLimit(b, ceilDb, look, rel) {
+  const sr = b.sampleRate, n = b.length, L = b.getChannelData(0), R = b.numberOfChannels > 1 ? b.getChannelData(1) : L, ceil = Math.pow(10, ceilDb / 20);
+  const need = new Float32Array(n); for (let i = 0; i < n; i++) { const p = Math.max(Math.abs(L[i]), Math.abs(R[i])); need[i] = p > ceil ? ceil / p : 1 }
+  const LA = Math.max(1, Math.round(look * sr)), tgt = new Float32Array(n), dq = new Int32Array(n); let h = 0, tl = 0;   // sliding minimum over the look-ahead
+  for (let i = n - 1; i >= 0; i--) { while (tl > h && need[dq[tl - 1]] >= need[i]) tl--; dq[tl++] = i; while (dq[h] > i + LA) h++; tgt[i] = need[dq[h]] }
+  const aA = 1 - Math.exp(-1 / (LA / 4)), aR = 1 - Math.exp(-1 / (rel * sr)); let gn = 1;
+  for (let i = 0; i < n; i++) { const t = tgt[i]; gn += (t - gn) * (t < gn ? aA : aR); const k = Math.min(gn, need[i]); L[i] *= k; if (R !== L) R[i] *= k }
+}
+Audio.prototype.playBuffer = function (buf, when) { const ac = this.ac; if (!ac || !buf) return null; const src = ac.createBufferSource(), g = ac.createGain();
+  src.buffer = buf; src.connect(g); g.connect(ac.destination); g.connect(this.analyser); src.start(Math.max(ac.currentTime, when || 0)); return {src, g} };
+Audio.prototype.fadeSfx = function (h, secs) { if (!h || !this.ac) return; const t = this.ac.currentTime;
+  h.g.gain.cancelScheduledValues(t); h.g.gain.setValueAtTime(h.g.gain.value, t); h.g.gain.linearRampToValueAtTime(0, t + (secs || .15)); try { h.src.stop(t + (secs || .15) + .05) } catch (e) {} };
+
+/* loudness + spectrum for the visuals: rms 0..1, low / mid / high band energies 0..1 */
+Audio.prototype.meter = function () {
+  if (!this.analyser) return {rms: 0, low: 0, mid: 0, high: 0};
+  this.analyser.getFloatTimeDomainData(this.abuf); let s = 0; for (const v of this.abuf) s += v * v;
+  this.analyser.getByteFrequencyData(this.fbuf); const fb = this.fbuf, band = (a, b) => { let t = 0; for (let i = a; i < b; i++) t += fb[i]; return t / ((b - a) * 255) };
+  return {rms: Math.min(1, Math.sqrt(s / this.abuf.length) * 3.2), low: band(1, 8), mid: band(8, 60), high: band(60, 260)};
+};
+
+A.audio = { ENGINES, RACKS, CHAIN, Audio, ENV, shaped, DEF_SHAPE, TRIM };
+})(typeof window !== 'undefined' ? (window.ARP = window.ARP || {}) : (globalThis.ARP = globalThis.ARP || {}));

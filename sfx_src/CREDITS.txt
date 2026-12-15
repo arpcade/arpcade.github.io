@@ -1,0 +1,15 @@
+ARPCADE sound effects — provenance
+==================================
+Every file here comes from Cosmic Creatures (assets/sfx), produced by Bazooka Zac in Ableton Live from samples licensed
+through a Splice subscription (see CosmicCreatures/game/assets/sfx/CREDITS.txt). Splice permits use inside derivative works
+such as game/app audio; it forbids redistributing the samples AS samples — so these ship baked into the app, never as a pack.
+
+intro (the Cosmic Creatures 81/81 roster-complete celebration, same files + timing):
+  ignite_1..8, ignite_heart  ← roster_complete/rc_81_ignite_1..8, rc_81_ignite_heart   (trimmed 2.5 s, fade from 1.6 s)
+  erupt                      ← roster_complete/rc_81_erupt        (the suction swell; trimmed 6 s, fade from 3.5 s)
+  impact                     ← roster_complete/rc_81_impact       (trimmed 6.5 s, fade from 3 s)
+  impact_boom                ← roster_complete/rc_81_impact_boom  (the sub boom, whole)
+  NOT used: rc_81_energy_loop (the electrical static that rings out after the impact) — Zac 2026-12-14
+press start:
+  click    ← ui/click.wav
+  ko_chime ← ui/new_continue.wav (the KO / scene sting; trimmed 6 s, fade from 2.5 s)

@@ -1,0 +1,15 @@
+#!/bin/zsh
+# Publish ARPCADE to https://arpcade.github.io — run ONLY on Zac's go.
+# Needs (once): a free GitHub organization named "arpcade" owned by BazookaZac (github.com/organizations/plan → Free).
+set -e
+cd "${0:A:h}/.."
+gh api orgs/arpcade >/dev/null 2>&1 || { echo "No 'arpcade' organization yet — create it at https://github.com/organizations/plan first."; exit 1; }
+for t in theory_test arp_test glyphs_test scenes_test; do node tests/$t.js | grep -qE 'fails 0|arp ok|all glyphs present|solids ok' || { echo "test $t failed"; exit 1; }; done
+# the behaviour gate: sound, sequencer, inputs and saved settings, run in a hidden muted browser
+node tests/drive.mjs "file://$PWD/index.html?skipintro" /tmp/arpcade-gate 600 1000 tests/regress.json > /tmp/arpcade-gate.log 2>&1 || true; cat /tmp/arpcade-gate.log
+# a pass is: the browser reported no errors, every check said ok, and nothing said FAIL — anything else (a crash, an empty log, a caught frame error) stops the release
+grep -q '^no console errors' /tmp/arpcade-gate.log && [ "$(grep -c '"ok ' /tmp/arpcade-gate.log)" = "$(grep -c "'ok'" tests/regress.json)" ] && ! grep -q 'FAIL\|EXC\|TIMEOUT\|Uncaught' /tmp/arpcade-gate.log || { echo "behaviour gate failed"; exit 1; }
+gh repo view arpcade/arpcade.github.io >/dev/null 2>&1 || gh repo create arpcade/arpcade.github.io --public --description "ARPCADE — an arpeggiator you play like a game" 
+git remote get-url origin >/dev/null 2>&1 || git remote add origin https://github.com/arpcade/arpcade.github.io.git
+git branch -M main && git push -u origin main
+echo "Pushed. GitHub Pages serves https://arpcade.github.io/ within a minute or two."

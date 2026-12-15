@@ -1,0 +1,6 @@
+.DS_Store
+img/device-src.jpg
+# the raw sound-effect files stay off the public site: they ship only baked into the app (js/sfx.js)
+sfx_src/*.mp3
+sfx_src/*.wav
+AUDIT_BRIEF.md

@@ -1,0 +1,120 @@
+// ARPCADE on iPhone and iPad. The game is the same files the website and the Android app use, carried inside this app
+// (no internet needed) and shown in a web view. A connected controller's buttons and sticks are handed straight to the game.
+import UIKit
+import WebKit
+import AVFoundation
+import GameController
+
+/// Serves the game's files from inside the app under one fixed address, so its saved settings always belong to the same place.
+final class BundleFiles: NSObject, WKURLSchemeHandler {
+    private let root = Bundle.main.resourceURL!.appendingPathComponent("www").standardizedFileURL
+    private static let types = ["html": "text/html; charset=utf-8", "js": "text/javascript; charset=utf-8", "json": "application/json",
+                                "webmanifest": "application/manifest+json", "svg": "image/svg+xml", "png": "image/png", "jpg": "image/jpeg"]
+    func webView(_ webView: WKWebView, start task: WKURLSchemeTask) {
+        guard let url = task.request.url else { task.didFailWithError(URLError(.badURL)); return }
+        let path = (url.path.isEmpty || url.path == "/") ? "/index.html" : url.path
+        let file = root.appendingPathComponent(String(path.dropFirst())).standardizedFileURL
+        guard file.path.hasPrefix(root.path), let data = try? Data(contentsOf: file) else { task.didFailWithError(URLError(.fileDoesNotExist)); return }
+        let type = BundleFiles.types[file.pathExtension.lowercased()] ?? "application/octet-stream"
+        let head = ["Content-Type": type, "Content-Length": String(data.count), "Cache-Control": "no-cache"]
+        task.didReceive(HTTPURLResponse(url: url, statusCode: 200, httpVersion: "HTTP/1.1", headerFields: head)!)
+        task.didReceive(data); task.didFinish()
+    }
+    func webView(_ webView: WKWebView, stop task: WKURLSchemeTask) {}
+}
+
+final class GameViewController: UIViewController, WKNavigationDelegate, WKScriptMessageHandler {
+    private var web: WKWebView!
+    private var held = [Int: Bool]()            // which pad positions are down, so only changes are sent
+    private var hasPad: Bool { !GCController.controllers().isEmpty }
+
+    override var prefersStatusBarHidden: Bool { true }
+    override var prefersHomeIndicatorAutoHidden: Bool { true }
+    // a phone without a controller stays upright (the drawn handheld is the controls); with a controller it turns like a console
+    override var supportedInterfaceOrientations: UIInterfaceOrientationMask {
+        (hasPad || UIDevice.current.userInterfaceIdiom == .pad) ? .all : .portrait
+    }
+
+    /* EXPORT: the game sends its files (an audio loop, a MIDI file) as base64; they are written to a temporary folder and offered through the
+       share sheet — AirDrop, Files, Mail, any app that takes audio. */
+    func userContentController(_ c: WKUserContentController, didReceive message: WKScriptMessage) {
+        guard message.name == "arpExport", let body = message.body as? [String: Any], let files = body["files"] as? [[String: Any]] else { return }
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("arpcade-export", isDirectory: true)
+        try? FileManager.default.removeItem(at: dir); try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        var urls = [URL]()
+        for f in files { guard let name = f["name"] as? String, let b64 = f["b64"] as? String, let data = Data(base64Encoded: b64) else { continue }
+            let url = dir.appendingPathComponent((name as NSString).lastPathComponent); if (try? data.write(to: url)) != nil { urls.append(url) } }
+        guard !urls.isEmpty else { return }
+        let sheet = UIActivityViewController(activityItems: urls, applicationActivities: nil)
+        sheet.popoverPresentationController?.sourceView = view
+        sheet.popoverPresentationController?.sourceRect = CGRect(x: view.bounds.midX, y: view.bounds.midY, width: 1, height: 1)
+        present(sheet, animated: true)
+    }
+
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        view.backgroundColor = .black
+        try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .default)   // an instrument plays even with the ring switch off
+        try? AVAudioSession.sharedInstance().setActive(true)
+        let cfg = WKWebViewConfiguration()
+        cfg.allowsInlineMediaPlayback = true
+        cfg.mediaTypesRequiringUserActionForPlayback = []                              // sound starts from a button press, no screen tap needed
+        cfg.setURLSchemeHandler(BundleFiles(), forURLScheme: "arpcade")
+        cfg.userContentController.add(self, name: "arpExport")                          // EXPORT hands its files to the share sheet
+        web = WKWebView(frame: view.bounds, configuration: cfg)
+        web.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        web.isOpaque = false; web.backgroundColor = .black; web.scrollView.backgroundColor = .black
+        web.scrollView.bounces = false; web.scrollView.isScrollEnabled = false
+        web.scrollView.contentInsetAdjustmentBehavior = .never
+        #if DEBUG
+        if #available(iOS 16.4, *) { web.isInspectable = true }                       // test builds only: lets Safari on the Mac look inside
+        #endif
+        web.navigationDelegate = self
+        view.addSubview(web)
+        web.load(URLRequest(url: URL(string: "arpcade://app/index.html?ios")!))
+        let nc = NotificationCenter.default
+        nc.addObserver(self, selector: #selector(padsChanged), name: .GCControllerDidConnect, object: nil)
+        nc.addObserver(self, selector: #selector(padsChanged), name: .GCControllerDidDisconnect, object: nil)
+        nc.addObserver(self, selector: #selector(letGo), name: UIApplication.willResignActiveNotification, object: nil)
+        padsChanged()
+    }
+
+    func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) { padsChanged() }   // the page is up: tell it whether a controller is here
+
+    private func js(_ code: String) { web.evaluateJavaScript("window.ARP&&ARP.native&&" + code, completionHandler: nil) }
+    @objc private func letGo() { held.removeAll(); js("ARP.native.reset()") }      // nothing stays held while the app is in the background
+
+    /// One button position (the same numbering the web's standard gamepad uses) went down or up.
+    private func button(_ i: Int, _ on: Bool) { if held[i] != on { held[i] = on; js("ARP.native.button(\(i),\(on))") } }
+
+    @objc private func padsChanged() {
+        if #available(iOS 16.0, *) { setNeedsUpdateOfSupportedInterfaceOrientations() }
+        web.evaluateJavaScript("document.body.classList.toggle('full', \(hasPad))", completionHandler: nil)   // with a controller: the screen alone, like a console
+        if !hasPad { letGo(); return }
+        for c in GCController.controllers() {
+            guard let p = c.extendedGamepad else { continue }
+            p.valueChangedHandler = { [weak self] pad, _ in
+                guard let s = self else { return }
+                s.button(0, pad.buttonA.isPressed); s.button(1, pad.buttonB.isPressed); s.button(2, pad.buttonX.isPressed); s.button(3, pad.buttonY.isPressed)
+                s.button(4, pad.leftShoulder.isPressed); s.button(5, pad.rightShoulder.isPressed)
+                s.button(6, pad.leftTrigger.value > 0.5); s.button(7, pad.rightTrigger.value > 0.5)
+                s.button(8, pad.buttonOptions?.isPressed ?? false); s.button(9, pad.buttonMenu.isPressed)
+                s.button(12, pad.dpad.up.isPressed); s.button(13, pad.dpad.down.isPressed); s.button(14, pad.dpad.left.isPressed); s.button(15, pad.dpad.right.isPressed)
+                s.button(16, pad.buttonHome?.isPressed ?? false)
+                let l = pad.leftThumbstick, r = pad.rightThumbstick   // the game expects "down" as positive, like the web does
+                s.js("ARP.native.axes(\(l.xAxis.value),\(-l.yAxis.value),\(r.xAxis.value),\(-r.yAxis.value))")
+            }
+        }
+    }
+}
+
+@main
+final class AppDelegate: UIResponder, UIApplicationDelegate {
+    var window: UIWindow?
+    func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
+        application.isIdleTimerDisabled = true                                          // an instrument mustn't dim while it plays
+        let w = UIWindow(frame: UIScreen.main.bounds)
+        w.rootViewController = GameViewController(); w.backgroundColor = .black; w.makeKeyAndVisible(); window = w
+        return true
+    }
+}
