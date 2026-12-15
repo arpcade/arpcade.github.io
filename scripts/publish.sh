@@ -12,7 +12,7 @@ grep -q '^no console errors' /tmp/arpcade-gate.log && [ "$(grep -c '"ok ' /tmp/a
 # the phone gate: real touches on a phone-sized screen — every button lands on itself, the menu answers the d-pad, CONTROLS, the launch on a locked iPhone-style sound
 node tests/drive.mjs "file://$PWD/index.html" /tmp/arpcade-phone 390 844 tests/phone_gate.json > /tmp/arpcade-phone.log 2>&1 || true; cat /tmp/arpcade-phone.log
 grep -q '^no console errors' /tmp/arpcade-phone.log && [ "$(grep -c '"ok ' /tmp/arpcade-phone.log)" = "13" ] && ! grep -q 'FAIL\|EXC\|TIMEOUT' /tmp/arpcade-phone.log || { echo "phone gate failed"; exit 1; }
-gh repo view arpcade/arpcade.github.io >/dev/null 2>&1 || gh repo create arpcade/arpcade.github.io --public --description "ARPCADE — an arcade style synthesizer" 
+gh repo view arpcade/arpcade.github.io >/dev/null 2>&1 || gh repo create arpcade/arpcade.github.io --public --description "ARPCADE — an arcade inspired synthesizer" 
 git remote get-url origin >/dev/null 2>&1 || git remote add origin https://github.com/arpcade/arpcade.github.io.git
 git branch -M main && git push -u origin main
 echo "Pushed. GitHub Pages serves https://arpcade.github.io/ within a minute or two."

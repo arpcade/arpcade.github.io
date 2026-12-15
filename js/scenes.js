@@ -407,7 +407,7 @@ const HOME = (() => {
   }
 
   return {T, draw(c, w, h, t) { ctx = c; DW = w; DH = h; S = DH / REF_H;
-    if (madeFor !== DH) { madeFor = DH; nebula = makeNebula(); tagCanvas = makeTextCanvas('AN ARCADE STYLE SYNTHESIZER', 2, C.tagline); bylineCanvas = makeTextCanvas('A BAZOOKA ZAC PRODUCTION', 2, C.byline); startCanvas = makeTextCanvas('PRESS START', 3, C.orange) }   // the soft nebula and the small lettering are made once per screen size
+    if (madeFor !== DH) { madeFor = DH; nebula = makeNebula(); tagCanvas = makeTextCanvas('AN ARCADE INSPIRED SYNTHESIZER', 2, C.tagline); bylineCanvas = makeTextCanvas('A BAZOOKA ZAC PRODUCTION', 2, C.byline); startCanvas = makeTextCanvas('PRESS START', 3, C.orange) }   // the soft nebula and the small lettering are made once per screen size
     draw(t); ctx.globalAlpha = 1 }};
 })();
 /* before the first press the screen is black; from then on it is the home screen's own film */
