@@ -2,7 +2,7 @@
 (function (A) {
 'use strict';
 const T = A.theory, R = A.arp, AU = A.audio, G = A.gfx, SC = A.scenes;
-const RAMP = G.RAMP, EMB = G.EMBER, W = G.W, H = G.H, VERSION = '2.24.6';   // keep in step with sw.js and the Android / iOS version
+const RAMP = G.RAMP, EMB = G.EMBER, W = G.W, H = G.H, VERSION = '2.24.7';   // keep in step with sw.js and the Android / iOS version
 /* THE GAME LOG (Zac 12-15: "are there game logs or anything?"). A short diary kept on the device itself — never sent anywhere: errors, the
    sound system stopping or starting, the audio clock falling behind, every roll, tempo change, effect setting and RESET, and a health line
    every 30 s while playing. The last 400 lines survive a reload. CONTROLS › GAME LOG shows it, with COPY, so it can be pasted to us. */
@@ -1112,6 +1112,8 @@ function drawBoot(t) {
   const ph = S.boot.phase;
   if (ph === 'wait' || ph === 'loading') { if (ph === 'wait' && Math.floor(t * 1.4) % 2 === 0) hi.text('PRESS ANY BUTTON', W / 2, H / 2 - 3.5, {c: MID, align: 'c', track: 2}); return }   // dead centre of the screen (Zac 12-15)
   if (t >= INTRO.title && ph === 'intro') S.boot.phase = 'title';   // the title, the tagline, PRESS START and the byline are all part of the home screen's own drawing (scenes.js HOME)
+  // the build number, small, bottom centre under PRESS START, once the title has settled (Zac 12-15)
+  if (t >= SC.HOME_T.start) { hi.text('BUILD ' + VERSION, W / 2, 230, {c: MID, sc: .6, align: 'c', track: 1}) }
 }
 
 /* ───────── the loop ───────── */
