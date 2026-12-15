@@ -178,19 +178,19 @@ Audio.prototype.repeat = function (t0, barSec, w) { const s = this.fx.rpt; this.
 };
 Audio.prototype.repeatOff = function () { const s = this.fx.rpt; if (!this.ac || !s) return; const t = this.ac.currentTime;
   for (const [p, v] of [[s.gate.gain, 1], [s.fbk.gain, 0], [s.wet.gain, 0], [s.dry.gain, 1]]) { p.cancelScheduledValues(t); p.setTargetAtTime(v, t, .004) } };
-/* DRUMS: six voices made right here, no samples. kind: 0 kick · 1 snare · 2 closed hat · 3 open hat · 4 clap · 5 rim. */
+/* DRUMS: five voices made right here, no samples, nothing tonal (Zac 12-16: kicks, snares, hats, rides — no beeps or goofy sounds).
+   kind: 0 kick · 1 snare · 2 closed hat · 3 open hat · 4 ride. */
 const DRUM_LEVEL = .5;
 Audio.prototype.drum = function (time, kind, vel) { const ac = this.ac; if (!ac || !this.drumBus) return; const v = (vel == null ? 1 : vel) * DRUM_LEVEL, out = this.drumBus, noise = this.noise;
   const tone = (type, f0, f1, dur, lv, dec) => { const o = ac.createOscillator(), og = ac.createGain(); o.type = type; o.frequency.setValueAtTime(f0, time); o.frequency.exponentialRampToValueAtTime(f1, time + dur);
     og.gain.setValueAtTime(0, time); og.gain.linearRampToValueAtTime(lv, time + .002); og.gain.setTargetAtTime(0, time + .004 + dur * .4, dec); o.connect(og); og.connect(out); o.start(time); o.stop(time + dur + dec * 6 + .05) };
   const hiss = (type, hz, q, lv, dec, at) => { const nz = ac.createBufferSource(), f = ac.createBiquadFilter(), ng = ac.createGain(), t = time + (at || 0); nz.buffer = noise; f.type = type; f.frequency.value = hz; f.Q.value = q;
     ng.gain.setValueAtTime(lv, t); ng.gain.setTargetAtTime(0, t + .003, dec); nz.connect(f); f.connect(ng); ng.connect(out); nz.start(t, (t * 7.3) % .7); nz.stop(t + dec * 7 + .03) };
-  if (kind === 0) tone('sine', 165, 48, .11, v, .075);                                                                  // 0 kick: a sine that drops
-  else if (kind === 1) { hiss('highpass', 900, .7, v * .7, .045); tone('triangle', 230, 170, .06, v * .5, .03) }       // 1 snare: noise and a short tone
-  else if (kind === 2) hiss('highpass', 7500, .7, v * .3, .014);                                                        // 2 closed hat: a tick of bright noise
-  else if (kind === 3) hiss('highpass', 6500, .7, v * .26, .075);                                                       // 3 open hat: the same, left to ring
-  else if (kind === 4) { for (const at of [0, .011, .022]) hiss('bandpass', 1300, 1.2, v * .55, at === .022 ? .05 : .006, at) }   // 4 clap: three quick bursts, the last one ringing
-  else tone('triangle', 1750, 1500, .012, v * .5, .008) };                                                              // 5 rim: a short woody click
+  if (kind === 0) { tone('sine', 150, 44, .09, v * 1.15, .12); hiss('highpass', 2500, .7, v * .22, .004) }                       // 0 kick: a deep sine that drops, with a hard click on the front
+  else if (kind === 1) { hiss('bandpass', 1900, .8, v * .95, .075); hiss('highpass', 5000, .7, v * .3, .03); tone('sine', 200, 140, .03, v * .45, .028) }   // 1 snare: a wide crack of noise over a short body
+  else if (kind === 2) hiss('highpass', 8000, .7, v * .32, .018);                                                                          // 2 closed hat
+  else if (kind === 3) hiss('highpass', 7000, .7, v * .27, .11);                                                                           // 3 open hat
+  else { hiss('highpass', 4200, .5, v * .17, .26); hiss('bandpass', 6400, 1.4, v * .1, .4) } };                                           // 4 ride: a wash of bright noise that rings
 /* THE LOOK-AHEAD LIMITER (2.6.0): the clean way to more level. It reads the sound two thousandths of a second before it plays it, so it has
    already turned a peak down, smoothly, by the time the peak arrives: no overshoot for a clipper to flatten. With it in place the whole
    instrument is lifted LOUD_DB and held under −1 dBFS. It runs as an audio worklet; where a device cannot load one, nothing changes and

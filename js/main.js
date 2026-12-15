@@ -2,7 +2,7 @@
 (function (A) {
 'use strict';
 const T = A.theory, R = A.arp, AU = A.audio, G = A.gfx, SC = A.scenes;
-const RAMP = G.RAMP, EMB = G.EMBER, W = G.W, H = G.H, VERSION = '2.10.0';   // keep in step with sw.js and the Android / iOS version
+const RAMP = G.RAMP, EMB = G.EMBER, W = G.W, H = G.H, VERSION = '2.11.0';   // keep in step with sw.js and the Android / iOS version
 const WHITE = RAMP[9], LIGHT = RAMP[7], MID = RAMP[5], DIM = RAMP[3], INK = RAMP[0];
 
 const cv = document.getElementById('screen'), hiCv = document.getElementById('hi');
@@ -121,20 +121,20 @@ const tierOf = cx => cx <= 3 ? 0 : cx <= 6 ? 1 : 2;
 
 /* ───────── sequencer: one clock drives sound, MIDI-ready events, and the picture ───────── */
 /* DRUMS (Zac 12-16): nine beats to play against, each at three levels — SIMPLE, LAYERED, FULL — where every level keeps what the one before it
-   plays and adds to it. They are plain sixteenth-note grids of well-worn rhythms, played by six drum voices made in the sound engine (no samples).
-   k kick · s snare · g ghost snare (quiet) · h closed hat · o open hat · c clap · r rim */
+   plays and adds to it. Plain sixteenth-note grids of well-worn rhythms, played by five drum voices made in the sound engine (no samples):
+   k kick · s snare · g ghost snare (quiet) · h closed hat · o open hat · y ride */
 const E8 = [0, 2, 4, 6, 8, 10, 12, 14], OFFS = [2, 6, 10, 14], FLOOR = [0, 4, 8, 12];
-const beat = (name, ...parts) => { const lv = []; let acc = {}; for (const part of parts) { const cur = {}; for (const key of 'ksghocr') cur[key] = [...new Set([...(acc[key] || []), ...(part[key] || [])])].sort((a, b) => a - b); lv.push(cur); acc = cur } return {name, lv} };
+const beat = (name, ...parts) => { const lv = []; let acc = {}; for (const part of parts) { const cur = {}; for (const key of 'ksghoy') cur[key] = [...new Set([...(acc[key] || []), ...(part[key] || [])])].sort((a, b) => a - b); lv.push(cur); acc = cur } return {name, lv} };
 const BEATS = [{name: 'OFF', lv: []},
-  beat('HOUSE',     {k: FLOOR, c: [4, 12]},            {h: OFFS},                          {o: OFFS, h: [1, 3, 5, 7, 9, 11, 13, 15], g: [15]}),
-  beat('GARAGE',    {k: [0, 10], c: [4, 12]},          {h: E8, g: [7]},                    {k: [6], o: [14], r: [3, 9], g: [15], s: [12]}),
-  beat('DNB',       {k: [0, 10], s: [4, 12]},          {h: E8, g: [7, 9]},                 {k: [2], g: [15], h: [3, 7, 11, 15], o: [6]}),
-  beat('HALF TIME', {k: [0], s: [8]},                  {h: E8, k: [11]},                   {h: [13, 15], g: [6, 14], o: [4], r: [3], k: [7]}),
-  beat('TECHNO',    {k: FLOOR},                        {h: [...E8, 1, 3, 5, 7, 9, 11, 13, 15], r: [10]}, {o: OFFS, c: [4, 12], r: [3, 13]}),
-  beat('MINIMAL',   {k: [0, 8], r: [4, 12]},           {k: [4, 12], h: [2, 10]},           {h: [6, 14], r: [7, 11, 15]}),
-  beat('JUNGLE',    {k: [0, 2, 10], s: [4, 12]},       {h: E8, g: [7, 9]},                 {s: [14], k: [11], g: [13, 15], o: [6], h: [3, 11]}),
-  beat('BOOM BAP',  {k: [0, 7, 8], s: [4, 12]},        {h: E8, g: [15]},                   {k: [10], o: [14], r: [3, 11], g: [9]}),
-  beat('DEMBOW',    {k: FLOOR, s: [3, 6, 11, 14]},     {h: E8},                            {r: [2, 10], c: [6, 14], o: [12]})];
+  beat('HOUSE',     {k: FLOOR, s: [4, 12]},            {h: OFFS},                     {y: E8, g: [15]}),
+  beat('GARAGE',    {k: [0, 9], s: [4, 12]},          {h: E8, g: [7]},               {k: [6], o: [14], g: [15]}),
+  beat('DNB',       {k: [0, 10], s: [4, 12]},          {h: E8, g: [7, 9]},            {k: [2], g: [15], y: FLOOR}),
+  beat('HALF TIME', {k: [0], s: [8]},                  {h: E8, k: [11]},              {h: [13, 15], g: [6, 14], o: [4], k: [7]}),
+  beat('TECHNO',    {k: FLOOR},                        {h: OFFS},                     {s: [4, 12], y: E8}),
+  beat('MINIMAL',   {k: FLOOR, h: [2, 10]},            {s: [12]},                     {h: [6, 14], g: [7, 15]}),
+  beat('JUNGLE',    {k: [0, 2, 10], s: [4, 12]},       {h: E8, g: [7, 9]},            {s: [14], k: [11], g: [13, 15], o: [6], h: [3, 11]}),
+  beat('BOOM BAP',  {k: [0, 7, 8], s: [4, 12]},        {h: E8, g: [15]},              {k: [10], o: [14], g: [9]}),
+  beat('HIP HOP',   {k: [0, 6, 10], s: [4, 12]},       {h: E8},                       {h: [13, 15], k: [3], g: [11], o: [14]})];
 const LEVELS = ['SIMPLE', 'LAYERED', 'FULL'];
 let drumT = 0, drumNo = 0, barNo = 0;
 let stepNo = 0, nextT = 0; const picker = new R.Picker(); const events = []; const barTimes = []; const stepLog = [];
@@ -221,7 +221,7 @@ function schedule() {
   if (S.drums) { const ds = 60 / S.bpm / 4, B = BEATS[S.drums].lv[S.drumLv], dsw = S.swing ? (R.SWINGS[S.swing] - .5) * 2 * ds : 0;   // the drums keep the tempo's own sixteenths, whatever RATE the arp is at
     if (drumT < now - .03) { const b0 = barTimes.length ? barTimes[barTimes.length - 1] : now; drumNo = Math.max(0, Math.ceil((now - b0) / ds)); drumT = b0 + drumNo * ds }   // (re)joined on the bar line
     while (drumT < horizon) { const q = drumNo % 16, t = drumT + (q % 2 ? dsw : 0); if (B.k.includes(q)) au.drum(t, 0, 1); if (B.s.includes(q)) au.drum(t, 1, 1); if (B.g.includes(q)) au.drum(t, 1, .28); if (B.h.includes(q)) au.drum(t, 2, q % 4 === 2 ? 1 : q % 2 === 0 ? .7 : .4);
-      if (B.o.includes(q)) au.drum(t, 3, .8); if (B.c.includes(q)) au.drum(t, 4, .9); if (B.r.includes(q)) au.drum(t, 5, .7); drumT += ds; drumNo++ } }
+      if (B.o.includes(q)) au.drum(t, 3, .8); if (B.y.includes(q)) au.drum(t, 4, q % 4 === 0 ? .9 : .65); drumT += ds; drumNo++ } }
   while (events.length && events[0].t < au.now() - 2) events.shift();
   while (barTimes.length > 8) barTimes.shift();
   while (stepLog.length && stepLog[0].t < au.now() - 2) stepLog.shift();
@@ -255,14 +255,14 @@ function octStep(d) { const i = S.octSel, cur = S.octs[i]; let nx;
    3 · a control is open (an orange frame): ◀▶ moves a marker over the choices and NOTHING changes until A sets it; a level (a dial, the tempo)
        turns as you press. A locks it in and moves on to the next control; after the last one you are back on the list. B is always one step back.
    pick: a choice (n options) · value: something that turns · act: a button. box = where it sits on the page [x, y, w, h], from the page's corner. */
-const macro = (n, k) => ({n, step: d => { const sh = shapeNow(), v = clamp(sh[k] + d, 0, 10); if (v === sh[k]) return; sh[k] = v; if (!S.playing) preview() }, repeat: true});
+const macro = (n, k) => ({n, step: d => { const sh = shapeNow(), v = clamp(sh[k] + d, 0, 10); if (v === sh[k]) return; sh[k] = v }, repeat: true});
 const OCTS = [-3, -2, -1, 0, 1, 2, 3, null]; let peekFrom = 0;   // (the value an open choice will replace, for pages that preview it)
 const pickOf = (n, count, get, put, box, more) => Object.assign({n, k: 'pick', count, get, put, box}, more || {});
 const CTL = {
   RESET: [{n: 'RESET', k: 'act', act: () => resetAll(), box: () => [PW / 2 - 36, 16, 72, 70]}],
-  ENGINE: [pickOf('ENGINE', () => 3, () => S.engine, i => { S.engine = i }, () => [2, 2, PW - 4, 78], {done: () => { glitch(.7); if (!S.playing) preview() }, then: 'open', hit: (x, y) => y < 80 ? Math.floor((x - 4) / 61) : -1}),
-           pickOf('SOUND', () => 3, () => S.sound[S.engine], i => { S.sound[S.engine] = i }, () => [2, 92, PW - 4, 58], {done: () => preview(), hit: (x, y) => Math.floor((y - 107) / 16)})],
-  SOUND: [pickOf('SOUND', () => 3, () => S.sound[S.engine], i => { S.sound[S.engine] = i }, () => [2, 88, PW - 4, 30], {done: () => preview()}),
+  ENGINE: [pickOf('ENGINE', () => 3, () => S.engine, i => { S.engine = i }, () => [2, 2, PW - 4, 78], {done: () => glitch(.7), hear: true, then: 'open', hit: (x, y) => y < 80 ? Math.floor((x - 4) / 61) : -1}),
+           pickOf('SOUND', () => 3, () => S.sound[S.engine], i => { S.sound[S.engine] = i }, () => [2, 92, PW - 4, 58], {hear: true, hit: (x, y) => Math.floor((y - 107) / 16)})],
+  SOUND: [pickOf('SOUND', () => 3, () => S.sound[S.engine], i => { S.sound[S.engine] = i }, () => [2, 88, PW - 4, 30], {hear: true}),
           ...['TONE', 'PUNCH', 'MOVE', 'TAIL'].map((n, k) => Object.assign(macro(n, k), {k: 'value', box: () => [3 + k * 46, 124, 40, 44]}))],
   PATTERN: [pickOf('GROOVE', () => R.PATTERNS.length, () => S.pattern, i => { S.pattern = i }, () => [2, 72, PW - 4, 30]),
             ...[['RATE', 3, 'rate'], ['GATE', 11, 'gate'], ['SWING', 8, 'swing']].map(([n, c, key], i) => pickOf(n, () => c, () => S[key], v => { S[key] = v }, () => [2.5 + i * 59.5, 102, 59, 40]))],
@@ -299,7 +299,7 @@ function chordStep(d, quiet) { const n = S.slots.length + 1, cur = S.auto ? n - 
   if (!S.playing && !S.auto) preview() }
 const progActive = () => S.progIdx >= 0 && S.progSig === JSON.stringify(S.slots);
 /* a progression goes in: its chords replace the chord list, and AUTO plays them at the progression's own pace */
-function applyProg() { const p = T.progsFor(S.mode)[S.progIdx]; if (!p) return; S.slots = T.buildProgression(S.key, p); S.orders = S.slots.map(() => []); S.slot = 0; S.prog = p.rate; S.auto = true; S.progSig = JSON.stringify(S.slots); if (!S.playing) preview() }
+function applyProg() { const p = T.progsFor(S.mode)[S.progIdx]; if (!p) return; S.slots = T.buildProgression(S.key, p); S.orders = S.slots.map(() => []); S.slot = 0; S.prog = p.rate; S.auto = true; S.progSig = JSON.stringify(S.slots) }
 function play(on) {
   if (on && !au.ready()) { try { au.unlock() } catch (e) {} }
   S.playing = on; if (!on) au.repeatOff();
@@ -339,9 +339,9 @@ const fieldOf = it => it.fields ? it.fields[Math.min(S.field, it.fields.length -
 const hintOf = it => { const cs = ctlsOf(it), c = cs[S.ctl];
   if (S.mlv === 0 || !c) return cs.length ? '▲▼ CHOOSE · A OPEN' : '▲▼ CHOOSE · A PLAY';
   if (S.mlv === 1) return (cs.length > 1 ? '▲▼ MOVE · ' : '') + 'A ' + (c.k === 'act' ? c.n : 'OPEN ' + c.n) + ' · B BACK';
-  if (c.k === 'pick') return '◀▶ ' + c.n + ' · A SET · B BACK';
+  if (c.k === 'pick') return '◀▶ ' + c.n + (c.hear ? ' · Y HEAR' : '') + ' · A SET · B BACK';
   if (c.k === 'saves') return saves[S.saveSel] ? '▲▼ SLOT · A LOAD · Y SAVE' + (S.undo ? ' · X UNDO' : '') : '▲▼ SLOT · A SAVE · B BACK';
-  return '◀▶ ' + c.n + ' · A DONE' };
+  return '◀▶ ' + c.n + ' · Y HEAR · A DONE' };
 /* RESET: complexity back to 1, every effect off (swirls too). Chords, key, sound, tempo and groove stay. */
 function resetAll() { S.cx = 1; for (const r in AU.RACKS) { S.swirl[r] = false; AU.RACKS[r].fx.forEach(f => au.setWet(f.id, 0)) } S.resetFlash = nowS(); glitch(.35) }
 function setBpm(b) { S.bpm = Math.max(40, Math.min(240, Math.round(b))); au.setTempo(S.bpm) }
@@ -396,8 +396,9 @@ function press(k, rep) {
       else if (k === 'a' && !rep) openCtl(S.ctl) }
     else if (c.k === 'pick') {   // 3 · a choice is open: the marker moves, nothing changes until A
       if (arrow && (!rep || c.count() > 4)) S.cand = (S.cand + d + c.count()) % c.count();
-      else if (k === 'a' && !rep) commitCtl() }
-    else if (c.k === 'value') { if (arrow && (!rep || c.repeat)) c.step(k === 'right' || k === 'up' ? 1 : -1); else if (k === 'a' && !rep) commitCtl() }   // a level turns as you press (you hear it)
+      else if (k === 'a' && !rep) commitCtl()
+      else if (k === 'y' && !rep && c.hear) { const real = c.get(); c.put(S.cand); preview(); c.put(real) } }   // Y: hear the sound the marker is on (Zac 12-16: nothing plays by itself)
+    else if (c.k === 'value') { if (arrow && (!rep || c.repeat)) c.step(k === 'right' || k === 'up' ? 1 : -1); else if (k === 'a' && !rep) commitCtl(); else if (k === 'y' && !rep) preview() }   // a level turns as you press (you hear it)
     else if (c.k === 'saves') { if (arrow && !rep) c.step(d); else if (k === 'a' && !rep) saveAct('a'); else if ((k === 'y' || k === 'x') && !rep) saveAct(k) }
     return;
   }
@@ -733,11 +734,11 @@ function pgEngine(L, t) { const pick = S.field === 1;
 }
 /* DRUMS: the beat as four rows of sixteen steps, its name between its neighbours, and its level: simple, layered, full */
 function pgDrums(L) { const B = S.drums ? BEATS[S.drums].lv[S.drumLv] : null, x0 = PX + 30, cw = (PW - 40) / 16, has = (a, i) => !!B && a.includes(i);
-  ['KICK', 'SNARE', 'HAT', 'PERC'].forEach((nm, r) => { const y = PY + 8 + r * 17; hi.text(nm, PX + 6, y + 2.5, {c: B ? LIGHT : DIM, sc: .5});
+  ['KICK', 'SNARE', 'HAT', 'RIDE'].forEach((nm, r) => { const y = PY + 8 + r * 17; hi.text(nm, PX + 6, y + 2.5, {c: B ? LIGHT : DIM, sc: .5});
     for (let i = 0; i < 16; i++) { const x = x0 + i * cw, w = cw - 1.5, beatC = i % 4 === 0 ? WHITE : LIGHT;
-      const full = r === 0 ? B && has(B.k, i) : r === 1 ? B && has(B.s, i) : r === 2 ? B && has(B.h, i) : B && has(B.c, i), small = r === 1 ? B && has(B.g, i) : r === 3 ? B && has(B.r, i) : false, open = r === 2 && B && has(B.o, i);
+      const full = B && has([B.k, B.s, B.h, B.y][r], i), small = r === 1 && B && has(B.g, i), open = r === 2 && B && has(B.o, i);
       if (full) hi.rect(x, y, w, 9, beatC); else if (small) hi.rect(x, y + 5.5, w, 3.5, MID); else hi.frame(x, y, w, 9, i % 4 === 0 ? HL : HD);
-      if (open) hi.rect(x, y - 2.5, w, 1.5, EMB) } });   // an open hat wears a mark above its step; small blocks are ghost snares (SNARE row) and rim clicks (PERC row)
+      if (open) hi.rect(x, y - 2.5, w, 1.5, EMB) } });   // an open hat wears a mark above its step; small blocks are ghost snares
   chips(BEATS.map(b => b.name), S.drums, PY + 82, S.field === 0);
   chips(LEVELS, S.drumLv, PY + 114, S.field === 1);
   hi.uline(PX + 8, PY + 146, PX + PW - 8, PY + 146, HD);
@@ -911,7 +912,7 @@ function pgQuit() {
   label('STOP THE MUSIC', PY + 98, WHITE); hi.text('BACK TO THE TITLE', PC, PY + 112, {c: DIM, align: 'c'});
   // the about lines every store asks an app to carry: what it is, and that nothing about you leaves the device
   hi.uline(PX + 8, PY + 132, PX + PW - 8, PY + 132, HD);
-  hi.text('ARPCADE ' + VERSION, PC, PY + 140, {c: MID, align: 'c'}); hi.text('NOTHING YOU DO IS COLLECTED', PC, PY + 153, {c: DIM, align: 'c'});   // (the address of the privacy page goes on the next line once Zac has signed off its words and it is live)
+  hi.text('ARPCADE ' + VERSION, PC, PY + 140, {c: MID, align: 'c'}); hi.text('NOTHING YOU DO IS COLLECTED', PC, PY + 153, {c: DIM, align: 'c'}); hi.text('ARPCADE.GITHUB.IO/PRIVACY', PC, PY + 165, {c: DIM, align: 'c'});
 }
 function drawChords(t) {
   hi.veil(0, 0, W, H, true);
