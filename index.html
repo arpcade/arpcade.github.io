@@ -33,7 +33,7 @@ header h1{margin:0;font-size:22px;letter-spacing:.42em;font-weight:700}
 header p{margin:6px 0 0;color:var(--mute);font-size:11px;letter-spacing:.24em}
 header p.hook{margin:10px 0 0;color:var(--ink);font-size:12px;letter-spacing:.3em}
 /* ── the handheld: Zac's device art, the game lives in its glass ── */
-.dev{position:relative;margin-bottom:56px;width:min(520px,100%,max(300px,calc((100svh - 330px) * .7156)));aspect-ratio:1336/1867;background:url(img/device.jpg) center/100% 100% no-repeat;user-select:none;-webkit-user-select:none;touch-action:none}
+.dev{position:relative;margin-bottom:72px;width:min(520px,100%,max(300px,calc((100svh - 330px) * .7156)));aspect-ratio:1336/1867;background:url(img/device.jpg) center/100% 100% no-repeat;user-select:none;-webkit-user-select:none;touch-action:none}
 .glass{position:absolute;left:8.907%;top:7.124%;width:82.111%;height:45.046%;background:#0c0c0d;display:flex;align-items:center}
 .stack{position:relative;width:100%;aspect-ratio:4/3}
 #screen{position:absolute;inset:0;width:100%;height:100%;display:block;image-rendering:pixelated;image-rendering:crisp-edges}
@@ -50,11 +50,12 @@ header p.hook{margin:10px 0 0;color:var(--ink);font-size:12px;letter-spacing:.3e
 /* CONTROLS (Zac 12-15): closed until someone presses CONTROLS; one sheet over the page, on a computer and a phone alike */
 .ctlbtn{margin:14px auto 0;display:block;background:none;border:1px solid #303034;border-radius:99px;color:var(--mute);font:700 10px/1 ui-monospace,"SF Mono",Menlo,monospace;letter-spacing:.24em;padding:8px 14px 7px;cursor:pointer}
 .ctlbtn:hover{color:var(--ink);border-color:#55555a}
-/* on a phone, under the handheld (Zac 12-15): the byline in white, CONTROLS in orange, centred in the space below */
-.phfoot{display:none}
-body.phone .phfoot,body.appmode .phfoot{display:flex;flex-direction:column;align-items:center;gap:10px;position:absolute;left:0;right:0;top:calc(100% + var(--up) / 2);transform:translateY(-50%)}
-.phfoot p{margin:0;color:var(--ink);font-size:11px;letter-spacing:.24em}
-.phfoot .ctlbtn{margin:0;color:var(--ember);border-color:var(--ember)}
+/* UNDER THE HANDHELD, SMALL, EVERYWHERE (Zac 12-15): the byline in white, CONTROLS in orange */
+.phfoot{display:flex;flex-direction:column;align-items:center;gap:7px;position:absolute;left:0;right:0;top:calc(100% + 18px)}
+body.phone .phfoot,body.appmode .phfoot{top:calc(100% + var(--up) / 2);transform:translateY(-50%)}
+.phfoot p{margin:0;color:var(--ink);font-size:9px;letter-spacing:.24em}
+.phfoot .ctlbtn{margin:0;color:var(--ember);border-color:var(--ember);font-size:8.5px;padding:5px 10px 4px;letter-spacing:.22em}
+.phfoot .ctlbtn:hover{color:#fff;border-color:#fff}
 .help{position:fixed;inset:0;z-index:50;background:#000;overflow-y:auto;overscroll-behavior:contain;padding:max(14px,env(safe-area-inset-top)) 14px 28px}
 .help[hidden]{display:none}
 /* THE WINDOW = the in-game MENU (Zac 12-15 "same vibe"): black, a hairline frame with crop marks at its corners, grey spaced caps for
@@ -123,7 +124,7 @@ body.appmode .testbar,body.appmode header{display:none}
 <body>
 <script>(function(){var q=location.search,b=document.body.classList;if(/[?&](nova|full)(&|=|$)/.test(q))b.add('full');if(/[?&]ios(&|=|$)/.test(q))b.add('appmode');else if(!b.contains('full')&&window.matchMedia&&matchMedia('(pointer:coarse)').matches&&Math.min(screen.width,screen.height)<820)b.add('phone')})()</script>
 <div class="testbar">AN ACTIVE TEST</div>
-<header><img class="mark" src="img/logo-mark.svg" alt="" width="44" height="44"><h1>ARPCADE</h1><p class="hook">AN ARCADE STYLE SYNTHESIZER</p><p>A BAZOOKA ZAC PRODUCTION</p><button class="ctlbtn" id="ctl-open" type="button">CONTROLS</button></header>
+<header><img class="mark" src="img/logo-mark.svg" alt="" width="44" height="44"><h1>ARPCADE</h1><p class="hook">AN ARCADE STYLE SYNTHESIZER</p></header>
 <div class="dev">
   <div class="glass"><div class="stack"><canvas id="screen" width="320" height="240"></canvas><canvas id="world"></canvas><canvas id="hi"></canvas></div></div>
     <button class="z r" data-k="up" aria-label="up" style="left:20.060%;top:60.739%;width:7.485%;height:5.838%"></button>
@@ -141,7 +142,7 @@ body.appmode .testbar,body.appmode header{display:none}
     <button class="z s shl" data-k="l" aria-label="l" style="left:17.814%;top:0.107%;width:8.683%;height:2.785%"></button><span class="lbl" style="left:17.814%;width:8.683%">L</span>
     <button class="z s shr" data-k="r" aria-label="r" style="left:73.503%;top:0.107%;width:8.533%;height:2.785%"></button><span class="lbl" style="left:73.503%;width:8.533%">R</span>
     <button class="z s shrb" data-k="r2" aria-label="right bumper" style="left:84.6%;top:1.4%;width:13.6%;height:4%"></button><span class="lbl" style="left:84.6%;width:13.6%">RB</span>
-    <div class="phfoot"><p>A BAZOOKA ZAC PRODUCTION</p><button class="ctlbtn" id="ctl-open2" type="button">CONTROLS</button></div>
+    <div class="phfoot"><p>A BAZOOKA ZAC PRODUCTION</p><button class="ctlbtn" id="ctl-open" type="button">CONTROLS</button></div>
 </div>
 <section class="help" id="help" aria-label="Controls" hidden>
  <div class="sheet">
@@ -149,7 +150,8 @@ body.appmode .testbar,body.appmode header{display:none}
   <div class="grp"><h2>Play</h2>
     <div class="row"><span class="keys"><kbd class="w">SELECT</kbd></span><span>Play / stop</span></div>
     <div class="row"><span class="keys"><kbd class="w">START</kbd></span><span>Menu. The music keeps playing</span></div>
-    <div class="row"><span class="keys"><kbd class="dot">●</kbd></span><span>Next engine: BASS, BEDS, LEAD</span></div>
+    <div class="row"><span class="keys"><kbd class="dot">●</kbd></span><span>Randomize: a new progression in your key, a sound, a calm pattern and a light touch of effects. Tempo, key and drums stay</span></div>
+    <div class="row"><span class="keys"><kbd class="w">ENGINE</kbd></span><span>Change engine (BASS, BEDS, LEAD): tap its name at the top of the game screen, or MENU › ENGINE</span></div>
   </div>
   <div class="grp"><h2>Shape the pattern</h2>
     <div class="row"><span class="keys"><kbd>▲</kbd><kbd>▼</kbd></span><span>Complexity, 1 to 8</span></div>
@@ -187,7 +189,7 @@ body.appmode .testbar,body.appmode header{display:none}
     <div class="row"><span class="keys"><kbd>Z</kbd><kbd>C</kbd></span><span>LB / RB</span></div>
     <div class="row"><span class="keys"><kbd class="w">SPACE</kbd></span><span>Select</span></div>
     <div class="row"><span class="keys"><kbd class="w">ENTER</kbd></span><span>Start</span></div>
-    <div class="row"><span class="keys"><kbd>H</kbd></span><span>The centre button ●</span></div>
+    <div class="row"><span class="keys"><kbd>H</kbd></span><span>● the randomizer</span></div>
     <div class="row"><span class="keys"><kbd>F</kbd></span><span>Screen only, on and off</span></div>
   </div>
   <div class="grp"><h2>Controller</h2>
@@ -225,7 +227,7 @@ body.appmode .testbar,body.appmode header{display:none}
 /* CONTROLS opens one sheet over the page; ✕, a click outside it or Esc closes it. While it's open the keys belong to the sheet, not the game. */
 (function(){
   const h = document.getElementById('help'), open = () => { h.hidden = false; h.scrollTop = 0 }, close = () => { h.hidden = true };
-  for (const id of ['ctl-open', 'ctl-open2']) { const b = document.getElementById(id); if (b) b.addEventListener('click', open) }
+  for (const id of ['ctl-open']) { const b = document.getElementById(id); if (b) b.addEventListener('click', open) }
   for (const id of ['ctl-close', 'ctl-title']) document.getElementById(id).addEventListener('click', close);
   h.addEventListener('click', e => { if (e.target === h) close() });
   addEventListener('keydown', e => { if (h.hidden) return; e.stopImmediatePropagation(); if (e.key === 'Escape') close() }, true);

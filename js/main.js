@@ -2,7 +2,7 @@
 (function (A) {
 'use strict';
 const T = A.theory, R = A.arp, AU = A.audio, G = A.gfx, SC = A.scenes;
-const RAMP = G.RAMP, EMB = G.EMBER, W = G.W, H = G.H, VERSION = '2.16.0';   // keep in step with sw.js and the Android / iOS version
+const RAMP = G.RAMP, EMB = G.EMBER, W = G.W, H = G.H, VERSION = '2.17.0';   // keep in step with sw.js and the Android / iOS version
 const WHITE = RAMP[9], LIGHT = RAMP[7], MID = RAMP[5], DIM = RAMP[3], INK = RAMP[0];
 
 const cv = document.getElementById('screen'), hiCv = document.getElementById('hi');
@@ -128,6 +128,25 @@ function titleSound(t) { if (!au.ready() || (S.boot.phase !== 'intro' && S.boot.
     if (t - at < .25) au.twinkle(ac(at), !first);
     S.boot.shimNext = first ? HT.shimmer : at + 3.5 } }
 function stopTitleSound(secs) { if (S.boot.bed) au.fadeSfx(S.boot.bed, secs || .6); S.boot.bed = null }
+function nextEngine() { S.engine = (S.engine + 1) % 3; glitch(.7); toast(AU.ENGINES[S.engine].name + ' · ' + AU.ENGINES[S.engine].sounds[S.sound[S.engine]].name); if (!S.playing) preview() }
+/* THE RANDOMIZER (Zac 12-15: "anything with that extra middle button, that's a randomizer ... it selects a chord progression for you, a sound
+   for you, it shapes it, and then it gives you some sprinkling of effects. But it's measured, it is calculated" · "no drums on any of it").
+   A new idea in one press, always tame: a known progression in YOUR key (AUTO on), any engine + sound with its dials near home, a calm
+   complexity (2–5), a musical direction and groove, and one or two effects from different racks at low levels. It never touches the
+   tempo, the key, the keyboards or the drums. The effects that were on ring out (their tails), then the new ones come in. */
+const ROLL_DIRS = ['up', 'down', 'updown', 'downup', 'converge', 'diverge', 'pinky', 'thumb'], ROLL_PATS = ['straight', 'swing', 'sync', 'dotted', 'triplet', 'gallop'];
+const ROLL_FX = {b: [['delay', 15, 35], ['ping', 15, 30], ['verb', 15, 40]], x: [['phase', 10, 30], ['trem', 10, 20]], y: [['lp', 10, 30]], a: [['dist', 10, 20]]};
+function roll(rnd) { rnd = rnd || Math.random; const pick = a => a[Math.floor(rnd() * a.length)], tens = (lo, hi) => Math.round((lo + rnd() * (hi - lo)) / 5) * 5;
+  const ps = T.progsFor(S.mode); S.progIdx = Math.floor(rnd() * ps.length); applyProg();
+  S.engine = Math.floor(rnd() * 3); S.sound[S.engine] = Math.floor(rnd() * 3);
+  S.shape[S.engine][S.sound[S.engine]] = [0, 1, 2, 3].map(() => 4 + Math.floor(rnd() * 3));   // each dial 4, 5 or 6: the sound as designed, nudged
+  S.cx = 2 + Math.floor(rnd() * 4);
+  S.dir = Math.max(0, R.DIRECTIONS.findIndex(d => d.id === pick(ROLL_DIRS))); S.pattern = Math.max(0, R.PATTERNS.findIndex(p => p.id === pick(ROLL_PATS)));
+  for (const r in AU.RACKS) { S.swirl[r] = false; AU.RACKS[r].fx.forEach(f => { if (au.wets[f.id] > 0) au.setWet(f.id, 0) }) }
+  const racks = rnd() < .75 ? ['b'] : [pick(['x', 'y'])]; if (rnd() < .55) racks.push(pick(['x', 'y', 'a'].filter(r => !racks.includes(r))));
+  const on = racks.map(r => { const [id, lo, hi] = pick(ROLL_FX[r]); au.setWet(id, tens(lo, hi)); S.rackSel[r] = AU.RACKS[r].fx.findIndex(f => f.id === id); return id });
+  glitch(.7); toast(AU.ENGINES[S.engine].sounds[S.sound[S.engine]].name + ' · ' + T.progsFor(S.mode)[S.progIdx].name + ' · CX' + S.cx); if (!S.playing) preview(); saveSettings();
+  return {engine: S.engine, sound: S.sound[S.engine], cx: S.cx, prog: S.progIdx, fx: on.map(id => [id, au.wets[id]])} }
 function enterPlay() { stopTitleSound(.6); au.unlock(); au.playSfx('click'); au.playSfx('ko_chime'); S.screen = 'play'; glitch(.9) }
 function toast(s) { S.toast = s; S.toastUntil = nowS() + 1.4 }
 function glitch(len) { S.glitchT0 = nowS(); S.glitchLen = len }
@@ -373,7 +392,7 @@ function quit() { S.playing = false; S.held = null; S.screen = 'boot'; atTitle()
 function press(k, rep) {
   if (!rep && au.ac && au.ac.state !== 'running') { try { au.ac.resume() } catch (e) {} }
   const s = S.screen;
-  if (k === 'home' && !rep && s !== 'boot') { S.engine = (S.engine + 1) % 3; glitch(.7); toast(AU.ENGINES[S.engine].name + ' · ' + AU.ENGINES[S.engine].sounds[S.sound[S.engine]].name); if (!S.playing) preview(); return }
+  if (k === 'home' && !rep && s !== 'boot') { if (s === 'play') roll(); return }   // the middle button = THE RANDOMIZER (Zac 12-15)
   if (s === 'boot') { if (rep) return; const ph = S.boot.phase;
     if (ph === 'wait') startIntro();
     else if (ph === 'intro' || ph === 'loading') return;   // the launch always plays whole (Zac 12-16: no skipping the animation and its sound)
@@ -509,7 +528,7 @@ function screenClick(e) { const [x, y] = screenPoint(e), s = S.screen, now = now
   if (s !== 'play' && hintTap(x, y)) return;
   if (s === 'chords') return pianoClick(e);
   if (s === 'play') { if (S.held) return sliderAt(x, y, true);
-    if (y < 20) { if (x < 112) return tapKey('home'); if (x > 232) return tapKey('start'); const i = Math.round((x - (W / 2 - 14.5)) / 10); if (i >= 0 && i < 4) latchRack(RACKKEYS[i]); return }   // top bar: the engine's name = next engine · A B X Y = that rack · the tempo = the menu
+    if (y < 20) { if (x < 112) return nextEngine(); if (x > 232) return tapKey('start'); const i = Math.round((x - (W / 2 - 14.5)) / 10); if (i >= 0 && i < 4) latchRack(RACKKEYS[i]); return }   // top bar: the engine's name = next engine · A B X Y = that rack · the tempo = the menu
     if (y > 208) { if (x < 110) return tapKey('r'); if (x > 190) { if (y < 226) { S.cx = S.cx % 8 + 1; toast('COMPLEXITY ' + S.cx + ' · ' + R.LEVEL_NAMES[S.cx - 1]) } else tapKey('right') } return }   // bottom strip: the chord = next chord · the level = one more (round again after 8) · the direction = next
     return tapKey('select') }
   if (s === 'menu') { const it = MENU[S.menuIdx];
@@ -915,7 +934,7 @@ function pgButtons() {
   hi.text('MATCH YOUR CONTROLLER', PC, PY + 72, {c: DIM, align: 'c'});
   hi.uline(PX + 8, PY + 86, PX + PW - 8, PY + 86, HD);
   // the whole instrument on one card
-  [['▲▼', 'COMPLEXITY'], ['◀▶', 'DIRECTION'], ['L · R', 'CHORD'], ['LB · RB', 'GROOVE'], ['HOLD A B X Y', 'EFFECTS'], ['SELECT', 'PLAY · STOP'], ['START', 'MENU'], ['●', 'NEXT ENGINE']].forEach(([k, v], i) => ledger(k, v, PY + 93 + i * 11.5, true));
+  [['▲▼', 'COMPLEXITY'], ['◀▶', 'DIRECTION'], ['L · R', 'CHORD'], ['LB · RB', 'GROOVE'], ['HOLD A B X Y', 'EFFECTS'], ['SELECT', 'PLAY · STOP'], ['START', 'MENU'], ['●', 'RANDOMIZE']].forEach(([k, v], i) => ledger(k, v, PY + 93 + i * 11.5, true));
 }
 function pgResume(L) {
   const cx = PC, cy = PY + 62, c = L.on && L.ph < .2 ? EMB : HL;
@@ -1055,5 +1074,5 @@ if (S.boot.phase === 'title') atTitle();   // ?skipintro (tests): land on the fi
 for (const ev of ['touchend', 'click', 'keydown']) addEventListener(ev, () => { if (!au.ready()) au.unlock() }, {capture: true, passive: true});
 try { if (navigator.audioSession) navigator.audioSession.type = 'playback' } catch (e) {}   // an iPhone's silent switch mutes web sound; an instrument plays like a music app does
 try { au.build(); prepIntro().catch(() => {}) } catch (e) {}   // the launch waits for a press on every device (Zac 12-15: "it needs to launch right on PRESS ANY BUTTON"); it never starts by itself because the browser happens to allow sound
-A.game = {S, press, release, au, enterPlay, bars: () => barsAcc, menu: MENU, menuY, beats: BEATS, bootT: () => bootTime(), saves: () => saves, exportLoop, exportName};
+A.game = {S, press, release, au, enterPlay, roll, bars: () => barsAcc, menu: MENU, menuY, beats: BEATS, bootT: () => bootTime(), saves: () => saves, exportLoop, exportName};
 })(window.ARP = window.ARP || {});

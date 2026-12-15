@@ -9,10 +9,10 @@
   "eval": "(()=>{const b=document.body.classList.contains('phone'),bad=[...document.querySelectorAll('[data-k]')].filter(x=>{const r=x.getBoundingClientRect(),e=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);return !e||e.dataset.k!==x.dataset.k}).map(x=>x.dataset.k);const sh=[['l2',.08],['l',.33],['r',.67],['r2',.92]].filter(([k,f])=>{const e=document.elementFromPoint(innerWidth*f,8);return !e||e.dataset.k!==k}).map(x=>x[0]);const sc=document.documentElement.scrollHeight<=innerHeight+1;return (b&&!bad.length&&!sh.length&&sc?'ok':'FAIL')+' phone: every button lands on itself, the top edge is LB · L · R · RB, nothing scrolls'+(bad.length?' (wrong: '+bad+')':'')+(sh.length?' (shoulders: '+sh+')':'')})()"
  },
  {
-  "eval": "(()=>{const f=document.querySelector('.phfoot'),r=f.getBoundingClientRect(),d=document.querySelector('.dev').getBoundingClientRect(),c=document.getElementById('ctl-open2');return (getComputedStyle(f).display!=='none'&&r.top>d.bottom&&r.bottom<=innerHeight&&/CONTROLS/.test(c.textContent)&&document.getElementById('help').hidden?'ok':'FAIL')+' phone: the byline + CONTROLS sit under the handheld; controls start closed'})()"
+  "eval": "(()=>{const f=document.querySelector('.phfoot'),r=f.getBoundingClientRect(),d=document.querySelector('.dev').getBoundingClientRect(),c=document.getElementById('ctl-open');return (getComputedStyle(f).display!=='none'&&r.top>d.bottom&&r.bottom<=innerHeight&&/CONTROLS/.test(c.textContent)&&document.getElementById('help').hidden?'ok':'FAIL')+' phone: the byline + CONTROLS sit under the handheld; controls start closed'})()"
  },
  {
-  "touch": "#ctl-open2"
+  "touch": "#ctl-open"
  },
  {
   "wait": 150
