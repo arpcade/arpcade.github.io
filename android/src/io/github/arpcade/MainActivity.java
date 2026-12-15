@@ -61,7 +61,7 @@ public class MainActivity extends Activity {
         web.setWebViewClient(new WebViewClient() {
             @Override public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest r) {
                 String u = r.getUrl().toString(), pre = "file:///android_asset/www/";
-                if (!liveMain.exists() || !u.startsWith(pre)) return null;
+                if (!liveMain.exists() || !u.startsWith(pre) || !liveIsNewer()) return null;   // the downloaded copy only if it is at least as new as the one built in
                 String rel = u.substring(pre.length()); int q = rel.indexOf('?'); if (q >= 0) rel = rel.substring(0, q); int h = rel.indexOf('#'); if (h >= 0) rel = rel.substring(0, h);
                 File f = new File(live, rel);
                 try { if (!f.getCanonicalPath().startsWith(live.getCanonicalPath()) || !f.isFile()) return null; return new WebResourceResponse(mime(rel), "utf-8", new FileInputStream(f)); } catch (Exception e) { return null; }
@@ -77,6 +77,8 @@ public class MainActivity extends Activity {
     /* LIVE UPDATES (Zac 12-15: update the Nova "without it plugged in"). Each launch, in the background: read the website's release list
        (sw.js: VERSION + FILES); if it is newer than what this app last fetched, download every file into a fresh folder and swap it in
        only when ALL arrived. The next launch plays it. No internet or a half download: nothing changes. */
+    private boolean liveIsNewer() { try { String have = getSharedPreferences("live", MODE_PRIVATE).getString("version", "").replace("arpcade-", ""), built = getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
+        String[] a = have.split("\\."), b = built.split("\\."); for (int i = 0; i < Math.max(a.length, b.length); i++) { int x = i < a.length && !a[i].isEmpty() ? Integer.parseInt(a[i]) : 0, y = i < b.length ? Integer.parseInt(b[i]) : 0; if (x != y) return x > y; } return true; } catch (Exception e) { return true; } }
     private static String mime(String f) {
         f = f.toLowerCase();
         if (f.endsWith(".html")) return "text/html"; if (f.endsWith(".js")) return "text/javascript"; if (f.endsWith(".json") || f.endsWith(".webmanifest")) return "application/json";

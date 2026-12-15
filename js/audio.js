@@ -514,6 +514,13 @@ Audio.prototype.playBuffer = function (buf, when) { const ac = this.ac; if (!ac 
 Audio.prototype.titleBed = function (when) { const ac = this.ac, buf = this.sfx && this.sfx.energy_loop; if (!ac || !buf) return null;
   const src = ac.createBufferSource(), g = ac.createGain(); src.buffer = buf; src.loop = true; src.loopStart = Math.min(4, buf.duration - .5); src.loopEnd = buf.duration;
   g.gain.value = Math.pow(10, SFX_DB.energy_loop / 20); src.connect(g); g.connect(ac.destination); if (this.analyser) g.connect(this.analyser); src.start(Math.max(ac.currentTime, when || 0)); return {src, g} };
+/* how long the shimmer takes to swell in: the first moment it reaches half its strength. The title starts the sound that much early, so the swell
+   lands exactly as the orange sweep crosses the word (Zac 12-15: "the shimmering sound effects aren't quite matching up with the orange shimmer") */
+Audio.prototype.twinkleOnset = function () { if (this._tOn != null) return this._tOn; const b = this.sfx && this.sfx.prism_twinkle; if (!b) return 0;
+  const d = b.getChannelData(0), sr = b.sampleRate, win = Math.round(sr * .02), n = Math.min(d.length, sr * 2), env = [];
+  for (let i = 0; i + win <= n; i += win) { let q = 0; for (let k = i; k < i + win; k++) q += d[k] * d[k]; env.push(Math.sqrt(q / win)) }
+  const pk = Math.max(...env); let at = 0; for (let i = 0; i < env.length; i++) if (env[i] >= pk * .5) { at = i * .02; break }
+  return this._tOn = at };
 Audio.prototype.twinkle = function (when, linger) { const ac = this.ac, buf = this.sfx && this.sfx.prism_twinkle; if (!ac || !buf) return;
   const src = ac.createBufferSource(), g = ac.createGain(); src.buffer = buf; g.gain.value = Math.pow(10, (SFX_DB.prism_twinkle + (linger ? -6 : 0)) / 20);
   src.connect(g); g.connect(ac.destination); if (this.analyser) g.connect(this.analyser); src.start(Math.max(ac.currentTime, when)) };

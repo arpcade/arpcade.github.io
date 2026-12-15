@@ -14,9 +14,13 @@ enum LiveUpdate {
     static var docs: URL { FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("arpcade", isDirectory: true) }
     static var live: URL { docs.appendingPathComponent("www", isDirectory: true) }
     /// the folder the game plays from: the downloaded release if one is complete, else the copy inside the app
+    /// "arpcade-2.24.5" / "2.24.5" → [2, 24, 5], so two versions can be compared
+    static func parts(_ v: String) -> [Int] { v.replacingOccurrences(of: "arpcade-", with: "").split(separator: ".").map { Int($0) ?? 0 } }
     static var root: URL {
-        let fm = FileManager.default
-        if fm.fileExists(atPath: live.appendingPathComponent("index.html").path) && fm.fileExists(atPath: live.appendingPathComponent("js/main.js").path) { return live.standardizedFileURL }
+        let fm = FileManager.default, have = UserDefaults.standard.string(forKey: "liveVersion") ?? "", built = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0"
+        // the downloaded copy is used only if it is at least as new as the one built into the app (a fresh install never loses to an old download)
+        if fm.fileExists(atPath: live.appendingPathComponent("index.html").path) && fm.fileExists(atPath: live.appendingPathComponent("js/main.js").path)
+            && !parts(have).lexicographicallyPrecedes(parts(built)) { return live.standardizedFileURL }
         return Bundle.main.resourceURL!.appendingPathComponent("www").standardizedFileURL
     }
     static var busy = false
