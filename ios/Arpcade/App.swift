@@ -1,13 +1,62 @@
 // ARPCADE on iPhone and iPad. The game is the same files the website and the Android app use, carried inside this app
-// (no internet needed) and shown in a web view. A connected controller's buttons and sticks are handed straight to the game.
+// (no internet needed), kept up to date from the website by itself (LiveUpdate), and shown in a web view. A connected controller's buttons and sticks are handed straight to the game.
 import UIKit
 import WebKit
 import AVFoundation
 import GameController
 
+/* LIVE UPDATES (Zac 12-15: "as long as you can keep updating the app as we keep working without it plugged in"). Every launch the app
+   quietly asks the website for its release list (sw.js: VERSION + FILES). If it is a newer version, every file is downloaded into a fresh
+   folder; only when ALL of them arrived is that folder swapped in, and the next launch plays it. No internet, a slow line or a half
+   download: nothing changes, the app keeps playing what it has (and the copy built into the app is always there underneath). */
+enum LiveUpdate {
+    static let site = URL(string: "https://arpcade.github.io/")!
+    static var docs: URL { FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("arpcade", isDirectory: true) }
+    static var live: URL { docs.appendingPathComponent("www", isDirectory: true) }
+    /// the folder the game plays from: the downloaded release if one is complete, else the copy inside the app
+    static var root: URL {
+        let fm = FileManager.default
+        if fm.fileExists(atPath: live.appendingPathComponent("index.html").path) && fm.fileExists(atPath: live.appendingPathComponent("js/main.js").path) { return live.standardizedFileURL }
+        return Bundle.main.resourceURL!.appendingPathComponent("www").standardizedFileURL
+    }
+    static func check() {
+        var req = URLRequest(url: site.appendingPathComponent("sw.js")); req.cachePolicy = .reloadIgnoringLocalCacheData; req.timeoutInterval = 15
+        URLSession.shared.dataTask(with: req) { data, resp, _ in
+            guard let data, (resp as? HTTPURLResponse)?.statusCode == 200, let text = String(data: data, encoding: .utf8),
+                  let version = text.firstMatch(#"VERSION = '([^']+)'"#), let list = text.firstMatch(#"FILES = \[([^\]]+)\]"#) else { return }
+            if UserDefaults.standard.string(forKey: "liveVersion") == version { return }
+            let files = list.matches(#"'([^']+)'"#).filter { $0 != "./" }
+            let fm = FileManager.default, stage = docs.appendingPathComponent("stage-\(UUID().uuidString)", isDirectory: true)
+            try? fm.createDirectory(at: stage, withIntermediateDirectories: true)
+            let group = DispatchGroup(), lock = NSLock(); var ok = true
+            for f in files {
+                group.enter()
+                var r = URLRequest(url: site.appendingPathComponent(f)); r.cachePolicy = .reloadIgnoringLocalCacheData; r.timeoutInterval = 60
+                URLSession.shared.dataTask(with: r) { d, rs, _ in
+                    defer { group.leave() }
+                    guard let d, (rs as? HTTPURLResponse)?.statusCode == 200 else { lock.lock(); ok = false; lock.unlock(); return }
+                    let dest = stage.appendingPathComponent(f); try? fm.createDirectory(at: dest.deletingLastPathComponent(), withIntermediateDirectories: true)
+                    if (try? d.write(to: dest)) == nil { lock.lock(); ok = false; lock.unlock() }
+                }.resume()
+            }
+            group.notify(queue: .global()) {
+                guard ok, fm.fileExists(atPath: stage.appendingPathComponent("js/main.js").path) else { try? fm.removeItem(at: stage); return }
+                try? fm.removeItem(at: live); if (try? fm.moveItem(at: stage, to: live)) != nil { UserDefaults.standard.set(version, forKey: "liveVersion") }
+            }
+        }.resume()
+    }
+}
+extension String {
+    func firstMatch(_ p: String) -> String? { matches(p).first }
+    func matches(_ p: String) -> [String] {
+        guard let re = try? NSRegularExpression(pattern: p) else { return [] }
+        return re.matches(in: self, range: NSRange(startIndex..., in: self)).compactMap { m in m.numberOfRanges > 1 ? Range(m.range(at: 1), in: self).map { String(self[$0]) } : nil }
+    }
+}
+
 /// Serves the game's files from inside the app under one fixed address, so its saved settings always belong to the same place.
 final class BundleFiles: NSObject, WKURLSchemeHandler {
-    private let root = Bundle.main.resourceURL!.appendingPathComponent("www").standardizedFileURL
+    private let root = LiveUpdate.root
     private static let types = ["html": "text/html; charset=utf-8", "js": "text/javascript; charset=utf-8", "json": "application/json",
                                 "webmanifest": "application/manifest+json", "svg": "image/svg+xml", "png": "image/png", "jpg": "image/jpeg"]
     func webView(_ webView: WKWebView, start task: WKURLSchemeTask) {
@@ -115,6 +164,7 @@ final class AppDelegate: UIResponder, UIApplicationDelegate {
         application.isIdleTimerDisabled = true                                          // an instrument mustn't dim while it plays
         let w = UIWindow(frame: UIScreen.main.bounds)
         w.rootViewController = GameViewController(); w.backgroundColor = .black; w.makeKeyAndVisible(); window = w
+        LiveUpdate.check()                                                              // a newer release is fetched now and plays on the next launch
         return true
     }
 }
