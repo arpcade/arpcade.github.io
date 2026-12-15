@@ -343,8 +343,11 @@ const HOME = (() => {
     const blit = (c, y, o) => { if (o <= 0) return; ctx.globalAlpha = o; ctx.drawImage(c, Math.round(DW / 2 - c.width / 2), Math.round(y * S - c.height / 2)); };
     blit(tagCanvas, TAG_Y, ease(seg(t, T.tagline, T.tagline + 0.4)));
     const startO = seg(t, T.start, T.start + 0.2);
-    blit(startCanvas, START_Y, startO * (0.45 + 0.55 * (0.5 + 0.5 * Math.cos(Math.max(0, t - T.start) * Math.PI * 0.9))));
-    blit(bylineCanvas, BYLINE_Y, ease(seg(t, T.byline, T.byline + 0.4)));
+    /* the byline shows only where the page itself does not (full screen: the Nova, a controller). On the website, phones and the iPhone app it
+       already sits under the handheld, so the title does not say it twice — and PRESS START, bigger, takes the room (Zac 12-15) */
+    const pageBy = typeof document !== 'undefined' && !document.body.classList.contains('full');
+    blit(startCanvas, pageBy ? (START_Y + BYLINE_Y) / 2 : START_Y, startO * (0.45 + 0.55 * (0.5 + 0.5 * Math.cos(Math.max(0, t - T.start) * Math.PI * 0.9))));
+    if (!pageBy) blit(bylineCanvas, BYLINE_Y, ease(seg(t, T.byline, T.byline + 0.4)));
 
     // ------------------------------ flashes
     let flash = 0;
@@ -407,7 +410,7 @@ const HOME = (() => {
   }
 
   return {T, draw(c, w, h, t) { ctx = c; DW = w; DH = h; S = DH / REF_H;
-    if (madeFor !== DH) { madeFor = DH; nebula = makeNebula(); tagCanvas = makeTextCanvas('AN ARCADE INSPIRED SYNTHESIZER', 2, C.tagline); bylineCanvas = makeTextCanvas('A BAZOOKA ZAC PRODUCTION', 2, C.byline); startCanvas = makeTextCanvas('PRESS START', 3, C.orange) }   // the soft nebula and the small lettering are made once per screen size
+    if (madeFor !== DH) { madeFor = DH; nebula = makeNebula(); tagCanvas = makeTextCanvas('AN ARCADE INSPIRED SYNTHESIZER', 2, C.tagline); bylineCanvas = makeTextCanvas('A BAZOOKA ZAC PRODUCTION', 2, C.byline); startCanvas = makeTextCanvas('PRESS START', 4.5, C.orange) }   // the soft nebula and the small lettering are made once per screen size
     draw(t); ctx.globalAlpha = 1 }};
 })();
 /* before the first press the screen is black; from then on it is the home screen's own film */

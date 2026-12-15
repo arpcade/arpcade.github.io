@@ -133,7 +133,8 @@ Audio.prototype.wire = function (offline) {   // offline: an OfflineAudioContext
   /* TAPE: a worn cassette. The sound runs through a short delay line whose time drifts slowly (wow, 0.55 Hz) and flickers fast (flutter, 6.3 Hz) —
      the pitch wavers — after a soft tape saturation, and its top end rolls off. Everything deepens as the dial climbs. */
   { const pre = g(1), sat = ac.createWaveShaper(), dl = ac.createDelay(.05), tone = ac.createBiquadFilter(), bump = ac.createBiquadFilter(), post = g(1);
-    sat.curve = curve(v => Math.tanh(v * 1.6) / 1.6);   // unity gain for quiet signals (the audit caught +5–8 dB with the old curve); it only rounds off the peaks dl.delayTime.value = .009;
+    // the saturation: unity gain for quiet signals (the audit caught +5–8 dB with the old curve); it only rounds off the peaks
+    sat.curve = curve(v => Math.tanh(v * 1.6) / 1.6); dl.delayTime.value = .009;
     const wow = ac.createOscillator(), wd = g(0), flut = ac.createOscillator(), fd = g(0); wow.frequency.value = .55; flut.frequency.value = 6.3;
     wow.connect(wd); wd.connect(dl.delayTime); flut.connect(fd); fd.connect(dl.delayTime); wow.start(); flut.start();
     tone.type = 'lowpass'; tone.Q.value = .5; tone.frequency.value = 16000; bump.type = 'peaking'; bump.frequency.value = 110; bump.Q.value = .9; bump.gain.value = 0;

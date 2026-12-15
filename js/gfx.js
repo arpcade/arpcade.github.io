@@ -299,6 +299,7 @@ Vec.prototype.fit = function () { const r = this.out.getBoundingClientRect(), d 
    ghost smear · wavefold folds it onto its own mirror. FILTER: low pass blurs and darkens · high pass hollows the middle, the edges carry it ·
    wah breathes it in and out. MOTION: phaser swings it slowly · tremolo gates it on the same eighth notes as the sound · repeat freezes it. */
 Vec.prototype.present = function (P, m, t, beat, freeze) {
+  P = Object.assign({crush: 0, drive: 0, fold: 0, lp: 0, hp: 0, wah: 0, phase: 0, trem: 0, tape: 0}, P); t = t || 0; beat = beat || 1;   // every effect defaults to 0 (2.24.3: the title passed none, the maths went NaN and the picture landed off-centre)
   const o = this.octx, src = this.cv, w = src.width, h = src.height, tm = this.tmp, tx = this.tctx, k = this.k; m = m || {rms: 0};
   if (tm.width !== w || tm.height !== h) { tm.width = w; tm.height = h }
   o.setTransform(1, 0, 0, 1, 0, 0); o.globalAlpha = 1; o.globalCompositeOperation = 'source-over'; o.filter = 'none';
@@ -316,7 +317,8 @@ Vec.prototype.present = function (P, m, t, beat, freeze) {
   // whole-picture motion: wah breathes (zoom on its own sweep), phaser swings, distort shakes
   const wz = 1 + P.wah * .05 * Math.sin(t * Math.PI * beat), ang = P.phase * .05 * Math.sin(t * Math.PI * 2 * beat / 8);
   const tp = P.tape || 0, tsx = tp ? (Math.sin(t * Math.PI * 2 * .55) * 7 + Math.sin(t * Math.PI * 2 * 6.3) * 1.2) * tp * k * .5 : 0, tsy = tp ? Math.sin(t * Math.PI * 2 * 6.3 + 1) * .8 * tp * k * .5 : 0;   // TAPE: the picture wavers with the wow and flutter
-  o.translate(w / 2 + tsx, h / 2 + tsy);   // (2.24.2: no whole-picture shake — Zac: "the whole screen is shaking a ton. that's wrong") o.rotate(ang); o.scale(wz, wz); o.translate(-w / 2, -h / 2);
+  // (2.24.2: no whole-picture shake — Zac: "the whole screen is shaking a ton. that's wrong")
+  o.translate(w / 2 + tsx, h / 2 + tsy); o.rotate(ang); o.scale(wz, wz); o.translate(-w / 2, -h / 2);
   if (P.drive > .02) {   // DISTORT: bands torn sideways, a ghost smear
     const n = 14, bh = Math.ceil(h / n), amp = Math.pow(P.drive, 1.6) * (1.5 + 9 * m.rms) * k, seed = Math.floor(t * 12);   // gentle: a few pixels at 50%, a clear tear only near 100% on loud notes
     for (let i = 0; i < n; i++) { const r = Math.sin(seed * 12.9898 + i * 78.233) * 43758.5453, dx = ((r - Math.floor(r)) - .5) * 2 * amp; o.drawImage(img, 0, i * bh, w, bh, dx, i * bh, w, bh) }
