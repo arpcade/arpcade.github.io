@@ -2,7 +2,7 @@
 (function (A) {
 'use strict';
 const T = A.theory, R = A.arp, AU = A.audio, G = A.gfx, SC = A.scenes;
-const RAMP = G.RAMP, EMB = G.EMBER, W = G.W, H = G.H, VERSION = '2.19.0';   // keep in step with sw.js and the Android / iOS version
+const RAMP = G.RAMP, EMB = G.EMBER, W = G.W, H = G.H, VERSION = '2.20.0';   // keep in step with sw.js and the Android / iOS version
 /* THE GAME LOG (Zac 12-15: "are there game logs or anything?"). A short diary kept on the device itself — never sent anywhere: errors, the
    sound system stopping or starting, the audio clock falling behind, every roll, tempo change, effect setting and RESET, and a health line
    every 30 s while playing. The last 400 lines survive a reload. CONTROLS › GAME LOG shows it, with COPY, so it can be pasted to us. */
@@ -1106,11 +1106,30 @@ A.snap = (eng, cx, t, hud) => { const hits = [{h: .9, idx: 1, vel: 1, fresh: tru
   const o = document.createElement('canvas'); o.width = 640; o.height = 480; const x = o.getContext('2d'); x.imageSmoothingEnabled = false; x.drawImage(cv, 0, 0, 640, 480); x.imageSmoothingEnabled = true; x.drawImage(vec.cv, 0, 0, 640, 480); x.imageSmoothingEnabled = false; x.drawImage(hiCv, 0, 0); return o.toDataURL('image/png') };
 /* start straight away when sound is allowed (the Android app); browsers wait for the first press */
 if (S.boot.phase === 'title') atTitle();   // ?skipintro (tests): land on the finished title
-/* a phone turns sound on only inside a finger LIFT or a click (not a touch-down): unlock on those too, everywhere on the page */
-for (const ev of ['touchend', 'click', 'keydown']) addEventListener(ev, () => { if (!au.ready()) au.unlock() }, {capture: true, passive: true});
+/* a phone turns sound on only inside a finger LIFT or a click (not a touch-down): unlock on those too, everywhere on the page.
+   If an earlier tap already asked and the sound still is not running, that sound system is broken: a fresh one is built right here,
+   inside this tap, where a phone allows it to start. */
+let wakeTry = 0;
+for (const ev of ['touchend', 'click', 'keydown']) addEventListener(ev, () => { if (au.ready() || au.dead) return; const t = performance.now();
+  if (wakeTry && t - wakeTry > 400 && t - wakeTry < 20000 && au.ac) { rebuildAudio('a tap did not wake the sound'); wakeTry = 0 } else wakeTry = t;
+  au.unlock() }, {capture: true, passive: true});
+/* the sound system's own state, in the log; when it comes back after the phone took it away, no stutter or chop is left half-way */
+function watchAc(ac) { if (!ac) return; A.log('audio ' + ac.state, {sr: ac.sampleRate});
+  ac.addEventListener('statechange', () => { if (ac !== au.ac) return; A.log('audio ' + ac.state); if (ac.state === 'running') { wakeTry = 0; au.plan = null; au.repeatOff(); au.trem() } }) }
+/* THE WATCHDOG: while playing, once a second, the audio clock must have moved. Frozen twice in a row while it claims to be running =
+   a broken sound system: build a fresh one (the music carries on from the same place; a phone may need one tap to let it start). */
+function rebuildAudio(why) { const was = au.ac && au.ac.state; A.log('SOUND REBUILT', {why, was}); logFlush();
+  try { au.rebuild() } catch (e) { A.log('ERROR rebuild', String(e)); return }
+  nextT = au.now() + .1; drumT = 0; barTimes.length = 0; events.length = 0; stepLog.length = 0; watchAc(au.ac);
+  if (!au.ready()) toast('TAP TO WAKE THE SOUND') }
+let wd = {wall: 0, ct: 0, frozen: 0};
+setInterval(() => { const ac = au.ac, w = performance.now() / 1000; if (!ac) return; const ct = ac.currentTime;
+  if (S.playing && !document.hidden && wd.wall && ac.state === 'running') { wd.frozen = (ct - wd.ct) < (w - wd.wall) * .25 ? wd.frozen + 1 : 0;
+    if (wd.frozen >= 2) { wd.frozen = 0; rebuildAudio('the audio clock stood still') } } else wd.frozen = 0;
+  wd.wall = w; wd.ct = au.ac ? au.ac.currentTime : 0 }, 1000);
 try { if (navigator.audioSession) navigator.audioSession.type = 'playback' } catch (e) {}   // an iPhone's silent switch mutes web sound; an instrument plays like a music app does
 try { au.build(); prepIntro().catch(() => {}); const ac = au.ac; A.log('load', {ua: navigator.userAgent.replace(/^Mozilla\/5\.0 /, '').slice(0, 140), sr: ac && ac.sampleRate, screen: innerWidth + 'x' + innerHeight + '@' + (devicePixelRatio || 1)});
   // sound back after the phone took it away (a call, the lock screen): no stutter or chop is left half-way; both rejoin on the next bar line
-  if (ac) ac.addEventListener('statechange', () => { A.log('audio ' + ac.state); if (ac.state === 'running') { au.plan = null; au.repeatOff(); au.trem() } }) } catch (e) {}   // the launch waits for a press on every device (Zac 12-15: "it needs to launch right on PRESS ANY BUTTON"); it never starts by itself because the browser happens to allow sound
+  watchAc(au.ac) } catch (e) {}   // the launch waits for a press on every device (Zac 12-15: "it needs to launch right on PRESS ANY BUTTON"); it never starts by itself because the browser happens to allow sound
 A.game = {S, press, release, au, enterPlay, roll, bars: () => barsAcc, menu: MENU, menuY, beats: BEATS, bootT: () => bootTime(), saves: () => saves, exportLoop, exportName};
 })(window.ARP = window.ARP || {});

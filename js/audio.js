@@ -72,6 +72,15 @@ function makeWaves(ac) {
 
 /* build() either finishes or leaves no trace: a browser missing one piece (say, stereo panners) gets a silent game, not half a sound engine */
 Audio.prototype.build = function (offline) { try { this.wire(offline); if (!offline) this.enableLimiter() } catch (e) { try { if (!offline && this.ac && this.ac.close) this.ac.close() } catch (x) {} this.ac = null; this.voiceBus = null; this.dead = true; throw e } };
+/* A FRESH SOUND ENGINE (2.20, Zac 12-15: on his iPhone the sound stopped and the steps froze — "stuck ... even reset kept glitching"). Phones can
+   hand back a sound system that says it is running while its clock stands still, and no tap wakes it. The cure is a new one: the old
+   context is closed and everything is built again — the same effects at the same levels, the same tempo, the same decoded sounds. */
+Audio.prototype.rebuild = function () { const wets = Object.assign({}, this.wets), bpm = this.bpm, sfx = this.sfx, sfxL = this.sfxLoading, intro = this.introBuf, old = this.ac;
+  try { if (old && old.close) old.close().catch(() => {}) } catch (e) {}
+  this.ac = null; this.limOn = false; this.plan = null; this.gap = undefined; this.dead = false;
+  for (const id in this.wets) this.wets[id] = 0;
+  this.build(); this.sfx = sfx; this.sfxLoading = sfxL; this.introBuf = intro; this.setTempo(bpm); for (const id in wets) if (wets[id] > 0) this.setWet(id, wets[id]);
+  return this.ac };
 Audio.prototype.wire = function (offline) {   // offline: an OfflineAudioContext, for measuring in tests
   try { if (navigator.audioSession) navigator.audioSession.type = 'playback' } catch (e) {}   // iPhone: play even with the silent switch on
   // 'balanced': measured on the Nova — 'interactive' = a 4 ms buffer (crackles), 'playback' = 232 ms delay (laggy), 'balanced' = 20 ms buffer, 48 ms total
@@ -348,7 +357,7 @@ Audio.prototype.note = function (time, midi, vel, dur, eng, snd, o) {
 
 /* ── Zac's sound effects (intro + start), decoded once from js/sfx.js. Levels = his Cosmic Creatures dials exactly
    (dial → dB: -30 + v·0.42, plus his master 81 = +4.2 dB): they go through the same final limiter + soft clip. ── */
-const SFX_DB = {erupt: -6.9, impact: -1.44, impact_boom: 13.68, click: -14.88, ko_chime: -14.88, prism_twinkle: -11.52, energy_loop: -6.48};   // Cosmic Creatures' own mixer dials (dial → dB as its sfx_mixer does, + the same 4.2 dB house offset as the rest)
+const SFX_DB = {erupt: -6.9, impact: -1.44, impact_boom: 13.68, click: -14.88, ko_chime: -14.88, prism_twinkle: -19.5, energy_loop: -14.5};   // the title's energy bed + shimmer: 8 dB under Cosmic Creatures' dials (Zac 12-15 "a bit too loud ... could come down quite a bit")   // Cosmic Creatures' own mixer dials (dial → dB as its sfx_mixer does, + the same 4.2 dB house offset as the rest)
 Audio.prototype.loadSfx = function () {
   if (this.sfxLoading || !this.ac || !window.ARP_SFX) return this.sfxLoading;
   const ac = this.ac; this.sfx = {};

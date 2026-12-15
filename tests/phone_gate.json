@@ -123,5 +123,30 @@
  },
  {
   "eval": "(()=>ARP.game.S.screen==='play'?'ok phone menu: B steps back, START returns to playing':'FAIL phone menu back ('+ARP.game.S.screen+')')()"
+ },
+ {
+  "eval": "(async()=>{const G=ARP.game,S=G.S,au=G.au;G.enterPlay();if(!S.playing){G.press('select');G.release('select')}au.setWet('verb',30);await new Promise(r=>setTimeout(r,1500));const old=au.ac,frozenAt=old.currentTime;Object.defineProperty(old,'currentTime',{get:()=>frozenAt,configurable:true});await new Promise(r=>setTimeout(r,3500));const fresh=au.ac!==old,run=au.ready(),st0=S.bpm;const n0=G.S;await new Promise(r=>setTimeout(r,1500));const moving=au.ac.currentTime>1;const log=ARP.logText();return (fresh&&run&&moving&&au.wets.verb===30&&/SOUND REBUILT/.test(log)?'ok':'FAIL fresh '+fresh+' run '+run+' moving '+moving+' verb '+au.wets.verb)+' a frozen audio clock is caught within ~3 s and a fresh sound engine takes over, same effects, music carries on'})()"
+ },
+ {
+  "eval": "(async()=>{const G=ARP.game,au=G.au,ac=au.ac;await ac.suspend();ac.resume=()=>Promise.resolve();window.__old=ac;return 'locked the sound so taps cannot wake it: '+ac.state})()"
+ },
+ {
+  "touch": "#hi",
+  "gx": 160,
+  "gy": 120
+ },
+ {
+  "wait": 700
+ },
+ {
+  "touch": "#hi",
+  "gx": 160,
+  "gy": 120
+ },
+ {
+  "wait": 900
+ },
+ {
+  "eval": "(()=>{const au=ARP.game.au;return (au.ac!==window.__old&&au.ready()?'ok':'FAIL state '+au.ac.state+' same '+(au.ac===window.__old))+' when a tap cannot wake the sound, the next tap builds a fresh engine and it starts'})()"
  }
 ]

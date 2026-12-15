@@ -79,6 +79,7 @@ body.phone .phfoot .ctlbtn,body.appmode .phfoot .ctlbtn{font-size:7.5px;padding:
 .row{display:grid;grid-template-columns:140px 1fr;align-items:center;gap:16px;padding:9px 0;border-top:1px solid #161618;color:#d8d5ce}
 .grp h2+.row{border-top:0}
 .keys{display:flex;gap:6px}
+.keys.quad{display:grid;grid-template-columns:repeat(2,28px);gap:6px}   /* A B over X Y (and the arrows ▲▼ over ◀▶): a square, like the buttons themselves */
 kbd{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;border:1px solid #6b6a68;background:none;color:#fff;font:400 11px/1 ui-monospace,"SF Mono",Menlo,monospace;letter-spacing:.04em;box-sizing:border-box}
 kbd.w{width:auto;min-width:62px;padding:0 10px;letter-spacing:.12em}
 kbd.o{border-color:var(--ember);color:var(--ember)}
@@ -168,7 +169,7 @@ body.appmode .testbar,body.appmode header{display:none}
     <div class="row"><span class="keys"><kbd>LB</kbd><kbd>RB</kbd></span><span>Groove</span></div>
   </div>
   <div class="grp"><h2>Effects</h2>
-    <div class="row"><span class="keys"><kbd class="o">A</kbd><kbd>B</kbd><kbd>X</kbd><kbd>Y</kbd></span><span>Hold one to open its rack: A DRIVE · B SPACE · X MOTION · Y FILTER</span></div>
+    <div class="row"><span class="keys quad"><kbd class="o">A</kbd><kbd>B</kbd><kbd>X</kbd><kbd>Y</kbd></span><span>Hold one to open its rack: A DRIVE · B SPACE · X MOTION · Y FILTER</span></div>
     <div class="row"><span class="keys"><kbd>▲</kbd><kbd>▼</kbd></span><span>While holding: the lit effect up / down, 10% a step</span></div>
     <div class="row"><span class="keys"><kbd>◀</kbd><kbd>▶</kbd></span><span>While holding: pick one of its three effects</span></div>
     <div class="row"><span class="keys"><kbd class="w">TAP</kbd></span><span>A quick tap with nothing changed switches that rack off. Let go after a change and it stays on</span></div>
@@ -187,12 +188,12 @@ body.appmode .testbar,body.appmode header{display:none}
   </div>
   <div class="grp mouse"><h2>Mouse</h2>
     <div class="row"><span class="keys"><kbd class="w">CLICK</kbd></span><span>Click any button on the handheld</span></div>
-    <div class="row"><span class="keys"><kbd class="o">A</kbd><kbd>B</kbd><kbd>X</kbd><kbd>Y</kbd></span><span>Click once to hold a rack, again to let go. Drag its sliders on the screen</span></div>
+    <div class="row"><span class="keys quad"><kbd class="o">A</kbd><kbd>B</kbd><kbd>X</kbd><kbd>Y</kbd></span><span>Click once to hold a rack, again to let go. Drag its sliders on the screen</span></div>
     <div class="row"><span class="keys"><kbd class="w">CLICK</kbd></span><span>Click the middle of the game screen to play / stop. The words along its top and bottom edges are buttons too</span></div>
   </div>
   <div class="grp kbd"><h2>Keyboard</h2>
-    <div class="row"><span class="keys"><kbd>←</kbd><kbd>↑</kbd><kbd>↓</kbd><kbd>→</kbd></span><span>D-pad</span></div>
-    <div class="row"><span class="keys"><kbd class="o">A</kbd><kbd>B</kbd><kbd>X</kbd><kbd>Y</kbd></span><span>A B X Y</span></div>
+    <div class="row"><span class="keys quad"><kbd>↑</kbd><kbd>↓</kbd><kbd>←</kbd><kbd>→</kbd></span><span>D-pad</span></div>
+    <div class="row"><span class="keys quad"><kbd class="o">A</kbd><kbd>B</kbd><kbd>X</kbd><kbd>Y</kbd></span><span>A B X Y</span></div>
     <div class="row"><span class="keys"><kbd>Q</kbd><kbd>E</kbd></span><span>L / R</span></div>
     <div class="row"><span class="keys"><kbd>Z</kbd><kbd>C</kbd></span><span>LB / RB</span></div>
     <div class="row"><span class="keys"><kbd class="w">SPACE</kbd></span><span>Select</span></div>

@@ -241,7 +241,8 @@ Hi.prototype.shade = function (x, y, w, h, k) { this.rect(x, y, w, h, [0, 0, 0],
 /* THE LETTERING. Each letter of the 5 × 7 design is traced through the middles of its squares into single pen strokes: straight runs, and a 45°
    stroke wherever the design cuts a corner — the way a pen plotter or a vector arcade screen letters. The same letterforms and the same spacing as
    before, with no pixels. A 2 × 2 block of squares is a round dot; arrows, the play mark and the discs are solid shapes of their own. */
-const SOLID = {'▶': [[.3, .2, 4.4, 3.5, .3, 6.8]], '◀': [[4.7, .2, .6, 3.5, 4.7, 6.8]], '▲': [[2.5, 1.1, 4.9, 4, .1, 4]], '▼': [[.1, 2, 4.9, 2, 2.5, 4.9]], '❚': [[.2, 0, 1.9, 0, 1.9, 7, .2, 7], [3.1, 0, 4.8, 0, 4.8, 7, 3.1, 7]]};
+const SOLID = {'▶': [[.42, 1.1, 4.58, 3.5, .42, 5.9]], '◀': [[4.58, 1.1, .42, 3.5, 4.58, 5.9]], '▲': [[2.5, 1.42, 4.9, 5.58, .1, 5.58]], '▼': [[.1, 1.42, 4.9, 1.42, 2.5, 5.58]],   // one triangle, turned four ways: the same size and shape every way it points (Zac 12-15)
+  '❚': [[.2, 0, 1.9, 0, 1.9, 7, .2, 7], [3.1, 0, 4.8, 0, 4.8, 7, 3.1, 7]]};
 const STROKES = {};
 function strokesOf(ch) { let st = STROKES[ch]; if (st) return st; const rows = GLYPH[ch] || GLYPH['?'], used = new Set(), s = [], d = [];
   if (SOLID[ch]) return STROKES[ch] = {s, d, poly: SOLID[ch]};
