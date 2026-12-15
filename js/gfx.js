@@ -314,13 +314,13 @@ Vec.prototype.present = function (P, m, t, beat, freeze) {
     else { tx.drawImage(tm, 0, 0, w, h, 0, 0, sw, sh); tx.drawImage(tm, 0, 0, sw, sh, 0, 0, w, h) } }
   o.fillStyle = '#000'; o.fillRect(0, 0, w, h); o.save();
   // whole-picture motion: wah breathes (zoom on its own sweep), phaser swings, distort shakes
-  const wz = 1 + P.wah * .05 * Math.sin(t * Math.PI * beat), ang = P.phase * .05 * Math.sin(t * Math.PI * 2 * beat / 8), sh0 = P.drive * (2 + 10 * m.rms) * k * .5;
+  const wz = 1 + P.wah * .05 * Math.sin(t * Math.PI * beat), ang = P.phase * .05 * Math.sin(t * Math.PI * 2 * beat / 8);
   const tp = P.tape || 0, tsx = tp ? (Math.sin(t * Math.PI * 2 * .55) * 7 + Math.sin(t * Math.PI * 2 * 6.3) * 1.2) * tp * k * .5 : 0, tsy = tp ? Math.sin(t * Math.PI * 2 * 6.3 + 1) * .8 * tp * k * .5 : 0;   // TAPE: the picture wavers with the wow and flutter
-  o.translate(w / 2 + tsx + (sh0 ? (Math.random() - .5) * sh0 : 0), h / 2 + tsy); o.rotate(ang); o.scale(wz, wz); o.translate(-w / 2, -h / 2);
+  o.translate(w / 2 + tsx, h / 2 + tsy);   // (2.24.2: no whole-picture shake — Zac: "the whole screen is shaking a ton. that's wrong") o.rotate(ang); o.scale(wz, wz); o.translate(-w / 2, -h / 2);
   if (P.drive > .02) {   // DISTORT: bands torn sideways, a ghost smear
-    const n = 14, bh = Math.ceil(h / n), amp = (P.drive * (6 + 40 * m.rms)) * k, seed = Math.floor(t * 24);
+    const n = 14, bh = Math.ceil(h / n), amp = Math.pow(P.drive, 1.6) * (1.5 + 9 * m.rms) * k, seed = Math.floor(t * 12);   // gentle: a few pixels at 50%, a clear tear only near 100% on loud notes
     for (let i = 0; i < n; i++) { const r = Math.sin(seed * 12.9898 + i * 78.233) * 43758.5453, dx = ((r - Math.floor(r)) - .5) * 2 * amp; o.drawImage(img, 0, i * bh, w, bh, dx, i * bh, w, bh) }
-    o.globalAlpha = .25 * P.drive; o.globalCompositeOperation = 'lighter'; o.drawImage(img, amp * .6, 0); o.globalAlpha = 1; o.globalCompositeOperation = 'source-over' }
+    o.globalAlpha = .12 * P.drive; o.globalCompositeOperation = 'lighter'; o.drawImage(img, amp * .6, 0); o.globalAlpha = 1; o.globalCompositeOperation = 'source-over' }
   else o.drawImage(img, 0, 0);
   if (P.fold > .02) { o.globalAlpha = .55 * P.fold; o.globalCompositeOperation = 'lighter'; o.translate(w, 0); o.scale(-1, 1); o.drawImage(img, 0, 0); o.globalAlpha = 1; o.globalCompositeOperation = 'source-over' }   // WAVEFOLD: the world folded onto its mirror
   o.restore();
