@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <title>ARPCADE</title>
-<meta name="description" content="An arpeggiator you play like a game. A Bazooka Zac production.">
+<meta name="description" content="An arcade style synthesizer. A Bazooka Zac production.">
 <meta name="theme-color" content="#000000">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/svg+xml" href="img/logo-mark.svg">
@@ -14,7 +14,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
 <meta property="og:title" content="ARPCADE">
-<meta property="og:description" content="An arpeggiator you play like a game. A Bazooka Zac production.">
+<meta property="og:description" content="An arcade style synthesizer. A Bazooka Zac production.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://arpcade.github.io/">
 <meta property="og:image" content="https://arpcade.github.io/img/share.png">
@@ -31,9 +31,7 @@ header{text-align:center;margin:6px 0 18px}
 header .mark{display:block;width:44px;height:44px;margin:0 auto 14px;image-rendering:pixelated}
 header h1{margin:0;font-size:22px;letter-spacing:.42em;font-weight:700}
 header p{margin:6px 0 0;color:var(--mute);font-size:11px;letter-spacing:.24em}
-#hear{display:inline-flex;align-items:center;gap:10px;margin:0 0 22px;padding:12px 22px;border-radius:999px;border:1px solid var(--edge);background:#131315;color:var(--ink);font:inherit;font-size:12px;letter-spacing:.2em;cursor:pointer}
-#hear i{width:10px;height:10px;border-radius:50%;background:var(--ember);box-shadow:0 0 12px var(--ember)}
-#hear.on{border-color:#3a3a3e;color:var(--mute)} #hear.on i{background:#4a4a4e;box-shadow:none}
+header p.hook{margin:10px 0 0;color:var(--ink);font-size:12px;letter-spacing:.3em}
 /* ── the handheld: Zac's device art, the game lives in its glass ── */
 .dev{position:relative;width:min(520px,100%,calc((100svh - 150px) * .7156));aspect-ratio:1336/1867;background:url(img/device.jpg) center/100% 100% no-repeat;user-select:none;-webkit-user-select:none;touch-action:none}
 .glass{position:absolute;left:8.907%;top:7.124%;width:82.111%;height:45.046%;background:#0c0c0d;display:flex;align-items:center}
@@ -65,22 +63,19 @@ kbd.dot{border-radius:50%;width:24px;padding:0}
 @media (max-width:480px){.help{grid-template-columns:1fr}.kb{grid-template-columns:1fr}.kb .row:nth-of-type(2){border-top:1px solid #18181a}}
 /* screen-only mode: the Nova, any controller, or F — the game fills the display at 4:3, nothing else */
 body.full{padding:0;justify-content:center;background:#000}
-body.full .testbar,body.full header,body.full #hear,body.full .help,body.full .z{display:none}
-body.full .dev{width:min(100vw,133.333vh);aspect-ratio:4/3;background:none}
+body.full .testbar,body.full header,body.full body.full .dev{width:min(100vw,133.333vh);aspect-ratio:4/3;background:none}
 body.full .glass{position:static;width:100%;height:100%;background:#000}
 body.full .stack{width:100%;height:100%}
 @media (max-width:480px){body{padding:12px 10px 30px}.testbar{width:calc(100% + 20px);margin:-12px -10px 12px}}
 /* inside the phone app: only the handheld, fitted to the screen (the website's banner, heading and help stay on the website) */
 body.appmode{padding:0;justify-content:center;min-height:100svh;background:#000}
-body.appmode .testbar,body.appmode header,body.appmode #hear,body.appmode .help{display:none}
-body.appmode .dev{width:min(100vw,calc(100svh * .7156))}
+body.appmode .testbar,body.appmode header,body.appmode body.appmode .dev{width:min(100vw,calc(100svh * .7156))}
 </style>
 </head>
 <body>
 <script>(function(){var q=location.search,b=document.body.classList;if(/[?&](nova|full)(&|=|$)/.test(q))b.add('full');if(/[?&]ios(&|=|$)/.test(q))b.add('appmode')})()</script>
 <div class="testbar">AN ACTIVE TEST</div>
-<header><img class="mark" src="img/logo-mark.svg" alt="" width="44" height="44"><h1>ARPCADE</h1><p>A BAZOOKA ZAC PRODUCTION</p></header>
-<button id="hear"><i></i><span>Press to hear it</span></button>
+<header><img class="mark" src="img/logo-mark.svg" alt="" width="44" height="44"><h1>ARPCADE</h1><p class="hook">AN ARCADE STYLE SYNTHESIZER</p><p>A BAZOOKA ZAC PRODUCTION</p></header>
 <div class="dev">
   <div class="glass"><div class="stack"><canvas id="screen" width="320" height="240"></canvas><canvas id="world"></canvas><canvas id="hi"></canvas></div></div>
     <button class="z r" data-k="up" aria-label="up" style="left:20.060%;top:60.739%;width:7.485%;height:5.838%"></button>

@@ -325,7 +325,7 @@ Audio.prototype.note = function (time, midi, vel, dur, eng, snd, o) {
 
 /* ── Zac's sound effects (intro + start), decoded once from js/sfx.js. Levels = his Cosmic Creatures dials exactly
    (dial → dB: -30 + v·0.42, plus his master 81 = +4.2 dB): they go through the same final limiter + soft clip. ── */
-const SFX_DB = {erupt: -6.9, impact: -1.44, impact_boom: 13.68, click: -14.88, ko_chime: -14.88};
+const SFX_DB = {erupt: -6.9, impact: -1.44, impact_boom: 13.68, click: -14.88, ko_chime: -14.88, prism_twinkle: -11.52, energy_loop: -6.48};   // Cosmic Creatures' own mixer dials (dial → dB as its sfx_mixer does, + the same 4.2 dB house offset as the rest)
 Audio.prototype.loadSfx = function () {
   if (this.sfxLoading || !this.ac || !window.ARP_SFX) return this.sfxLoading;
   const ac = this.ac; this.sfx = {};
@@ -363,20 +363,15 @@ function hardLimit(b, ceilDb, look, rel) {
 }
 Audio.prototype.playBuffer = function (buf, when) { const ac = this.ac; if (!ac || !buf) return null; const src = ac.createBufferSource(), g = ac.createGain();
   src.buffer = buf; src.connect(g); g.connect(ac.destination); g.connect(this.analyser); src.start(Math.max(ac.currentTime, when || 0)); return {src, g} };
-/* THE TITLE'S OWN SOUND (Zac 12-16): a lingering static that takes over as the impact fades and stays under the title, and a prismatic chime for
-   every orange letter of ARPCADE as it types on. Both are made here (no files). */
-Audio.prototype.titleBed = function (when) { const ac = this.ac; if (!ac) return null; const t = Math.max(ac.currentTime, when || 0), sr = ac.sampleRate;
-  if (!this.dust) { const b = ac.createBuffer(1, sr * 2, sr), d = b.getChannelData(0); let seed = 777; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-    for (let i = 0; i < d.length; i++) if (rnd() < 45 / sr) { const a = (rnd() * 2 - 1) * (.3 + .7 * rnd()); d[i] = a; if (i + 1 < d.length) d[i + 1] = -a * .6 } this.dust = b }   // sparse crackle, made once
-  const g = ac.createGain(), hiss = ac.createBufferSource(), hp = ac.createBiquadFilter(), lp = ac.createBiquadFilter(), hg = ac.createGain(), dust = ac.createBufferSource(), bp = ac.createBiquadFilter(), dg = ac.createGain();
-  hiss.buffer = this.noise; hiss.loop = true; hp.type = 'highpass'; hp.frequency.value = 4200; lp.type = 'lowpass'; lp.frequency.value = 11000; hg.gain.value = .014; hiss.connect(hp); hp.connect(lp); lp.connect(hg); hg.connect(g);
-  dust.buffer = this.dust; dust.loop = true; bp.type = 'bandpass'; bp.frequency.value = 2600; bp.Q.value = .9; dg.gain.value = .11; dust.connect(bp); bp.connect(dg); dg.connect(g);
-  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(1, t + 1); g.connect(ac.destination); if (this.analyser) g.connect(this.analyser); hiss.start(t, Math.random()); dust.start(t);
-  return {g, src: {stop: at => { try { hiss.stop(at); dust.stop(at) } catch (e) {} }}} };
-Audio.prototype.chime = function (when, midi, vel, pan) { const ac = this.ac; if (!ac) return; const t = Math.max(ac.currentTime, when), f = 440 * Math.pow(2, (midi - 69) / 12), out = ac.createGain(), sp = ac.createStereoPanner();
-  sp.pan.value = pan || 0; out.connect(sp); sp.connect(ac.destination); if (this.analyser) sp.connect(this.analyser);
-  for (const [r, lv, dec] of [[1, 1, .55], [2.76, .32, .22], [5.4, .14, .1], [1.004, .5, .7]]) { const o = ac.createOscillator(), g = ac.createGain(); o.frequency.value = f * r;   // a struck glass: its partials, and a twin a hair sharp that makes it shimmer
-    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(lv * vel * .045, t + .004); g.gain.setTargetAtTime(0, t + .006, dec); o.connect(g); g.connect(out); o.start(t); o.stop(t + dec * 7 + .05) } };
+/* THE TITLE'S OWN SOUND (Zac 12-16: "the same sounds as in the Cosmic Creatures 81 absorbed — prismatic shimmer and ambience"): its 81/81
+   energy bed and its prismatic twinkle, at that game's own mixer dials. The bed plays its opening once and then loops from 4.0 s (the seam
+   was built into the file); lingering twinkles sit 6 dB under the first, as there ("the lingering shimmers and energy can be mellow"). */
+Audio.prototype.titleBed = function (when) { const ac = this.ac, buf = this.sfx && this.sfx.energy_loop; if (!ac || !buf) return null;
+  const src = ac.createBufferSource(), g = ac.createGain(); src.buffer = buf; src.loop = true; src.loopStart = Math.min(4, buf.duration - .5); src.loopEnd = buf.duration;
+  g.gain.value = Math.pow(10, SFX_DB.energy_loop / 20); src.connect(g); g.connect(ac.destination); if (this.analyser) g.connect(this.analyser); src.start(Math.max(ac.currentTime, when || 0)); return {src, g} };
+Audio.prototype.twinkle = function (when, linger) { const ac = this.ac, buf = this.sfx && this.sfx.prism_twinkle; if (!ac || !buf) return;
+  const src = ac.createBufferSource(), g = ac.createGain(); src.buffer = buf; g.gain.value = Math.pow(10, (SFX_DB.prism_twinkle + (linger ? -6 : 0)) / 20);
+  src.connect(g); g.connect(ac.destination); if (this.analyser) g.connect(this.analyser); src.start(Math.max(ac.currentTime, when)) };
 Audio.prototype.fadeSfx = function (h, secs) { if (!h || !this.ac) return; const t = this.ac.currentTime;
   h.g.gain.cancelScheduledValues(t); h.g.gain.setValueAtTime(h.g.gain.value, t); h.g.gain.linearRampToValueAtTime(0, t + (secs || .15)); try { h.src.stop(t + (secs || .15) + .05) } catch (e) {} };
 

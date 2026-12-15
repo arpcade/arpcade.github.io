@@ -1,7 +1,7 @@
 {
   "name": "ARPCADE",
   "short_name": "ARPCADE",
-  "description": "An arpeggiator you play like a game. A Bazooka Zac production.",
+  "description": "An arcade style synthesizer. A Bazooka Zac production.",
   "start_url": "./?app",
   "scope": "./",
   "display": "fullscreen",

@@ -2,7 +2,7 @@
 (function (A) {
 'use strict';
 const T = A.theory, R = A.arp, AU = A.audio, G = A.gfx, SC = A.scenes;
-const RAMP = G.RAMP, EMB = G.EMBER, W = G.W, H = G.H, VERSION = '2.12.0';   // keep in step with sw.js and the Android / iOS version
+const RAMP = G.RAMP, EMB = G.EMBER, W = G.W, H = G.H, VERSION = '2.13.0';   // keep in step with sw.js and the Android / iOS version
 const WHITE = RAMP[9], LIGHT = RAMP[7], MID = RAMP[5], DIM = RAMP[3], INK = RAMP[0];
 
 const cv = document.getElementById('screen'), hiCv = document.getElementById('hi');
@@ -105,21 +105,20 @@ function startIntro() {
   S.boot.shimNext = null; S.boot.bedNow = false;
   if (!au.unlock()) { atTitle(); return }   // no sound on this device: straight to the title
   S.boot.phase = 'loading';
-  const cues = [['erupt', INTRO.erupt], ['impact', INTRO.bang], ['impact_boom', INTRO.bang]];
+  const cues = [['erupt', INTRO.erupt - .04], ['impact', INTRO.bang - .02], ['impact_boom', INTRO.bang]];   // Cosmic Creatures' own timing nudges: the suction 40 ms early, the impact 20 ms early
   let mix = null;
   const go = () => { if (S.boot.phase !== 'loading') return; const T0 = au.now() + .12; S.boot.t0 = T0; S.boot.wall0 = nowS() + .12;
     S.boot.handles = [au.playBuffer(mix, T0)]; S.boot.phase = 'intro' };
   Promise.resolve(au.loadSfx()).then(() => au.renderIntro(cues, 9.5)).then(b => { mix = b; go() }, go); setTimeout(go, 3500);   // never hang on a slow decode
 }
 function atTitle() { stopTitleSound(.3); S.boot.bedNow = true; S.boot.shimNext = null; S.boot.phase = 'title'; S.boot.t0 = au.ac ? au.heard() - INTRO.title : 0; S.boot.wall0 = nowS() - INTRO.title }
-/* the title's sound, kept in time with the picture: the static comes in under the impact's tail and stays; each orange run of ARPCADE — the
-   type-on, then every shimmer — rings a chime per letter, rising through A minor pentatonic */
-const CHIMES = [81, 84, 86, 88, 91, 93, 96];
+/* the title's sound, kept in time with the picture: the 81/81 energy bed comes in 0.6 s after the impact (as it does after the 81's impact) and
+   stays under the title; each orange run of ARPCADE — the type-on, then every shimmer — rings the prismatic twinkle */
 function titleSound(t) { if (!au.ready() || (S.boot.phase !== 'intro' && S.boot.phase !== 'title')) return; const HT = SC.HOME_T, ac = x => au.now() + (x - t);
-  if (!S.boot.bed && (t >= 7.6 || S.boot.bedNow)) { S.boot.bed = au.titleBed(S.boot.bedNow ? au.now() : ac(8)); S.boot.bedNow = false }
+  if (!S.boot.bed && (t >= HT.hit + .3 || S.boot.bedNow)) { S.boot.bed = au.titleBed(S.boot.bedNow ? au.now() : ac(HT.hit + .6)); S.boot.bedNow = false }
   if (S.boot.shimNext == null) S.boot.shimNext = HT.title;
   while (S.boot.shimNext - t < .3) { const at = S.boot.shimNext, first = at === HT.title;
-    if (t - at < .25) CHIMES.forEach((m, i) => au.chime(ac(at + i * .09), m, first ? .9 : .5, (i - 3) * .22));
+    if (t - at < .25) au.twinkle(ac(at), !first);
     S.boot.shimNext = first ? HT.shimmer : at + 3.5 } }
 function stopTitleSound(secs) { if (S.boot.bed) au.fadeSfx(S.boot.bed, secs || .6); S.boot.bed = null }
 function skipIntro() { S.boot.handles.forEach(h => au.fadeSfx(h, .25)); S.boot.handles = []; atTitle() }

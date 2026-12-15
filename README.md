@@ -1,6 +1,6 @@
 # ARPCADE
 
-An arpeggiator you play like a game. A Bazooka Zac production.
+An arcade style synthesizer. A Bazooka Zac production.
 
 Plays at **https://arpcade.github.io** — on a phone, on a computer, or full-screen on a 4:3 handheld with a controller (add `?nova` for screen-only).
 

@@ -45,8 +45,8 @@ const HOME = (() => {
 
   // Intro timing (s). Sound cues: pull-in 0.37 / peak 1.2 / silent 1.9 / hit 2.61 / roar peak 4.77 / gone 8.3
   const T = {
-    pullIn: 0.37, pullPeak: 1.2, silent: 1.9, hit: 2.61, cruise: 3.2, dropOut: 4.45,
-    roarPeak: 4.77, full: 4.8, roarEnd: 8.3,
+    pullIn: 0.23, pullPeak: 1.04, silent: 1.33, hit: 2.60,   /* measured to 5 ms on the mix as it plays (with Cosmic Creatures' own nudges), Zac 12-16 */ cruise: 2.95, dropOut: 2.95, land: 3.35,   /* (Zac 12-16: the hyperspace cruise lingered — the burst now flies straight out and lands as stars) */
+    roarPeak: 4.22, full: 4.8, roarEnd: 8.3,
     solid: 2.9, halo: 3.1, nebula: 3.0, waves: 3.6, title: 4.95, tagline: 5.7, byline: 6.0, start: 6.25,   // (handed over as 3.7 / 4.2 / 4.4 / 4.5. Zac 12-16, watching it on his phone: the lettering came in while the big bang was still flying. Now nothing is written until the streaks have landed as stars at 4.77 s — then the title types on, and the rest follows one at a time.)
     shimmer: 9.2,
   };
@@ -356,7 +356,7 @@ const HOME = (() => {
   function drawStars(t) {
     // Before the pull-in: nothing. After landing: still 2 px squares.
     if (t < T.pullIn) return;
-    if (t >= T.roarPeak) {
+    if (t >= T.land) {
       ctx.fillStyle = C.cream; ctx.globalAlpha = 0.45;
       for (const s of STARS) if (!s.hot) ctx.fillRect(s.x, s.y, 2, 2);
       ctx.fillStyle = C.orange; ctx.globalAlpha = 0.8;
@@ -388,7 +388,7 @@ const HOME = (() => {
     } else {
       // DROP-OUT: streaks shrink into still stars, landing exactly at the roar peak.
       alpha = 0.9;
-      segFor = s => { const p = ease(seg(t, T.dropOut + s.lag * 0.25, T.roarPeak)); return [0.04 + 0.96 * p, 1]; };
+      segFor = s => { const p = ease(seg(t, T.dropOut + s.lag * 0.25, T.land)); return [0.04 + 0.96 * p, 1]; };
     }
     ctx.lineWidth = 1.2; ctx.lineCap = 'square';
     for (const hot of [false, true]) {
@@ -406,7 +406,7 @@ const HOME = (() => {
   }
 
   return {T, draw(c, w, h, t) { ctx = c; DW = w; DH = h; S = DH / REF_H;
-    if (madeFor !== DH) { madeFor = DH; nebula = makeNebula(); tagCanvas = makeTextCanvas('AN ARCADE STYLE SYNTH ENGINE', 2, C.tagline); bylineCanvas = makeTextCanvas('A BAZOOKA ZAC PRODUCTION', 2, C.byline); startCanvas = makeTextCanvas('PRESS START', 3, C.orange) }   // the soft nebula and the small lettering are made once per screen size
+    if (madeFor !== DH) { madeFor = DH; nebula = makeNebula(); tagCanvas = makeTextCanvas('AN ARCADE STYLE SYNTHESIZER', 2, C.tagline); bylineCanvas = makeTextCanvas('A BAZOOKA ZAC PRODUCTION', 2, C.byline); startCanvas = makeTextCanvas('PRESS START', 3, C.orange) }   // the soft nebula and the small lettering are made once per screen size
     draw(t); ctx.globalAlpha = 1 }};
 })();
 /* before the first press the screen is black; from then on it is the home screen's own film */
