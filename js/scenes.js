@@ -150,6 +150,7 @@ const HOME = (() => {
     return [x, y, z];
   }
 
+  const LW = w => Math.max(w, 1.1 / S);   // (on a small screen no line is drawn thinner than about one real pixel, so nothing goes faint)
   let ctx = null, S = 1, DW = 0, DH = 0, nebula = null, tagCanvas = null, bylineCanvas = null, startCanvas = null, madeFor = 0;
   const tempo = 72, level = null, flow = FLOW_DEFAULT, useExternal = false, lastBeatAt = -1, extBeats = 0, beatInterval = 60 / 72;   // the title has no music under it: the arp dot walks on its own 72 BPM clock
   function makeTextCanvas(str, refPx, color) {
@@ -228,7 +229,7 @@ const HOME = (() => {
           }
         }
       };
-      ctx.lineWidth = 1;
+      ctx.lineWidth = LW(1);
       ctx.strokeStyle = C.cream;
       ctx.globalAlpha = 0.10; ctx.beginPath(); for (const l of [0.26, 0.42, 0.6]) { trace(1, l); trace(-1, l); } ctx.stroke();
       ctx.globalAlpha = 0.24; ctx.beginPath(); trace(1, 0.12); trace(-1, 0.12); ctx.stroke();
@@ -251,18 +252,18 @@ const HOME = (() => {
     // ------------------------------ halo, ports, ticks
     const haloR = HALO * ease(seg(t, T.halo, T.halo + 1.0));
     if (haloR > 0) {
-      ctx.globalAlpha = 0.22; ctx.strokeStyle = C.cream; ctx.lineWidth = 1;
+      ctx.globalAlpha = 0.22; ctx.strokeStyle = C.cream; ctx.lineWidth = LW(1);
       ctx.beginPath(); ctx.arc(CX, CY, haloR, 0, Math.PI * 2); ctx.stroke();
     }
     if (live > 0) {
       ctx.globalAlpha = live;
-      ctx.fillStyle = C.bg; ctx.strokeStyle = 'rgba(238,234,220,0.6)'; ctx.lineWidth = 1;
+      ctx.fillStyle = C.bg; ctx.strokeStyle = 'rgba(238,234,220,0.6)'; ctx.lineWidth = LW(1);
       ctx.beginPath(); ctx.arc(CX - HALO, CY, 6, 0, Math.PI * 2); ctx.moveTo(CX + HALO + 6, CY); ctx.arc(CX + HALO, CY, 6, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
       ctx.fillStyle = C.cream;
       ctx.beginPath(); ctx.arc(CX - HALO, CY, 2, 0, Math.PI * 2); ctx.moveTo(CX + HALO + 2, CY); ctx.arc(CX + HALO, CY, 2, 0, Math.PI * 2); ctx.fill();
 
       const after = 1 + 0.6 * (1 - ease(seg(t, T.roarPeak, T.roarEnd))) * (t >= T.roarPeak ? 1 : 0);
-      ctx.globalAlpha = 0.55; ctx.strokeStyle = C.cream; ctx.lineWidth = 1.5;
+      ctx.globalAlpha = 0.55; ctx.strokeStyle = C.cream; ctx.lineWidth = LW(1.5);
       ctx.beginPath();
       for (let i = 0; i < 96; i++) {
         const ang = i / 96 * Math.PI * 2;
@@ -282,7 +283,7 @@ const HOME = (() => {
     if (k > 0.5) {
       const a = t * 0.3 + 0.4, b = 0.45 + Math.sin(t * 0.21) * 0.25;
       const P = ICO.map(v => { const r = rot(v, a, b); const f = 4 / (4 - r[2]); return [CX + r[0] * k * f, CY + r[1] * k * f, r[2], f]; });
-      ctx.lineWidth = 1; ctx.strokeStyle = C.cream;
+      ctx.lineWidth = LW(1); ctx.strokeStyle = C.cream;
       ctx.globalAlpha = 0.4; ctx.beginPath();
       for (const [i, j] of EDGES) if (P[i][2] + P[j][2] < -0.05) { ctx.moveTo(P[i][0], P[i][1]); ctx.lineTo(P[j][0], P[j][1]); }
       ctx.stroke();
@@ -293,7 +294,7 @@ const HOME = (() => {
       if (arpOn) {
         const at = n => WALK[((step - n) % WALK.length + WALK.length) % WALK.length];
         const Cn = [0, 1, 2, 3].map(n => P[at(n)]);
-        ctx.globalAlpha = 1; ctx.strokeStyle = C.orange; ctx.lineWidth = 1.5; ctx.lineCap = 'square';
+        ctx.globalAlpha = 1; ctx.strokeStyle = C.orange; ctx.lineWidth = LW(1.5); ctx.lineCap = 'square';
         ctx.beginPath(); ctx.moveTo(Cn[3][0], Cn[3][1]); for (let n = 2; n >= 0; n--) ctx.lineTo(Cn[n][0], Cn[n][1]); ctx.stroke();
         ctx.lineCap = 'butt';
       }
@@ -309,7 +310,7 @@ const HOME = (() => {
         ctx.fillStyle = C.orange;
         for (const [n, base, op] of dots) { const c = P[at(n)]; ctx.globalAlpha = op; ctx.beginPath(); ctx.arc(c[0], c[1], rad(c, base), 0, Math.PI * 2); ctx.fill(); }
         const c0 = P[at(0)], f0 = c0[3];
-        ctx.strokeStyle = C.orange; ctx.lineWidth = 1;
+        ctx.strokeStyle = C.orange; ctx.lineWidth = LW(1);
         ctx.globalAlpha = Math.pow(1 - frac, 1.6) * 0.9;
         ctx.beginPath(); ctx.arc(c0[0], c0[1], (6 + ease(frac) * 34) * f0, 0, Math.PI * 2); ctx.stroke();
         const f2 = seg(frac, 0.25, 1);
@@ -319,8 +320,8 @@ const HOME = (() => {
 
     // ------------------------------ hit: shockwave + singularity
     const rp1 = seg(t, T.hit, T.hit + 1.5), rp2 = seg(t, T.hit + 0.15, T.hit + 2.0);
-    if (rp1 > 0 && rp1 < 1) { ctx.globalAlpha = (1 - rp1) * 0.8; ctx.strokeStyle = C.cream; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(CX, CY, 4 + ease(rp1) * 760, 0, Math.PI * 2); ctx.stroke(); }
-    if (rp2 > 0 && rp2 < 1) { ctx.globalAlpha = 1 - rp2; ctx.strokeStyle = C.orange; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(CX, CY, 4 + ease(rp2) * 620, 0, Math.PI * 2); ctx.stroke(); }
+    if (rp1 > 0 && rp1 < 1) { ctx.globalAlpha = (1 - rp1) * 0.8; ctx.strokeStyle = C.cream; ctx.lineWidth = LW(1.5); ctx.beginPath(); ctx.arc(CX, CY, 4 + ease(rp1) * 760, 0, Math.PI * 2); ctx.stroke(); }
+    if (rp2 > 0 && rp2 < 1) { ctx.globalAlpha = 1 - rp2; ctx.strokeStyle = C.orange; ctx.lineWidth = LW(1); ctx.beginPath(); ctx.arc(CX, CY, 4 + ease(rp2) * 620, 0, Math.PI * 2); ctx.stroke(); }
     if (t >= T.pullPeak && t < T.hit) {
       const breathe = 0.5 + 0.5 * Math.sin((t - T.silent) * 9);
       const glow = t < T.silent ? 0.5 + 0.5 * seg(t, T.pullPeak, T.silent) : 0.55 + 0.45 * breathe;
@@ -358,9 +359,9 @@ const HOME = (() => {
     if (t < T.pullIn) return;
     if (t >= T.land) {
       ctx.fillStyle = C.cream; ctx.globalAlpha = 0.45;
-      for (const s of STARS) if (!s.hot) ctx.fillRect(s.x, s.y, 2, 2);
+      const SZ = Math.max(2, 1.4 / S); for (const s of STARS) if (!s.hot) ctx.fillRect(s.x, s.y, SZ, SZ);
       ctx.fillStyle = C.orange; ctx.globalAlpha = 0.8;
-      for (const s of STARS) if (s.hot) ctx.fillRect(s.x, s.y, 2, 2);
+      for (const s of STARS) if (s.hot) ctx.fillRect(s.x, s.y, SZ, SZ);
       ctx.globalAlpha = 1;
       return;
     }
@@ -390,7 +391,7 @@ const HOME = (() => {
       alpha = 0.9;
       segFor = s => { const p = ease(seg(t, T.dropOut + s.lag * 0.25, T.land)); return [0.04 + 0.96 * p, 1]; };
     }
-    ctx.lineWidth = 1.2; ctx.lineCap = 'square';
+    ctx.lineWidth = LW(1.2); ctx.lineCap = 'square';
     for (const hot of [false, true]) {
       ctx.strokeStyle = hot ? C.orange : C.cream; ctx.globalAlpha = alpha;
       ctx.beginPath();
