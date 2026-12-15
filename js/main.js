@@ -2,7 +2,7 @@
 (function (A) {
 'use strict';
 const T = A.theory, R = A.arp, AU = A.audio, G = A.gfx, SC = A.scenes;
-const RAMP = G.RAMP, EMB = G.EMBER, W = G.W, H = G.H, VERSION = '2.8.1';   // keep in step with sw.js and the Android / iOS version
+const RAMP = G.RAMP, EMB = G.EMBER, W = G.W, H = G.H, VERSION = '2.9.0';   // keep in step with sw.js and the Android / iOS version
 const WHITE = RAMP[9], LIGHT = RAMP[7], MID = RAMP[5], DIM = RAMP[3], INK = RAMP[0];
 
 const cv = document.getElementById('screen'), hiCv = document.getElementById('hi');
@@ -17,7 +17,7 @@ const S = {
   slots: [[57, 60, 64], [53, 57, 60, 64], [48, 52, 55, 59], [55, 59, 62]], orders: [[], [], [], []], slot: 0,
   octs: [0, 1, null], octSel: 0,
   rack: 'a', rackSel: {a: 0, b: 0, x: 0, y: 0}, swirl: {a: false, b: false, x: false, y: false}, held: null, heldUsed: false, heldWasOn: false, centerUntil: 0,
-  toast: '', toastUntil: 0, prog: 0, drums: 0, drumLv: 1, exportBars: 2, exporting: false, exportMsg: '', exportMsgUntil: 0, lockT: 0, saveSel: 0, saveMsg: '', saveMsgUntil: 0, replaceUntil: 0, undo: null, menuIdx: 1, cursor: 60, libRoot: 9, libQ: 1, libCol: 0, layout: 'right',
+  toast: '', toastUntil: 0, mlv: 0, ctl: 0, cand: 0, prog: 0, drums: 0, drumLv: 1, exportBars: 2, exporting: false, exportMsg: '', exportMsgUntil: 0, lockT: 0, saveSel: 0, saveMsg: '', saveMsgUntil: 0, replaceUntil: 0, undo: null, menuIdx: 1, cursor: 60, libRoot: 9, libQ: 1, libCol: 0, layout: 'right',
   glitchT0: -9, glitchLen: 0, I: 0,
   shape: [0, 1, 2].map(() => [0, 1, 2].map(() => [5, 5, 5, 5])),   // per sound: TONE, PUNCH, MOVE, TAIL (0..10, 5 = as designed)
   rate: 1, gate: 5, swing: 0, field: 0,
@@ -247,6 +247,48 @@ function octStep(d) { const i = S.octSel, cur = S.octs[i]; let nx;
   if (cur === null) nx = d > 0 ? OCT_MIN : null; else nx = cur + d < OCT_MIN ? null : Math.min(OCT_MAX, cur + d);
   if (nx === null && S.octs.filter((o, k) => k !== i && o !== null).length === 0) return;   // at least one keyboard stays on
   S.octs[i] = nx }
+/* ───────── THE PAUSE MENU, in three steps (Zac 12-16: "it needs to be more intuitive and simple") ─────────
+   1 · the list: ▲▼ chooses a row, A opens it — the box on the right turns orange.
+   2 · inside the box: every setting in it is a control; ▲▼ moves between them (a white frame), A opens one.
+   3 · a control is open (an orange frame): ◀▶ moves a marker over the choices and NOTHING changes until A sets it; a level (a dial, the tempo)
+       turns as you press. A locks it in and moves on to the next control; after the last one you are back on the list. B is always one step back.
+   pick: a choice (n options) · value: something that turns · act: a button. box = where it sits on the page [x, y, w, h], from the page's corner. */
+const macro = (n, k) => ({n, step: d => { const sh = shapeNow(), v = clamp(sh[k] + d, 0, 10); if (v === sh[k]) return; sh[k] = v; if (!S.playing) preview() }, repeat: true});
+const OCTS = [-3, -2, -1, 0, 1, 2, 3, null];
+const pickOf = (n, count, get, put, box, more) => Object.assign({n, k: 'pick', count, get, put, box}, more || {});
+const CTL = {
+  RESET: [{n: 'RESET', k: 'act', act: () => resetAll(), box: () => [PW / 2 - 36, 16, 72, 70]}],
+  ENGINE: [pickOf('ENGINE', () => 3, () => S.engine, i => { S.engine = i }, () => [2, 2, PW - 4, 78], {done: () => { glitch(.7); if (!S.playing) preview() }, then: 'open', hit: (x, y) => y < 80 ? Math.floor((x - 4) / 61) : -1}),
+           pickOf('SOUND', () => 3, () => S.sound[S.engine], i => { S.sound[S.engine] = i }, () => [2, 92, PW - 4, 58], {done: () => preview(), hit: (x, y) => Math.floor((y - 107) / 16)})],
+  SOUND: [pickOf('SOUND', () => 3, () => S.sound[S.engine], i => { S.sound[S.engine] = i }, () => [2, 88, PW - 4, 30], {done: () => preview()}),
+          ...['TONE', 'PUNCH', 'MOVE', 'TAIL'].map((n, k) => Object.assign(macro(n, k), {k: 'value', box: () => [3 + k * 46, 124, 40, 44]}))],
+  PATTERN: [pickOf('GROOVE', () => R.PATTERNS.length, () => S.pattern, i => { S.pattern = i }, () => [2, 72, PW - 4, 30]),
+            ...[['RATE', 3, 'rate'], ['GATE', 11, 'gate'], ['SWING', 8, 'swing']].map(([n, c, key], i) => pickOf(n, () => c, () => S[key], v => { S[key] = v }, () => [2.5 + i * 59.5, 102, 59, 40]))],
+  DIRECTION: [pickOf('DIRECTION', () => R.DIRECTIONS.length, () => S.dir, i => { S.dir = i }, () => [2, 118, PW - 4, 32])],
+  RANGE: [0, 1, 2].map(r => pickOf('KEYBOARD ' + (r + 1), () => 8, () => OCTS.indexOf(S.octs[r]), i => { S.octs[r] = OCTS[i] }, () => [2, 3 + r * 33, PW - 4, 31],
+          {ok: i => OCTS[i] !== null || S.octs.some((o, k) => k !== r && o !== null)})),   // at least one keyboard stays on
+  TEMPO: [Object.assign({n: 'BPM', k: 'value', step: d => setBpm(S.bpm + d), repeat: true}, {box: () => [14, 6, PW - 28, 120]}), {n: 'TAP', k: 'act', act: () => tapTempo(), box: () => [PW - 40, 128, 38, 16]}],
+  DRUMS: [pickOf('BEAT', () => BEATS.length, () => S.drums, i => { S.drums = i }, () => [2, 76, PW - 4, 32]), pickOf('LEVEL', () => 3, () => S.drumLv, i => { S.drumLv = i }, () => [2, 108, PW - 4, 32])],
+  CHORDS: [pickOf('CHORD', () => S.slots.length, () => S.slot, i => { S.slot = i }, () => [2, 2, PW - 4, Math.ceil(S.slots.length / 4) * 32 + 2], {done: () => { if (!S.playing) preview() },
+            hit: (x, y) => { const i = Math.floor((x - 4) / ((PW - 20) / 4 + 4)) + 4 * Math.floor((y - 6) / 32); return i < S.slots.length ? i : -1 }}),
+           {n: 'EDIT', k: 'act', act: () => { S.screen = 'chords'; S.cursor = S.slots[S.slot][0] || 60 }, box: () => { const y = 8 + Math.ceil(S.slots.length / 4) * 32; return [2, y, PW - 4, 76] }},
+           pickOf('AUTO', () => 4, () => [0, 1, 2, 4].indexOf(S.prog), i => { S.prog = [0, 1, 2, 4][i] }, () => [2, PH - 16, PW - 4, 15])],
+  SAVES: [{n: 'SLOT', k: 'saves', step: d => { S.saveSel = (S.saveSel + d + NSAVES) % NSAVES; S.replaceUntil = 0 }, box: () => [2, 86, PW - 4, 96], hit: (x, y) => Math.floor((y - 88.5) / 11.5)}],
+  EXPORT: [pickOf('BARS', () => EXPORT_BARS.length, () => S.exportBars, i => { S.exportBars = i }, () => [2, 74, PW - 4, 32]), {n: 'EXPORT', k: 'act', act: () => exportNow(), box: () => [PW / 2 - 28, 6, 56, 46]}],
+  BUTTONS: [pickOf('LAYOUT', () => 2, () => S.layout === 'bottom' ? 1 : 0, i => { S.layout = i ? 'bottom' : 'right' }, () => [2, 6, PW - 4, 76])],
+  QUIT: [{n: 'QUIT', k: 'act', act: () => quit(), box: () => [PW / 2 - 36, 18, 72, 70]}],
+};
+const ctlsOf = it => CTL[it.k] || [];
+function openCtl(j) { const c = ctlsOf(MENU[S.menuIdx])[j]; if (!c) return; S.ctl = j;
+  if (c.k === 'act') { S.mlv = 1; c.act(); return }
+  S.mlv = 2; if (c.k === 'pick') S.cand = Math.max(0, c.get()) }
+function enterPage() { const cs = ctlsOf(MENU[S.menuIdx]); if (!cs.length) { const it = MENU[S.menuIdx]; if (it.open) it.open(); return } S.ctl = 0; S.mlv = 1; if (cs[0].k !== 'act') openCtl(0) }
+/* A on an open control: it is set, and the next one is waiting (opened at once when the page says so); after the last one, back to the list */
+function commitCtl() { const cs = ctlsOf(MENU[S.menuIdx]), c = cs[S.ctl];
+  if (c.k === 'pick') { if (c.ok && !c.ok(S.cand)) { toast('ONE KEYBOARD STAYS ON'); return } c.put(S.cand); if (c.done) c.done() }
+  if (S.ctl >= cs.length - 1) { S.mlv = 0; return }
+  S.ctl++; S.mlv = 1; if (c.then === 'open') openCtl(S.ctl) }
+function menuBack() { if (S.mlv === 2) { S.mlv = ctlsOf(MENU[S.menuIdx]).length > 1 ? 1 : 0 } else if (S.mlv === 1) S.mlv = 0; else resume() }
 function play(on) {
   if (on && !au.ready()) { try { au.unlock() } catch (e) {} }
   S.playing = on; if (!on) au.repeatOff();
@@ -260,7 +302,6 @@ function preview() { // a short stab of the current chord, even while paused
 
 /* ───────── controls ───────── */
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
-const macro = (n, k) => ({n, step: d => { const sh = shapeNow(), v = clamp(sh[k] + d, 0, 10); if (v === sh[k]) return; sh[k] = v; if (!S.playing) preview() }, repeat: true});
 /* One rule for every page: ▲▼ picks the row, ◀▶ turns whatever wears the orange mark, A moves the mark to the page's next dial
    (or does the page's one action). Never more than two layers deep. */
 const MENU = [
@@ -284,7 +325,12 @@ const MENU = [
 ];
 const menuY = i => i < MENU.length - 1 ? 28 + i * 12.3 : 203;   // where each row of the menu sits (the last one, QUIT, stands apart below the rule)
 const fieldOf = it => it.fields ? it.fields[Math.min(S.field, it.fields.length - 1)] : it;
-const hintOf = it => it.fields ? fieldOf(it).hint || '◀▶ ' + fieldOf(it).n + ' · A NEXT' : typeof it.hint === 'function' ? it.hint() : it.hint;
+const hintOf = it => { const cs = ctlsOf(it), c = cs[S.ctl];
+  if (S.mlv === 0 || !c) return cs.length ? '▲▼ CHOOSE · A OPEN' : '▲▼ CHOOSE · A PLAY';
+  if (S.mlv === 1) return (cs.length > 1 ? '▲▼ MOVE · ' : '') + 'A ' + (c.k === 'act' ? c.n : 'OPEN ' + c.n) + ' · B BACK';
+  if (c.k === 'pick') return '◀▶ ' + c.n + ' · A SET · B BACK';
+  if (c.k === 'saves') return saves[S.saveSel] ? '▲▼ SLOT · A LOAD · Y SAVE' + (S.undo ? ' · X UNDO' : '') : '▲▼ SLOT · A SAVE · B BACK';
+  return '◀▶ ' + c.n + ' · A DONE' };
 /* RESET: complexity back to 1, every effect off (swirls too). Chords, key, sound, tempo and groove stay. */
 function resetAll() { S.cx = 1; for (const r in AU.RACKS) { S.swirl[r] = false; AU.RACKS[r].fx.forEach(f => au.setWet(f.id, 0)) } S.resetFlash = nowS(); glitch(.35) }
 function setBpm(b) { S.bpm = Math.max(40, Math.min(240, Math.round(b))); au.setTempo(S.bpm) }
@@ -293,7 +339,7 @@ function tapTempo() { const t = nowS(); taps = taps.filter(x => t - x < 2.5); ta
   if (taps.length >= 2) { const iv = []; for (let i = 1; i < taps.length; i++) iv.push(taps[i] - taps[i - 1]); setBpm(60 / (iv.reduce((a, b) => a + b, 0) / iv.length)) } }
 /* START opens the menu; the music keeps playing underneath. */
 function resume() { S.screen = 'play' }
-function pause() { unlatch(); S.held = null; S.centerUntil = 0; S.screen = 'menu' }
+function pause() { unlatch(); S.held = null; S.centerUntil = 0; S.screen = 'menu'; S.mlv = 0 }
 function quit() { S.playing = false; S.held = null; S.screen = 'boot'; atTitle(); S.menuIdx = 1; saveSettings();
   try { if (window.ArpNative) window.ArpNative.quit() } catch (e) {} }   // in the Android app, QUIT closes it
 
@@ -325,17 +371,23 @@ function press(k, rep) {
     return;
   }
   if (s === 'menu') {
-    const it = MENU[S.menuIdx], fd = fieldOf(it);
-    if (k === 'up' && !rep) { S.menuIdx = (S.menuIdx + MENU.length - 1) % MENU.length; S.field = 0 }
-    else if (k === 'down' && !rep) { S.menuIdx = (S.menuIdx + 1) % MENU.length; S.field = 0 }
-    else if ((k === 'left' || k === 'right') && fd.step && (!rep || fd.repeat)) fd.step(k === 'right' ? 1 : -1);
-    else if (k === 'a' && !rep) { if (it.open) it.open(); else if (it.fields) { S.field = (S.field + 1) % it.fields.length; S.lockT = nowS() } }
-    else if ((k === 'y' || k === 'x') && !rep && it.k === 'SAVES') saveAct(k);
-    else if (k === 'y' && !rep && it.k === 'CHORDS') S.prog = [1, 2, 4, 0][[0, 1, 2, 4].indexOf(S.prog)];   // AUTO: the chords change by themselves every bar, every 2, every 4, or only by hand
-    else if ((k === 'b' || k === 'start') && !rep) resume();
-    else if (k === 'select' && !rep) play(!S.playing);
+    const it = MENU[S.menuIdx], cs = ctlsOf(it), c = cs[S.ctl], arrow = k === 'up' || k === 'down' || k === 'left' || k === 'right', d = k === 'right' || k === 'down' ? 1 : -1;
+    if (k === 'select' && !rep) play(!S.playing);
     else if ((k === 'l' || k === 'r') && !rep) { S.slot = (S.slot + (k === 'r' ? 1 : S.slots.length - 1)) % S.slots.length; if (!S.playing) preview() }   // the shoulders do the same job on every screen
     else if ((k === 'l2' || k === 'r2') && !rep) S.pattern = (S.pattern + (k === 'r2' ? 1 : R.PATTERNS.length - 1)) % R.PATTERNS.length;
+    else if (k === 'start' && !rep) resume();
+    else if (k === 'b' && !rep) menuBack();
+    else if (S.mlv === 0) {   // 1 · the list
+      if ((k === 'up' || k === 'down') && !rep) S.menuIdx = (S.menuIdx + d + MENU.length) % MENU.length;
+      else if ((k === 'a' || k === 'right') && !rep) enterPage() }
+    else if (S.mlv === 1) {   // 2 · inside the box: move between its controls
+      if (arrow && !rep) S.ctl = clamp(S.ctl + d, 0, cs.length - 1);
+      else if (k === 'a' && !rep) openCtl(S.ctl) }
+    else if (c.k === 'pick') {   // 3 · a choice is open: the marker moves, nothing changes until A
+      if (arrow && (!rep || c.count() > 4)) S.cand = (S.cand + d + c.count()) % c.count();
+      else if (k === 'a' && !rep) commitCtl() }
+    else if (c.k === 'value') { if (arrow && (!rep || c.repeat)) c.step(k === 'right' || k === 'up' ? 1 : -1); else if (k === 'a' && !rep) commitCtl() }   // a level turns as you press (you hear it)
+    else if (c.k === 'saves') { if (arrow && !rep) c.step(d); else if (k === 'a' && !rep) saveAct('a'); else if ((k === 'y' || k === 'x') && !rep) saveAct(k) }
     return;
   }
   if (s === 'chords') {
@@ -433,15 +485,16 @@ function screenClick(e) { const [x, y] = screenPoint(e), s = S.screen, now = now
     if (y > 208) { if (x < 110) return tapKey('r'); if (x > 190) { if (y < 226) { S.cx = S.cx % 8 + 1; toast('COMPLEXITY ' + S.cx + ' · ' + R.LEVEL_NAMES[S.cx - 1]) } else tapKey('right') } return }   // bottom strip: the chord = next chord · the level = one more (round again after 8) · the direction = next
     return tapKey('select') }
   if (s === 'menu') { const it = MENU[S.menuIdx];
-    if (x < 120) { for (let i = 0; i < MENU.length; i++) { const ry = menuY(i); if (y >= ry - 2.5 && y < ry + 9.8) { if (S.menuIdx === i) tapKey('a'); else { S.menuIdx = i; S.field = 0 } return } } return }
+    if (x < 120) { for (let i = 0; i < MENU.length; i++) { const ry = menuY(i); if (y >= ry - 2.5 && y < ry + 9.8) { if (S.menuIdx === i && S.mlv === 0) enterPage(); else { S.menuIdx = i; S.mlv = 0 } return } } return }
     if (y > 216) return;
-    if (it.k === 'ENGINE') { if (y < PY + 82) { const e2 = Math.floor((x - PX - 4) / 61); if (e2 >= 0 && e2 < 3) { if (e2 !== S.engine) { S.engine = e2; glitch(.7) } S.field = 1; S.lockT = now; if (!S.playing) preview() } }
-      else { const r = Math.floor((y - (PY + 108)) / 16); if (r >= 0 && r < 3) { S.sound[S.engine] = r; preview(); S.field = 0; S.lockT = now } } return }
-    if (it.k === 'SOUND' && y > PY + 124) { const d = Math.floor((x - PX) / (PW / 4)); if (d >= 0 && d < 4) { if (S.field === d + 1) tapKey(y < PY + 150 ? 'right' : 'left'); else S.field = d + 1 } return }   // a dial: touch it to take hold of it, then its top half turns it up and its bottom half down
-    if (it.k === 'CHORDS' && y < PY + 70) { const i = Math.floor((x - PX - 4) / ((PW - 8 - 12) / 4 + 4)) + 4 * Math.floor((y - PY - 6) / 32); if (i >= 0 && i < S.slots.length) { if (i === S.slot) tapKey('a'); else { S.slot = i; if (!S.playing) preview() } } return }
-    if (it.k === 'RANGE' && y < PY + 105) { const r = Math.floor((y - PY - 6) / 33); if (r >= 0 && r < 3 && r !== S.octSel) { S.octSel = r; return } }
-    if (it.k === 'SAVES' && y >= PY + 88) { const r = Math.floor((y - (PY + 88.5)) / 11.5); if (r >= 0 && r < NSAVES) { if (S.saveSel === r) tapKey('a'); else { S.saveSel = r; S.replaceUntil = 0 } } return }
-    const u = (x - PX) / PW; return tapKey(!fieldOf(it).step ? 'a' : u < .3 ? 'left' : u > .7 ? 'right' : 'a') }
+    const cs = ctlsOf(it); if (!cs.length) return tapKey('a');
+    const fresh = S.mlv === 0; if (fresh) enterPage();
+    const px = x - PX, py = y - PY, j = cs.findIndex(c => { const [bx, by, bw, bh] = c.box(); return px >= bx && px <= bx + bw && py >= by && py <= by + bh }); if (j < 0) return;
+    const c = cs[j], [bx, , bw] = c.box(), u = (px - bx) / bw;
+    if (fresh || j !== S.ctl || S.mlv < 2) { if (j !== S.ctl || S.mlv < 2) openCtl(j); if (c.k === 'act' || !(c.hit || c.k === 'saves')) return }   // the first touch opens a control; a choice with its own targets (engine cards, sound rows, chord cards, save rows) is set by that same touch
+    if (c.k === 'pick') { const h = c.hit ? c.hit(px, py) : -1; if (h >= 0 && h < c.count()) { S.cand = h; return commitCtl() } return tapKey(u < .3 ? 'left' : u > .7 ? 'right' : 'a') }
+    if (c.k === 'saves') { const r = c.hit(px, py); if (r >= 0 && r < NSAVES) { if (r === S.saveSel) saveAct('a'); else { S.saveSel = r; S.replaceUntil = 0 } } return }
+    if (c.k === 'value') return tapKey(u < .5 ? 'left' : 'right') }
   if (s === 'lib') { const r = Math.floor((y - 36) / 14.5), F = T.FAMILIES, fi = Math.max(0, F.findIndex(f => f.q.includes(S.libQ))); if (y > 216 || r < 0) return;
     if (x < 82) { if (r < 12) { S.libCol = 0; S.libRoot = r; libApply() } }
     else if (x < 176) { if (r < F.length) { S.libCol = 1; if (r !== fi) S.libQ = F[r].q[0]; libApply() } }
@@ -570,18 +623,25 @@ function live() {
 function drawMenu(t) {
   hi.veil(0, 0, W, H, true);
   const L = live(), it = S.menuIdx;
+  const cs = ctlsOf(MENU[it]), cc = cs[S.ctl], inPage = S.mlv > 0 && !!cc;
   hi.text('PAUSE', 12, 9, {c: WHITE, track: 2});
   hi.text((S.playing ? '▶ ' : '❚❚ ') + S.bpm, W - 12, 9, {c: S.playing ? WHITE : MID, align: 'r'});
   for (let b = 0; b < 4; b++) { const x = W - 80 + b * 6; if (b === L.beat % 4) hi.rect(x, 10, 3.5, 3.5, L.on ? EMB : MID); else hi.frame(x, 10, 3.5, 3.5, HD) }
   hi.uline(8, 21, W - 8, 21, HD);
   MENU.forEach((m, i) => { const y = menuY(i), sel = i === it;
     if (sel) { hi.rect(8, y - 2.4, 108, 11.6, [24, 22, 21]); hi.rect(8, y - 2.4, .5, 11.6, EMB) }
-    const c = sel ? WHITE : (m.k === 'QUIT' || m.k === 'RESET' ? MID : LIGHT); menuIcon(m.k, 19, y + 3.5, sel ? EMB : c); hi.text(m.k, 30, y, {c}) });
+    const c = sel ? (inPage ? LIGHT : WHITE) : (m.k === 'QUIT' || m.k === 'RESET' ? MID : inPage ? MID : LIGHT); menuIcon(m.k, 19, y + 3.5, sel ? EMB : c); hi.text(m.k, 30, y, {c}) });
   hi.uline(12, 196, 112, 196, HD);
   // the drawing panel: a hairline frame with fine corner marks
-  hi.frame(PX - 4, PY - 4, PW + 8, PH + 8, HD);
-  for (const [x, y, dx, dy] of [[PX - 4, PY - 4, 1, 1], [PX + PW + 4, PY - 4, -1, 1], [PX - 4, PY + PH + 4, 1, -1], [PX + PW + 4, PY + PH + 4, -1, -1]]) { hi.uline(x, y, x + dx * 6, y, HL); hi.uline(x, y, x, y + dy * 6, HL) }
+  hi.frame(PX - 4, PY - 4, PW + 8, PH + 8, inPage ? EMB : HD);   // the box lights orange once it is opened
+  for (const [x, y, dx, dy] of [[PX - 4, PY - 4, 1, 1], [PX + PW + 4, PY - 4, -1, 1], [PX - 4, PY + PH + 4, 1, -1], [PX + PW + 4, PY + PH + 4, -1, -1]]) { hi.uline(x, y, x + dx * 6, y, inPage ? EMB : HL); hi.uline(x, y, x, y + dy * 6, HL) }
+  S.field = inPage && cc ? S.ctl : -1; if (MENU[it].k === 'RANGE' && inPage) S.octSel = S.ctl;
+  const peek = S.mlv === 2 && cc && cc.k === 'pick', real = peek ? cc.get() : 0; if (peek) cc.put(S.cand);   // an open choice: the page shows the marked option (the music keeps what is set)
   [pgReset, pgEngine, pgSound, pgPattern, pgDirection, pgRange, pgTempo, pgDrums, pgChords, pgSaves, pgExport, pgButtons, pgResume, pgQuit][it](L, t);
+  if (peek) cc.put(real);
+  if (inPage && cc) { const [bx, by, bw, bh] = cc.box(), open = S.mlv === 2, col = open ? EMB : WHITE; hi.frame(PX + bx, PY + by, bw, bh, col);
+    if (open && cc.k !== 'act') { hi.text('◀', PX + bx - 1, PY + by + bh / 2 - 3.5, {c: EMB, align: 'r'}); hi.text('▶', PX + bx + bw + 1.5, PY + by + bh / 2 - 3.5, {c: EMB}) }   // arrows either side of what is open
+    if (peek && real !== S.cand) hi.text('A SETS IT', PX + bx + bw - 3, PY + by + 2.5, {c: EMB, sc: .5, align: 'r', track: 1}) }
   hint(hintOf(MENU[it]), PC, 226, {c: MID, align: 'c'});
   hint('SELECT ' + (S.playing ? 'STOP' : 'PLAY'), 12, 226, {c: DIM});
 }
@@ -650,13 +710,12 @@ function pgReset() {
 }
 /* ENGINE: three worlds on top, the chosen one's three sounds below. Choosing: the engine you are on wears a white frame. A locks it in — the
    frame turns orange — and the white frame drops to the sounds; A again locks the sound in and both show orange for a moment. */
-function pgEngine(L, t) { const pick = S.field === 1, done = !pick && nowS() - (S.lockT || 0) < .8;
+function pgEngine(L, t) { const pick = S.field === 1;
   for (let e = 0; e < 3; e++) { const x = PX + 4 + e * 61, sel = e === S.engine;
-    hi.frame(x, PY + 4, 55, 72, sel ? (pick || done ? EMB : WHITE) : HD);
+    hi.frame(x, PY + 4, 55, 72, sel ? HL : HD);
     iconWorld(e, x + 27.5, PY + 34, t, L, sel); hi.text(AU.ENGINES[e].name, x + 27.5, PY + 62, {c: sel ? WHITE : MID, align: 'c'}) }
   hi.text('SOUND', PX + 8, PY + 96, {c: pick ? LIGHT : DIM});
   AU.ENGINES[S.engine].sounds.forEach((sd, i) => { const y = PY + 112 + i * 16, sel = i === S.sound[S.engine];
-    if (sel && (pick || done)) hi.frame(PX + 4, y - 4, PW - 8, 15, pick ? WHITE : EMB);
     if (sel) hi.rect(PX + 8, y + 2, 2, 2, EMB); else hi.frame(PX + 8, y + 2, 2, 2, HD); hi.text(sd.name, PX + 18, y, {c: sel ? WHITE : MID});
     const sh = S.shape[S.engine][i]; if (sh.some(v => v !== 5)) for (let k = 0; k < 4; k++) { const x = PX + PW - 42 + k * 9; hi.rect(x, y + 6 - sh[k] * .6, 5, .5 + sh[k] * .6, sel ? HL : HD) } });   // a sound you have shaped shows its four dials as a tiny bar graph
 }
@@ -679,6 +738,7 @@ function pgExport() { const p = loopPlan(), now = nowS(), busy = S.exporting, sa
   hi.uline(PX + 8, PY + 112, PX + PW - 8, PY + 112, HD);
   ledger('LENGTH', p.secs.toFixed(2) + ' S', PY + 119, true); ledger('TEMPO', S.bpm + ' BPM', PY + 130.5, true); ledger('AUDIO', 'WAV · 24 BIT', PY + 142, true); ledger('NOTES', 'MIDI', PY + 153.5, true);
   hi.text(exportName(), PC, PY + 170, {c: DIM, sc: .5, align: 'c'}) }
+let scopeBuf = null;   // the SOUND page's scope reads the output into this
 function pgSound(L) {
   const e = S.engine, sd = S.sound[e], sh = shapeNow(), fd = S.field, bx = PX + 4, by = PY + 4, bw = PW - 8, bh = 46;
   // the scope: what the sound is doing right now
@@ -778,6 +838,7 @@ function pgTempo(L) {
   for (let b = 0; b < 4; b++) { const x = cx - 22 + b * 12; if (b === L.beat % 4) hi.rect(x, cy + 50, 8, 4, L.ph < .5 ? EMB : LIGHT); else hi.frame(x, cy + 50, 8, 4, HD) }
   // the numbers a producer wants for delays and samples
   const g = R.PATTERNS[S.pattern].grid, st = stepSeconds(g);
+  hi.frame(PX + PW - 38, PY + 130, 34, 12, HD); hi.text('TAP', PX + PW - 21, PY + 133, {c: nowS() - (S.tapFlash || 0) < .15 ? EMB : LIGHT, align: 'c'});
   ledger('ONE STEP', Math.round(st * 1000) + ' MS', PY + 156, true); ledger('ONE BAR', (st * g).toFixed(2) + ' S', PY + 170, true);
 }
 function pgChords(L) {
