@@ -2,7 +2,7 @@
 (function (A) {
 'use strict';
 const T = A.theory, R = A.arp, AU = A.audio, G = A.gfx, SC = A.scenes;
-const RAMP = G.RAMP, EMB = G.EMBER, W = G.W, H = G.H, VERSION = '2.24.4';   // keep in step with sw.js and the Android / iOS version
+const RAMP = G.RAMP, EMB = G.EMBER, W = G.W, H = G.H, VERSION = '2.24.5';   // keep in step with sw.js and the Android / iOS version
 /* THE GAME LOG (Zac 12-15: "are there game logs or anything?"). A short diary kept on the device itself — never sent anywhere: errors, the
    sound system stopping or starting, the audio clock falling behind, every roll, tempo change, effect setting and RESET, and a health line
    every 30 s while playing. The last 400 lines survive a reload. CONTROLS › GAME LOG shows it, with COPY, so it can be pasted to us. */
@@ -78,7 +78,12 @@ function applySettings(o, live) {
 }
 let lastSaved = '';
 function saveSettings() { try { const o = {}; SAVED.forEach(k => o[k] = S[k]); o.dirId = R.DIRECTIONS[S.dir].id; o.patId = R.PATTERNS[S.pattern].id; o.wets = au.wets; const j = JSON.stringify(o); if (j !== lastSaved) { localStorage.setItem(SAVE_KEY, j); lastSaved = j } } catch (e) {} }
-loadSettings(); setInterval(saveSettings, 2000); addEventListener('pagehide', saveSettings);
+loadSettings();
+/* EVERY OPEN IS A FRESH START (Zac 12-15: "every time I open the app, aren't I supposed to start with a fresh level 1 base engine? No effects?"):
+   BASS, level 1, every effect and drum knob off, no drums. What you wrote stays — the chords, the key, the tempo, your sounds and their dials —
+   and the SAVES hold everything else. (Tests that reload on purpose pass ?keep.) */
+if (!/[?&]keep(&|=|$)/.test(location.search)) { S.engine = 0; S.cx = 1; for (const id in au.wets) au.wets[id] = 0; for (const r of RACKKEYS) S.swirl[r] = false; S.dfx = [0, 0, 0, 0]; au.dfx = [0, 0, 0, 0]; S.drums = 0 }
+setInterval(saveSettings, 2000); addEventListener('pagehide', saveSettings);
 /* SAVES (Zac 12-15): eight slots that each keep a whole sound exactly as it was when it was saved — engine, sound and its four dials, groove, rate,
    gate, swing, direction, level, range, tempo, every chord and every effect level. They live in their own store, apart from the settings, and every
    value is checked again on the way back in, so a damaged slot can never break the instrument. */

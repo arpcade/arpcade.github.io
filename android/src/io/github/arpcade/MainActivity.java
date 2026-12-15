@@ -57,11 +57,11 @@ public class MainActivity extends Activity {
         /* the game's files: the newest complete release downloaded from the website if there is one, else the copy inside the app. The address
            stays file:///android_asset/www/ either way, so saved settings and saves always belong to the same place. */
         final File live = new File(getFilesDir(), "www"), liveMain = new File(live, "js/main.js");
-        final boolean useLive = liveMain.exists();
+        // (looked up on every request: a release that lands while the app is open is served at once)
         web.setWebViewClient(new WebViewClient() {
             @Override public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest r) {
                 String u = r.getUrl().toString(), pre = "file:///android_asset/www/";
-                if (!useLive || !u.startsWith(pre)) return null;
+                if (!liveMain.exists() || !u.startsWith(pre)) return null;
                 String rel = u.substring(pre.length()); int q = rel.indexOf('?'); if (q >= 0) rel = rel.substring(0, q); int h = rel.indexOf('#'); if (h >= 0) rel = rel.substring(0, h);
                 File f = new File(live, rel);
                 try { if (!f.getCanonicalPath().startsWith(live.getCanonicalPath()) || !f.isFile()) return null; return new WebResourceResponse(mime(rel), "utf-8", new FileInputStream(f)); } catch (Exception e) { return null; }
@@ -88,7 +88,9 @@ public class MainActivity extends Activity {
         finally { c.disconnect(); }
     }
     private static void wipe(File f) { if (f == null || !f.exists()) return; File[] k = f.listFiles(); if (k != null) for (File x : k) wipe(x); f.delete(); }
+    private volatile boolean checking = false; private long lastCheck = 0;
     private void liveUpdate() {
+        if (checking || System.currentTimeMillis() - lastCheck < 30000) return; checking = true; lastCheck = System.currentTimeMillis();
         try {
             String site = "https://arpcade.github.io/", sw = new String(fetch(site + "sw.js?t=" + System.currentTimeMillis()), "UTF-8");
             Matcher mv = Pattern.compile("VERSION = '([^']+)'").matcher(sw), mf = Pattern.compile("FILES = \\[([^\\]]+)\\]").matcher(sw);
@@ -100,8 +102,11 @@ public class MainActivity extends Activity {
             for (String f : files) { byte[] d = fetch(site + f + "?t=" + System.currentTimeMillis()); File out = new File(stage, f); out.getParentFile().mkdirs(); FileOutputStream o = new FileOutputStream(out); o.write(d); o.close(); }
             if (!new File(stage, "js/main.js").exists()) { wipe(stage); return; }
             File live = new File(getFilesDir(), "www"); wipe(live);
-            if (stage.renameTo(live)) { p.edit().putString("version", version).apply(); Log.i("ARPCADE", "live update ready: " + version); }
+            if (stage.renameTo(live)) { p.edit().putString("version", version).apply(); Log.i("ARPCADE", "live update ready: " + version);
+                // still on the title (nothing playing)? reload into the new release now; otherwise it waits for the next open
+                runOnUiThread(() -> web.evaluateJavascript("window.ARP&&ARP.game?ARP.game.S.screen:''", v -> { if ("\"boot\"".equals(v)) web.reload(); })); }
         } catch (Exception e) { Log.i("ARPCADE", "live update skipped: " + e); }
+        finally { checking = false; }
     }
 
     private void hideBars() {
@@ -111,7 +116,7 @@ public class MainActivity extends Activity {
     }
     @Override public void onWindowFocusChanged(boolean f) { super.onWindowFocusChanged(f); if (f) hideBars(); }
     @Override protected void onPause() { super.onPause(); js("ARP.native.reset()"); hatX = 0; hatY = 0; trigL = false; trigR = false; web.onPause(); }   // nothing stays held while the game is in the background
-    @Override protected void onResume() { super.onResume(); web.onResume(); hideBars(); }
+    @Override protected void onResume() { super.onResume(); web.onResume(); hideBars(); new Thread(this::liveUpdate).start(); }   // back from the background: look for a new release again
 
     /* Android button codes → the game's standard pad positions (0 bottom, 1 right, 2 left, 3 top face buttons). */
     private static int slot(int code) {

@@ -19,12 +19,15 @@ enum LiveUpdate {
         if fm.fileExists(atPath: live.appendingPathComponent("index.html").path) && fm.fileExists(atPath: live.appendingPathComponent("js/main.js").path) { return live.standardizedFileURL }
         return Bundle.main.resourceURL!.appendingPathComponent("www").standardizedFileURL
     }
-    static func check() {
+    static var busy = false
+    /// fetch a newer release if there is one; `ready` runs (on the main thread) once a complete new release is in place
+    static func check(ready: (() -> Void)? = nil) {
+        if busy { return }; busy = true
         var req = URLRequest(url: site.appendingPathComponent("sw.js")); req.cachePolicy = .reloadIgnoringLocalCacheData; req.timeoutInterval = 15
         URLSession.shared.dataTask(with: req) { data, resp, _ in
             guard let data, (resp as? HTTPURLResponse)?.statusCode == 200, let text = String(data: data, encoding: .utf8),
-                  let version = text.firstMatch(#"VERSION = '([^']+)'"#), let list = text.firstMatch(#"FILES = \[([^\]]+)\]"#) else { return }
-            if UserDefaults.standard.string(forKey: "liveVersion") == version { return }
+                  let version = text.firstMatch(#"VERSION = '([^']+)'"#), let list = text.firstMatch(#"FILES = \[([^\]]+)\]"#) else { busy = false; return }
+            if UserDefaults.standard.string(forKey: "liveVersion") == version { busy = false; return }
             let files = list.matches(#"'([^']+)'"#).filter { $0 != "./" }
             let fm = FileManager.default, stage = docs.appendingPathComponent("stage-\(UUID().uuidString)", isDirectory: true)
             try? fm.createDirectory(at: stage, withIntermediateDirectories: true)
@@ -40,8 +43,9 @@ enum LiveUpdate {
                 }.resume()
             }
             group.notify(queue: .global()) {
+                defer { busy = false }
                 guard ok, fm.fileExists(atPath: stage.appendingPathComponent("js/main.js").path) else { try? fm.removeItem(at: stage); return }
-                try? fm.removeItem(at: live); if (try? fm.moveItem(at: stage, to: live)) != nil { UserDefaults.standard.set(version, forKey: "liveVersion") }
+                try? fm.removeItem(at: live); if (try? fm.moveItem(at: stage, to: live)) != nil { UserDefaults.standard.set(version, forKey: "liveVersion"); DispatchQueue.main.async { ready?() } }
             }
         }.resume()
     }
@@ -56,7 +60,7 @@ extension String {
 
 /// Serves the game's files from inside the app under one fixed address, so its saved settings always belong to the same place.
 final class BundleFiles: NSObject, WKURLSchemeHandler {
-    private let root = LiveUpdate.root
+    private var root: URL { LiveUpdate.root }   // looked up on every request, so a release that lands while the app is open is served at once
     private static let types = ["html": "text/html; charset=utf-8", "js": "text/javascript; charset=utf-8", "json": "application/json",
                                 "webmanifest": "application/manifest+json", "svg": "image/svg+xml", "png": "image/png", "jpg": "image/jpeg"]
     func webView(_ webView: WKWebView, start task: WKURLSchemeTask) {
@@ -125,10 +129,16 @@ final class GameViewController: UIViewController, WKNavigationDelegate, WKScript
         nc.addObserver(self, selector: #selector(padsChanged), name: .GCControllerDidConnect, object: nil)
         nc.addObserver(self, selector: #selector(padsChanged), name: .GCControllerDidDisconnect, object: nil)
         nc.addObserver(self, selector: #selector(letGo), name: UIApplication.willResignActiveNotification, object: nil)
+        nc.addObserver(self, selector: #selector(checkForUpdate), name: UIApplication.willEnterForegroundNotification, object: nil)   // back from the background: look again
+        checkForUpdate()
         padsChanged()
     }
 
-    func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) { padsChanged() }   // the page is up: tell it whether a controller is here
+    func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) { padsChanged() }
+    /* A new release has landed (2.24.5, Zac 12-15: "I did close the app all the way and reopen it and I didn't notice the updates"): if the game is
+       still on its title (nothing is playing), it reloads into the new one straight away; if it is playing, the new one waits for the next open. */
+    @objc private func checkForUpdate() { LiveUpdate.check { [weak self] in self?.reloadIfIdle() } }
+    private func reloadIfIdle() { web.evaluateJavaScript("window.ARP&&ARP.game?ARP.game.S.screen:''") { [weak self] r, _ in if (r as? String) == "boot" { self?.web.reload() } } }   // the page is up: tell it whether a controller is here
 
     private func js(_ code: String) { web.evaluateJavaScript("window.ARP&&ARP.native&&" + code, completionHandler: nil) }
     @objc private func letGo() { held.removeAll(); js("ARP.native.reset()") }      // nothing stays held while the app is in the background
@@ -164,7 +174,6 @@ final class AppDelegate: UIResponder, UIApplicationDelegate {
         application.isIdleTimerDisabled = true                                          // an instrument mustn't dim while it plays
         let w = UIWindow(frame: UIScreen.main.bounds)
         w.rootViewController = GameViewController(); w.backgroundColor = .black; w.makeKeyAndVisible(); window = w
-        LiveUpdate.check()                                                              // a newer release is fetched now and plays on the next launch
         return true
     }
 }

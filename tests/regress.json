@@ -87,7 +87,7 @@
   "reload": true
  },
  {
-  "eval": "(async()=>{ARP.game.enterPlay();await new Promise(r=>setTimeout(r,150));const a=ARP.perf.n;await new Promise(r=>setTimeout(r,600));const f=ARP.perf.n-a,S=ARP.game.S,c=JSON.stringify(S.slots);localStorage.clear();return (f>20&&S.dir===0&&S.engine===2&&S.bpm===112&&S.gate===5&&S.cx===1&&Array.isArray(S.sound)&&S.slots.every(x=>x.every(n=>n>=36&&n<=84))&&c==='[[42,45,49],[66,70,73,77]]'?'ok':'FAIL frames '+f+' '+c+' bpm '+S.bpm+' dir '+S.dir+' eng '+S.engine)+' a damaged save is repaired on load (a far-shifted chord comes home by octaves) and the picture keeps running'})()"
+  "eval": "(async()=>{ARP.game.enterPlay();await new Promise(r=>setTimeout(r,150));const a=ARP.perf.n;await new Promise(r=>setTimeout(r,600));const f=ARP.perf.n-a,S=ARP.game.S,c=JSON.stringify(S.slots);localStorage.clear();return (f>20&&S.dir===0&&S.engine===0&&S.bpm===112&&S.gate===5&&S.cx===1&&Array.isArray(S.sound)&&S.slots.every(x=>x.every(n=>n>=36&&n<=84))&&c==='[[42,45,49],[66,70,73,77]]'?'ok':'FAIL frames '+f+' '+c+' bpm '+S.bpm+' dir '+S.dir+' eng '+S.engine)+' a damaged save is repaired on load (a far-shifted chord comes home by octaves) and the picture keeps running'})()"
  },
  {
   "eval": "(()=>{const b=[...document.querySelectorAll('[data-k=\"a\"]')].find(e=>e.getBoundingClientRect().width>0);if(!b)return 'ok touch hold (no drawn A in this layout)';const G=ARP.game,S=G.S;G.enterPlay();const r=b.getBoundingClientRect(),o={bubbles:true,pointerId:7,pointerType:'touch',clientX:r.x+r.width/2,clientY:r.y+r.height/2};b.dispatchEvent(new PointerEvent('pointerdown',o));const held=S.held==='a';b.dispatchEvent(new PointerEvent('pointerup',o));const let1=S.held===null;b.dispatchEvent(new PointerEvent('pointerdown',o));b.dispatchEvent(new PointerEvent('pointerup',o));return (held&&let1&&S.held===null?'ok':'FAIL')+' a finger HOLDS a rack (down = held, up = let go; never latched)'})()"
@@ -109,5 +109,14 @@
  },
  {
   "eval": "(async()=>{const G=ARP.game,S=G.S;G.enterPlay();S.engine=1;S.cx=8;await new Promise(r=>setTimeout(r,600));const cv=document.getElementById('world'),x=cv.getContext('2d'),w=cv.width,h=cv.height;let L=0,Rr=0;for(let i=0;i<40;i++){const y=Math.floor(h*(.55+i*.01));const a=x.getImageData(Math.floor(w*.08),y,1,1).data,b=x.getImageData(Math.floor(w*.92),y,1,1).data;L+=a[0]+a[1]+a[2];Rr+=b[0]+b[1]+b[2]}return (L>0&&Rr>0?'ok':'FAIL left '+L+' right '+Rr)+' the play screen world fills the screen edge to edge'})()"
+ },
+ {
+  "eval": "(async()=>{const G=ARP.game,S=G.S,au=G.au;G.enterPlay();S.engine=2;S.cx=7;S.bpm=131;au.setTempo(131);S.key=4;S.mode=0;S.drums=5;S.dfx=[-3,4,5,6];au.setWet('verb',60);au.setWet('dist',40);au.setWet('djf',-30);S.slots=[[52,56,59]];S.orders=[[]];S.slot=0;await new Promise(r=>setTimeout(r,2600));return 'played a busy session and let it save'})()"
+ },
+ {
+  "reload": true
+ },
+ {
+  "eval": "(()=>{const S=ARP.game.S,au=ARP.game.au,on=Object.keys(au.wets).filter(k=>au.wets[k]);const ok=S.engine===0&&S.cx===1&&!on.length&&S.drums===0&&S.dfx.every(v=>!v)&&S.bpm===131&&S.key===4&&S.slots[0][0]===52;localStorage.clear();return (ok?'ok':'FAIL engine '+S.engine+' cx '+S.cx+' fx '+on+' drums '+S.drums+' bpm '+S.bpm)+' every open is a fresh start: BASS, level 1, no effects, no drums — the chords, key and tempo stay'})()"
  }
 ]
