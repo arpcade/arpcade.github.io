@@ -139,7 +139,16 @@ public class MainActivity extends Activity {
 
     @Override public boolean dispatchKeyEvent(KeyEvent e) {
         int s = slot(e.getKeyCode());
-        if (s < 0) return super.dispatchKeyEvent(e);
+        if (s < 0) {
+            /* a handheld's extra buttons (the KONKR Pocket BLOCK's AYA, 1, 2, = …): ARPCADE keeps them and does nothing with them, so no press
+               ever throws the player out of the game. Each one is written to the game log the first time, so it can be given a job later. */
+            if (KeyEvent.isGamepadButton(e.getKeyCode())) {
+                if (e.getAction() == KeyEvent.ACTION_DOWN && e.getRepeatCount() == 0) { Log.i("ARPCADE", "unmapped button " + e.getKeyCode() + " " + KeyEvent.keyCodeToString(e.getKeyCode()));
+                    web.evaluateJavascript("window.ARP&&ARP.log&&ARP.log('button (unmapped)','" + KeyEvent.keyCodeToString(e.getKeyCode()) + "')", null); }
+                return true;
+            }
+            return super.dispatchKeyEvent(e);
+        }
         if (e.getRepeatCount() > 0) return true;           // the game does its own key repeat
         int a = e.getAction();
         if (a == KeyEvent.ACTION_DOWN) js("ARP.native.button(" + s + ",true)");

@@ -2,7 +2,7 @@
 (function (A) {
 'use strict';
 const T = A.theory, R = A.arp, AU = A.audio, G = A.gfx, SC = A.scenes;
-const RAMP = G.RAMP, EMB = G.EMBER, W = G.W, H = G.H, VERSION = '2.20.1';   // keep in step with sw.js and the Android / iOS version
+const RAMP = G.RAMP, EMB = G.EMBER, W = G.W, H = G.H, VERSION = '2.21.0';   // keep in step with sw.js and the Android / iOS version
 /* THE GAME LOG (Zac 12-15: "are there game logs or anything?"). A short diary kept on the device itself — never sent anywhere: errors, the
    sound system stopping or starting, the audio clock falling behind, every roll, tempo change, effect setting and RESET, and a health line
    every 30 s while playing. The last 400 lines survive a reload. CONTROLS › GAME LOG shows it, with COPY, so it can be pasted to us. */
@@ -30,7 +30,7 @@ const S = {
   rack: 'a', rackSel: {a: 0, b: 0, x: 0, y: 0}, swirl: {a: false, b: false, x: false, y: false}, held: null, heldUsed: false, heldWasOn: false, centerUntil: 0,
   toast: '', toastUntil: 0, mlv: 0, ctl: 0, cand: 0, key: 9, mode: 1, progIdx: -1, progSig: '', auto: false, prog: 1, drums: 0, drumLv: 1, exportBars: 2, exporting: false, exportMsg: '', exportMsgUntil: 0, lockT: 0, saveSel: 0, saveMsg: '', saveMsgUntil: 0, replaceUntil: 0, undo: null, menuIdx: 1, cursor: 60, libRoot: 9, libQ: 1, libCol: 0, layout: 'right',
   glitchT0: -9, glitchLen: 0, I: 0,
-  shape: [0, 1, 2].map(() => [0, 1, 2].map(() => [5, 5, 5, 5])),   // per sound: TONE, PUNCH, MOVE, TAIL (0..10, 5 = as designed)
+  shape: [0, 1, 2].map(() => [0, 1, 2, 3, 4, 5].map(() => [5, 5, 5, 5])),   // per sound: TONE, PUNCH, MOVE, TAIL (0..10, 5 = as designed)
   rate: 1, gate: 5, swing: 0, field: 0,
 };
 const RACKKEYS = ['a', 'b', 'x', 'y'], NOTE_LO = 36, NOTE_HI = 84, MAX_NOTES = 8;   // chords live on the editor's four octaves; RANGE moves them anywhere
@@ -42,7 +42,7 @@ function loadSettings() { try { const o = JSON.parse(localStorage.getItem(SAVE_K
 /* live = the instrument is running (loading one of the SAVES): effect levels and tempo go through the audio engine, not just into the tables */
 function applySettings(o, live) {
     S.engine = int(o.engine, 0, 2, 0);
-    if (Array.isArray(o.sound)) S.sound = [0, 1, 2].map(i => int(o.sound[i], 0, 2, 0));
+    if (Array.isArray(o.sound)) S.sound = [0, 1, 2].map(i => int(o.sound[i], 0, 5, 0));
     // direction and groove are saved by name, so adding a new one to the list can never shift an old save (older saves stored the position)
     const di = R.DIRECTIONS.findIndex(d => d.id === o.dirId), pi = R.PATTERNS.findIndex(d => d.id === o.patId);
     S.dir = di >= 0 ? di : int(o.dir, 0, R.DIRECTIONS.length - 1, 0); S.pattern = pi >= 0 ? pi : int(o.pattern, 0, R.PATTERNS.length - 1, 0);
@@ -62,7 +62,7 @@ function applySettings(o, live) {
     if (o.layout === 'bottom' || o.layout === 'right') S.layout = o.layout;
     if (o.rackSel && typeof o.rackSel === 'object') for (const r of RACKKEYS) S.rackSel[r] = int(o.rackSel[r], 0, 2, 0);
     if (RACKKEYS.includes(o.rack)) S.rack = o.rack;
-    if (Array.isArray(o.shape)) S.shape = [0, 1, 2].map(e => [0, 1, 2].map(n => [0, 1, 2, 3].map(k => int(((o.shape[e] || [])[n] || [])[k], 0, 10, 5))));
+    if (Array.isArray(o.shape)) S.shape = [0, 1, 2].map(e => [0, 1, 2, 3, 4, 5].map(n => [0, 1, 2, 3].map(k => int(((o.shape[e] || [])[n] || [])[k], 0, 10, 5))));
     if (o.wets && typeof o.wets === 'object') for (const id in au.wets) { const w = int(o.wets[id], 0, 100, 0); if (live) au.setWet(id, w); else au.wets[id] = w }
     if (o.swirl && typeof o.swirl === 'object') for (const r of RACKKEYS) S.swirl[r] = o.swirl[r] === true;
     if (o.prog !== undefined) S.prog = [1, 2, 4].includes(o.prog) ? o.prog : 1;      // AUTO steps the chords every 1, 2 or 4 bars
@@ -81,7 +81,7 @@ loadSettings(); setInterval(saveSettings, 2000); addEventListener('pagehide', sa
 const SAVES_KEY = 'arpcade.saves.v1', NSAVES = 8, PATCH = ['engine', 'sound', 'pattern', 'dir', 'cx', 'octs', 'bpm', 'slots', 'orders', 'slot', 'shape', 'rate', 'gate', 'swing', 'prog', 'drums', 'drumLv', 'key', 'mode', 'progIdx', 'progSig', 'auto'];
 function capture() { const o = {}; PATCH.forEach(k => o[k] = S[k]); o.dirId = R.DIRECTIONS[S.dir].id; o.patId = R.PATTERNS[S.pattern].id; o.wets = au.wets; o.swirl = S.swirl; return JSON.parse(JSON.stringify(o)) }
 /* what a slot's card and row show, worked out once when the slot is read or written */
-function patchInfo(p) { try { const e = int(p.engine, 0, 2, 0), sn = int((p.sound || [])[e], 0, 2, 0), pat = R.PATTERNS.find(d => d.id === p.patId), dir = R.DIRECTIONS.find(d => d.id === p.dirId), cx = int(p.cx, 1, 8, 1);
+function patchInfo(p) { try { const e = int(p.engine, 0, 2, 0), sn = int((p.sound || [])[e], 0, 5, 0), pat = R.PATTERNS.find(d => d.id === p.patId), dir = R.DIRECTIONS.find(d => d.id === p.dirId), cx = int(p.cx, 1, 8, 1);
     const chords = (Array.isArray(p.slots) ? p.slots : []).filter(c => Array.isArray(c) && c.length).slice(0, 8).map(c => T.nameChord(c).name), fx = [];
     for (const r of RACKKEYS) AU.RACKS[r].fx.forEach(f => { if (p.wets && p.wets[f.id] > 0) fx.push(f.short) });
     return {e, engine: AU.ENGINES[e].name, sound: AU.ENGINES[e].sounds[sn].name, bpm: int(p.bpm, 40, 240, 112), chords, feel: (pat ? pat.name : 'STRAIGHT') + ' · ' + (dir ? dir.name : 'UP'), level: 'CX' + cx + ' ' + R.LEVEL_NAMES[cx - 1], fx} } catch (e) { return null } }
@@ -148,26 +148,31 @@ function nextEngine() { S.engine = (S.engine + 1) % 3; glitch(.7); toast(AU.ENGI
    BPM, one of two sounds, one of three progressions, the effect levels a little), so every roll is a finished idea and no two are the same.
    Every sound plays as designed (its dials at home). It never changes the key, the keyboards or the drums. */
 const RECIPES = [
-  {name: 'DEEP MINIMAL',  bpm: [120, 124], eng: 0, snd: [0, 1], cx: [2, 3], dir: ['up', 'updown'], pat: ['straight', 'sync'], maj: ['LUSH', 'ROYAL ROAD'], min: ['DEEP', 'DORIAN', 'AEOLIAN'], fx: [['lp', 15, 25], ['delay', 15, 20]]},
-  {name: 'DRUM AND BASS', bpm: [172, 174], eng: 0, snd: [2], rate: 0, cx: [2, 3], dir: ['up', 'down', 'updown'], pat: ['straight', 'sync'], maj: ['SENSITIVE', 'LUSH'], min: ['DEEP', 'EPIC', 'RISE'], fx: [['verb', 10, 15]]},
-  {name: 'NIGHT DRIVE',   bpm: [128, 132], eng: 1, snd: [0, 1], cx: [2, 3], dir: ['updown', 'converge'], pat: ['straight'], maj: ['SENSITIVE', 'ANTHEM', 'POP'], min: ['EPIC', 'CADENCE', 'RISE'], fx: [['verb', 25, 35], ['delay', 15, 25]]},
-  {name: 'HAZE',          bpm: [72, 84], eng: 1, snd: [2, 0], cx: [1, 2], dir: ['updown', 'diverge'], pat: ['straight'], maj: ['LUSH', 'ROYAL ROAD'], min: ['DEEP', 'AEOLIAN'], fx: [['verb', 35, 40], ['lp', 10, 20]]},
-  {name: 'GARAGE',        bpm: [130, 134], eng: 2, snd: [1], cx: [3, 3], dir: ['up', 'pinky'], pat: ['swing'], maj: ['ROYAL ROAD', 'TWO FIVE ONE'], min: ['DORIAN', 'MINOR TWO FIVE'], fx: [['delay', 20, 30]]},
+  {name: 'DEEP MINIMAL',  bpm: [120, 124], eng: 0, snd: [0, 4], cx: [2, 3], dir: ['up', 'updown'], pat: ['straight', 'sync'], maj: ['LUSH', 'ROYAL ROAD'], min: ['DEEP', 'DORIAN', 'AEOLIAN'], fx: [['lp', 15, 25], ['delay', 15, 20]]},
+  {name: 'DRUM AND BASS', bpm: [172, 174], eng: 0, snd: [2, 3], rate: 0, cx: [2, 3], dir: ['up', 'down', 'updown'], pat: ['straight', 'sync'], maj: ['SENSITIVE', 'LUSH'], min: ['DEEP', 'EPIC', 'RISE'], fx: [['verb', 10, 15]]},
+  {name: 'NIGHT DRIVE',   bpm: [128, 132], eng: 1, snd: [0, 3], cx: [2, 3], dir: ['updown', 'converge'], pat: ['straight'], maj: ['SENSITIVE', 'ANTHEM', 'POP'], min: ['EPIC', 'CADENCE', 'RISE'], fx: [['verb', 25, 35], ['delay', 15, 25]]},
+  {name: 'HAZE',          bpm: [72, 84], eng: 1, snd: [3, 0], cx: [2, 2], dir: ['updown', 'diverge'], pat: ['straight'], maj: ['LUSH', 'ROYAL ROAD'], min: ['DEEP', 'AEOLIAN'], fx: [['verb', 35, 40], ['lp', 10, 20]]},
+  {name: 'GARAGE',        bpm: [130, 134], eng: 2, snd: [1, 5], cx: [3, 3], dir: ['up', 'pinky'], pat: ['swing'], maj: ['ROYAL ROAD', 'TWO FIVE ONE'], min: ['DORIAN', 'MINOR TWO FIVE'], fx: [['delay', 20, 30]]},
   {name: 'TRANCE',        bpm: [136, 140], eng: 2, snd: [2], cx: [4, 5], dir: ['updown', 'up'], pat: ['straight'], maj: ['ANTHEM', 'POP'], min: ['EPIC', 'RISE'], fx: [['ping', 20, 30], ['verb', 15, 25]]},
-  {name: 'CITY POP',      bpm: [100, 108], eng: 2, snd: [0, 1], cx: [3, 4], dir: ['up', 'thumb'], pat: ['straight', 'dotted'], maj: ['ROYAL ROAD', 'TURNAROUND', 'TWO FIVE ONE'], min: ['MINOR TWO FIVE', 'DORIAN'], fx: [['ping', 15, 25], ['phase', 10, 15]]},
-  {name: 'HALF TIME',     bpm: [140, 140], eng: 0, snd: [1, 2], rate: 0, cx: [2, 3], dir: ['up', 'updown'], pat: ['dotted', 'straight'], maj: ['ROCK', 'SENSITIVE'], min: ['DRAMA', 'NATURAL'], fx: [['delay', 15, 20], ['lp', 15, 25]]},
-  {name: 'LO FI',         bpm: [82, 90], eng: 1, snd: [1], cx: [2, 3], dir: ['up', 'updown'], pat: ['swing'], maj: ['TWO FIVE ONE', 'LUSH'], min: ['DORIAN', 'DEEP'], fx: [['lp', 20, 30], ['verb', 20, 25]]},
-  {name: 'SYNTHWAVE',     bpm: [104, 112], eng: 2, snd: [0, 1], cx: [3, 4], dir: ['up', 'updown'], pat: ['straight'], maj: ['ANTHEM', 'POP'], min: ['EPIC', 'ANDALUSIAN'], fx: [['ping', 15, 20], ['verb', 15, 20]]},
+  {name: 'CITY POP',      bpm: [100, 108], eng: 2, snd: [1, 4], cx: [3, 4], dir: ['up', 'thumb'], pat: ['straight', 'dotted'], maj: ['ROYAL ROAD', 'TURNAROUND', 'TWO FIVE ONE'], min: ['MINOR TWO FIVE', 'DORIAN'], fx: [['ping', 15, 25], ['phase', 10, 15]]},
+  {name: 'HALF TIME',     bpm: [140, 140], eng: 0, snd: [2, 3], rate: 0, cx: [2, 3], dir: ['up', 'updown'], pat: ['dotted', 'straight'], maj: ['ROCK', 'SENSITIVE'], min: ['DRAMA', 'NATURAL'], fx: [['delay', 15, 20], ['lp', 15, 25]]},
+  {name: 'LO FI',         bpm: [82, 90], eng: 1, snd: [4, 1], cx: [2, 3], dir: ['up', 'updown'], pat: ['swing'], maj: ['TWO FIVE ONE', 'LUSH'], min: ['DORIAN', 'DEEP'], fx: [['lp', 20, 30], ['verb', 20, 25]]},
+  {name: 'SYNTHWAVE',     bpm: [104, 112], eng: 2, snd: [0, 3], cx: [3, 4], dir: ['up', 'updown'], pat: ['straight'], maj: ['ANTHEM', 'POP'], min: ['EPIC', 'ANDALUSIAN'], fx: [['ping', 15, 20], ['verb', 15, 20]]},
+  // 2.21: three more, built around the new sounds
+  {name: 'DEEP HOUSE',    bpm: [118, 124], eng: 1, snd: [5], cx: [2, 3], dir: ['up', 'updown'], pat: ['straight', 'sync'], maj: ['LUSH', 'ROYAL ROAD'], min: ['DEEP', 'DORIAN'], fx: [['lp', 15, 25], ['delay', 15, 20]]},
+  {name: 'FUNK',          bpm: [98, 112], eng: 0, snd: [5], cx: [3, 4], dir: ['up', 'pinky'], pat: ['swing', 'sync'], maj: ['TWO FIVE ONE', 'TURNAROUND'], min: ['DORIAN', 'MINOR TWO FIVE'], fx: [['phase', 10, 15]]},
+  {name: 'PIANO HOUSE',   bpm: [122, 128], eng: 2, snd: [5], cx: [2, 3], dir: ['up', 'updown'], pat: ['straight', 'sync'], maj: ['POP', 'ANTHEM', 'SENSITIVE'], min: ['EPIC', 'CADENCE'], fx: [['verb', 15, 25], ['delay', 10, 20]]},
 ];
 let lastRecipe = -1;
-function roll(rnd) { rnd = rnd || Math.random; const pick = a => a[Math.floor(rnd() * a.length)], within = ([lo, hi]) => lo + Math.floor(rnd() * (hi - lo + 1)), fives = (lo, hi) => Math.round((lo + rnd() * (hi - lo)) / 5) * 5;
+// force: a recipe's index (tests and the listening pass render every style on purpose)
+function roll(rnd, force) { rnd = rnd || Math.random; const pick = a => a[Math.floor(rnd() * a.length)], within = ([lo, hi]) => lo + Math.floor(rnd() * (hi - lo + 1)), fives = (lo, hi) => Math.round((lo + rnd() * (hi - lo)) / 5) * 5;
   /* THE TEMPO STAYS (Zac 12-15: "Just keep the tempo fixed" — sit in the groove and cycle sounds). So a roll only reaches for styles that
      belong at the tempo you are in: within 12% of a recipe's tempo, or of half or double it (drum and bass lives at 86 as well as 172).
      If nothing fits, the three nearest. Never the same style twice in a row. */
   const off = rc => Math.min(...[S.bpm, S.bpm * 2, S.bpm / 2].map(b => b < rc.bpm[0] ? (rc.bpm[0] - b) / rc.bpm[0] : b > rc.bpm[1] ? (b - rc.bpm[1]) / rc.bpm[1] : 0));
   const order = RECIPES.map((rc, i) => [off(rc), i]).filter(([, i]) => i !== lastRecipe).sort((a, b) => a[0] - b[0]);
   const fit = order.filter(([d]) => d <= .12), pool = (fit.length ? fit : order.slice(0, 3)).map(([, i]) => i);
-  const ri = pool[Math.floor(rnd() * pool.length)]; lastRecipe = ri; const rc = RECIPES[ri];
+  const ri = force != null ? force : pool[Math.floor(rnd() * pool.length)]; lastRecipe = ri; const rc = RECIPES[ri];
   const ps = T.progsFor(S.mode), want = S.mode ? rc.min : rc.maj, pi = ps.findIndex(p => p.name === pick(want)); S.progIdx = pi >= 0 ? pi : 0; applyProg();
   S.engine = rc.eng; S.sound[S.engine] = pick(rc.snd); S.shape[S.engine][S.sound[S.engine]] = [5, 5, 5, 5];   // the sound exactly as designed
   S.cx = within(rc.cx); S.rate = rc.rate === undefined ? 1 : rc.rate; S.gate = 5; S.swing = 0;
@@ -335,8 +340,8 @@ const pickOf = (n, count, get, put, box, more) => Object.assign({n, k: 'pick', c
 const CTL = {
   RESET: [{n: 'RESET', k: 'act', act: () => resetAll(), box: () => [PW / 2 - 36, 16, 72, 70]}],
   ENGINE: [pickOf('ENGINE', () => 3, () => S.engine, i => { S.engine = i }, () => [2, 2, PW - 4, 78], {done: () => glitch(.7), hear: true, then: 'open', hit: (x, y) => y < 80 ? Math.floor((x - 4) / 61) : -1}),
-           pickOf('SOUND', () => 3, () => S.sound[S.engine], i => { S.sound[S.engine] = i }, () => [2, 89, PW - 4, 67], {hear: true, hit: (x, y) => Math.floor((y - 107) / 16)})],
-  SOUND: [pickOf('SOUND', () => 3, () => S.sound[S.engine], i => { S.sound[S.engine] = i }, () => [2, 89, PW - 4, 33], {hear: true}),
+           pickOf('SOUND', () => 6, () => S.sound[S.engine], i => { S.sound[S.engine] = i }, () => [2, 89, PW - 4, 85], {hear: true, hit: (x, y) => Math.floor((y - 104.5) / 11.3)})],
+  SOUND: [pickOf('SOUND', () => 6, () => S.sound[S.engine], i => { S.sound[S.engine] = i }, () => [2, 89, PW - 4, 33], {hear: true}),
           ...['TONE', 'PUNCH', 'MOVE', 'TAIL'].map((n, k) => Object.assign(macro(n, k), {k: 'value', box: () => [3 + k * 46, 124, 40, 52]}))],
   PATTERN: [pickOf('GROOVE', () => R.PATTERNS.length, () => S.pattern, i => { S.pattern = i }, () => [2, 72, PW - 4, 30]),
             ...[['RATE', 3, 'rate'], ['GATE', 11, 'gate'], ['SWING', 8, 'swing']].map(([n, c, key], i) => pickOf(n, () => c, () => S[key], v => { S[key] = v }, () => [2.5 + i * 59.5, 102, 59, 40]))],
@@ -392,11 +397,11 @@ const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
    (or does the page's one action). Never more than two layers deep. */
 const MENU = [
   {k: 'RESET',     open: () => resetAll(), hint: 'A RESET'},
-  /* ENGINE (Zac 12-16): choose the engine, A locks it in and drops to its three sounds, choose one, A again and you are done */
+  /* ENGINE (Zac 12-16): choose the engine, A locks it in and drops to its six sounds, choose one, A again and you are done */
   {k: 'ENGINE',    fields: [{n: 'ENGINE', hint: '◀▶ ENGINE · A CHOOSE', step: d => { S.engine = (S.engine + d + 3) % 3; glitch(.7); if (!S.playing) preview() }},
-                             {n: 'SOUND', hint: '◀▶ SOUND · A DONE', step: d => { S.sound[S.engine] = (S.sound[S.engine] + d + 3) % 3; preview() }}]},
+                             {n: 'SOUND', hint: '◀▶ SOUND · A DONE', step: d => { S.sound[S.engine] = (S.sound[S.engine] + d + 6) % 6; preview() }}]},
   {k: 'CHORDS',    step: d => { S.slot = (S.slot + d + S.slots.length) % S.slots.length; if (!S.playing) preview() }, open: () => { S.screen = 'chords'; S.cursor = S.slots[S.slot][0] || 60 }, hint: '◀▶ CHORD · A EDIT · Y AUTO'},
-  {k: 'SOUND',     fields: [{n: 'SOUND', step: d => { S.sound[S.engine] = (S.sound[S.engine] + d + 3) % 3; preview() }}, macro('TONE', 0), macro('PUNCH', 1), macro('MOVE', 2), macro('TAIL', 3)]},
+  {k: 'SOUND',     fields: [{n: 'SOUND', step: d => { S.sound[S.engine] = (S.sound[S.engine] + d + 6) % 6; preview() }}, macro('TONE', 0), macro('PUNCH', 1), macro('MOVE', 2), macro('TAIL', 3)]},
   {k: 'PATTERN',   fields: [{n: 'GROOVE', step: d => { S.pattern = (S.pattern + d + R.PATTERNS.length) % R.PATTERNS.length }},
                              {n: 'RATE', step: d => { S.rate = clamp(S.rate + d, 0, 2) }}, {n: 'GATE', step: d => { S.gate = clamp(S.gate + d, 0, 10) }, repeat: true}, {n: 'SWING', step: d => { S.swing = clamp(S.swing + d, 0, 7) }}]},
   {k: 'DIRECTION', step: d => { S.dir = (S.dir + d + R.DIRECTIONS.length) % R.DIRECTIONS.length }, hint: '◀▶ DIRECTION'},
@@ -797,14 +802,14 @@ function pgReset() {
   ledger('COMPLEXITY', S.cx + ' ▶ 1', PY + 100, S.cx > 1); ledger('EFFECTS ON', fxOn + ' ▶ 0', PY + 116, fxOn > 0); ledger('CHORDS + KEY', 'STAY', PY + 132, false); ledger('SOUND + GROOVE', 'STAY', PY + 148, false);
   if (fl) label('RESET', PY + 168, EMB);
 }
-/* ENGINE: three worlds on top, the chosen one's three sounds below. Choosing: the engine you are on wears a white frame. A locks it in — the
+/* ENGINE: three worlds on top, the chosen one's six sounds below. Choosing: the engine you are on wears a white frame. A locks it in — the
    frame turns orange — and the white frame drops to the sounds; A again locks the sound in and both show orange for a moment. */
 function pgEngine(L, t) { const pick = S.field === 1;
   for (let e = 0; e < 3; e++) { const x = PX + 4 + e * 61, sel = e === S.engine;
     hi.frame(x, PY + 4, 55, 72, sel ? HL : HD);
     iconWorld(e, x + 27.5, PY + 34, t, L, sel); hi.text(AU.ENGINES[e].name, x + 27.5, PY + 62, {c: sel ? WHITE : MID, align: 'c'}) }
-  hi.text('SOUND', PX + 8, PY + 96, {c: pick ? LIGHT : DIM});
-  AU.ENGINES[S.engine].sounds.forEach((sd, i) => { const y = PY + 112 + i * 16, sel = i === S.sound[S.engine];
+  hi.text('SOUND', PX + 8, PY + 91, {c: pick ? LIGHT : DIM});
+  AU.ENGINES[S.engine].sounds.forEach((sd, i) => { const y = PY + 107 + i * 11.3, sel = i === S.sound[S.engine];   // six sounds (2.21), 11.5 apart
     if (sel) hi.rect(PX + 8, y + 2, 2, 2, EMB); else hi.frame(PX + 8, y + 2, 2, 2, HD); hi.text(sd.name, PX + 18, y, {c: sel ? WHITE : MID});
     const sh = S.shape[S.engine][i]; if (sh.some(v => v !== 5)) for (let k = 0; k < 4; k++) { const x = PX + PW - 42 + k * 9; hi.rect(x, y + 6 - sh[k] * .6, 5, .5 + sh[k] * .6, sel ? HL : HD) } });   // a sound you have shaped shows its four dials as a tiny bar graph
 }
@@ -1136,5 +1141,5 @@ try { if (navigator.audioSession) navigator.audioSession.type = 'playback' } cat
 try { au.build(); prepIntro().catch(() => {}); const ac = au.ac; A.log('load', {ua: navigator.userAgent.replace(/^Mozilla\/5\.0 /, '').slice(0, 140), sr: ac && ac.sampleRate, screen: innerWidth + 'x' + innerHeight + '@' + (devicePixelRatio || 1)});
   // sound back after the phone took it away (a call, the lock screen): no stutter or chop is left half-way; both rejoin on the next bar line
   watchAc(au.ac) } catch (e) {}   // the launch waits for a press on every device (Zac 12-15: "it needs to launch right on PRESS ANY BUTTON"); it never starts by itself because the browser happens to allow sound
-A.game = {S, press, release, au, enterPlay, roll, bars: () => barsAcc, menu: MENU, menuY, beats: BEATS, bootT: () => bootTime(), saves: () => saves, exportLoop, exportName};
+A.game = {S, press, release, au, enterPlay, roll, recipes: RECIPES, bars: () => barsAcc, menu: MENU, menuY, beats: BEATS, bootT: () => bootTime(), saves: () => saves, exportLoop, exportName};
 })(window.ARP = window.ARP || {});

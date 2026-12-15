@@ -1,21 +1,32 @@
-/* ARPCADE · sound: 3 engines × 3 sounds, 4 effect racks × 3 effects, one master.
+/* ARPCADE · sound: 3 engines × 6 sounds, 4 effect racks × 3 effects, one master.
    Signal: voices → A DRIVE → Y FILTER → X MOTION → B SPACE → glue compressor → limiter → out (+ analyser for the visuals). */
 (function (A) {
 'use strict';
 
+/* SIX SOUNDS PER ENGINE (2.21, Zac 12-15: "6 synths per engine ... the most hip and cool 6 you possibly can ... serious subs, a bass guitar too").
+   The first three of each are the originals; the new three are built after the music Zac named (Fred again.., drum and bass, deep minimal). */
 const ENGINES = [
   {id:'bass', name:'BASS', sounds:[
     {name:'SUB ORBIT',  mono:true},
     {name:'ACID RING',  mono:true},
-    {name:'DARK MATTER',mono:true}]},
+    {name:'DARK MATTER',mono:true},
+    {name:'GRAVITY 808',mono:true},      // the 808: a sine that drops into its note, long, and growls when TONE pushes it
+    {name:'EVENT HORIZON',mono:true},    // the serious sub: a pure sine with just enough of its octave to be heard on a phone
+    {name:'FINGER BASS',mono:true}]},    // a bass guitar: a plucked string, the thumb's thump, the pitch settling as the string does
   {id:'beds', name:'BEDS', sounds:[
     {name:'TIDAL PAD'},
     {name:'GLASS BED'},
-    {name:'CHOIR HAZE'}]},
+    {name:'CHOIR HAZE'},
+    {name:'NORTHERN LIGHTS'},            // the supersaw wash: five saws fanned wide
+    {name:'VELVET KEYS'},                // the electric piano: a tine that barks when struck hard, then sings
+    {name:'HOUSE ORGAN'}]},              // the 90s house organ: drawbars and a percussive click
   {id:'lead', name:'LEAD', sounds:[
     {name:'WINGBEAT'},
     {name:'STAR PLUCK'},
-    {name:'STARBURST'}]},
+    {name:'STARBURST'},
+    {name:'COIN OP'},                    // the arcade's own voice: a pure square wave with a late vibrato
+    {name:'CRYSTAL BELL'},               // a struck bell: bright metal at the strike, a pure ring after
+    {name:'HOUSE PIANO'}]},              // the 90s house piano stab
 ];
 
 /* rack letter → its three effects, in the order the panel shows them: the MIDDLE one is the rack's main effect, the one the panel opens on
@@ -285,15 +296,15 @@ Audio.prototype.setWet = function (id, w) {
      MOVE   the life in it (width, drift, glide)     TAIL   how long it rings after the note ends                         */
 const MAX_VOICES = 24, MASTER = 1.2,  DEF_SHAPE = [5, 5, 5, 5];
 /* attack, decay, sustain, release of each sound at its designed setting (the SOUND page draws these) */
-const ENV = [[[.004, .18, .55, .12], [.003, .1, .4, .08], [.005, .2, .8, .09]],
-             [[.16, .5, .8, 1.4], [.006, .5, .35, 1.8], [.22, .6, .85, 1.5]],
-             [[.003, .15, .45, .16], [.002, .08, .12, .25], [.004, .22, .55, .28]]];
-const PEAK = [[.42, .34, .38], [.32, .36, .5], [.3, .32, .3]];
+const ENV = [[[.004, .18, .55, .12], [.003, .1, .4, .08], [.005, .2, .8, .09], [.002, .9, .45, .35], [.008, .3, .9, .14], [.003, .32, .35, .1]],
+             [[.16, .5, .8, 1.4], [.006, .5, .35, 1.8], [.22, .6, .85, 1.5], [.28, .8, .8, 1.6], [.003, 1.1, .3, .6], [.006, .25, .92, .09]],
+             [[.003, .15, .45, .16], [.002, .08, .12, .25], [.004, .22, .55, .28], [.003, .12, .7, .1], [.002, 1.3, .0, 1.1], [.002, .4, .22, .3]]];
+const PEAK = [[.42, .34, .38, .5, .5, .4], [.32, .36, .5, .3, .4, .26], [.3, .32, .3, .2, .34, .3]];
 /* what the four dials do to an envelope: shared by the voices and by the drawing of them */
 function shaped(eng, snd, sh) { sh = sh || DEF_SHAPE; const e = ENV[eng][snd], punch = (sh[1] - 5) / 5, tail = (sh[3] - 5) / 5;
   return {a: Math.max(.002, e[0] * Math.pow(2, -punch * 2.4)), d: e[1] * (1 + Math.max(0, tail) * .8), s: e[2], r: e[3] * Math.pow(2, tail * 1.8)} }
 /* per-sound loudness trim (dB), measured so every sound sits at the same level */
-const TRIM = [[-4.72, -0.67, -3.5], [5.0, -0.76, 4.66], [14, 9.02, 6.9]].map(r => r.map(db => Math.pow(10, db / 20)));
+const TRIM = [[-4.72, -0.67, -3.5, -9.3, -7.4, -2.4], [5.0, -0.76, 4.66, 3.0, -3.6, 1.4], [14, 9.02, 6.9, 16.0, -0.1, 7.8]].map(r => r.map(db => Math.pow(10, db / 20)));   // 2.21: the new three of each engine measured (offline render, RMS) to sit level with the originals; the two subs 2 dB over, as low sine reads quieter than it measures
 const VOWEL = [[300, 870], [460, 850], [620, 1000], [730, 1250], [560, 1800]];   // CHOIR HAZE: oo → oh → ah → eh as TONE turns up
 Audio.prototype.note = function (time, midi, vel, dur, eng, snd, o) {
   const ac = this.ac; if (!ac || !this.voiceBus) return;
@@ -313,7 +324,40 @@ Audio.prototype.note = function (time, midi, vel, dur, eng, snd, o) {
     amp.gain.setTargetAtTime(pk * E.s, time + E.a, E.d); amp.gain.setTargetAtTime(0, off, E.r / 3) };
   const vibrato = (hz, cents, after) => { if (cents <= 0) return; const v = ac.createOscillator(), vd = ac.createGain(); v.frequency.value = hz; vd.gain.value = 0;
     vd.gain.setValueAtTime(0, time + after); vd.gain.linearRampToValueAtTime(cents, time + after + .25); v.connect(vd); oscs.forEach(x => vd.connect(x.detune)); v.start(time); v.stop(off + E.r * 2.5 + .05) };
-  if (eng === 0) { // ── BASS ──
+  /* FM: a modulator that sweeps a carrier's frequency — the bark of an electric piano, the strike of a bell. idx = how far it sweeps
+     (in multiples of the note), falling from i0 to i1 over fall seconds. */
+  const fm = (ratio, i0, i1, fall, level, carrierWave) => { const c = osc(carrierWave || 'sine', 0, level), m = ac.createOscillator(), mg = ac.createGain();
+    m.frequency.value = f * ratio; mg.gain.setValueAtTime(f * i0, time); mg.gain.setTargetAtTime(f * i1, time + .003, fall); m.connect(mg); mg.connect(c.frequency); oscs.push(m); return c };
+  if (eng === 0 && snd >= 3) { // ── BASS, the new three ──
+    if (snd === 3) { const x = osc('sine', 0, .8); x.frequency.setValueAtTime(f * Math.pow(2, (3 + 9 * Math.max(0, punch + .5)) / 12), time); x.frequency.exponentialRampToValueAtTime(f, time + .045 + .03 * move);   // GRAVITY 808: drops into its note
+      const ws = ac.createWaveShaper(), k = 1 + 6 * Math.max(0, tone + .3); ws.curve = curve(v => Math.tanh(v * k) / Math.tanh(k), 1024); into = ws; ws.connect(flt); x.disconnect(); x.og.disconnect(); x.connect(x.og); x.og.connect(ws);
+      const click = osc('triangle', 0, 0, f * 4); click.og.gain.setValueAtTime(.35 * envAmt, time); click.og.gain.exponentialRampToValueAtTime(.001, time + .02); click.early = time + .03;
+      flt.type = 'lowpass'; flt.Q.value = .7; flt.frequency.value = cut(1400 * bright) }
+    else if (snd === 4) { osc('sine', 0, .85); osc('sine', 1200, .12 + .1 * Math.max(0, tone)); if (move > .2) osc('triangle', 3 * move, .06 * move);   // EVENT HORIZON: the pure sub (its octave lets a phone speaker hear it)
+      flt.type = 'lowpass'; flt.Q.value = .5; flt.frequency.value = cut(520 * bright) }
+    else { const t1 = osc('triangle', 0, .5), s1 = osc(W.saw[Math.max(0, fr - 1)], 4 * move, .22);   // FINGER BASS: a plucked string, settling into tune
+      [t1, s1].forEach(x => { x.detune.setValueAtTime(18, time); x.detune.setTargetAtTime(x.detune.value, time + .004, .025) });
+      flt.type = 'lowpass'; flt.Q.value = 2.2; flt.frequency.setValueAtTime(cut(2600 * bright * envAmt), time); flt.frequency.setTargetAtTime(cut(520 * bright), time + .004, .09);
+      const nz = ac.createBufferSource(), nb = ac.createBiquadFilter(), ng = ac.createGain(); nz.buffer = this.noise; nb.type = 'bandpass'; nb.frequency.value = 650; nb.Q.value = 1.2;   // the thumb on the string
+      ng.gain.setValueAtTime(.4 * envAmt, time); ng.gain.setTargetAtTime(0, time, .012); nz.connect(nb); nb.connect(ng); ng.connect(flt); nz.start(time, Math.random() * .8); nz.stop(time + .1) }
+    this.last[0] = {t: time, f};
+  } else if (eng === 1 && snd >= 3) { // ── BEDS, the new three ──
+    if (snd === 3) { [-30, -14, 0, 14, 30].forEach((d, k) => osc(W.saw[fr], d * (.4 + .6 * move), k === 2 ? .12 : .09)); flt.type = 'lowpass'; flt.Q.value = .7;   // NORTHERN LIGHTS: five saws fanned wide, opening slowly
+      const c = cut(3400 * bright); flt.frequency.setValueAtTime(cut(c * .35), time); flt.frequency.linearRampToValueAtTime(c, time + .35 + E.a * 2) }
+    else if (snd === 4) { fm(1, 1.6 * envAmt * (1 + Math.max(0, tone)), .15, .25, .38); fm(14, 1.2 * envAmt, .0, .02, .05);   // VELVET KEYS: the tine (bark when struck hard) and its metallic tick
+      flt.type = 'lowpass'; flt.Q.value = .6; flt.frequency.value = cut(4200 * bright);
+      if (move > .2) { const tr = ac.createOscillator(), td = ac.createGain(), tg = ac.createGain(); tr.frequency.value = 4.5; td.gain.value = .25 * Math.min(1, move / 2); tg.gain.value = 1; flt.disconnect(); flt.connect(tg); tg.connect(amp); tr.connect(td); td.connect(tg.gain); oscs.push(tr) } }   // MOVE: the electric piano's own tremolo (it scales the note, never adds to it)
+    else { [[1, .22], [2, .16], [3, .08], [4, .07], [8, .03]].forEach(([h, l]) => osc('sine', 0, l, f * h)); flt.type = 'lowpass'; flt.Q.value = .5; flt.frequency.value = cut(5200 * bright);   // HOUSE ORGAN: drawbars
+      const perc = osc('sine', 0, 0, f * 3); perc.og.gain.setValueAtTime(.16 * envAmt, time); perc.og.gain.exponentialRampToValueAtTime(.002, time + .18); perc.early = time + .25;   // the percussion click
+      if (move > .2) vibrato(6.2, 8 * move, 0) }
+  } else if (eng === 2 && snd >= 3) { // ── LEAD, the new three ──
+    if (snd === 3) { osc(W.pulse[Math.max(0, Math.min(4, Math.round((tone + 1) * 1.2)))], 0, .3); flt.type = 'lowpass'; flt.Q.value = .5; flt.frequency.value = cut(12000);   // COIN OP: the square wave (TONE narrows it toward a nasal pulse)
+      vibrato(5.8, 12 * move, .18) }
+    else if (snd === 4) { fm(3.5, 2.4 * envAmt * (1 + Math.max(0, tone)), .2, .35, .4); osc('sine', 1200, .06 * (1 + move));   // CRYSTAL BELL: an inharmonic strike that settles to a pure ring
+      flt.type = 'lowpass'; flt.Q.value = .5; flt.frequency.value = cut(9000 * bright) }
+    else { [-7, 7].forEach(d => osc(W.saw[fr], d * (.5 + move), .16)); osc(W.pulse[1], 1200, .08); fm(4, .9 * envAmt, 0, .06, .1);   // HOUSE PIANO: bright detuned strings with a hammer's ping
+      flt.type = 'lowpass'; flt.Q.value = 1; flt.frequency.setValueAtTime(cut(9000 * bright * envAmt), time); flt.frequency.setTargetAtTime(cut(1600 * bright), time + .005, .12) }
+  } else if (eng === 0) { // ── BASS ──
     if (snd === 0) { osc(W.saw[fr], 0, .45); osc('sine', -1200, .7); if (move > 1) osc(W.saw[fr], 9, .16 * (move - 1));   // SUB ORBIT: a round saw over a pure sub
       flt.type = 'lowpass'; flt.Q.value = 4;
       flt.frequency.setValueAtTime(cut(180 * bright), time); flt.frequency.linearRampToValueAtTime(cut((960 * vel + 300) * bright * envAmt), time + .008); flt.frequency.setTargetAtTime(cut(260 * bright), time + .01, .09) }
