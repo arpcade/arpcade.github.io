@@ -2,7 +2,7 @@
 (function (A) {
 'use strict';
 const T = A.theory, R = A.arp, AU = A.audio, G = A.gfx, SC = A.scenes;
-const RAMP = G.RAMP, EMB = G.EMBER, W = G.W, H = G.H, VERSION = '2.20.0';   // keep in step with sw.js and the Android / iOS version
+const RAMP = G.RAMP, EMB = G.EMBER, W = G.W, H = G.H, VERSION = '2.20.1';   // keep in step with sw.js and the Android / iOS version
 /* THE GAME LOG (Zac 12-15: "are there game logs or anything?"). A short diary kept on the device itself — never sent anywhere: errors, the
    sound system stopping or starting, the audio clock falling behind, every roll, tempo change, effect setting and RESET, and a health line
    every 30 s while playing. The last 400 lines survive a reload. CONTROLS › GAME LOG shows it, with COPY, so it can be pasted to us. */
@@ -161,16 +161,21 @@ const RECIPES = [
 ];
 let lastRecipe = -1;
 function roll(rnd) { rnd = rnd || Math.random; const pick = a => a[Math.floor(rnd() * a.length)], within = ([lo, hi]) => lo + Math.floor(rnd() * (hi - lo + 1)), fives = (lo, hi) => Math.round((lo + rnd() * (hi - lo)) / 5) * 5;
-  let ri; do { ri = Math.floor(rnd() * RECIPES.length) } while (ri === lastRecipe && RECIPES.length > 1); lastRecipe = ri; const rc = RECIPES[ri];   // never the same recipe twice in a row
+  /* THE TEMPO STAYS (Zac 12-15: "Just keep the tempo fixed" — sit in the groove and cycle sounds). So a roll only reaches for styles that
+     belong at the tempo you are in: within 12% of a recipe's tempo, or of half or double it (drum and bass lives at 86 as well as 172).
+     If nothing fits, the three nearest. Never the same style twice in a row. */
+  const off = rc => Math.min(...[S.bpm, S.bpm * 2, S.bpm / 2].map(b => b < rc.bpm[0] ? (rc.bpm[0] - b) / rc.bpm[0] : b > rc.bpm[1] ? (b - rc.bpm[1]) / rc.bpm[1] : 0));
+  const order = RECIPES.map((rc, i) => [off(rc), i]).filter(([, i]) => i !== lastRecipe).sort((a, b) => a[0] - b[0]);
+  const fit = order.filter(([d]) => d <= .12), pool = (fit.length ? fit : order.slice(0, 3)).map(([, i]) => i);
+  const ri = pool[Math.floor(rnd() * pool.length)]; lastRecipe = ri; const rc = RECIPES[ri];
   const ps = T.progsFor(S.mode), want = S.mode ? rc.min : rc.maj, pi = ps.findIndex(p => p.name === pick(want)); S.progIdx = pi >= 0 ? pi : 0; applyProg();
   S.engine = rc.eng; S.sound[S.engine] = pick(rc.snd); S.shape[S.engine][S.sound[S.engine]] = [5, 5, 5, 5];   // the sound exactly as designed
   S.cx = within(rc.cx); S.rate = rc.rate === undefined ? 1 : rc.rate; S.gate = 5; S.swing = 0;
   S.dir = Math.max(0, R.DIRECTIONS.findIndex(d => d.id === pick(rc.dir))); S.pattern = Math.max(0, R.PATTERNS.findIndex(p => p.id === pick(rc.pat)));
-  setBpm(within(rc.bpm));
   for (const r in AU.RACKS) { S.swirl[r] = false; AU.RACKS[r].fx.forEach(f => { if (au.wets[f.id] > 0) au.setWet(f.id, 0) }) }   // what was on rings out
   const on = rc.fx.map(([id, lo, hi]) => { au.setWet(id, fives(lo, hi)); const r = Object.keys(AU.RACKS).find(k => AU.RACKS[k].fx.some(f => f.id === id)); S.rackSel[r] = AU.RACKS[r].fx.findIndex(f => f.id === id); return id });
   A.log && A.log('roll', {recipe: rc.name, bpm: S.bpm, engine: S.engine, sound: S.sound[S.engine], cx: S.cx, prog: ps[S.progIdx].name, fx: on.map(id => id + ' ' + au.wets[id])});
-  glitch(.7); toast(rc.name + ' · ' + S.bpm + ' BPM'); if (!S.playing) preview(); saveSettings();
+  glitch(.7); toast(rc.name + ' · ' + AU.ENGINES[S.engine].sounds[S.sound[S.engine]].name); if (!S.playing) preview(); saveSettings();
   return {recipe: rc.name, engine: S.engine, sound: S.sound[S.engine], cx: S.cx, bpm: S.bpm, prog: S.progIdx, fx: on.map(id => [id, au.wets[id]])} }
 function enterPlay() { stopTitleSound(.6); au.unlock(); au.playSfx('click'); au.playSfx('ko_chime'); S.screen = 'play'; glitch(.9) }
 function toast(s) { S.toast = s; S.toastUntil = nowS() + 1.4 }
