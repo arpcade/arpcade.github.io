@@ -2,7 +2,7 @@
 (function (A) {
 'use strict';
 const T = A.theory, R = A.arp, AU = A.audio, G = A.gfx, SC = A.scenes;
-const RAMP = G.RAMP, EMB = G.EMBER, W = G.W, H = G.H, VERSION = '2.23.0';   // keep in step with sw.js and the Android / iOS version
+const RAMP = G.RAMP, EMB = G.EMBER, W = G.W, H = G.H, VERSION = '2.24.0';   // keep in step with sw.js and the Android / iOS version
 /* THE GAME LOG (Zac 12-15: "are there game logs or anything?"). A short diary kept on the device itself — never sent anywhere: errors, the
    sound system stopping or starting, the audio clock falling behind, every roll, tempo change, effect setting and RESET, and a health line
    every 30 s while playing. The last 400 lines survive a reload. CONTROLS › GAME LOG shows it, with COPY, so it can be pasted to us. */
@@ -71,7 +71,7 @@ function applySettings(o, live) {
     if (o.prog !== undefined) S.prog = [1, 2, 4].includes(o.prog) ? o.prog : 1;      // AUTO steps the chords every 1, 2 or 4 bars
     S.auto = o.auto !== undefined ? o.auto === true : [1, 2, 4].includes(o.prog);      // (saves from 2.6–2.9 kept AUTO off as prog 0)
     S.key = int(o.key, 0, 11, S.key); S.mode = int(o.mode, 0, 1, S.mode); S.progIdx = int(o.progIdx, -1, T.progsFor(S.mode).length - 1, -1); S.progSig = typeof o.progSig === 'string' ? o.progSig : '';
-    if (o.drums !== undefined) S.drums = int(o.drums, 0, 9, 0);                       // which beat plays underneath (0 = none)
+    if (o.drums !== undefined) S.drums = int(o.drums, 0, BEATS.length - 1, 0);                       // which beat plays underneath (0 = none)
     if (o.drumLv !== undefined) S.drumLv = int(o.drumLv, 0, 2, 1);                    // and how much of it: simple, layered or full
     S.dfx = [0, 1, 2, 3].map(i => int(Array.isArray(o.dfx) ? o.dfx[i] : 0, i ? 0 : -10, 10, 0)); S.dfx.forEach((v, i) => { if (live) au.setDrumFx(i, v); else au.dfx[i] = v });   // the drum knobs (2.23)
     if (live) au.setTempo(S.bpm); else au.bpm = S.bpm;
@@ -82,16 +82,18 @@ loadSettings(); setInterval(saveSettings, 2000); addEventListener('pagehide', sa
 /* SAVES (Zac 12-15): eight slots that each keep a whole sound exactly as it was when it was saved — engine, sound and its four dials, groove, rate,
    gate, swing, direction, level, range, tempo, every chord and every effect level. They live in their own store, apart from the settings, and every
    value is checked again on the way back in, so a damaged slot can never break the instrument. */
-const SAVES_KEY = 'arpcade.saves.v1', NSAVES = 8, PATCH = ['dfx', 'engine', 'sound', 'pattern', 'dir', 'cx', 'octs', 'bpm', 'slots', 'orders', 'slot', 'shape', 'rate', 'gate', 'swing', 'prog', 'drums', 'drumLv', 'key', 'mode', 'progIdx', 'progSig', 'auto'];
+const SAVES_KEY = 'arpcade.saves.v1', NSAVES = 8, PATCH = ['rackSel', 'dfx', 'engine', 'sound', 'pattern', 'dir', 'cx', 'octs', 'bpm', 'slots', 'orders', 'slot', 'shape', 'rate', 'gate', 'swing', 'prog', 'drums', 'drumLv', 'key', 'mode', 'progIdx', 'progSig', 'auto'];
 function capture() { const o = {}; PATCH.forEach(k => o[k] = S[k]); o.dirId = R.DIRECTIONS[S.dir].id; o.patId = R.PATTERNS[S.pattern].id; o.wets = au.wets; o.swirl = S.swirl; return JSON.parse(JSON.stringify(o)) }
 /* what a slot's card and row show, worked out once when the slot is read or written */
 function patchInfo(p) { try { const e = int(p.engine, 0, 2, 0), sn = int((p.sound || [])[e], 0, 5, 0), pat = R.PATTERNS.find(d => d.id === p.patId), dir = R.DIRECTIONS.find(d => d.id === p.dirId), cx = int(p.cx, 1, 8, 1);
     const chords = (Array.isArray(p.slots) ? p.slots : []).filter(c => Array.isArray(c) && c.length).slice(0, 8).map(c => T.nameChord(c).name), fx = [];
     for (const r of RACKKEYS) AU.RACKS[r].fx.forEach(f => { if (p.wets && p.wets[f.id]) fx.push(f.short) });
-    return {e, engine: AU.ENGINES[e].name, sound: AU.ENGINES[e].sounds[sn].name, bpm: int(p.bpm, 40, 240, 112), chords, feel: (pat ? pat.name : 'STRAIGHT') + ' · ' + (dir ? dir.name : 'UP'), level: 'CX' + cx + ' ' + R.LEVEL_NAMES[cx - 1], fx} } catch (e) { return null } }
-const slotOf = x => { if (!x || typeof x !== 'object' || !x.patch || typeof x.patch !== 'object') return null; const info = patchInfo(x.patch); return info ? {patch: x.patch, info} : null };
+    const kr = int(p.key, 0, 11, 9), km = int(p.mode, 0, 1, 1), keyS = T.keyName(kr, km).split(' ')[0] + (km ? 'm' : '');
+    return {e, key: keyS, engine: AU.ENGINES[e].name, sound: AU.ENGINES[e].sounds[sn].name, bpm: int(p.bpm, 40, 240, 112), chords, feel: (pat ? pat.name : 'STRAIGHT') + ' · ' + (dir ? dir.name : 'UP'), level: 'CX' + cx + ' ' + R.LEVEL_NAMES[cx - 1], fx} } catch (e) { return null } }
+const NAME_CH = ' ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-', NAME_LEN = 10, cleanName = n => String(n || '').toUpperCase().split('').filter(ch => NAME_CH.includes(ch)).join('').slice(0, NAME_LEN).trim();
+const slotOf = x => { if (!x || typeof x !== 'object' || !x.patch || typeof x.patch !== 'object') return null; const info = patchInfo(x.patch); return info ? {patch: x.patch, info, name: cleanName(x.name) || info.sound} : null };
 let saves = (() => { try { const a = JSON.parse(localStorage.getItem(SAVES_KEY) || 'null'); if (Array.isArray(a)) return Array.from({length: NSAVES}, (_, i) => slotOf(a[i])) } catch (e) {} return Array(NSAVES).fill(null) })();
-function storeSaves() { try { localStorage.setItem(SAVES_KEY, JSON.stringify(saves.map(x => x && {patch: x.patch}))); return true } catch (e) { return false } }
+function storeSaves() { try { localStorage.setItem(SAVES_KEY, JSON.stringify(saves.map(x => x && {patch: x.patch, name: x.name}))); return true } catch (e) { return false } }
 function loadPatch(p) { try { applySettings(p, true) } catch (e) {} S.field = 0; S.octSel = 0; while (S.octSel < 2 && S.octs[S.octSel] === null) S.octSel++; if (!S.playing) preview() }
 /* A on a kept slot loads it — and what you had is held for one step back (X), so a slip can never cost a sound. A on an empty slot, or Y on any
    slot, saves what is playing now; replacing a kept slot asks for Y twice. */
@@ -99,8 +101,21 @@ function saveAct(k) { const i = S.saveSel, has = !!saves[i], t = nowS(), say = t
   if (k === 'x') { if (S.undo) { const back = S.undo; S.undo = null; loadPatch(back); S.replaceUntil = 0; say('UNDONE') } return }
   if (k === 'a' && has) { S.undo = capture(); loadPatch(saves[i].patch); S.replaceUntil = 0; say('LOADED'); return }
   if (has && t > S.replaceUntil) { S.replaceUntil = t + 2.5; return }
-  const was = saves[i]; saves[i] = slotOf({patch: capture()}); S.replaceUntil = 0;
-  if (saves[i] && storeSaves()) say('SAVED'); else { saves[i] = was; say('COULD NOT SAVE') } }
+  const was = saves[i]; saves[i] = slotOf({patch: capture(), name: was && was.name}); S.replaceUntil = 0;
+  if (saves[i] && storeSaves()) { say('SAVED'); startNaming(i) } else { saves[i] = was; say('COULD NOT SAVE') } }
+/* NAMING A SAVE (Zac 12-15: "when you click a slot to save you should be able to name it"). Arcade high-score style, so it works on a handheld
+   with no keyboard: ▲▼ the letter, ◀▶ the place, A done, B keeps the name it had. A keyboard can simply type. The sound is already saved
+   before the name is asked for, so nothing is ever lost by leaving it. */
+function startNaming(i) { const nm = (saves[i] && saves[i].name || '').padEnd(NAME_LEN, ' ').slice(0, NAME_LEN).split(''); S.naming = {slot: i, ch: nm, pos: Math.max(0, Math.min(NAME_LEN - 1, (saves[i] && saves[i].name || '').length)), was: saves[i] && saves[i].name} }
+function nameDone(keep) { const N = S.naming; if (!N) return; if (keep && saves[N.slot]) { const nm = cleanName(N.ch.join('')); if (nm) { saves[N.slot].name = nm; storeSaves() } } S.naming = null }
+function nameKey(k, rep) { const N = S.naming, i = NAME_CH.indexOf(N.ch[N.pos]);
+  if (k === 'up' || k === 'down') N.ch[N.pos] = NAME_CH[(Math.max(0, i) + (k === 'up' ? 1 : -1) + NAME_CH.length) % NAME_CH.length];
+  else if ((k === 'left' || k === 'right') && !rep) N.pos = Math.max(0, Math.min(NAME_LEN - 1, N.pos + (k === 'right' ? 1 : -1)));
+  else if ((k === 'a' || k === 'start') && !rep) nameDone(true); else if (k === 'b' && !rep) nameDone(false) }
+addEventListener('keydown', e => { const N = S.naming; if (!N || e.metaKey || e.ctrlKey || e.altKey) return; const ch = e.key.length === 1 ? e.key.toUpperCase() : '';   // a keyboard just types
+  if (ch && NAME_CH.includes(ch)) { N.ch[N.pos] = ch; N.pos = Math.min(NAME_LEN - 1, N.pos + 1) } else if (e.key === 'Backspace') { N.pos = Math.max(0, N.pos - (N.ch[N.pos] === ' ' ? 1 : 0)); N.ch[N.pos] = ' ' }
+  else if (e.key === 'Enter') nameDone(true); else if (e.key === 'Escape') nameDone(false); else return;
+  e.preventDefault(); e.stopImmediatePropagation() }, true);
 /* leaving the page pauses the music; coming back picks it up where it was */
 let hiddenWasPlaying = false;
 document.addEventListener('visibilitychange', () => {
@@ -435,10 +450,16 @@ const hintOf = it => { const cs = ctlsOf(it), c = cs[S.ctl];
   if (S.mlv === 0 || !c) return cs.length ? '▲▼ CHOOSE · A OPEN' : '▲▼ CHOOSE · A PLAY';
   if (S.mlv === 1) return (cs.length > 1 ? '▲▼ MOVE · ' : '') + 'A ' + (c.k === 'act' ? c.n : 'OPEN ' + c.n) + ' · B BACK';
   if (c.k === 'pick') return '◀▶ ' + c.n + (c.hear ? ' · Y HEAR' : '') + ' · A SET · B BACK';
+  if (c.k === 'saves' && S.naming) return '▲▼ LETTER · ◀▶ MOVE · A DONE';
   if (c.k === 'saves') return saves[S.saveSel] ? '▲▼ SLOT · A LOAD · Y SAVE' + (S.undo ? ' · X UNDO' : '') : '▲▼ SLOT · A SAVE · B BACK';
   return '◀▶ ' + c.n + ' · Y HEAR · A DONE' };
-/* RESET: complexity back to 1, every effect off (swirls too). Chords, key, sound, tempo and groove stay. */
-function resetAll() { A.log('RESET'); S.cx = 1; for (const r in AU.RACKS) { S.swirl[r] = false; AU.RACKS[r].fx.forEach(f => au.setWet(f.id, 0)) } S.resetFlash = nowS(); glitch(.35) }
+/* RESET (Zac 12-15: "takes everything back to 0 baseline"): every effect and stick blend off, the drum knobs to 0, the drums OFF, complexity 1, the
+   groove, direction, rate, gate and swing to default, every sound's dials home (5), RANGE to its default keyboards. What you WROTE stays: the
+   chords, the key, the tempo and the sound you are on. */
+function resetAll() { A.log('RESET'); S.cx = 1; for (const r in AU.RACKS) { S.swirl[r] = false; AU.RACKS[r].fx.forEach(f => au.setWet(f.id, 0)) }
+  S.dfx = [0, 0, 0, 0]; S.dfx.forEach((v, i) => au.setDrumFx(i, v)); S.drums = 0; S.drumLv = 1; S.pattern = 0; S.dir = 0; S.rate = 1; S.gate = 5; S.swing = 0;
+  S.shape = [0, 1, 2].map(() => [0, 1, 2, 3, 4, 5].map(() => [5, 5, 5, 5])); S.octs = [0, 1, null]; S.octSel = 0; S.rackSel = {a: 0, b: 0, x: 0, y: 0};
+  S.resetFlash = nowS(); glitch(.35); saveSettings() }
 function setBpm(b) { S.bpm = Math.max(40, Math.min(240, Math.round(b))); au.setTempo(S.bpm); A.log('tempo', S.bpm) }
 let taps = [];
 function tapTempo() { const t = nowS(); taps = taps.filter(x => t - x < 2.5); taps.push(t); S.tapFlash = t;
@@ -477,6 +498,7 @@ function press(k, rep) {
     return;
   }
   if (s === 'menu') {
+    if (S.naming) { nameKey(k, rep); return }   // naming a save: every button belongs to the name
     const it = MENU[S.menuIdx], cs = ctlsOf(it), c = cs[S.ctl], arrow = k === 'up' || k === 'down' || k === 'left' || k === 'right', d = k === 'right' || k === 'down' ? 1 : -1;
     if (k === 'select' && !rep) play(!S.playing);
     else if ((k === 'l' || k === 'r') && !rep) chordStep(k === 'r' ? 1 : -1, true);   // the shoulders do the same job on every screen
@@ -824,8 +846,9 @@ function pgReset() {
   { const ae = Math.PI * 1.45, px = cx + Math.cos(ae) * 24, py = cy + Math.sin(ae) * 24, tx = -Math.sin(ae), ty = Math.cos(ae), nx = Math.cos(ae), ny = Math.sin(ae);   // a true arrowhead, on the arc's end, pointing along it
     for (let k = 0; k <= 8; k++) { const f = k / 8; hi.uline(px + tx * 5, py + ty * 5, px + nx * (3.5 - 7 * f), py + ny * (3.5 - 7 * f), c) } }
   hi.udisc(cx, cy, 1.2, c);
-  const fxOn = Object.values(au.wets).filter(w => w > 0).length;
-  ledger('COMPLEXITY', S.cx + ' ▶ 1', PY + 100, S.cx > 1); ledger('EFFECTS ON', fxOn + ' ▶ 0', PY + 116, fxOn > 0); ledger('CHORDS + KEY', 'STAY', PY + 132, false); ledger('SOUND + GROOVE', 'STAY', PY + 148, false);
+  const fxOn = Object.values(au.wets).filter(w => w !== 0).length + S.dfx.filter(v => v).length;
+  ledger('EFFECTS + KNOBS', fxOn + ' ▶ 0', PY + 92, fxOn > 0); ledger('DRUMS', S.drums ? BEATS[S.drums].name + ' ▶ OFF' : 'OFF', PY + 106, S.drums > 0); ledger('COMPLEXITY', S.cx + ' ▶ 1', PY + 120, S.cx > 1);
+  ledger('GROOVE + DIALS', 'DEFAULT', PY + 134, true); ledger('CHORDS KEY TEMPO', 'STAY', PY + 148, false);
   if (fl) label('RESET', PY + 168, EMB);
 }
 /* ENGINE: three worlds on top, the chosen one's six sounds below. Choosing: the engine you are on wears a white frame. A locks it in — the
@@ -982,20 +1005,25 @@ function pgChords(L) { const ps = T.progsFor(S.mode), cc = CTL.CHORDS[S.ctl], op
 function pgSaves(L, t) {
   const i = S.saveSel, sv = saves[i], now = nowS(), fit = (s, w) => { while (hi.textW(s) > w && s.length > 1) s = s.slice(0, -1); return s }, tx = PX + 64, tw = PW - 70;
   const msg = now < S.saveMsgUntil ? S.saveMsg : now < S.replaceUntil ? 'Y AGAIN TO REPLACE' : '';   // a message takes the title's place for a moment, so the two never collide
-  hi.text(msg || 'SLOT ' + (i + 1), tx, PY + 6, {c: msg ? EMB : MID});
-  if (sv) { const f = sv.info; iconWorld(f.e, PX + 32, PY + 40, t, L, true);
-    hi.text(fit(f.sound, tw), tx, PY + 20, {c: WHITE}); hi.text(f.engine + ' · ' + f.bpm + ' BPM', tx, PY + 32, {c: MID});
-    hi.text(fit(f.chords.join('  '), tw), tx, PY + 44, {c: LIGHT}); hi.text(fit(f.feel, tw), tx, PY + 56, {c: MID});
+  if (S.naming) { const N = S.naming, bw = 15, x0 = PC - NAME_LEN * bw / 2;   // the name, letter by letter, the place being set in orange
+    label('NAME THIS SAVE', PY + 12, LIGHT);
+    for (let q = 0; q < NAME_LEN; q++) { const x = x0 + q * bw, on = q === N.pos; hi.frame(x + 1, PY + 30, bw - 2, 20, on ? EMB : HD); if (N.ch[q] !== ' ') hi.text(N.ch[q], x + bw / 2, PY + 34, {c: on ? WHITE : LIGHT, sc: 1.6, align: 'c'});
+      if (on) { hi.text('▲', x + bw / 2, PY + 22, {c: EMB, sc: .7, align: 'c'}); hi.text('▼', x + bw / 2, PY + 54, {c: EMB, sc: .7, align: 'c'}) } }
+    hi.text('SLOT ' + (N.slot + 1) + ' IS SAVED · A KEEPS THIS NAME', PC, PY + 70, {c: DIM, sc: .7, align: 'c'}) }
+  else hi.text(msg || 'SLOT ' + (i + 1), tx, PY + 6, {c: msg ? EMB : MID});
+  if (sv && !S.naming) { const f = sv.info; iconWorld(f.e, PX + 32, PY + 40, t, L, true);
+    hi.text(fit(sv.name || f.sound, tw), tx, PY + 20, {c: WHITE}); hi.text(fit(f.engine + ' · ' + f.sound, tw), tx, PY + 32, {c: MID});
+    hi.text(fit(f.key + ' · ' + f.bpm + ' BPM · ' + f.chords.join(' '), tw), tx, PY + 44, {c: LIGHT}); hi.text(fit(f.feel, tw), tx, PY + 56, {c: MID});
     let last = f.level, k = 0; for (; k < f.fx.length; k++) { const nx = last + (k ? ' ' : ' · ') + f.fx[k]; if (hi.textW(nx + (k < f.fx.length - 1 ? ' +9' : '')) > tw) break; last = nx }   // the effects that are on; if they don't all fit, the rest are counted, never cut mid-word
     hi.text(k < f.fx.length ? last + ' +' + (f.fx.length - k) : last, tx, PY + 68, {c: DIM}) }
-  else { hi.frame(PX + 12, PY + 20, 40, 40, HD); hi.dash(PX + 18, PY + 40, PX + 46, PY + 40, HD, 255, 2, 3);
+  else if (!S.naming) { hi.frame(PX + 12, PY + 20, 40, 40, HD); hi.dash(PX + 18, PY + 40, PX + 46, PY + 40, HD, 255, 2, 3);
     hi.text('EMPTY', tx, PY + 20, {c: LIGHT}); hi.text('A SAVES THE SOUND', tx, PY + 38, {c: DIM}); hi.text('YOU HAVE NOW', tx, PY + 50, {c: DIM}) }
   hi.uline(PX + 8, PY + 84, PX + PW - 8, PY + 84, HD);
   for (let r = 0; r < NSAVES; r++) { const y = PY + 91 + r * 11.5, s = saves[r], sel = r === i;
     if (sel) { hi.rect(PX + 4, y - 2.5, PW - 8, 11, [24, 22, 21]); hi.rect(PX + 4, y - 2.5, .5, 11, EMB) }
     hi.text(String(r + 1), PX + 10, y, {c: sel ? EMB : DIM});
     if (!s) { hi.dash(PX + 24, y + 4, PX + PW - 10, y + 4, HD, 255, 1, 3); continue }
-    const right = fit(s.info.chords[0] || '', 44) + ' · ' + s.info.bpm, rw = hi.textW(right), nm = fit(s.info.sound, PW - 44 - rw), nw = hi.textW(nm);
+    const right = (s.info.key || '') + ' · ' + s.info.bpm, rw = hi.textW(right), nm = fit(S.naming && S.naming.slot === r ? cleanName(S.naming.ch.join('')) || '-' : s.name || s.info.sound, PW - 44 - rw), nw = hi.textW(nm);   // its name on the left, its key and tempo on the right (Zac 12-15)
     hi.text(nm, PX + 24, y, {c: sel ? WHITE : LIGHT}); hi.dash(PX + 28 + nw, y + 5, PX + PW - 14 - rw, y + 5, HD, 255, 1, 3); hi.text(right, PX + PW - 10, y, {c: sel ? LIGHT : MID, align: 'r'}) }
 }
 function pgButtons() {

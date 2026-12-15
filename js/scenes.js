@@ -622,8 +622,16 @@ Sculpture.prototype.draw = function (g, c) {
   // the ring: one cream circle inside a fine scale. Its twelve ticks are the twelve notes, the chord's root at twelve o'clock, so the chord you are
   // playing sits on the ring as a set of nodes — change the chord and the nodes move.
   { const p = v.pen(C.g4); p.setLineDash([1, 2.8]); p.beginPath(); for (let k = 0; k < 6; k++) { const a = k / 6 * PI + PI / 12; p.moveTo(cx + Math.cos(a) * 98, cy + Math.sin(a) * 98); p.lineTo(cx - Math.cos(a) * 98, cy - Math.sin(a) * 98) } p.stroke(); p.setLineDash([]) }
-  v.ell(cx, cy, RR + 6, RR + 6, C.g4);
-  { const p = v.pen(C.g3); p.beginPath(); for (let k = 0; k < 120; k++) { const a = k / 120 * TAU, l = k % 10 ? 1.4 : 3; p.moveTo(cx + Math.cos(a) * (RR + 6), cy + Math.sin(a) * (RR + 6)); p.lineTo(cx + Math.cos(a) * (RR + 6 + l), cy + Math.sin(a) * (RR + 6 + l)) } p.stroke() }
+  /* THE OUTER WHEEL breathes and explores (Zac 12-15): it kicks outward on every beat, turns slowly, grows denser and longer-ticked with the level and
+     the music's top end, and from level 3 orbiting arcs reach out to either side — more of them, wider, the higher the level. (They stay in the
+     side bands, never over the top bar or the bottom strip.) */
+  { const bnc = Math.exp(-(c.phase || 0) * 7), WR = RR + 4 + 3 * bnc, rot = (c.bars || 0) * TAU / 16, n = 60 + Math.round(I * 12) * 10, hi = Math.min(1, (c.m.high || 0) * 3);
+    v.ell(cx, cy, WR, WR, C.g4);
+    const p = v.pen(C.g3); p.beginPath(); for (let k = 0; k < n; k++) { const a = k / n * TAU + rot, l = k % 10 ? 1.4 + 1.4 * hi : 3 + 3 * hi + 2 * bnc; p.moveTo(cx + Math.cos(a) * WR, cy + Math.sin(a) * WR); p.lineTo(cx + Math.cos(a) * (WR + l), cy + Math.sin(a) * (WR + l)) } p.stroke();
+    if (c.cx >= 3) { const arms = Math.min(6, c.cx - 2), q = v.pen(C.g2); q.beginPath();
+      for (let i = 0; i < arms; i++) { const r = WR + 10 + i * 7 + 2 * bnc, sw = .32 + .1 * i, ph = Math.sin((c.bars || 0) * PI / 4 + i) * .35;   // each arc swings in its own side band
+        for (const side of [0, PI]) { const a0 = side + ph - sw / 2; q.moveTo(cx + Math.cos(a0) * r, cy + Math.sin(a0) * r); q.arc(cx, cy, r, a0, a0 + sw) } }
+      q.stroke() } }
   v.ell(cx, cy, RR, RR, C.cream, 1.25);
   { const p = v.pen(C.cream); p.beginPath(); for (let k = 1; k < 12; k++) { const a = at(k); p.moveTo(cx + Math.cos(a) * (RR - 4), cy + Math.sin(a) * (RR - 4)); p.lineTo(cx + Math.cos(a) * RR, cy + Math.sin(a) * RR) } p.stroke() }
   v.line(cx, cy - RR - 12, cx, cy - RR - 1, C.or, 1.8);
@@ -642,8 +650,13 @@ Sculpture.prototype.draw = function (g, c) {
   const wn = this.wn, wa = this.wa || (this.wa = new Float32Array(8)), ezw = Math.min(1, .12 * (c.steps || 1)), env = this.env = (this.env || 0) + (Math.min(1, c.m.rms * 2) - (this.env || 0)) * .1;
   if (c.barFresh) this.wfl = 1; this.wfl = (this.wfl || 0) * Math.pow(.9, c.steps || 1);
   if (wn !== this.wnOld) { if (this.wnOld) this.wFade = 0; this.wnOld = wn } this.wFade = Math.min(1, (this.wFade === undefined ? 1 : this.wFade) + ezw);   // a new chord: the figure closes flat and opens into the new shape
-  { const Rm = 73, A = (4.5 + 4 * env) * this.wFade / wn.length, p = v.pen(this.wfl > .5 ? C.ink : C.g1), M = 480; for (let i = 0; i < wn.length; i++) wa[i] = i * TAU * bars; p.beginPath();
-    for (let m = 0; m <= M; m++) { const th = m / M * TAU; let w = 0; for (let i = 0; i < wn.length; i++) w += Math.cos(wn[i] * th - wa[i]); const r = Rm + A * w, px = cx + Math.sin(th) * r, py = cy - Math.cos(th) * r; if (m) p.lineTo(px, py); else p.moveTo(px, py) } p.closePath(); p.stroke() }
+  /* the wave answers the music (Zac 12-15: "is that wave reacting to the music properly?"): it swells with the loudness (3 → 13), and every note
+     that sounds raises its own ripple on the wave at that note's place on the ring, fading over half a second */
+  { const Rm = 73, A = (3 + 10 * env) * this.wFade / wn.length, p = v.pen(this.wfl > .5 ? C.ink : C.g1), M = 480, rip = []; for (let k = 0; k < 12; k++) if (this.node[k] > .05) rip.push([at(k) + PI / 2, this.node[k]]);
+    for (let i = 0; i < wn.length; i++) wa[i] = i * TAU * bars; p.beginPath();
+    for (let m = 0; m <= M; m++) { const th = m / M * TAU; let w = 0; for (let i = 0; i < wn.length; i++) w += Math.cos(wn[i] * th - wa[i]);
+      let bump = 0; for (const [ra, rv] of rip) { let d = th - ra; d = Math.atan2(Math.sin(d), Math.cos(d)); bump += rv * 6 * Math.exp(-d * d / .03) * Math.cos(d * 30 - t * 20) }
+      const r = Rm + A * w + bump * this.wFade, px = cx + Math.sin(th) * r, py = cy - Math.cos(th) * r; if (m) p.lineTo(px, py); else p.moveTo(px, py) } p.closePath(); p.stroke() }
   // the solid turns a quarter with every bar, so it comes back to a square-on, symmetric view on the bar line
   const lvl = Math.max(0, Math.min(7, c.cx - 1)), P = SOLIDS[lvl], ay = bars * PI / 2, ax = .5 + Math.sin(bars * TAU / 8) * .3, S = 53 * SOLID_SCALE[lvl] * (1 + (c.hits[0].h || 0) * .03) + c.m.low * 3;
   const cyA = Math.cos(ay), syA = Math.sin(ay), cxA = Math.cos(ax), sxA = Math.sin(ax), NV = P.V.length, PX = this.px, PY = this.py, PZ = this.pz, FL = this.fl, E = P.E; FL.fill(0, 0, NV);

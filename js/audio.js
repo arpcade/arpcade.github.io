@@ -12,21 +12,21 @@ const ENGINES = [
     {name:'DARK MATTER',mono:true},
     {name:'GRAVITY 808',mono:true},      // the 808: a sine that drops into its note, long, and growls when TONE pushes it
     {name:'EVENT HORIZON',mono:true},    // the serious sub: a pure sine with just enough of its octave to be heard on a phone
-    {name:'FINGER BASS',mono:true}]},    // a bass guitar: a plucked string, the thumb's thump, the pitch settling as the string does
+    {name:'COSMIC STRING',mono:true}]},  // (Zac 12-15 names: basses = space) a bass guitar: a plucked string, the thumb's thump, the pitch settling as the string does
   {id:'beds', name:'BEDS', sounds:[
     {name:'TIDAL PAD'},
-    {name:'GLASS BED'},
+    {name:'SEA GLASS'},                  // (pads = nature) struck glass
     {name:'CHOIR HAZE'},
     {name:'NORTHERN LIGHTS'},            // the supersaw wash: five saws fanned wide
-    {name:'VELVET KEYS'},                // the electric piano: a tine that barks when struck hard, then sings
-    {name:'HOUSE ORGAN'}]},              // the 90s house organ: drawbars and a percussive click
+    {name:'RAIN KEYS'},                  // the electric piano: a tine that barks when struck hard, then sings
+    {name:'WIND ORGAN'}]},               // the 90s house organ: drawbars and a percussive click
   {id:'lead', name:'LEAD', sounds:[
     {name:'WINGBEAT'},
     {name:'STAR PLUCK'},
     {name:'STARBURST'},
-    {name:'COIN OP'},                    // the arcade's own voice: a pure square wave with a late vibrato
+    {name:'SQUARE ROOT'},                // (leads = geometric, psychedelic, universal) the arcade's own voice: a pure square wave with a late vibrato
     {name:'CRYSTAL BELL'},               // a struck bell: bright metal at the strike, a pure ring after
-    {name:'HOUSE PIANO'}]},              // the 90s house piano stab
+    {name:'KALEIDOSCOPE'}]},             // the 90s house piano stab
 ];
 
 /* rack letter → its three effects, in the order the panel shows them: the MIDDLE one is the rack's main effect, the one the panel opens on
