@@ -2,7 +2,7 @@
 (function (A) {
 'use strict';
 const T = A.theory, R = A.arp, AU = A.audio, G = A.gfx, SC = A.scenes;
-const RAMP = G.RAMP, EMB = G.EMBER, W = G.W, H = G.H, VERSION = '2.24.0';   // keep in step with sw.js and the Android / iOS version
+const RAMP = G.RAMP, EMB = G.EMBER, W = G.W, H = G.H, VERSION = '2.24.1';   // keep in step with sw.js and the Android / iOS version
 /* THE GAME LOG (Zac 12-15: "are there game logs or anything?"). A short diary kept on the device itself — never sent anywhere: errors, the
    sound system stopping or starting, the audio clock falling behind, every roll, tempo change, effect setting and RESET, and a health line
    every 30 s while playing. The last 400 lines survive a reload. CONTROLS › GAME LOG shows it, with COPY, so it can be pasted to us. */
@@ -577,6 +577,18 @@ function releaseAll() { S.yDeleted = true; S.heldUsed = true;   // losing the wi
   unlatch(); if (S.held) release(S.held) }
 addEventListener('blur', releaseAll);
 function keyFor(e) { return KEYS[e.key] || KEYS[e.key.length === 1 ? e.key.toLowerCase() : ''] }
+/* COMPUTER SHORTCUTS (Zac 12-15), on top of the handheld's buttons: 1–8 complexity · R randomize · Tab next engine · − / = tempo (Shift: by 5) ·
+   T tap tempo · M menu. (Naming a save, or the CONTROLS sheet being open, takes the keys first.) */
+addEventListener('keydown', e => { if (e.metaKey || e.ctrlKey || e.altKey || e.repeat && !['-', '=', '_', '+'].includes(e.key) || S.naming || S.screen === 'boot') return;
+  const play = S.screen === 'play', k = e.key; let did = true;
+  if (/^[1-8]$/.test(k) && play) { const was = tierOf(S.cx); S.cx = +k; if (tierOf(S.cx) !== was) glitch(.45); toast('COMPLEXITY ' + S.cx + ' · ' + R.LEVEL_NAMES[S.cx - 1]) }
+  else if ((k === 'r' || k === 'R') && play) roll();
+  else if (k === 'Tab') { if (play) nextEngine() }
+  else if (k === '-' || k === '_' || k === '=' || k === '+') { setBpm(S.bpm + (k === '-' || k === '_' ? -1 : 1) * (e.shiftKey ? 5 : 1)); if (play) toast(S.bpm + ' BPM') }
+  else if (k === 't' || k === 'T') { tapTempo(); if (play) toast('TAP · ' + S.bpm + ' BPM') }
+  else if ((k === 'm' || k === 'M') && !e.repeat) { if (play) pause(); else if (S.screen === 'menu') resume() }
+  else did = false;
+  if (did) { e.preventDefault(); e.stopImmediatePropagation() } });
 addEventListener('keydown', e => { if (e.metaKey || e.ctrlKey || e.altKey) return; const k = keyFor(e); if (!k) return; e.preventDefault();
   au.unlock();
   if (down.has(k)) return; down.set(k, {t: nowS(), last: nowS()}); press(k) });
@@ -1187,7 +1199,10 @@ function watchAc(ac) { if (!ac) return; A.log('audio ' + ac.state, {sr: ac.sampl
    a broken sound system: build a fresh one (the music carries on from the same place; a phone may need one tap to let it start). */
 function rebuildAudio(why) { const was = au.ac && au.ac.state; A.log('SOUND REBUILT', {why, was}); logFlush();
   try { au.rebuild() } catch (e) { A.log('ERROR rebuild', String(e)); return }
-  nextT = au.now() + .1; drumT = 0; barTimes.length = 0; events.length = 0; stepLog.length = 0; watchAc(au.ac);
+  /* the music comes back ON A BAR LINE: the arp jumps to the start of its next bar and the drums rejoin on that same line, so the two can never
+     come back out of step with each other (Zac 12-15: "my clock just got OFF on the nova") */
+  const grid = R.lanesFor(S.pattern, S.cx).grid; stepNo = Math.ceil(stepNo / grid) * grid; nextT = au.now() + .1; drumT = 0; drumNo = 0;
+  barTimes.length = 0; events.length = 0; stepLog.length = 0; watchAc(au.ac);
   if (!au.ready()) toast('TAP TO WAKE THE SOUND') }
 let wd = {wall: 0, ct: 0, frozen: 0};
 setInterval(() => { const ac = au.ac, w = performance.now() / 1000; if (!ac) return; const ct = ac.currentTime;
