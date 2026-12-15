@@ -2,7 +2,7 @@
 (function (A) {
 'use strict';
 const T = A.theory, R = A.arp, AU = A.audio, G = A.gfx, SC = A.scenes;
-const RAMP = G.RAMP, EMB = G.EMBER, W = G.W, H = G.H, VERSION = '2.13.1';   // keep in step with sw.js and the Android / iOS version
+const RAMP = G.RAMP, EMB = G.EMBER, W = G.W, H = G.H, VERSION = '2.14.0';   // keep in step with sw.js and the Android / iOS version
 const WHITE = RAMP[9], LIGHT = RAMP[7], MID = RAMP[5], DIM = RAMP[3], INK = RAMP[0];
 
 const cv = document.getElementById('screen'), hiCv = document.getElementById('hi');
@@ -121,7 +121,6 @@ function titleSound(t) { if (!au.ready() || (S.boot.phase !== 'intro' && S.boot.
     if (t - at < .25) au.twinkle(ac(at), !first);
     S.boot.shimNext = first ? HT.shimmer : at + 3.5 } }
 function stopTitleSound(secs) { if (S.boot.bed) au.fadeSfx(S.boot.bed, secs || .6); S.boot.bed = null }
-function skipIntro() { S.boot.handles.forEach(h => au.fadeSfx(h, .25)); S.boot.handles = []; atTitle() }
 function enterPlay() { stopTitleSound(.6); au.unlock(); au.playSfx('click'); au.playSfx('ko_chime'); S.screen = 'play'; glitch(.9) }
 function toast(s) { S.toast = s; S.toastUntil = nowS() + 1.4 }
 function glitch(len) { S.glitchT0 = nowS(); S.glitchLen = len }
@@ -370,7 +369,7 @@ function press(k, rep) {
   if (k === 'home' && !rep && s !== 'boot') { S.engine = (S.engine + 1) % 3; glitch(.7); toast(AU.ENGINES[S.engine].name + ' · ' + AU.ENGINES[S.engine].sounds[S.sound[S.engine]].name); if (!S.playing) preview(); return }
   if (s === 'boot') { if (rep) return; const ph = S.boot.phase;
     if (ph === 'wait') startIntro();
-    else if (ph === 'intro' || ph === 'loading') skipIntro();
+    else if (ph === 'intro' || ph === 'loading') return;   // the launch always plays whole (Zac 12-16: no skipping the animation and its sound)
     else if (k === 'a' || k === 'start' || k === 'home') enterPlay();
     return }
   if (s === 'play') {
@@ -475,8 +474,8 @@ addEventListener('keydown', e => { if (e.metaKey || e.ctrlKey || e.altKey) retur
 addEventListener('keyup', e => { const k = keyFor(e); if (!k) return; down.delete(k); release(k) });
 document.querySelectorAll('[data-k]').forEach(b => {
   const k = b.dataset.k;
-  b.addEventListener('pointerdown', e => { e.preventDefault(); b.setPointerCapture && b.setPointerCapture(e.pointerId); au.unlock();
-    if (RACKKEYS.includes(k) && S.screen === 'play') {   // no controller: a rack button latches — tap = held down, tap again = let go
+  b.addEventListener('pointerdown', e => { e.preventDefault(); try { b.setPointerCapture(e.pointerId) } catch (x) {} au.unlock();
+    if (RACKKEYS.includes(k) && S.screen === 'play' && e.pointerType === 'mouse') {   // a mouse can't hold a rack and press the arrows at once, so with a mouse a rack button latches — click = held down, click again = let go. A FINGER holds it, like the real button (Zac 12-16: "HOLD A or HOLD B and do sound effects, not toggle them")
       const was = latched; if (was) unlatch(); if (was === k) return;
       latched = k; b.classList.add('down'); press(k); return }
     b.classList.add('down'); down.set(k, {t: nowS(), last: nowS()}); press(k) });

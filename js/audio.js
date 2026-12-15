@@ -140,7 +140,12 @@ Audio.prototype.wire = function (offline) {   // offline: an OfflineAudioContext
       for (const [ms, a] of c ? [[19, .5], [31, -.38], [47, .3], [71, -.2]] : [[17, .5], [29, -.4], [43, .3], [67, -.22]]) dd[Math.floor(sr * ms / 1000)] += a }
     conv.buffer = ir; const out = g(1.4); conv.connect(out); fx.verb = slot(conv, out); }
   // a clean low end: delay, ping-pong and reverb hear nothing below ~150 Hz, so the bass never turns to mud
-  for (const id of ['delay', 'ping', 'verb']) { const sl = fx[id], hp = ac.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 150; hp.Q.value = .6; hp.connect(sl.wetIn); sl.wetIn = hp }
+  for (const id of ['delay', 'ping', 'verb']) { const sl = fx[id], hp = ac.createBiquadFilter(), send = g(1); hp.type = 'highpass'; hp.frequency.value = 150; hp.Q.value = .6; hp.connect(sl.wetIn); send.connect(hp); sl.wetIn = send; sl.send = send }
+  /* THE TAILS (Zac 12-16 "sound effects tail could be better"): switching an echo or the reverb off shuts only the door INTO it; what is already
+     in it rings out at the level it had, then the return closes. How long each one rings (to about -60 dB): */
+  fx.delay.tail = () => Math.min(8, fx.delay.d.delayTime.value * 10);
+  fx.ping.tail = () => Math.min(8, fx.ping.dl.delayTime.value * 12);
+  fx.verb.tail = () => 2.5;
   // chain the racks in order; inside a rack its three effects run in series
   let node = this.voiceBus;
   CHAIN.forEach(r => RACKS[r].wire.forEach(id => { node.connect(fx[id].inp); node = fx[id].out }));
@@ -224,14 +229,21 @@ Audio.prototype.setTempo = function (bpm) {
 };
 /* wet 0..100. For distortion-type effects the amount also pushes the drive; filters move their cutoff. */
 /* true bypass: an effect at 0 is cut off from the signal, so it costs nothing. */
-function route(s, on) {
-  if (on) { clearTimeout(s.off); if (!s.on) { s.inp.connect(s.wetIn); if (s.loop) s.loop.connect(s.loopTo); s.on = true } }
-  else if (s.on) { clearTimeout(s.off); s.off = setTimeout(() => { if (s.on) { try { s.inp.disconnect(s.wetIn); if (s.loop) s.loop.disconnect(s.loopTo) } catch (e) {} s.on = false } }, 150) }   // after the 20 ms fade
+function route(s, on, t) {
+  if (on) { clearTimeout(s.off); if (!s.on) { s.inp.connect(s.wetIn); if (s.loop) s.loop.connect(s.loopTo); s.on = true }
+    if (s.send) { s.send.gain.cancelScheduledValues(t); s.send.gain.setTargetAtTime(1, t, .01) } }
+  else if (s.on) { clearTimeout(s.off); const ring = s.tail ? s.tail() : 0;
+    if (s.send) { s.send.gain.cancelScheduledValues(t); s.send.gain.setTargetAtTime(0, t, .01) }   // the door in closes; the echoes inside keep going
+    s.off = setTimeout(() => { if (s.on) { try { s.inp.disconnect(s.wetIn); if (s.loop) s.loop.disconnect(s.loopTo) } catch (e) {} s.on = false } }, 150 + ring * 1000) }   // after the fade (and the tail)
 }
 Audio.prototype.setWet = function (id, w) {
   this.wets[id] = w; if (!this.ac || !this.fx[id]) return; const s = this.fx[id], t = this.ac.currentTime, x = w / 100;
-  route(s, w > 0);
-  const mix = (wet, dry) => { s.wet.gain.setTargetAtTime(wet, t, .02); s.dry.gain.setTargetAtTime(dry, t, .02) };
+  const ringing = !(w > 0) && s.on && s.tail;   // an echo or the reverb going off: its tail rings out
+  route(s, w > 0, t);
+  const mix = (wet, dry) => { s.wet.gain.cancelScheduledValues(t); s.dry.gain.cancelScheduledValues(t);
+    if (ringing) { const ring = s.tail(); s.wet.gain.setValueAtTime(s.wet.gain.value, t); s.wet.gain.setTargetAtTime(0, t + ring * .7, ring * .08) }   // the return stays open while the tail dies away, then closes softly
+    else s.wet.gain.setTargetAtTime(wet, t, .02);
+    s.dry.gain.setTargetAtTime(dry, t, .02) };
   switch (id) {
     case 'dist': s.pre.gain.setTargetAtTime(1 + x * 5, t, .02); mix(x * .3, 1 - x * .85); break;
     case 'crush': mix(x, 1 - x); break;
