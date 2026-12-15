@@ -27,13 +27,13 @@
 html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:500 14px/1.4 ui-monospace,"SF Mono",Menlo,monospace;letter-spacing:.06em}
 body{display:flex;flex-direction:column;align-items:center;padding:20px 16px 40px;min-height:100%;overscroll-behavior:none}
 .testbar{width:calc(100% + 32px);margin:-20px -16px 14px;padding:8px 16px;text-align:center;background:#ff5c22;color:#140600;font-size:11px;font-weight:700;letter-spacing:.24em}
-header{text-align:center;margin:6px 0 40px}
+header{text-align:center;margin:2px 0 30px}
 header .mark{display:block;width:44px;height:44px;margin:0 auto 14px;image-rendering:pixelated}
 header h1{margin:0;font-size:22px;letter-spacing:.42em;font-weight:700}
 header p{margin:6px 0 0;color:var(--mute);font-size:11px;letter-spacing:.24em}
 header p.hook{margin:10px 0 0;color:var(--ink);font-size:12px;letter-spacing:.3em}
 /* ── the handheld: Zac's device art, the game lives in its glass ── */
-.dev{position:relative;margin-bottom:72px;width:min(520px,100%,max(300px,calc((100svh - 330px) * .7156)));aspect-ratio:1336/1867;background:url(img/device.jpg) center/100% 100% no-repeat;user-select:none;-webkit-user-select:none;touch-action:none}
+.dev{position:relative;margin-bottom:72px;width:min(600px,100%,max(440px,calc((100svh - 250px) * .7156)));aspect-ratio:1336/1867;background:url(img/device.jpg) center/100% 100% no-repeat;user-select:none;-webkit-user-select:none;touch-action:none}
 .glass{position:absolute;left:8.907%;top:7.124%;width:82.111%;height:45.046%;background:#0c0c0d;display:flex;align-items:center}
 .stack{position:relative;width:100%;aspect-ratio:4/3}
 #screen{position:absolute;inset:0;width:100%;height:100%;display:block;image-rendering:pixelated;image-rendering:crisp-edges}
@@ -52,6 +52,7 @@ header p.hook{margin:10px 0 0;color:var(--ink);font-size:12px;letter-spacing:.3e
 .ctlbtn:hover{color:var(--ink);border-color:#55555a}
 /* the retro lettering (js/retro.js): each word a small drawing that sits on the line like text; the words themselves stay for screen readers */
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+header h1 svg.blk{display:block;height:20px;width:auto;margin:0 auto;color:#f3f1e4}
 svg.rw{display:inline-block;vertical-align:-.04em;overflow:visible}
 kbd svg.rw{vertical-align:middle}
 /* UNDER THE HANDHELD, SMALL, EVERYWHERE (Zac 12-15): the byline in white, CONTROLS in orange */
@@ -230,8 +231,8 @@ body.appmode .testbar,body.appmode header{display:none}
 <script src="js/arp.js"></script>
 <script src="js/audio.js"></script>
 <script src="js/gfx.js"></script>
-<script src="js/retro.js"></script>
 <script src="js/scenes.js"></script>
+<script src="js/retro.js"></script>
 <script src="js/main.js"></script>
 <script>
 (function(){

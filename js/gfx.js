@@ -216,7 +216,7 @@ const HW = W * 2, HH = H * 2;
    the calls of the pixel layer it replaces, so every layout is exactly where it was. ───────── */
 function Hi(canvas) { this.cv = canvas; this.ctx = canvas.getContext('2d'); this.k = 2; this.lw = .5; this.fit() }
 Hi.prototype.fit = function () { const r = this.cv.getBoundingClientRect ? this.cv.getBoundingClientRect() : {width: 0}, d = (typeof window !== 'undefined' && window.devicePixelRatio) || 1, w = Math.max(320, Math.min(1920, Math.round((r.width || 320) * d))), h = Math.round(w * .75);
-  if (this.cv.width !== w || this.cv.height !== h) { this.cv.width = w; this.cv.height = h } this.k = w / W; this.lw = (this.k >= 3.5 ? 1.5 : this.k >= 2.5 ? 1.25 : 1) / this.k };   // a hairline: one and a half screen pixels on a sharp screen
+  if (this.cv.width !== w || this.cv.height !== h) { this.cv.width = w; this.cv.height = h } this.k = w / W; this.css = (r.width || 320) / W; this.lw = Math.max((this.k >= 3.5 ? 1.5 : this.k >= 2.5 ? 1.25 : 1) / this.k, .7 / this.css) };   // (2.24.8) and never thinner than 0.7 of a CSS pixel, so a small screen stays readable   // a hairline: one and a half screen pixels on a sharp screen
 /* the fine layer (the play screen's text and lines) is bent by BITCRUSH and DISTORT too, once they are past 40% — "the whole screen" */
 Hi.prototype.bend = function (crush, drive, rms, t) { const c = this.cv, w = c.width, h = c.height, x = this.ctx;
   const cr = Math.max(0, (crush - .4) / .6), dr = Math.max(0, (drive - .4) / .6); if (cr <= 0 && dr <= 0) return;
@@ -270,7 +270,7 @@ function strokesOf(ch) { let st = STROKES[ch]; if (st) return st; const rows = G
 Hi.prototype.text = function (s, x, y, o) {
   o = o || {}; const sc = o.sc || 1, c = o.c || RAMP[9], tr = o.track || 0, adv = 6 * sc + tr, g = this.ctx;
   const w = s.length * adv - sc - tr; if (o.align === 'c') x -= w / 2; else if (o.align === 'r') x -= w;
-  const wt = Math.max(1.15 / this.k, (o.weight || .64) * Math.pow(sc, .82)), h = sc / 2;
+  const wt = Math.max(1.15 / this.k, (o.weight || .64) * Math.pow(sc, .82), .8 / (this.css || 9)), h = sc / 2;   // letters at least 0.8 of a CSS pixel thick (Zac 12-15: the menu was hard to read on a computer)
   const lay = (grow) => { g.beginPath(); let fills = null;
     for (let k = 0; k < s.length; k++) { const st = strokesOf(s[k]), ox = x + k * adv + h, oy = y + h, a = st.s;
       for (let q = 0; q < a.length; q += 4) { g.moveTo(ox + a[q] * sc, oy + a[q + 1] * sc); g.lineTo(ox + a[q + 2] * sc + (a[q] === a[q + 2] && a[q + 1] === a[q + 3] ? .01 : 0), oy + a[q + 3] * sc) }

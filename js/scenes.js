@@ -409,7 +409,12 @@ const HOME = (() => {
     ctx.lineCap = 'butt'; ctx.globalAlpha = 1;
   }
 
-  return {T, draw(c, w, h, t) { ctx = c; DW = w; DH = h; S = DH / REF_H;
+  /* the title's own blocky lettering as a drawing, for the website's header (Zac 12-15: "I want that ARPCADE text to match. I like the blocky
+     one in the game screen") — the same 5 × 5 letters, as squares */
+  const blockSVG = (str, color, gap = 2) => { let x = 0, rects = ''; for (const ch of str) { const g = GLYPHS[ch]; if (!g) { x += SPACE_W + gap; continue }
+      for (let r = 0; r < 5; r++) for (let c = 0; c < g[r].length; c++) if (g[r][c] === '#') rects += `<rect x="${x + c}" y="${r}" width="1.02" height="1.02"/>`; x += g[0].length + gap }
+    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${x - gap} 5" fill="${color}" shape-rendering="crispEdges">${rects}</svg>` };
+  return {T, blockSVG, draw(c, w, h, t) { ctx = c; DW = w; DH = h; S = DH / REF_H;
     if (madeFor !== DH) { madeFor = DH; nebula = makeNebula(); tagCanvas = makeTextCanvas('AN ARCADE INSPIRED SYNTHESIZER', 2, C.tagline); bylineCanvas = makeTextCanvas('A BAZOOKA ZAC PRODUCTION', 2, C.byline); startCanvas = makeTextCanvas('PRESS START', 4.5, C.orange) }   // the soft nebula and the small lettering are made once per screen size
     draw(t); ctx.globalAlpha = 1 }};
 })();
@@ -682,5 +687,5 @@ function hudMini(hi, c) { const ln = (c.lanes || [])[0] || {n: 16}, grid = ln.n,
   hi.rect(8, 198, hi.textW(st, .5) + 4, 7.5, [0, 0, 0]); hi.rect(W - 12 - hi.textW(br, .5), 198, hi.textW(br, .5) + 4, 7.5, [0, 0, 0]);   // a clear patch behind each, so a line of the world never runs through a reading
   hi.text(st, 10, 200, {c: on ? BP.g1 : BP.g3, sc: .5}); hi.text(br, W - 10, 200, {c: on ? BP.g1 : BP.g3, sc: .5, align: 'r'}) }
 
-A.scenes = { Boot, Saturn, Ocean, Sculpture, SOLIDS, hudMini, HOME_T: HOME.T };
+A.scenes = { Boot, Saturn, Ocean, Sculpture, SOLIDS, hudMini, blockSVG: HOME.blockSVG, HOME_T: HOME.T };
 })(typeof window !== 'undefined' ? (window.ARP = window.ARP || {}) : (globalThis.ARP = globalThis.ARP || {}));

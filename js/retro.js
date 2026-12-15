@@ -23,8 +23,11 @@
     el.textContent = ''; const sr = document.createElement('span'); sr.className = 'sr'; sr.textContent = text; el.append(sr);
     text.toUpperCase().replace(/[’‘›–—←→↑↓✕…]/g, c => MAP[c]).split(/\s+/).filter(Boolean).forEach((w, i) => { if (i) el.append(' '); el.append(word(w, /^[▲▼◀▶●]$/.test(w) && el.tagName === 'KBD' ? u * 1.7 : u, tr)) });   // a lone arrow or dot on a key is drawn bigger, so it reads like the key's own mark
   }
-  const SEL = 'header h1, header .hook, .testbar, .lbl, .phfoot p, .ctlbtn, .help .title, .help .shead + .grp h2, .help h2, .help kbd, .help .row > span:last-child, .help .sfoot, .help .close, .help .lhint';
-  const all = () => document.querySelectorAll(SEL).forEach(letter);
+  const SEL = 'header .hook, .testbar, .lbl, .phfoot p, .ctlbtn, .help .title, .help .shead + .grp h2, .help h2, .help kbd, .help .row > span:last-child, .help .sfoot, .help .close, .help .lhint';
+  // the header's ARPCADE uses the title screen's own blocky letters (2.24.8)
+  const block = () => { const h = document.querySelector('header h1'); if (!h || !A.scenes || !A.scenes.blockSVG || h.dataset.block) return; h.dataset.block = 1; const txt = h.textContent;
+    h.innerHTML = '<span class="sr">' + txt + '</span>' + A.scenes.blockSVG(txt.toUpperCase(), 'currentColor').replace('<svg ', '<svg aria-hidden="true" class="blk" ') };
+  const all = () => { block(); document.querySelectorAll(SEL).forEach(letter) };
   A.retro = {all, letter};
   if (document.readyState === 'loading') addEventListener('DOMContentLoaded', all); else all();
   let t = 0; addEventListener('resize', () => { clearTimeout(t); t = setTimeout(all, 150) });   // sizes follow the layout (phone ↔ computer, turning the phone)
