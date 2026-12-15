@@ -2,7 +2,7 @@
 (function (A) {
 'use strict';
 const T = A.theory, R = A.arp, AU = A.audio, G = A.gfx, SC = A.scenes;
-const RAMP = G.RAMP, EMB = G.EMBER, W = G.W, H = G.H, VERSION = '2.22.0';   // keep in step with sw.js and the Android / iOS version
+const RAMP = G.RAMP, EMB = G.EMBER, W = G.W, H = G.H, VERSION = '2.23.0';   // keep in step with sw.js and the Android / iOS version
 /* THE GAME LOG (Zac 12-15: "are there game logs or anything?"). A short diary kept on the device itself — never sent anywhere: errors, the
    sound system stopping or starting, the audio clock falling behind, every roll, tempo change, effect setting and RESET, and a health line
    every 30 s while playing. The last 400 lines survive a reload. CONTROLS › GAME LOG shows it, with COPY, so it can be pasted to us. */
@@ -28,14 +28,15 @@ const S = {
   slots: [[57, 60, 64], [53, 57, 60, 64], [48, 52, 55, 59], [55, 59, 62]], orders: [[], [], [], []], slot: 0,
   octs: [0, 1, null], octSel: 0,
   rack: 'a', rackSel: {a: 0, b: 0, x: 0, y: 0}, swirl: {a: false, b: false, x: false, y: false}, held: null, heldUsed: false, heldWasOn: false, centerUntil: 0,
-  toast: '', toastUntil: 0, mlv: 0, ctl: 0, cand: 0, key: 9, mode: 1, progIdx: -1, progSig: '', auto: false, prog: 1, drums: 0, drumLv: 1, exportBars: 2, exporting: false, exportMsg: '', exportMsgUntil: 0, lockT: 0, saveSel: 0, saveMsg: '', saveMsgUntil: 0, replaceUntil: 0, undo: null, menuIdx: 1, cursor: 60, libRoot: 9, libQ: 1, libCol: 0, layout: 'right',
+  toast: '', toastUntil: 0, mlv: 0, ctl: 0, cand: 0, key: 9, mode: 1, progIdx: -1, progSig: '', auto: false, prog: 1, drums: 0, drumLv: 1, dfx: [0, 0, 0, 0], exportBars: 2, exporting: false, exportMsg: '', exportMsgUntil: 0, lockT: 0, saveSel: 0, saveMsg: '', saveMsgUntil: 0, replaceUntil: 0, undo: null, menuIdx: 1, cursor: 60, libRoot: 9, libQ: 1, libCol: 0, layout: 'right',
   glitchT0: -9, glitchLen: 0, I: 0,
   shape: [0, 1, 2].map(() => [0, 1, 2, 3, 4, 5].map(() => [5, 5, 5, 5])),   // per sound: TONE, PUNCH, MOVE, TAIL (0..10, 5 = as designed)
   rate: 1, gate: 5, swing: 0, field: 0,
 };
 const RACKKEYS = ['a', 'b', 'x', 'y'], NOTE_LO = 36, NOTE_HI = 84, MAX_NOTES = 8;   // chords live on the editor's four octaves; RANGE moves them anywhere
 /* settings survive between visits (this browser only); a blocked or empty store just means defaults */
-const SAVE_KEY = 'arpcade.v1', SAVED = ['engine', 'sound', 'pattern', 'dir', 'cx', 'octs', 'bpm', 'slots', 'orders', 'slot', 'layout', 'rackSel', 'rack', 'shape', 'rate', 'gate', 'swing', 'prog', 'drums', 'drumLv', 'key', 'mode', 'progIdx', 'progSig', 'auto'];
+const DRUM_KNOBS = ['FILTER', 'DRIVE', 'SMASH', 'REPEAT'];   // the DRUMS page's four knobs (2.23)
+const SAVE_KEY = 'arpcade.v1', SAVED = ['dfx', 'engine', 'sound', 'pattern', 'dir', 'cx', 'octs', 'bpm', 'slots', 'orders', 'slot', 'layout', 'rackSel', 'rack', 'shape', 'rate', 'gate', 'swing', 'prog', 'drums', 'drumLv', 'key', 'mode', 'progIdx', 'progSig', 'auto'];
 /* every saved value is checked on the way in: a damaged or older save can change a setting back to its default, never break the game */
 const int = (v, lo, hi, d) => { if (typeof v !== 'number' && (typeof v !== 'string' || v.trim() === '')) return d; v = Math.round(+v); return Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : d };
 function loadSettings() { try { const o = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); if (o && typeof o === 'object') applySettings(o, false) } catch (e) {} }
@@ -72,6 +73,7 @@ function applySettings(o, live) {
     S.key = int(o.key, 0, 11, S.key); S.mode = int(o.mode, 0, 1, S.mode); S.progIdx = int(o.progIdx, -1, T.progsFor(S.mode).length - 1, -1); S.progSig = typeof o.progSig === 'string' ? o.progSig : '';
     if (o.drums !== undefined) S.drums = int(o.drums, 0, 9, 0);                       // which beat plays underneath (0 = none)
     if (o.drumLv !== undefined) S.drumLv = int(o.drumLv, 0, 2, 1);                    // and how much of it: simple, layered or full
+    S.dfx = [0, 1, 2, 3].map(i => int(Array.isArray(o.dfx) ? o.dfx[i] : 0, i ? 0 : -10, 10, 0)); S.dfx.forEach((v, i) => { if (live) au.setDrumFx(i, v); else au.dfx[i] = v });   // the drum knobs (2.23)
     if (live) au.setTempo(S.bpm); else au.bpm = S.bpm;
 }
 let lastSaved = '';
@@ -80,7 +82,7 @@ loadSettings(); setInterval(saveSettings, 2000); addEventListener('pagehide', sa
 /* SAVES (Zac 12-15): eight slots that each keep a whole sound exactly as it was when it was saved — engine, sound and its four dials, groove, rate,
    gate, swing, direction, level, range, tempo, every chord and every effect level. They live in their own store, apart from the settings, and every
    value is checked again on the way back in, so a damaged slot can never break the instrument. */
-const SAVES_KEY = 'arpcade.saves.v1', NSAVES = 8, PATCH = ['engine', 'sound', 'pattern', 'dir', 'cx', 'octs', 'bpm', 'slots', 'orders', 'slot', 'shape', 'rate', 'gate', 'swing', 'prog', 'drums', 'drumLv', 'key', 'mode', 'progIdx', 'progSig', 'auto'];
+const SAVES_KEY = 'arpcade.saves.v1', NSAVES = 8, PATCH = ['dfx', 'engine', 'sound', 'pattern', 'dir', 'cx', 'octs', 'bpm', 'slots', 'orders', 'slot', 'shape', 'rate', 'gate', 'swing', 'prog', 'drums', 'drumLv', 'key', 'mode', 'progIdx', 'progSig', 'auto'];
 function capture() { const o = {}; PATCH.forEach(k => o[k] = S[k]); o.dirId = R.DIRECTIONS[S.dir].id; o.patId = R.PATTERNS[S.pattern].id; o.wets = au.wets; o.swirl = S.swirl; return JSON.parse(JSON.stringify(o)) }
 /* what a slot's card and row show, worked out once when the slot is read or written */
 function patchInfo(p) { try { const e = int(p.engine, 0, 2, 0), sn = int((p.sound || [])[e], 0, 5, 0), pat = R.PATTERNS.find(d => d.id === p.patId), dir = R.DIRECTIONS.find(d => d.id === p.dirId), cx = int(p.cx, 1, 8, 1);
@@ -192,11 +194,11 @@ const chordName = i => T.nameChord(S.slots[i == null ? S.slot : i]).name;
 const tierOf = cx => cx <= 3 ? 0 : cx <= 6 ? 1 : 2;
 
 /* ───────── sequencer: one clock drives sound, MIDI-ready events, and the picture ───────── */
-/* DRUMS (Zac 12-16): nine beats to play against, each at three levels — SIMPLE, LAYERED, FULL — where every level keeps what the one before it
+/* DRUMS (Zac 12-16): eleven beats to play against (ABSTRACT + CINEMATIC added 12-15), each at three levels — SIMPLE, LAYERED, FULL — where every level keeps what the one before it
    plays and adds to it. Plain sixteenth-note grids of well-worn rhythms, played by five drum voices made in the sound engine (no samples):
    k kick · s snare · g ghost snare (quiet) · h closed hat · o open hat · y ride */
 const E8 = [0, 2, 4, 6, 8, 10, 12, 14], OFFS = [2, 6, 10, 14], FLOOR = [0, 4, 8, 12];
-const beat = (name, ...parts) => { const lv = []; let acc = {}; for (const part of parts) { const cur = {}; for (const key of 'ksghoy') cur[key] = [...new Set([...(acc[key] || []), ...(part[key] || [])])].sort((a, b) => a - b); lv.push(cur); acc = cur } return {name, lv} };
+const beat = (name, ...parts) => { const lv = []; let acc = {}; for (const part of parts) { const cur = {}; for (const key of 'ksghoytwf') cur[key] = [...new Set([...(acc[key] || []), ...(part[key] || [])])].sort((a, b) => a - b); lv.push(cur); acc = cur } return {name, lv} };
 const BEATS = [{name: 'OFF', lv: []},
   beat('HOUSE',     {k: FLOOR, s: [4, 12]},            {h: OFFS},                     {y: E8, g: [15]}),
   beat('GARAGE',    {k: [0, 9], s: [4, 12]},          {h: E8, g: [7]},               {k: [6], o: [14], g: [15]}),
@@ -206,7 +208,10 @@ const BEATS = [{name: 'OFF', lv: []},
   beat('MINIMAL',   {k: FLOOR, h: [2, 10]},            {s: [12]},                     {h: [6, 14], g: [7, 15]}),
   beat('JUNGLE',    {k: [0, 2, 10], s: [4, 12]},       {h: E8, g: [7, 9]},            {s: [14], k: [11], g: [13, 15], o: [6], h: [3, 11]}),
   beat('BOOM BAP',  {k: [0, 7, 8], s: [4, 12]},        {h: E8, g: [15]},              {k: [10], o: [14], g: [9]}),
-  beat('HIP HOP',   {k: [0, 6, 10], s: [4, 12]},       {h: E8},                       {h: [13, 15], k: [3], g: [11], o: [14]})];
+  beat('HIP HOP',   {k: [0, 6, 10], s: [4, 12]},       {h: E8},                       {h: [13, 15], k: [3], g: [11], o: [14]}),
+  /* 2.23 (Zac 12-15: "an abstract and ambient drum ... cinematic, kinda DNTEL inspired"): t TICK · w SWELL (rises over a beat) · f FELT KICK */
+  beat('ABSTRACT',  {f: [0, 10], t: [3, 7, 11, 14]},   {g: [6, 13], h: [2, 9], t: [15]}, {t: [5, 12, 13], w: [12], o: [6]}),
+  beat('CINEMATIC', {f: [0], w: [12]},                 {s: [8], y: [0, 8]},           {k: [6], t: [3, 11, 15], g: [14], y: [4, 12]})];
 const LEVELS = ['SIMPLE', 'LAYERED', 'FULL'];
 let drumT = 0, drumNo = 0, barNo = 0;
 let stepNo = 0, nextT = 0; const picker = new R.Picker(); const events = []; const barTimes = []; const stepLog = [];
@@ -293,7 +298,8 @@ function schedule() {
   if (S.drums) { const ds = 60 / S.bpm / 4, B = BEATS[S.drums].lv[S.drumLv], dsw = S.swing ? (R.SWINGS[S.swing] - .5) * 2 * ds : 0;   // the drums keep the tempo's own sixteenths, whatever RATE the arp is at
     if (drumT < now - .03) { const b0 = barTimes.length ? barTimes[barTimes.length - 1] : now; drumNo = Math.max(0, Math.ceil((now - b0) / ds)); drumT = b0 + drumNo * ds }   // (re)joined on the bar line
     while (drumT < horizon) { const q = drumNo % 16, t = drumT + (q % 2 ? dsw : 0); if (B.k.includes(q)) au.drum(t, 0, 1); if (B.s.includes(q)) au.drum(t, 1, 1); if (B.g.includes(q)) au.drum(t, 1, .28); if (B.h.includes(q)) au.drum(t, 2, q % 4 === 2 ? 1 : q % 2 === 0 ? .7 : .4);
-      if (B.o.includes(q)) au.drum(t, 3, .8); if (B.y.includes(q)) au.drum(t, 4, q % 4 === 0 ? .9 : .65); drumT += ds; drumNo++ } }
+      if (B.o.includes(q)) au.drum(t, 3, .8); if (B.y.includes(q)) au.drum(t, 4, q % 4 === 0 ? .9 : .65);
+      if (B.t.includes(q)) au.drum(t, 5, .55 + .45 * ((drumNo * 7919) % 13) / 13); if (B.w.includes(q)) au.drum(t, 6, 1, ds * 4); if (B.f.includes(q)) au.drum(t, 7, 1); drumT += ds; drumNo++ } }
   while (events.length && events[0].t < au.now() - 2) events.shift();
   while (barTimes.length > 8) barTimes.shift();
   while (stepLog.length && stepLog[0].t < au.now() - 2) stepLog.shift();
@@ -349,9 +355,10 @@ const CTL = {
             ...[['RATE', 3, 'rate'], ['GATE', 11, 'gate'], ['SWING', 8, 'swing']].map(([n, c, key], i) => pickOf(n, () => c, () => S[key], v => { S[key] = v }, () => [2.5 + i * 59.5, 102, 59, 40]))],
   DIRECTION: [pickOf('DIRECTION', () => R.DIRECTIONS.length, () => S.dir, i => { S.dir = i }, () => [2, 118, PW - 4, 32])],
   RANGE: [0, 1, 2].map(r => pickOf('KEYBOARD ' + (r + 1), () => 8, () => OCTS.indexOf(S.octs[r]), i => { S.octs[r] = OCTS[i] }, () => [2, 3 + r * 33, PW - 4, 31],
-          {ok: i => OCTS[i] !== null || S.octs.some((o, k) => k !== r && o !== null)})),   // at least one keyboard stays on
+          {ok: i => OCTS[i] !== null || S.octs.some((o, k) => k !== r && o !== null), upIsMore: true})),   // at least one keyboard stays on · ▲ = an octave up (Zac 12-15: they were the wrong way round)
   TEMPO: [Object.assign({n: 'BPM', k: 'value', step: d => setBpm(S.bpm + d), repeat: true}, {box: () => [2, 2, PW - 4, 122]}), {n: 'TAP', k: 'act', act: () => tapTempo(), box: () => [PW - 40, 128, 38, 16]}],
-  DRUMS: [pickOf('BEAT', () => BEATS.length, () => S.drums, i => { S.drums = i }, () => [2, 76, PW - 4, 32]), pickOf('LEVEL', () => 3, () => S.drumLv, i => { S.drumLv = i }, () => [2, 108, PW - 4, 32])],
+  DRUMS: [pickOf('BEAT', () => BEATS.length, () => S.drums, i => { S.drums = i }, () => [2, 76, PW - 4, 32]), pickOf('LEVEL', () => 3, () => S.drumLv, i => { S.drumLv = i }, () => [2, 108, PW - 4, 32]),
+          ...DRUM_KNOBS.map((n, k) => ({n, k: 'value', repeat: true, step: d => { const v = clamp(S.dfx[k] + d, k ? 0 : -10, 10); if (v !== S.dfx[k]) { S.dfx[k] = v; au.setDrumFx(k, v) } }, box: () => [3 + k * 46, 142, 40, 40]}))],
   CHORDS: [pickOf('KEY', () => 12, () => S.key, i => { S.key = i }, () => [2, 2, PW / 2 - 3, 30], {done: old => { if (S.key === old) return;
               if (progActive()) applyProg(); else { const dk = ((S.key - old + 18) % 12) - 6; S.slots = S.slots.map(c => { let m = c.map(n => n + dk); while (Math.max(...m) > NOTE_HI) m = m.map(n => n - 12); while (Math.min(...m) < NOTE_LO) m = m.map(n => n + 12); return m }); S.orders = S.orders.map((o, k) => o.map(n => n + dk)) } }, then: 'open'}),   // a new key: the chords move with it; then the scale is waiting, then the progressions
            pickOf('MODE', () => 2, () => S.mode, i => { S.mode = i }, () => [PW / 2 + 1, 2, PW / 2 - 3, 30], {done: old => { if (S.mode !== old) S.progIdx = -1 }, then: 'open'}),
@@ -384,7 +391,7 @@ function applyProg() { const p = T.progsFor(S.mode)[S.progIdx]; if (!p) return; 
 function play(on) {
   if (on && !au.ready()) { try { au.unlock() } catch (e) {} }
   if (S.playing !== on) A.log(on ? 'play' : 'stop', on ? {bpm: S.bpm, eng: S.engine, snd: S.sound[S.engine], cx: S.cx, fx: Object.keys(au.wets).filter(k => au.wets[k] !== 0).map(k => k + ' ' + au.wets[k])} : null);
-  S.playing = on; if (!on) { au.plan = null; au.repeatOff(); au.trem() }
+  S.playing = on; if (!on) { au.plan = null; au.repeatOff(); au.drumRepeatOff(); au.trem() }
   if (on) { nextT = Math.max(nextT, au.now() + .06); picker.i = 0; barNo = 0; drumT = nextT; drumNo = 0 }   // notes already handed to the sound engine are not scheduled a second time
   toast(on ? (au.ready() ? 'PLAY' : 'TAP THE SCREEN FOR SOUND') : 'STOP');
 }
@@ -458,7 +465,7 @@ function press(k, rep) {
       S.heldWasOn = S.swirl[k] || AU.RACKS[k].fx.some(f => au.wets[f.id] !== 0); S.centerUntil = Infinity; return }
     if (S.held && ['up', 'down', 'left', 'right'].includes(k)) { const r = S.held, f = fxOf(r);   // only the d-pad belongs to a held rack
       if (S.swirl[r] && ['up', 'down', 'left', 'right'].includes(k)) { S.swirl[r] = false; toast(AU.RACKS[r].name + ' · BUTTONS') }   // the d-pad takes the rack back from the stick
-      if (k === 'up' || k === 'down') { au.setWet(f.id, Math.max(f.bi ? -100 : 0, Math.min(100, au.wets[f.id] + (k === 'up' ? 10 : -10)))); S.heldUsed = true }   // the FILTER runs through 0: down = low pass, up = high pass
+      if (k === 'up' || k === 'down') { const st = rep ? 1 : 5; au.setWet(f.id, Math.max(f.bi ? -100 : 0, Math.min(100, au.wets[f.id] + (k === 'up' ? st : -st)))); S.heldUsed = true }   // a press = 5%; held, it glides 1% at a time (Zac 12-15: "much slower than huge jumps in 10")   // the FILTER runs through 0: down = low pass, up = high pass
       if ((k === 'left' || k === 'right') && !rep) { S.rackSel[r] = (S.rackSel[r] + (k === 'right' ? 1 : 2)) % 3; S.heldUsed = true }
       return }
     if (k === 'up' || k === 'down') { if (rep) return; const was = tierOf(S.cx); S.cx = Math.max(1, Math.min(8, S.cx + (k === 'up' ? 1 : -1))); if (tierOf(S.cx) !== was) glitch(.45); toast('COMPLEXITY ' + S.cx + ' · ' + R.LEVEL_NAMES[S.cx - 1]) }
@@ -483,7 +490,7 @@ function press(k, rep) {
       if (arrow && !rep) S.ctl = clamp(S.ctl + d, 0, cs.length - 1);
       else if (k === 'a' && !rep) openCtl(S.ctl) }
     else if (c.k === 'pick') {   // 3 · a choice is open: the marker moves, nothing changes until A
-      if (arrow && (!rep || c.count() > 4)) S.cand = (S.cand + d + c.count()) % c.count();
+      if (arrow && (!rep || c.count() > 4)) { const dd = c.upIsMore && (k === 'up' || k === 'down') ? (k === 'up' ? 1 : -1) : d; S.cand = (S.cand + dd + c.count()) % c.count() }
       else if (k === 'a' && !rep) commitCtl()
       else if (k === 'y' && !rep && c.hear) { const real = c.get(); c.put(S.cand); previewHold(); c.put(real) } }   // Y: hear the sound the marker is on (Zac 12-16: nothing plays by itself)
     else if (c.k === 'value') { if (arrow && (!rep || c.repeat)) c.step(k === 'right' || k === 'up' ? 1 : -1); else if (k === 'a' && !rep) commitCtl(); else if (k === 'y' && !rep) previewHold() }   // a level turns as you press (you hear it)
@@ -789,10 +796,11 @@ function chips(names, sel, y, on) { const n = names.length, w = hi.textW(names[s
   if (on !== false) { hi.uline(PC - w / 2, y + 9.5, PC + w / 2, y + 9.5, EMB) }
   hi.text('◀ ' + names[(sel + n - 1) % n], PX + 2, y + 14, {c: DIM}); hi.text(names[(sel + 1) % n] + ' ▶', PX + PW - 2, y + 14, {c: DIM, align: 'r'}) }
 /* a dial: a 270° sweep, 5 straight up (the detent tick), the value in orange when it's the one being turned */
-function dial(x, y, r, v10, name, on) { const a0 = Math.PI * .75, a1 = a0 + Math.PI * 1.5, av = a0 + (a1 - a0) * v10 / 10;
+// shown: what to print under it (the drum FILTER prints LO 4 / HI 3 / 0)
+function dial(x, y, r, v10, name, on, shown) { const a0 = Math.PI * .75, a1 = a0 + Math.PI * 1.5, av = a0 + (a1 - a0) * v10 / 10;
   hi.ucirc(x, y, r, HD, 255, a0, a1); hi.ucirc(x, y, r, on ? EMB : HL, 255, a0, av); hi.uline(x, y - r - 3, x, y - r - 1.5, HG);
   hi.uline(x, y, x + Math.cos(av) * (r - 2.5), y + Math.sin(av) * (r - 2.5), on ? WHITE : HG); hi.udisc(x, y, .8, on ? WHITE : HG);
-  hi.text(name, x, y + r + 3, {c: on ? WHITE : MID, align: 'c'}); hi.text(String(v10), x, y + r + 14, {c: on ? EMB : DIM, align: 'c'}) }
+  hi.text(name, x, y + r + 3, {c: on ? WHITE : MID, align: 'c'}); hi.text(shown != null ? String(shown) : String(v10), x, y + r + 14, {c: on ? EMB : DIM, align: 'c'}) }
 /* small hairline pictures of the three worlds */
 function iconWorld(e, cx, cy, t, L, lit) {
   const c1 = lit ? HL : HG, c2 = lit ? HG : HD;
@@ -835,13 +843,14 @@ function pgEngine(L, t) { const pick = S.field === 1;
 function pgDrums(L) { const B = S.drums ? BEATS[S.drums].lv[S.drumLv] : null, x0 = PX + 30, cw = (PW - 40) / 16, has = (a, i) => !!B && a.includes(i);
   ['KICK', 'SNARE', 'HAT', 'RIDE'].forEach((nm, r) => { const y = PY + 8 + r * 17; hi.text(nm, PX + 6, y + 2.5, {c: B ? LIGHT : DIM, sc: .5});
     for (let i = 0; i < 16; i++) { const x = x0 + i * cw, w = cw - 1.5, beatC = i % 4 === 0 ? WHITE : LIGHT;
-      const full = B && has([B.k, B.s, B.h, B.y][r], i), small = r === 1 && B && has(B.g, i), open = r === 2 && B && has(B.o, i);
+      const full = B && (has([B.k, B.s, B.h, B.y][r], i) || (r === 0 && has(B.f, i))), small = B && ((r === 1 && has(B.g, i)) || (r === 2 && has(B.t, i))), open = r === 2 && B && has(B.o, i), swell = r === 3 && B && has(B.w, i);
       if (full) hi.rect(x, y, w, 9, beatC); else if (small) hi.rect(x, y + 5.5, w, 3.5, MID); else hi.frame(x, y, w, 9, i % 4 === 0 ? HL : HD);
-      if (open) hi.rect(x, y - 2.5, w, 1.5, EMB) } });   // an open hat wears a mark above its step; small blocks are ghost snares
+      if (open) hi.rect(x, y - 2.5, w, 1.5, EMB); if (swell) hi.rect(x, y + 3.5, cw * 4 - 1.5, 2, EMB) } });   // a swell: an orange bar across the beat it rises over · ticks show as small blocks on the hat row, felt kicks as kicks   // an open hat wears a mark above its step; small blocks are ghost snares
   chips(BEATS.map(b => b.name), S.drums, PY + 82, S.field === 0);
   chips(LEVELS, S.drumLv, PY + 114, S.field === 1);
-  hi.uline(PX + 8, PY + 146, PX + PW - 8, PY + 146, HD);
-  ledger('EFFECTS', 'DRUMS STAY DRY', PY + 153, true); ledger('EXPORT', 'DRUMS LEFT OUT', PY + 164.5, true) }
+  /* the four drum knobs (Zac 12-15): FILTER is centre-zero (− low pass, + high pass), the others 0..10 */
+  DRUM_KNOBS.forEach((nm, k) => { const v = S.dfx[k], on = S.field === k + 2, v10 = k ? v : (v + 10) / 2, shown = k === 0 ? (v ? (v < 0 ? 'LO ' : 'HI ') + Math.abs(v) : '0') : v;
+    dial(PX + 23 + k * 46, PY + 151, 8, v10, nm, on, shown) }) }
 /* EXPORT: what will be written, how long it is, and the one thing to choose — how many bars */
 function pgExport() { const p = loopPlan(), now = nowS(), busy = S.exporting, said = busy || now < S.exportMsgUntil, g = hi.pen(said ? EMB : HL, 255, hi.lw * 1.3), x = PC, y = PY + 30, lift = busy ? (now * 2 % 1) * 5 : 0;
   g.beginPath(); g.moveTo(x - 15, y + 4); g.lineTo(x - 15, y + 15); g.lineTo(x + 15, y + 15); g.lineTo(x + 15, y + 4); g.moveTo(x, y + 8 - lift); g.lineTo(x, y - 15 - lift); g.moveTo(x - 8, y - 7 - lift); g.lineTo(x, y - 15 - lift); g.lineTo(x + 8, y - 7 - lift); g.stroke();   // a tray, and an arrow rising out of it

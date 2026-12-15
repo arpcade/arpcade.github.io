@@ -1,6 +1,6 @@
 /* ARPCADE offline: everything the game needs is cached on first visit, so it plays with no internet.
    Bump VERSION on every release so players get the new files. */
-const VERSION = 'arpcade-2.22.0';
+const VERSION = 'arpcade-2.23.0';
 const FILES = ['./', 'index.html', 'privacy.html', 'manifest.webmanifest', 'js/sfx.js', 'js/theory.js', 'js/arp.js', 'js/audio.js', 'js/gfx.js', 'js/retro.js', 'js/scenes.js', 'js/main.js',
   'img/device.jpg', 'img/icon-192.png', 'img/icon-512.png', 'img/apple-touch-icon.png', 'img/favicon-32.png', 'img/icon-maskable-512.png', 'img/logo-mark.svg'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(VERSION).then(c => c.addAll(FILES)).then(() => self.skipWaiting())) });

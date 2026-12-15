@@ -523,7 +523,11 @@ Ocean.prototype.draw = function (g, c) {
   // ── the sun: one solid orange disc climbing out of the sea, inside a fine ring that answers each note and a scale of altitude ──
   x.save(); x.beginPath(); x.rect(0, 0, W, hz); x.clip();
   v.disc(sx, sy, sR, C.or); v.ell(sx, sy, sR + 5, sR + 5, pulse > .45 ? C.ink : C.g2); v.ell(sx, sy, sR + 10, sR + 10, C.g4);
-  { const p = v.pen(C.g2); p.beginPath(); for (let k = 0; k < 72; k++) { const a = k / 72 * TAU, l = k % 6 ? 1.6 : 4; p.moveTo(sx + Math.cos(a) * (sR + 10), sy + Math.sin(a) * (sR + 10)); p.lineTo(sx + Math.cos(a) * (sR + 10 + l), sy + Math.sin(a) * (sR + 10 + l)) } p.stroke() }
+  /* the ring of ticks is a CLOCK (Zac 12-15: "flowing, circling around like a clock, and bouncing with the beat"): it turns once every four bars, an
+     orange hand sweeps it once a bar, and on every beat it kicks outward and the long ticks stretch, then settle — a note kicks it harder */
+  { const bars = c.bars || 0, spin = bars * TAU / 4, ph = c.phase || 0, bnc = Math.exp(-ph * 7) * (.6 + .8 * Math.min(1, pulse)), R0 = sR + 10 + 1.6 * bnc;
+    const p = v.pen(C.g2); p.beginPath(); for (let k = 0; k < 72; k++) { const a = k / 72 * TAU + spin, l = k % 6 ? 1.6 : 4 + 3 * bnc; p.moveTo(sx + Math.cos(a) * R0, sy + Math.sin(a) * R0); p.lineTo(sx + Math.cos(a) * (R0 + l), sy + Math.sin(a) * (R0 + l)) } p.stroke();
+    const ha = -Math.PI / 2 + (bars % 1) * TAU; v.line(sx + Math.cos(ha) * (R0 - 1), sy + Math.sin(ha) * (R0 - 1), sx + Math.cos(ha) * (R0 + 7 + 3 * bnc), sy + Math.sin(ha) * (R0 + 7 + 3 * bnc), C.or, 1.4) }
   x.restore();
   { const p = v.pen(C.g4); p.setLineDash([1.4, 3]); p.beginPath(); p.moveTo(sx, 26); p.lineTo(sx, Math.max(26, sy - sR - 16)); p.stroke(); p.setLineDash([]) }
   // ── the horizon is a ruler, measured out from under the sun to both sides ──
@@ -538,12 +542,13 @@ Ocean.prototype.draw = function (g, c) {
   else { this.lastStep = -1; if (!this.lines.length || t - this.lines[this.lines.length - 1].born >= sd * 2) this.lines.push({born: t, bumps: [], seed: (this.lineN = (this.lineN || 0) + 1) * 2.13}) }   // stopped: calm ridges keep rolling in at the tempo
   c.hits.forEach((h, li) => { if (h.fresh && this.lines.length) this.lines[this.lines.length - 1].bumps.push({u: li === 0 ? Math.min(1, h.idx / (pn - 1)) : 1.25, v: h.vel * (li ? .6 : 1)}) });
   while (this.lines.length && (t - this.lines[0].born) / sd >= ROWS + 1) this.lines.shift();
-  /* the sun's light on the water grows with every level the sun climbs: a sliver at first light, three sun-widths across with the sun fully up */
-  const glint = this.glint = (this.glint === undefined ? 14 : this.glint) + (14 + 106 * Math.max(0, Math.min(1, (c.cx - 1) / 7)) - (this.glint === undefined ? 14 : this.glint)) * Math.min(1, .07 * st), ys = this.ys || (this.ys = new Float32Array(161)), swell = .5 + Math.min(1, c.m.rms * 1.6);
+  /* the sun's light on the water grows with every level the sun climbs: a sliver at first light; at 8 the whole sea burns orange, only its very
+     edges black and white — and the swells grow with it, small at 1, big enough at 8 to fill the sea (Zac 12-15) */
+  const glint = this.glint = (this.glint === undefined ? 14 : this.glint) + (14 + 134 * Math.pow(Math.max(0, Math.min(1, (c.cx - 1) / 7)), 1.25) - (this.glint === undefined ? 14 : this.glint)) * Math.min(1, .07 * st), KX = Math.max(0, Math.min(1, c.I || 0)), ys = this.ys || (this.ys = new Float32Array(161)), swell = .5 + Math.min(1, c.m.rms * 1.6);
   for (let li = this.lines.length - 1; li >= 0; li--) { const ln = this.lines[li], a = (t - ln.born) / sd, z = a / ROWS, y0 = hz + 2 + a + a * a * .2; if (y0 > H + 6) continue;
-    const gap = 1 + .4 * a, half = Math.min(glint, sR * .9) * (1 - z) + glint * z, B = ln.bumps, wide = .3 + .7 * z, sig = 5 + 12 * z, tex = (.2 + 1.7 * z) * swell, sd1 = ln.seed, hot = B.length && a < 1.2, col = hot ? C.ink : a < 4 ? C.g3 : a < 10 ? C.g2 : C.g1;
+    const gap = 1 + .4 * a, half = Math.min(glint, sR * .9 + glint * KX * KX) * (1 - z) + glint * z, B = ln.bumps, wide = .3 + .7 * z, sig = 5 + 12 * z, tex = (.2 + 1.7 * z) * swell * (.6 + 1.6 * KX), big = .6 + 2.4 * Math.pow(KX, 1.5), sd1 = ln.seed, hot = B.length && a < 1.2, col = hot ? C.ink : a < 4 ? C.g3 : a < 10 ? C.g2 : C.g1;
     for (let q = 0; q <= 160; q++) { const px = q * 2; let up = tex * Math.max(0, sn(px * .09 + sd1) * sn(px * .023 + sd1 * 1.7));   // a little living water on every ridge
-      for (let k = 0; k < B.length; k++) { const d = (10 + B[k].u * 104) * wide, h = Math.min(gap * 2.2, B[k].v * (2 + 9 * z)), e1 = (px - sx - d) / sig, e2 = (px - sx + d) / sig; up += h * (Math.exp(-e1 * e1) + Math.exp(-e2 * e2)) } ys[q] = y0 - up }
+      for (let k = 0; k < B.length; k++) { const d = (10 + B[k].u * 104) * wide, h = Math.min(gap * (2.2 + 6 * KX * KX), B[k].v * (2 + 9 * z) * big), e1 = (px - sx - d) / sig, e2 = (px - sx + d) / sig; up += h * (Math.exp(-e1 * e1) + Math.exp(-e2 * e2)) } ys[q] = y0 - up }
     const trace = () => { x.beginPath(); x.moveTo(0, ys[0]); for (let q = 1; q <= 160; q++) x.lineTo(q * 2, ys[q]) };
     trace(); x.lineTo(W, y0 + gap * 5 + 8); x.lineTo(0, y0 + gap * 5 + 8); x.closePath(); x.fillStyle = '#000'; x.fill();
     v.pen(col); trace(); x.stroke();

@@ -9,7 +9,13 @@ intro (the Cosmic Creatures 81/81 roster-complete celebration, same files + timi
   erupt                      ← roster_complete/rc_81_erupt        (the suction swell; trimmed 6 s, fade from 3.5 s)
   impact                     ← roster_complete/rc_81_impact       (trimmed 6.5 s, fade from 3 s)
   impact_boom                ← roster_complete/rc_81_impact_boom  (the sub boom, whole)
-  NOT used: rc_81_energy_loop (the electrical static that rings out after the impact) — Zac 2026-12-14
+  title (2.13+): energy_loop ← roster_complete/rc_81_energy_loop (the bed under the title) · prism_twinkle ← the prismatic shimmer
+  (2.0.1+ the ignite_1..8 + ignite_heart files are no longer used)
 press start:
   click    ← ui/click.wav
   ko_chime ← ui/new_continue.wav (the KO / scene sting; trimmed 6 s, fade from 2.5 s)
+
+
+Everything else that sounds in ARPCADE — all 18 instrument sounds, all 8 drum voices, all 16 effects — is synthesized in code
+(js/audio.js): no samples, nothing third-party. The TR-808-style metal for the hats + ride is a well-known synthesis technique
+(six square waves at unrelated pitches), written from scratch here.
