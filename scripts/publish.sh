@@ -12,6 +12,8 @@ grep -q '^no console errors' /tmp/arpcade-gate.log && [ "$(grep -c '"ok ' /tmp/a
 # the phone gate: real touches on a phone-sized screen — every button lands on itself, the menu answers the d-pad, CONTROLS, the launch on a locked iPhone-style sound
 node tests/drive.mjs "file://$PWD/index.html" /tmp/arpcade-phone 390 844 tests/phone_gate.json > /tmp/arpcade-phone.log 2>&1 || true; cat /tmp/arpcade-phone.log
 grep -q '^no console errors' /tmp/arpcade-phone.log && [ "$(grep -c '"ok ' /tmp/arpcade-phone.log)" = "15" ] && ! grep -q 'FAIL\|EXC\|TIMEOUT' /tmp/arpcade-phone.log || { echo "phone gate failed"; exit 1; }
+# the sound audit: all 18 sounds through all 12 effects (30/60/100%) and 10 stacks — no clipping, no NaN, no level jump over 5 dB, no tail that grows
+node tests/drive.mjs "file://$PWD/index.html?skipintro" /tmp/arpcade-fx 600 1000 tests/fx_audit.json > /tmp/arpcade-fx.log 2>&1 || true; grep -o '"ok every sound[^·"]*' /tmp/arpcade-fx.log || { cat /tmp/arpcade-fx.log | head -20; echo "sound audit failed"; exit 1; }
 gh repo view arpcade/arpcade.github.io >/dev/null 2>&1 || gh repo create arpcade/arpcade.github.io --public --description "ARPCADE — an arcade inspired synthesizer" 
 git remote get-url origin >/dev/null 2>&1 || git remote add origin https://github.com/arpcade/arpcade.github.io.git
 git branch -M main && git push -u origin main

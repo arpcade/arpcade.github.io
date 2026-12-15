@@ -35,7 +35,9 @@ const RACKS = {
   a: {name:'DRIVE',  fx:[{id:'crush', name:'BITCRUSH', short:'BIT'}, {id:'dist', name:'DISTORT', short:'DST'}, {id:'fold', name:'WAVEFOLD', short:'FLD'}], wire:['dist', 'crush', 'fold']},
   b: {name:'SPACE',  fx:[{id:'ping',  name:'PING PONG',short:'PNG'}, {id:'delay',name:'DELAY',   short:'DLY'}, {id:'verb', name:'REVERB',   short:'VRB'}], wire:['delay', 'ping', 'verb']},
   x: {name:'MOTION', fx:[{id:'phase',name:'PHASER',  short:'PHS'}, {id:'rpt',   name:'REPEAT',   short:'RPT'}, {id:'trem', name:'TREMOLO',  short:'TRM'}], wire:['phase', 'rpt', 'trem']},
-  y: {name:'FILTER', fx:[{id:'lp',   name:'LOW PASS',short:'LPF'}, {id:'hp',    name:'HIGH PASS',short:'HPF'}, {id:'wah',  name:'WAH',      short:'WAH'}], wire:['lp', 'hp', 'wah']},
+  // 2.22 (Zac 12-15): LOW PASS + HIGH PASS became ONE centre-zero FILTER in the middle (0 = off, down = low pass, up = high pass; its level runs
+  // -100..100, bi:true), and the freed left slot is TAPE
+  y: {name:'FILTER', fx:[{id:'tape', name:'TAPE',    short:'TAP'}, {id:'djf',   name:'FILTER',   short:'FLT', bi:true}, {id:'wah',  name:'WAH',      short:'WAH'}], wire:['tape', 'djf', 'wah']},
 };
 const CHAIN = ['a', 'y', 'x', 'b'];
 
@@ -122,12 +124,20 @@ Audio.prototype.wire = function (offline) {   // offline: an OfflineAudioContext
   { const ws = ac.createWaveShaper(); ws.curve = curve(x => Math.tanh(x * 6) * .8); ws.oversample = '2x';
     const pre = g(1), post = g(.7); pre.connect(ws); ws.connect(post); fx.dist = slot(pre, post, {pre}); }
   { const ws = ac.createWaveShaper(); ws.curve = curve(x => Math.round(x * 6) / 6, 4096);
-    const lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 7000; ws.connect(lp); fx.crush = slot(ws, lp, {ws}); }
+    const lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 7000; ws.connect(lp); fx.crush = slot(ws, lp, {ws, lp, bits: 0}); }
   { const ws = ac.createWaveShaper(); ws.curve = curve(x => Math.sin(x * Math.PI * 2.4) * .75); ws.oversample = '2x';
     const pre = g(1); pre.connect(ws); fx.fold = slot(pre, ws, {pre}); }
-  // FILTER (wet = how far the filter closes / opens)
-  { const f = ac.createBiquadFilter(); f.type = 'lowpass'; f.Q.value = 6; fx.lp = slot(f, f, {f}); }
-  { const f = ac.createBiquadFilter(); f.type = 'highpass'; f.Q.value = 4; fx.hp = slot(f, f, {f}); }
+  // FILTER: one centre-zero DJ filter — a low pass and a high pass in series, only one of them ever closing (wet < 0 = low pass, > 0 = high pass)
+  { const lp = ac.createBiquadFilter(), hp = ac.createBiquadFilter(); lp.type = 'lowpass'; hp.type = 'highpass'; lp.Q.value = 3; hp.Q.value = 3; lp.frequency.value = 20000; hp.frequency.value = 20;
+    lp.connect(hp); fx.djf = slot(lp, hp, {lp, hp}); }
+  /* TAPE: a worn cassette. The sound runs through a short delay line whose time drifts slowly (wow, 0.55 Hz) and flickers fast (flutter, 6.3 Hz) —
+     the pitch wavers — after a soft tape saturation, and its top end rolls off. Everything deepens as the dial climbs. */
+  { const pre = g(1), sat = ac.createWaveShaper(), dl = ac.createDelay(.05), tone = ac.createBiquadFilter(), bump = ac.createBiquadFilter(), post = g(1);
+    sat.curve = curve(v => Math.tanh(v * 1.6) / 1.6);   // unity gain for quiet signals (the audit caught +5–8 dB with the old curve); it only rounds off the peaks dl.delayTime.value = .009;
+    const wow = ac.createOscillator(), wd = g(0), flut = ac.createOscillator(), fd = g(0); wow.frequency.value = .55; flut.frequency.value = 6.3;
+    wow.connect(wd); wd.connect(dl.delayTime); flut.connect(fd); fd.connect(dl.delayTime); wow.start(); flut.start();
+    tone.type = 'lowpass'; tone.Q.value = .5; tone.frequency.value = 16000; bump.type = 'peaking'; bump.frequency.value = 110; bump.Q.value = .9; bump.gain.value = 0;
+    pre.connect(sat); sat.connect(dl); dl.connect(bump); bump.connect(tone); tone.connect(post); fx.tape = slot(pre, post, {pre, wd, fd, tone, bump, post}); }
   { const f = ac.createBiquadFilter(); f.type = 'bandpass'; f.Q.value = 7; f.frequency.value = 900;
     const lfo = ac.createOscillator(), dep = g(700); lfo.frequency.value = this.bpm / 60 / 2; lfo.connect(dep); dep.connect(f.frequency); lfo.start();
     const up = g(2.2); f.connect(up); fx.wah = slot(f, up, {f, lfo}); }
@@ -269,18 +279,27 @@ function route(s, on, t) {
 }
 Audio.prototype.setWet = function (id, w) {
   this.wets[id] = w; if (!this.ac || !this.fx[id]) return; const s = this.fx[id], t = this.ac.currentTime, x = w / 100;
-  const ringing = !(w > 0) && s.on && s.tail;   // an echo or the reverb going off: its tail rings out
-  route(s, w > 0, t);
+  const ringing = !w && s.on && s.tail;   // an echo or the reverb going off: its tail rings out
+  route(s, !!w, t);
   const mix = (wet, dry) => { s.wet.gain.cancelScheduledValues(t); s.dry.gain.cancelScheduledValues(t);
     if (ringing) { const ring = s.tail(); s.wet.gain.setValueAtTime(s.wet.gain.value, t); s.wet.gain.setTargetAtTime(0, t + ring * .7, ring * .08) }   // the return stays open while the tail dies away, then closes softly
     else s.wet.gain.setTargetAtTime(wet, t, .02);
     s.dry.gain.setTargetAtTime(dry, t, .02) };
   switch (id) {
-    case 'dist': s.pre.gain.setTargetAtTime(1 + x * 5, t, .02); mix(x * .3, 1 - x * .85); break;
-    case 'crush': mix(x, 1 - x); break;
-    case 'fold': s.pre.gain.setTargetAtTime(.6 + x * 2.4, t, .02); mix(x * .28, 1 - x * .8); break;
-    case 'lp': s.f.frequency.setTargetAtTime(20000 * Math.pow(220 / 20000, x), t, .03); mix(w ? 1 : 0, w ? 0 : 1); break;
-    case 'hp': s.f.frequency.setTargetAtTime(20 * Math.pow(2400 / 20, x), t, .03); mix(w ? 1 : 0, w ? 0 : 1); break;
+    case 'dist': s.pre.gain.setTargetAtTime(1 + x * 5, t, .02); mix(x * .3 * (1 - .55 * x), 1 - x * .85); break;   // 2.22 audit: the wet side is trimmed as it climbs, so 100% adds grit, not 6–9 dB of level
+    case 'crush': {   /* BITCRUSH, eased in (Zac 12-15: "like 10% is already super intense ... ease that in more"). The dial no longer blends in a fixed
+         6-step crush: it sets HOW crushed — about 12 bits at 10% (a faint grain), 9 at 30%, 7 at 50%, 3 at 100% — and the crushed sound replaces
+         the clean one. Its tone filter opens wide at the bottom of the dial and closes as it climbs. */
+      const bits = Math.round((16 - 13 * Math.pow(x, .55)) * 2) / 2;
+      if (w > 0 && bits !== s.bits) { const q = Math.pow(2, bits - 1); s.ws.curve = curve(v => Math.round(v * q) / q, 16384); s.bits = bits }
+      s.lp.frequency.setTargetAtTime(Math.max(2600, 18000 - 15400 * Math.pow(x, .8)), t, .02); mix(w ? 1 : 0, w ? 0 : 1); break }
+    case 'fold': s.pre.gain.setTargetAtTime(.6 + x * 2.4, t, .02); mix(x * .28 * (1 - .55 * x), 1 - x * .8); break;   // (the same level trim as DISTORT)
+    case 'djf': {   // centre-zero: below 0 the low pass closes toward 340 Hz, above 0 the high pass opens toward 1.8 kHz
+      const lo = Math.max(0, -x), hi = Math.max(0, x);
+      s.lp.frequency.setTargetAtTime(20000 * Math.pow(340 / 20000, lo), t, .03); s.hp.frequency.setTargetAtTime(20 * Math.pow(1800 / 20, hi), t, .03); mix(w ? 1 : 0, w ? 0 : 1); break }
+    case 'tape': {   // wow + flutter depth, saturation, the top rolling off and a little low-end bump; the tape replaces the clean sound
+      s.wd.gain.setTargetAtTime(.0019 * x, t, .05); s.fd.gain.setTargetAtTime(.00028 * x, t, .05); s.pre.gain.setTargetAtTime(.8 + 1.2 * x, t, .03); s.post.gain.setTargetAtTime(1 / (.8 + .9 * x), t, .03);
+      s.tone.frequency.setTargetAtTime(16000 * Math.pow(5200 / 16000, x), t, .05); s.bump.gain.setTargetAtTime(3 * x, t, .05); mix(w ? 1 : 0, w ? 0 : 1); break }
     case 'wah': mix(x, 1 - x * .7); break;
     case 'phase': mix(x, 1 - x * .35); break;
     case 'rpt': this.repeatOff(); if (w > 0) this.repeat(w); break;   // re-planned for the bar that is playing (from the next grid step), so the dial answers at once
@@ -302,7 +321,10 @@ const ENV = [[[.004, .18, .55, .12], [.003, .1, .4, .08], [.005, .2, .8, .09], [
 const PEAK = [[.42, .34, .38, .5, .5, .4], [.32, .36, .5, .3, .4, .26], [.3, .32, .3, .2, .34, .3]];
 /* what the four dials do to an envelope: shared by the voices and by the drawing of them */
 function shaped(eng, snd, sh) { sh = sh || DEF_SHAPE; const e = ENV[eng][snd], punch = (sh[1] - 5) / 5, tail = (sh[3] - 5) / 5;
-  return {a: Math.max(.002, e[0] * Math.pow(2, -punch * 2.4)), d: e[1] * (1 + Math.max(0, tail) * .8), s: e[2], r: e[3] * Math.pow(2, tail * 1.8)} }
+  /* TAIL (Zac 12-15: "tail barely changed from 0-10 on Glass Bed, should be a SUPER TIGHT cutoff on 0"): below 5 the release shrinks
+     exponentially to a hard 15 ms stop at 0 on every sound (it used to bottom out at 30% of the designed tail); 5 = as designed; 10 = long */
+  const r = tail < 0 ? e[3] * Math.pow(.015 / e[3], -tail) : e[3] * Math.pow(2, tail * 1.8);
+  return {a: Math.max(.002, e[0] * Math.pow(2, -punch * 2.4)), d: e[1] * (1 + Math.max(0, tail) * .8), s: e[2], r} }
 /* per-sound loudness trim (dB), measured so every sound sits at the same level */
 const TRIM = [[-4.72, -0.67, -3.5, -9.3, -7.4, -2.4], [5.0, -0.76, 4.66, 3.0, -3.6, 1.4], [14, 9.02, 6.9, 16.0, -0.1, 7.8]].map(r => r.map(db => Math.pow(10, db / 20)));   // 2.21: the new three of each engine measured (offline render, RMS) to sit level with the originals; the two subs 2 dB over, as low sine reads quieter than it measures
 const VOWEL = [[300, 870], [460, 850], [620, 1000], [730, 1250], [560, 1800]];   // CHOIR HAZE: oo → oh → ah → eh as TONE turns up

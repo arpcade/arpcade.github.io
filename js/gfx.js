@@ -217,6 +217,15 @@ const HW = W * 2, HH = H * 2;
 function Hi(canvas) { this.cv = canvas; this.ctx = canvas.getContext('2d'); this.k = 2; this.lw = .5; this.fit() }
 Hi.prototype.fit = function () { const r = this.cv.getBoundingClientRect ? this.cv.getBoundingClientRect() : {width: 0}, d = (typeof window !== 'undefined' && window.devicePixelRatio) || 1, w = Math.max(320, Math.min(1920, Math.round((r.width || 320) * d))), h = Math.round(w * .75);
   if (this.cv.width !== w || this.cv.height !== h) { this.cv.width = w; this.cv.height = h } this.k = w / W; this.lw = (this.k >= 3.5 ? 1.5 : this.k >= 2.5 ? 1.25 : 1) / this.k };   // a hairline: one and a half screen pixels on a sharp screen
+/* the fine layer (the play screen's text and lines) is bent by BITCRUSH and DISTORT too, once they are past 40% — "the whole screen" */
+Hi.prototype.bend = function (crush, drive, rms, t) { const c = this.cv, w = c.width, h = c.height, x = this.ctx;
+  const cr = Math.max(0, (crush - .4) / .6), dr = Math.max(0, (drive - .4) / .6); if (cr <= 0 && dr <= 0) return;
+  if (!this.tmp) { this.tmp = document.createElement('canvas'); this.tctx = this.tmp.getContext('2d') } const tm = this.tmp, tx = this.tctx; if (tm.width !== w || tm.height !== h) { tm.width = w; tm.height = h }
+  tx.setTransform(1, 0, 0, 1, 0, 0); tx.clearRect(0, 0, w, h); x.setTransform(1, 0, 0, 1, 0, 0);
+  if (cr > 0) { const b = Math.max(1, Math.round(1 + cr * 5 * this.k / 2)), sw = Math.round(w / b), sh = Math.round(h / b); tx.imageSmoothingEnabled = false; tx.drawImage(c, 0, 0, sw, sh); x.clearRect(0, 0, w, h); x.imageSmoothingEnabled = false; x.drawImage(tm, 0, 0, sw, sh, 0, 0, w, h); x.imageSmoothingEnabled = true; tx.imageSmoothingEnabled = true; tx.clearRect(0, 0, w, h) }
+  if (dr > 0) { tx.drawImage(c, 0, 0); x.clearRect(0, 0, w, h); const n = 10, bh = Math.ceil(h / n), amp = dr * (3 + 20 * rms) * this.k, seed = Math.floor(t * 24);
+    for (let i = 0; i < n; i++) { const r = Math.sin(seed * 7.1 + i * 31.7) * 9341.13, dx = ((r - Math.floor(r)) - .5) * 2 * amp; x.drawImage(tm, 0, i * bh, w, bh, dx, i * bh, w, bh) } }
+  x.setTransform(this.k, 0, 0, this.k, 0, 0) };
 Hi.prototype.clear = function () { const x = this.ctx; x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, this.cv.width, this.cv.height); x.setTransform(this.k, 0, 0, this.k, 0, 0); x.globalAlpha = 1; x.lineCap = 'round'; x.lineJoin = 'round'; x.setLineDash([]) };
 Hi.prototype.flush = function () {};
 Hi.prototype.textW = Gfx.prototype.textW;
@@ -278,13 +287,54 @@ Hi.prototype.text = function (s, x, y, o) {
 };
 /* ───────── Vec: the worlds' own layer. Smooth, fine lines drawn at the screen's real resolution (no pixel grid), in the same
    320 × 240 units as everything else. ───────── */
-function Vec(canvas) { this.cv = canvas; this.ctx = canvas.getContext('2d'); this.k = 1; this.shown = false; this.fit() }
-Vec.prototype.fit = function () { const r = this.cv.getBoundingClientRect(), d = window.devicePixelRatio || 1, w = Math.max(320, Math.min(1920, Math.round(r.width * d))), h = Math.round(w * .75);
-  if (this.cv.width !== w || this.cv.height !== h) { this.cv.width = w; this.cv.height = h } this.k = w / W };
+/* 2.22: the world is drawn on an unseen canvas (cv) and put on the screen (out) by present(), which is where the effects bend it — so a
+   bend never piles up inside the echo trails, and the bending keeps moving even on frames where the world itself is not redrawn. */
+function Vec(canvas) { this.out = canvas; this.octx = canvas.getContext('2d'); const mk = () => document.createElement('canvas');
+  this.cv = mk(); this.ctx = this.cv.getContext('2d'); this.tmp = mk(); this.tctx = this.tmp.getContext('2d'); this.k = 1; this.shown = false; this.fit() }
+Vec.prototype.fit = function () { const r = this.out.getBoundingClientRect(), d = window.devicePixelRatio || 1, w = Math.max(320, Math.min(1920, Math.round(r.width * d))), h = Math.round(w * .75);
+  for (const c of [this.cv, this.out]) if (c.width !== w || c.height !== h) { c.width = w; c.height = h } this.k = w / W };
+/* THE EFFECTS BEND THE WORLDS (Zac 12-15: "when you turn up bit crush, it should be distorting the whole screen ... I want the effects to create
+   changes in the three artistic backgrounds"). P = every effect's level 0..1, m = the music's loudness, t = time, beat = beats a second.
+   DRIVE: bitcrush breaks the picture into blocks that grow with the dial · distort tears it sideways in bands, harder on loud notes, with a
+   ghost smear · wavefold folds it onto its own mirror. FILTER: low pass blurs and darkens · high pass hollows the middle, the edges carry it ·
+   wah breathes it in and out. MOTION: phaser swings it slowly · tremolo gates it on the same eighth notes as the sound · repeat freezes it. */
+Vec.prototype.present = function (P, m, t, beat, freeze) {
+  const o = this.octx, src = this.cv, w = src.width, h = src.height, tm = this.tmp, tx = this.tctx, k = this.k; m = m || {rms: 0};
+  if (tm.width !== w || tm.height !== h) { tm.width = w; tm.height = h }
+  o.setTransform(1, 0, 0, 1, 0, 0); o.globalAlpha = 1; o.globalCompositeOperation = 'source-over'; o.filter = 'none';
+  if (freeze && this.held) return;   // REPEAT: the picture holds while the sound stutters
+  this.held = !!freeze;
+  let img = src;
+  // BITCRUSH: blocks, easing in (a hint at 10%, coarse at 100%)
+  if (P.crush > .02) { const b = Math.max(1, Math.round((1.5 + Math.pow(P.crush, 1.6) * 22) * k / 2)), sw = Math.max(8, Math.round(w / b)), sh = Math.max(6, Math.round(h / b));
+    tx.setTransform(1, 0, 0, 1, 0, 0); tx.imageSmoothingEnabled = false; tx.clearRect(0, 0, w, h); tx.drawImage(src, 0, 0, sw, sh); tx.drawImage(tm, 0, 0, sw, sh, 0, 0, w, h); tx.imageSmoothingEnabled = true; img = tm }
+  // LOW PASS: a soft blur (drawn small and stretched back, smoothed)
+  if (P.lp > .02) { const f = 1 + P.lp * 5, sw = Math.max(8, Math.round(w / f)), sh = Math.max(6, Math.round(h / f));
+    if (img === src) { tx.setTransform(1, 0, 0, 1, 0, 0); tx.clearRect(0, 0, w, h); tx.drawImage(src, 0, 0, sw, sh); tx.drawImage(tm, 0, 0, sw, sh, 0, 0, w, h); img = tm }
+    else { tx.drawImage(tm, 0, 0, w, h, 0, 0, sw, sh); tx.drawImage(tm, 0, 0, sw, sh, 0, 0, w, h) } }
+  o.fillStyle = '#000'; o.fillRect(0, 0, w, h); o.save();
+  // whole-picture motion: wah breathes (zoom on its own sweep), phaser swings, distort shakes
+  const wz = 1 + P.wah * .05 * Math.sin(t * Math.PI * beat), ang = P.phase * .05 * Math.sin(t * Math.PI * 2 * beat / 8), sh0 = P.drive * (2 + 10 * m.rms) * k * .5;
+  const tp = P.tape || 0, tsx = tp ? (Math.sin(t * Math.PI * 2 * .55) * 7 + Math.sin(t * Math.PI * 2 * 6.3) * 1.2) * tp * k * .5 : 0, tsy = tp ? Math.sin(t * Math.PI * 2 * 6.3 + 1) * .8 * tp * k * .5 : 0;   // TAPE: the picture wavers with the wow and flutter
+  o.translate(w / 2 + tsx + (sh0 ? (Math.random() - .5) * sh0 : 0), h / 2 + tsy); o.rotate(ang); o.scale(wz, wz); o.translate(-w / 2, -h / 2);
+  if (P.drive > .02) {   // DISTORT: bands torn sideways, a ghost smear
+    const n = 14, bh = Math.ceil(h / n), amp = (P.drive * (6 + 40 * m.rms)) * k, seed = Math.floor(t * 24);
+    for (let i = 0; i < n; i++) { const r = Math.sin(seed * 12.9898 + i * 78.233) * 43758.5453, dx = ((r - Math.floor(r)) - .5) * 2 * amp; o.drawImage(img, 0, i * bh, w, bh, dx, i * bh, w, bh) }
+    o.globalAlpha = .25 * P.drive; o.globalCompositeOperation = 'lighter'; o.drawImage(img, amp * .6, 0); o.globalAlpha = 1; o.globalCompositeOperation = 'source-over' }
+  else o.drawImage(img, 0, 0);
+  if (P.fold > .02) { o.globalAlpha = .55 * P.fold; o.globalCompositeOperation = 'lighter'; o.translate(w, 0); o.scale(-1, 1); o.drawImage(img, 0, 0); o.globalAlpha = 1; o.globalCompositeOperation = 'source-over' }   // WAVEFOLD: the world folded onto its mirror
+  o.restore();
+  // HIGH PASS: the middle hollows out
+  if (P.hp > .02) { const g = o.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w * .55); g.addColorStop(0, 'rgba(0,0,0,' + (.75 * P.hp) + ')'); g.addColorStop(1, 'rgba(0,0,0,0)'); o.fillStyle = g; o.fillRect(0, 0, w, h) }
+  if (P.lp > .02) { o.fillStyle = 'rgba(0,0,0,' + (.35 * P.lp) + ')'; o.fillRect(0, 0, w, h) }   // and low pass darkens a little as it closes
+  if (tp > .02) { const g = o.createRadialGradient(w / 2, h / 2, w * .25, w / 2, h / 2, w * .72); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,' + (.65 * tp) + ')'); o.fillStyle = g; o.fillRect(0, 0, w, h) }   // and its edges darken like an old screen
+  // TREMOLO: the same eighth-note gate as the sound (loud on the beat, dipped in the second half)
+  if (P.trem > .02) { const q = (t * beat * 2) % 1; if (q > .5) { o.fillStyle = 'rgba(0,0,0,' + (.7 * P.trem) + ')'; o.fillRect(0, 0, w, h) } }
+};
 /* start a frame: black, or (when an echo or reverb is on) the last frame left to fade, so everything that moves draws a trail */
 Vec.prototype.begin = function (trail) { const x = this.ctx; x.setTransform(1, 0, 0, 1, 0, 0); x.globalAlpha = trail > .01 && this.shown ? 1 - trail : 1; x.fillStyle = '#000'; x.fillRect(0, 0, this.cv.width, this.cv.height); x.globalAlpha = 1;
   x.setTransform(this.k, 0, 0, this.k, 0, 0); x.lineCap = 'round'; x.lineJoin = 'round'; x.setLineDash([]); this.shown = true };
-Vec.prototype.hide = function () { if (!this.shown) return; const x = this.ctx; x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, this.cv.width, this.cv.height); this.shown = false };   // the intro and title belong to the art layer beneath
+Vec.prototype.hide = function () { if (!this.shown) return; for (const x of [this.ctx, this.octx]) { x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, this.cv.width, this.cv.height) } this.shown = false };   // the intro and title belong to the art layer beneath
 Vec.prototype.pen = function (c, w) { const x = this.ctx; x.strokeStyle = c; x.lineWidth = (w || 1) / this.k * (this.k < 3 ? 1 : 1.25); return x };   // a hairline is about one real pixel wide, whatever the screen
 Vec.prototype.line = function (x0, y0, x1, y1, c, w) { const x = this.pen(c, w); x.beginPath(); x.moveTo(x0, y0); x.lineTo(x1, y1); x.stroke() };
 Vec.prototype.ell = function (cx, cy, rx, ry, c, w, a0, a1) { const x = this.pen(c, w); x.beginPath(); x.ellipse(cx, cy, rx, ry, 0, a0 == null ? 0 : a0, a1 == null ? Math.PI * 2 : a1); x.stroke() };

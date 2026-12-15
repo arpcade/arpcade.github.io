@@ -2,7 +2,7 @@
 (function (A) {
 'use strict';
 const T = A.theory, R = A.arp, AU = A.audio, G = A.gfx, SC = A.scenes;
-const RAMP = G.RAMP, EMB = G.EMBER, W = G.W, H = G.H, VERSION = '2.21.0';   // keep in step with sw.js and the Android / iOS version
+const RAMP = G.RAMP, EMB = G.EMBER, W = G.W, H = G.H, VERSION = '2.22.0';   // keep in step with sw.js and the Android / iOS version
 /* THE GAME LOG (Zac 12-15: "are there game logs or anything?"). A short diary kept on the device itself — never sent anywhere: errors, the
    sound system stopping or starting, the audio clock falling behind, every roll, tempo change, effect setting and RESET, and a health line
    every 30 s while playing. The last 400 lines survive a reload. CONTROLS › GAME LOG shows it, with COPY, so it can be pasted to us. */
@@ -63,7 +63,9 @@ function applySettings(o, live) {
     if (o.rackSel && typeof o.rackSel === 'object') for (const r of RACKKEYS) S.rackSel[r] = int(o.rackSel[r], 0, 2, 0);
     if (RACKKEYS.includes(o.rack)) S.rack = o.rack;
     if (Array.isArray(o.shape)) S.shape = [0, 1, 2].map(e => [0, 1, 2, 3, 4, 5].map(n => [0, 1, 2, 3].map(k => int(((o.shape[e] || [])[n] || [])[k], 0, 10, 5))));
-    if (o.wets && typeof o.wets === 'object') for (const id in au.wets) { const w = int(o.wets[id], 0, 100, 0); if (live) au.setWet(id, w); else au.wets[id] = w }
+    if (o.wets && typeof o.wets === 'object') { const ws = Object.assign({}, o.wets);
+      if (ws.djf === undefined && (ws.lp || ws.hp)) ws.djf = (ws.hp || 0) > (ws.lp || 0) ? +ws.hp : -ws.lp;   // saves from before 2.22: their LOW PASS / HIGH PASS become the one centre-zero FILTER
+      for (const id in au.wets) { const bi = id === 'djf', w = int(ws[id], bi ? -100 : 0, 100, 0); if (live) au.setWet(id, w); else au.wets[id] = w } }
     if (o.swirl && typeof o.swirl === 'object') for (const r of RACKKEYS) S.swirl[r] = o.swirl[r] === true;
     if (o.prog !== undefined) S.prog = [1, 2, 4].includes(o.prog) ? o.prog : 1;      // AUTO steps the chords every 1, 2 or 4 bars
     S.auto = o.auto !== undefined ? o.auto === true : [1, 2, 4].includes(o.prog);      // (saves from 2.6–2.9 kept AUTO off as prog 0)
@@ -83,7 +85,7 @@ function capture() { const o = {}; PATCH.forEach(k => o[k] = S[k]); o.dirId = R.
 /* what a slot's card and row show, worked out once when the slot is read or written */
 function patchInfo(p) { try { const e = int(p.engine, 0, 2, 0), sn = int((p.sound || [])[e], 0, 5, 0), pat = R.PATTERNS.find(d => d.id === p.patId), dir = R.DIRECTIONS.find(d => d.id === p.dirId), cx = int(p.cx, 1, 8, 1);
     const chords = (Array.isArray(p.slots) ? p.slots : []).filter(c => Array.isArray(c) && c.length).slice(0, 8).map(c => T.nameChord(c).name), fx = [];
-    for (const r of RACKKEYS) AU.RACKS[r].fx.forEach(f => { if (p.wets && p.wets[f.id] > 0) fx.push(f.short) });
+    for (const r of RACKKEYS) AU.RACKS[r].fx.forEach(f => { if (p.wets && p.wets[f.id]) fx.push(f.short) });
     return {e, engine: AU.ENGINES[e].name, sound: AU.ENGINES[e].sounds[sn].name, bpm: int(p.bpm, 40, 240, 112), chords, feel: (pat ? pat.name : 'STRAIGHT') + ' · ' + (dir ? dir.name : 'UP'), level: 'CX' + cx + ' ' + R.LEVEL_NAMES[cx - 1], fx} } catch (e) { return null } }
 const slotOf = x => { if (!x || typeof x !== 'object' || !x.patch || typeof x.patch !== 'object') return null; const info = patchInfo(x.patch); return info ? {patch: x.patch, info} : null };
 let saves = (() => { try { const a = JSON.parse(localStorage.getItem(SAVES_KEY) || 'null'); if (Array.isArray(a)) return Array.from({length: NSAVES}, (_, i) => slotOf(a[i])) } catch (e) {} return Array(NSAVES).fill(null) })();
@@ -148,18 +150,18 @@ function nextEngine() { S.engine = (S.engine + 1) % 3; glitch(.7); toast(AU.ENGI
    BPM, one of two sounds, one of three progressions, the effect levels a little), so every roll is a finished idea and no two are the same.
    Every sound plays as designed (its dials at home). It never changes the key, the keyboards or the drums. */
 const RECIPES = [
-  {name: 'DEEP MINIMAL',  bpm: [120, 124], eng: 0, snd: [0, 4], cx: [2, 3], dir: ['up', 'updown'], pat: ['straight', 'sync'], maj: ['LUSH', 'ROYAL ROAD'], min: ['DEEP', 'DORIAN', 'AEOLIAN'], fx: [['lp', 15, 25], ['delay', 15, 20]]},
+  {name: 'DEEP MINIMAL',  bpm: [120, 124], eng: 0, snd: [0, 4], cx: [2, 3], dir: ['up', 'updown'], pat: ['straight', 'sync'], maj: ['LUSH', 'ROYAL ROAD'], min: ['DEEP', 'DORIAN', 'AEOLIAN'], fx: [['djf', -25, -15], ['delay', 15, 20]]},
   {name: 'DRUM AND BASS', bpm: [172, 174], eng: 0, snd: [2, 3], rate: 0, cx: [2, 3], dir: ['up', 'down', 'updown'], pat: ['straight', 'sync'], maj: ['SENSITIVE', 'LUSH'], min: ['DEEP', 'EPIC', 'RISE'], fx: [['verb', 10, 15]]},
   {name: 'NIGHT DRIVE',   bpm: [128, 132], eng: 1, snd: [0, 3], cx: [2, 3], dir: ['updown', 'converge'], pat: ['straight'], maj: ['SENSITIVE', 'ANTHEM', 'POP'], min: ['EPIC', 'CADENCE', 'RISE'], fx: [['verb', 25, 35], ['delay', 15, 25]]},
-  {name: 'HAZE',          bpm: [72, 84], eng: 1, snd: [3, 0], cx: [2, 2], dir: ['updown', 'diverge'], pat: ['straight'], maj: ['LUSH', 'ROYAL ROAD'], min: ['DEEP', 'AEOLIAN'], fx: [['verb', 35, 40], ['lp', 10, 20]]},
+  {name: 'HAZE',          bpm: [72, 84], eng: 1, snd: [3, 0], cx: [2, 2], dir: ['updown', 'diverge'], pat: ['straight'], maj: ['LUSH', 'ROYAL ROAD'], min: ['DEEP', 'AEOLIAN'], fx: [['verb', 35, 40], ['djf', -20, -10]]},
   {name: 'GARAGE',        bpm: [130, 134], eng: 2, snd: [1, 5], cx: [3, 3], dir: ['up', 'pinky'], pat: ['swing'], maj: ['ROYAL ROAD', 'TWO FIVE ONE'], min: ['DORIAN', 'MINOR TWO FIVE'], fx: [['delay', 20, 30]]},
   {name: 'TRANCE',        bpm: [136, 140], eng: 2, snd: [2], cx: [4, 5], dir: ['updown', 'up'], pat: ['straight'], maj: ['ANTHEM', 'POP'], min: ['EPIC', 'RISE'], fx: [['ping', 20, 30], ['verb', 15, 25]]},
   {name: 'CITY POP',      bpm: [100, 108], eng: 2, snd: [1, 4], cx: [3, 4], dir: ['up', 'thumb'], pat: ['straight', 'dotted'], maj: ['ROYAL ROAD', 'TURNAROUND', 'TWO FIVE ONE'], min: ['MINOR TWO FIVE', 'DORIAN'], fx: [['ping', 15, 25], ['phase', 10, 15]]},
-  {name: 'HALF TIME',     bpm: [140, 140], eng: 0, snd: [2, 3], rate: 0, cx: [2, 3], dir: ['up', 'updown'], pat: ['dotted', 'straight'], maj: ['ROCK', 'SENSITIVE'], min: ['DRAMA', 'NATURAL'], fx: [['delay', 15, 20], ['lp', 15, 25]]},
-  {name: 'LO FI',         bpm: [82, 90], eng: 1, snd: [4, 1], cx: [2, 3], dir: ['up', 'updown'], pat: ['swing'], maj: ['TWO FIVE ONE', 'LUSH'], min: ['DORIAN', 'DEEP'], fx: [['lp', 20, 30], ['verb', 20, 25]]},
+  {name: 'HALF TIME',     bpm: [140, 140], eng: 0, snd: [2, 3], rate: 0, cx: [2, 3], dir: ['up', 'updown'], pat: ['dotted', 'straight'], maj: ['ROCK', 'SENSITIVE'], min: ['DRAMA', 'NATURAL'], fx: [['delay', 15, 20], ['djf', -25, -15]]},
+  {name: 'LO FI',         bpm: [82, 90], eng: 1, snd: [4, 1], cx: [2, 3], dir: ['up', 'updown'], pat: ['swing'], maj: ['TWO FIVE ONE', 'LUSH'], min: ['DORIAN', 'DEEP'], fx: [['djf', -30, -20], ['verb', 20, 25]]},
   {name: 'SYNTHWAVE',     bpm: [104, 112], eng: 2, snd: [0, 3], cx: [3, 4], dir: ['up', 'updown'], pat: ['straight'], maj: ['ANTHEM', 'POP'], min: ['EPIC', 'ANDALUSIAN'], fx: [['ping', 15, 20], ['verb', 15, 20]]},
   // 2.21: three more, built around the new sounds
-  {name: 'DEEP HOUSE',    bpm: [118, 124], eng: 1, snd: [5], cx: [2, 3], dir: ['up', 'updown'], pat: ['straight', 'sync'], maj: ['LUSH', 'ROYAL ROAD'], min: ['DEEP', 'DORIAN'], fx: [['lp', 15, 25], ['delay', 15, 20]]},
+  {name: 'DEEP HOUSE',    bpm: [118, 124], eng: 1, snd: [5], cx: [2, 3], dir: ['up', 'updown'], pat: ['straight', 'sync'], maj: ['LUSH', 'ROYAL ROAD'], min: ['DEEP', 'DORIAN'], fx: [['djf', -25, -15], ['delay', 15, 20]]},
   {name: 'FUNK',          bpm: [98, 112], eng: 0, snd: [5], cx: [3, 4], dir: ['up', 'pinky'], pat: ['swing', 'sync'], maj: ['TWO FIVE ONE', 'TURNAROUND'], min: ['DORIAN', 'MINOR TWO FIVE'], fx: [['phase', 10, 15]]},
   {name: 'PIANO HOUSE',   bpm: [122, 128], eng: 2, snd: [5], cx: [2, 3], dir: ['up', 'updown'], pat: ['straight', 'sync'], maj: ['POP', 'ANTHEM', 'SENSITIVE'], min: ['EPIC', 'CADENCE'], fx: [['verb', 15, 25], ['delay', 10, 20]]},
 ];
@@ -177,7 +179,7 @@ function roll(rnd, force) { rnd = rnd || Math.random; const pick = a => a[Math.f
   S.engine = rc.eng; S.sound[S.engine] = pick(rc.snd); S.shape[S.engine][S.sound[S.engine]] = [5, 5, 5, 5];   // the sound exactly as designed
   S.cx = within(rc.cx); S.rate = rc.rate === undefined ? 1 : rc.rate; S.gate = 5; S.swing = 0;
   S.dir = Math.max(0, R.DIRECTIONS.findIndex(d => d.id === pick(rc.dir))); S.pattern = Math.max(0, R.PATTERNS.findIndex(p => p.id === pick(rc.pat)));
-  for (const r in AU.RACKS) { S.swirl[r] = false; AU.RACKS[r].fx.forEach(f => { if (au.wets[f.id] > 0) au.setWet(f.id, 0) }) }   // what was on rings out
+  for (const r in AU.RACKS) { S.swirl[r] = false; AU.RACKS[r].fx.forEach(f => { if (au.wets[f.id] !== 0) au.setWet(f.id, 0) }) }   // what was on rings out
   const on = rc.fx.map(([id, lo, hi]) => { au.setWet(id, fives(lo, hi)); const r = Object.keys(AU.RACKS).find(k => AU.RACKS[k].fx.some(f => f.id === id)); S.rackSel[r] = AU.RACKS[r].fx.findIndex(f => f.id === id); return id });
   A.log && A.log('roll', {recipe: rc.name, bpm: S.bpm, engine: S.engine, sound: S.sound[S.engine], cx: S.cx, prog: ps[S.progIdx].name, fx: on.map(id => id + ' ' + au.wets[id])});
   glitch(.7); toast(rc.name + ' · ' + AU.ENGINES[S.engine].sounds[S.sound[S.engine]].name); if (!S.playing) preview(); saveSettings();
@@ -304,13 +306,13 @@ const diag = {calls: 0, lastCall: 0, maxGap: 0, skipped: 0};
 let hw = {wall: 0, ct: 0, n: 0, skip: 0, gap: 0, slow: 0};
 setInterval(() => { const ac = au.ac; if (!ac) return; const w = performance.now() / 1000, ct = ac.currentTime;
   if (hw.wall && ac.state === 'running' && !document.hidden) { const rate = (ct - hw.ct) / (w - hw.wall);
-    if (rate < .85 || rate > 1.15) { hw.slow++; A.log('audio-clock', {rate: +rate.toFixed(2), state: ac.state, playing: S.playing, fx: Object.keys(au.wets).filter(k => au.wets[k] > 0), voices: au.voices ? au.voices.length : 0}) } }
+    if (rate < .85 || rate > 1.15) { hw.slow++; A.log('audio-clock', {rate: +rate.toFixed(2), state: ac.state, playing: S.playing, fx: Object.keys(au.wets).filter(k => au.wets[k] !== 0), voices: au.voices ? au.voices.length : 0}) } }
   hw.wall = w; hw.ct = ct; hw.skip += diag.skipped; hw.gap = Math.max(hw.gap, diag.maxGap); diag.skipped = 0; diag.maxGap = 0;
   if (S.playing && ++hw.n % 6 === 0) { const p = A.perf || {n: 0, sum: 0, max: 0};
-    A.log('health', {state: ac.state, sr: ac.sampleRate, out: Math.round((ac.outputLatency || ac.baseLatency || 0) * 1000), bpm: S.bpm, eng: S.engine, snd: S.sound[S.engine], cx: S.cx, skipped: hw.skip, timerGap: Math.round(hw.gap), frameMs: p.n ? +(p.sum / p.n).toFixed(1) : 0, voices: au.voices ? au.voices.length : 0, fx: Object.keys(au.wets).filter(k => au.wets[k] > 0).map(k => k + ' ' + au.wets[k]), slowClock: hw.slow}); hw.skip = 0; hw.gap = 0; hw.slow = 0 } }, 5000);
+    A.log('health', {state: ac.state, sr: ac.sampleRate, out: Math.round((ac.outputLatency || ac.baseLatency || 0) * 1000), bpm: S.bpm, eng: S.engine, snd: S.sound[S.engine], cx: S.cx, skipped: hw.skip, timerGap: Math.round(hw.gap), frameMs: p.n ? +(p.sum / p.n).toFixed(1) : 0, voices: au.voices ? au.voices.length : 0, fx: Object.keys(au.wets).filter(k => au.wets[k] !== 0).map(k => k + ' ' + au.wets[k]), slowClock: hw.slow}); hw.skip = 0; hw.gap = 0; hw.slow = 0 } }, 5000);
 if (/[?&]native/.test(location.search)) setInterval(() => {
   const ac = au.ac, p = A.perf || {n: 0, sum: 0, max: 0};
-  console.log('ARPDIAG ' + JSON.stringify({playing: S.playing, engine: S.engine, sound: S.sound[S.engine], cx: S.cx, fxOn: Object.keys(au.wets).filter(k => au.wets[k] > 0),
+  console.log('ARPDIAG ' + JSON.stringify({playing: S.playing, engine: S.engine, sound: S.sound[S.engine], cx: S.cx, fxOn: Object.keys(au.wets).filter(k => au.wets[k] !== 0),
     audio: ac ? ac.state : 'none', sr: ac && ac.sampleRate, baseMs: ac && Math.round((ac.baseLatency || 0) * 1000), outMs: ac && Math.round((ac.outputLatency || 0) * 1000),
     voices: au.voices ? au.voices.length : 0, skippedSteps: diag.skipped, timerMaxGapMs: Math.round(diag.maxGap), frameAvgMs: p.n ? +(p.sum / p.n).toFixed(1) : 0, artMs: +artMs.toFixed(1), artHalf, frameMaxMs: Math.round(p.max), frames: p.n}));
   diag.maxGap = 0; diag.skipped = 0; if (A.perf) { A.perf.n = 0; A.perf.sum = 0; A.perf.max = 0 }
@@ -381,14 +383,20 @@ const progActive = () => S.progIdx >= 0 && S.progSig === JSON.stringify(S.slots)
 function applyProg() { const p = T.progsFor(S.mode)[S.progIdx]; if (!p) return; S.slots = T.buildProgression(S.key, p); S.orders = S.slots.map(() => []); S.slot = 0; S.prog = p.rate; S.auto = true; S.progSig = JSON.stringify(S.slots) }
 function play(on) {
   if (on && !au.ready()) { try { au.unlock() } catch (e) {} }
-  if (S.playing !== on) A.log(on ? 'play' : 'stop', on ? {bpm: S.bpm, eng: S.engine, snd: S.sound[S.engine], cx: S.cx, fx: Object.keys(au.wets).filter(k => au.wets[k] > 0).map(k => k + ' ' + au.wets[k])} : null);
+  if (S.playing !== on) A.log(on ? 'play' : 'stop', on ? {bpm: S.bpm, eng: S.engine, snd: S.sound[S.engine], cx: S.cx, fx: Object.keys(au.wets).filter(k => au.wets[k] !== 0).map(k => k + ' ' + au.wets[k])} : null);
   S.playing = on; if (!on) { au.plan = null; au.repeatOff(); au.trem() }
   if (on) { nextT = Math.max(nextT, au.now() + .06); picker.i = 0; barNo = 0; drumT = nextT; drumNo = 0 }   // notes already handed to the sound engine are not scheduled a second time
   toast(on ? (au.ready() ? 'PLAY' : 'TAP THE SCREEN FOR SOUND') : 'STOP');
 }
-function preview() { // a short stab of the current chord, even while paused
+/* Y TO HEAR, held (Zac 12-15: "a press and hold should also work, when I release the hold it would untrigger"): Y starts the sound and it
+   keeps sounding while Y is down; letting go fades it out. A quick tap still gives a short stab. */
+let heldVoices = null;
+function previewHold() { previewLetGo(); const before = new Set(au.voices || []); preview(12); heldVoices = (au.voices || []).filter(v => !before.has(v)) }
+function previewLetGo() { if (!heldVoices) return; const now = au.now(); heldVoices.forEach(v => { const p = v.amp.gain; if (p.cancelAndHoldAtTime) p.cancelAndHoldAtTime(now); else p.cancelScheduledValues(now);
+  p.setTargetAtTime(0, now, .05); v.oscs.forEach(x => { try { x.stop(now + .5) } catch (e) {} }) }); heldVoices = null }
+function preview(dur) { // a short stab of the current chord, even while paused (dur: how long it holds; Y held asks for a long one)
   if (!au.ready()) return; const t = au.now() + .02;
-  const c = S.slots[S.slot]; c.forEach((n, i) => au.note(t, fold(n + SHIFT[S.engine]), .7, .45, S.engine, S.sound[S.engine], {shape: shapeNow(), pan: panFor(0, i, c.length)}));
+  const c = S.slots[S.slot]; c.forEach((n, i) => au.note(t, fold(n + SHIFT[S.engine]), .7, dur || .45, S.engine, S.sound[S.engine], {shape: shapeNow(), pan: panFor(0, i, c.length)}));
 }
 
 /* ───────── controls ───────── */
@@ -447,10 +455,10 @@ function press(k, rep) {
     /* holding a rack (Zac 12-15): it always opens on the MIDDLE slider, the rack's main effect, and nothing switches on by itself — every level
        starts at zero and only moves when you move it. A plain tap on a rack that has anything on switches that whole rack off. */
     if (RACKKEYS.includes(k)) { if (rep) return; S.held = k; S.rack = k; S.heldUsed = false; S.rackSel[k] = 1;
-      S.heldWasOn = S.swirl[k] || AU.RACKS[k].fx.some(f => au.wets[f.id] > 0); S.centerUntil = Infinity; return }
+      S.heldWasOn = S.swirl[k] || AU.RACKS[k].fx.some(f => au.wets[f.id] !== 0); S.centerUntil = Infinity; return }
     if (S.held && ['up', 'down', 'left', 'right'].includes(k)) { const r = S.held, f = fxOf(r);   // only the d-pad belongs to a held rack
       if (S.swirl[r] && ['up', 'down', 'left', 'right'].includes(k)) { S.swirl[r] = false; toast(AU.RACKS[r].name + ' · BUTTONS') }   // the d-pad takes the rack back from the stick
-      if (k === 'up' || k === 'down') { au.setWet(f.id, Math.max(0, Math.min(100, au.wets[f.id] + (k === 'up' ? 10 : -10)))); S.heldUsed = true }
+      if (k === 'up' || k === 'down') { au.setWet(f.id, Math.max(f.bi ? -100 : 0, Math.min(100, au.wets[f.id] + (k === 'up' ? 10 : -10)))); S.heldUsed = true }   // the FILTER runs through 0: down = low pass, up = high pass
       if ((k === 'left' || k === 'right') && !rep) { S.rackSel[r] = (S.rackSel[r] + (k === 'right' ? 1 : 2)) % 3; S.heldUsed = true }
       return }
     if (k === 'up' || k === 'down') { if (rep) return; const was = tierOf(S.cx); S.cx = Math.max(1, Math.min(8, S.cx + (k === 'up' ? 1 : -1))); if (tierOf(S.cx) !== was) glitch(.45); toast('COMPLEXITY ' + S.cx + ' · ' + R.LEVEL_NAMES[S.cx - 1]) }
@@ -477,8 +485,8 @@ function press(k, rep) {
     else if (c.k === 'pick') {   // 3 · a choice is open: the marker moves, nothing changes until A
       if (arrow && (!rep || c.count() > 4)) S.cand = (S.cand + d + c.count()) % c.count();
       else if (k === 'a' && !rep) commitCtl()
-      else if (k === 'y' && !rep && c.hear) { const real = c.get(); c.put(S.cand); preview(); c.put(real) } }   // Y: hear the sound the marker is on (Zac 12-16: nothing plays by itself)
-    else if (c.k === 'value') { if (arrow && (!rep || c.repeat)) c.step(k === 'right' || k === 'up' ? 1 : -1); else if (k === 'a' && !rep) commitCtl(); else if (k === 'y' && !rep) preview() }   // a level turns as you press (you hear it)
+      else if (k === 'y' && !rep && c.hear) { const real = c.get(); c.put(S.cand); previewHold(); c.put(real) } }   // Y: hear the sound the marker is on (Zac 12-16: nothing plays by itself)
+    else if (c.k === 'value') { if (arrow && (!rep || c.repeat)) c.step(k === 'right' || k === 'up' ? 1 : -1); else if (k === 'a' && !rep) commitCtl(); else if (k === 'y' && !rep) previewHold() }   // a level turns as you press (you hear it)
     else if (c.k === 'saves') { if (arrow && !rep) c.step(d); else if (k === 'a' && !rep) saveAct('a'); else if ((k === 'y' || k === 'x') && !rep) saveAct(k) }
     return;
   }
@@ -520,7 +528,7 @@ function libApply() {
   S.slots[S.slot] = notes; S.orders[S.slot] = []; S.cursor = notes[0]; preview();
 }
 function release(k) {
-  if (k === 'y') { if (S.screen === 'chords' && S.yDeleted === false && S.slots.length < 8) { S.slots.splice(S.slot + 1, 0, S.slots[S.slot].slice()); S.orders.splice(S.slot + 1, 0, S.orders[S.slot].slice()); S.slot++ }
+  if (k === 'y') { previewLetGo(); if (S.screen === 'chords' && S.yDeleted === false && S.slots.length < 8) { S.slots.splice(S.slot + 1, 0, S.slots[S.slot].slice()); S.orders.splice(S.slot + 1, 0, S.orders[S.slot].slice()); S.slot++ }
     S.yDeleted = true }   // every release of Y closes the question, on any screen
   if (S.screen === 'play' && S.held === k) {
     if (!S.heldUsed && S.heldWasOn) { S.swirl[k] = false; AU.RACKS[k].fx.forEach(f => au.setWet(f.id, 0)) }   // pressed and let go with nothing touched: the rack goes off, whatever in it was on (a latched stick blend too)
@@ -566,7 +574,7 @@ const tapKey = k => { press(k); release(k) }, screenPoint = e => { const r = hiC
 function sliderAt(x, y, isDown) { const r = S.held, cx = W / 2; if (!r) return;
   if (x < cx - 90 || x > cx + 90 || y < 36 || y > 202) { if (isDown) { if (latched) unlatch(); else if (y < 20 && x > 110 && x < 210) latchRack(RACKKEYS[Math.max(0, Math.min(3, Math.round((x - (W / 2 - 14.5)) / 10)))]) } return }
   const i = Math.round((x - cx) / 44) + 1; if (i < 0 || i > 2 || Math.abs(x - (cx + (i - 1) * 44)) > 16 || y < 52 || y > 152) return;
-  S.swirl[r] = false; S.rackSel[r] = i; S.heldUsed = true; au.setWet(AU.RACKS[r].fx[i].id, clamp(Math.round((142 - y) / 8) * 10, 0, 100)) }
+  const fi = AU.RACKS[r].fx[i]; S.swirl[r] = false; S.rackSel[r] = i; S.heldUsed = true; au.setWet(fi.id, fi.bi ? clamp(Math.round((102 - y) / 4) * 10, -100, 100) : clamp(Math.round((142 - y) / 8) * 10, 0, 100)) }   // the FILTER's slider is centre-zero
 /* a rack opened from the screen stays open until it is tapped again or the screen is tapped outside its panel */
 function latchRack(k) { const was = latched; if (was) unlatch(); else if (S.held) release(S.held); if (was === k) return; latched = k; const el = document.querySelector('[data-k="' + k + '"]'); if (el) el.classList.add('down'); press(k) }
 function screenClick(e) { const [x, y] = screenPoint(e), s = S.screen, now = nowS();
@@ -640,7 +648,7 @@ function swirlSticks(axes) {
   if (!S.swirl[r]) { if (mag === 0) return; S.swirl[r] = true; fx.forEach(f => au.setWet(f.id, 0)); toast(AU.RACKS[r].name + ' · SWIRL') }
   S.heldUsed = true; stickLock = true;
   const th = Math.atan2(Math.abs(st[1]), st[0]), aims = [Math.PI, Math.PI / 2, 0];   // 0 = right, π/2 = up (or down), π = left
-  fx.forEach((f, i) => { const d = Math.min(Math.PI / 2, Math.abs(th - aims[i])), w = Math.round(100 * mag * Math.cos(d));
+  fx.forEach((f, i) => { const d = Math.min(Math.PI / 2, Math.abs(th - aims[i])), w = Math.round(100 * mag * Math.cos(d)) * (f.bi && st[1] > 0 ? -1 : 1);   // the FILTER: stick up = high pass, stick down = low pass
     if (w !== au.wets[f.id]) au.setWet(f.id, w) });
 }
 /* held up/down/left/right repeat: after 0.33 s, every 0.08 s */
@@ -663,10 +671,10 @@ function pianoClick(e) {
 /* ───────── drawing ───────── */
 function drawPlay(t, c) {
   // top bar
-  hi.text(AU.ENGINES[S.engine].name + ' · ' + AU.ENGINES[S.engine].sounds[S.sound[S.engine]].name, 8, 7, {c: WHITE, shadow: INK});
+  hi.text(AU.ENGINES[S.engine].name, 8, 5, {c: WHITE, shadow: INK}); hi.text(AU.ENGINES[S.engine].sounds[S.sound[S.engine]].name, 8, 16, {c: LIGHT, shadow: INK});   // a stack of two, like the bottom-right corner (Zac 12-15)
   hi.text((S.playing ? '▶ ' : '❚❚ ') + S.bpm, W - 8, 7, {c: S.playing ? WHITE : LIGHT, shadow: INK, align: 'r'});
   // which racks are on: four small lights, centered in the top bar
-  ['a', 'b', 'x', 'y'].forEach((k, i) => { const on = AU.RACKS[k].fx.some(f => au.wets[f.id] > 0); hi.text(k.toUpperCase(), W / 2 - 17 + i * 10, 7, {c: on ? (k === S.held ? EMB : WHITE) : DIM, shadow: INK}) });
+  ['a', 'b', 'x', 'y'].forEach((k, i) => { const on = AU.RACKS[k].fx.some(f => au.wets[f.id] !== 0); hi.text(k.toUpperCase(), W / 2 - 17 + i * 10, 7, {c: on ? (k === S.held ? EMB : WHITE) : DIM, shadow: INK}) });
   // holding A / B / X / Y: one panel, dead center, perfectly symmetrical. Let go and it's straight back to the art.
   const r = S.rack, RK = AU.RACKS[r];
   if (S.held) {
@@ -680,15 +688,16 @@ function drawPlay(t, c) {
       hi.rect(bx, by, 14, bh, RAMP[1]);
       for (let k = 1; k < 10; k++) hi.rect(bx - 3, by + Math.round(bh * k / 10), 2, 1, RAMP[3]);
       for (let k = 1; k < 10; k++) hi.rect(bx + 15, by + Math.round(bh * k / 10), 2, 1, RAMP[3]);
-      const fh = Math.round(bh * w / 100); if (fh) hi.rect(bx + 1, by + bh - fh, 12, fh, on ? (w ? WHITE : LIGHT) : MID);
+      if (f.bi) { const mid = by + bh / 2, fh = Math.round(bh / 2 * Math.abs(w) / 100); hi.rect(bx - 1, mid, 16, .5, HL); if (fh) hi.rect(bx + 1, w > 0 ? mid - fh : mid, 12, fh, on ? WHITE : MID) }   // centre-zero: up from the middle = high pass, down = low pass
+      else { const fh = Math.round(bh * w / 100); if (fh) hi.rect(bx + 1, by + bh - fh, 12, fh, on ? (w ? WHITE : LIGHT) : MID) }
       if (on) hi.frame(bx - 2, by - 2, 18, bh + 4, sw ? MID : EMB);
       hi.text(f.short, bx + 7, by + bh + 7, {c: on ? WHITE : MID, align: 'c'});
-      if (sw) hi.text(w ? w + '%' : '0', bx + 7, by + bh + 19, {c: w ? EMB : DIM, align: 'c'});
+      if (sw) hi.text(w ? (f.bi ? (w > 0 ? 'HI ' : 'LO ') + Math.abs(w) : w + '%') : '0', bx + 7, by + bh + 19, {c: w ? EMB : DIM, align: 'c'});
     });
     if (sw) hi.text('STICK BLENDS · D-PAD: BUTTONS', cx, y0 + 150, {c: MID, align: 'c'});
     else { const f = fxOf(r), w = au.wets[f.id];
-      hi.text(f.name, cx, y0 + 128, {c: LIGHT, align: 'c'});
-      hi.text(w ? w + '%' : 'OFF', cx, y0 + 142, {c: w ? EMB : MID, sc: 2, align: 'c'});
+      hi.text(f.bi ? (w > 0 ? 'HI PASS' : w < 0 ? 'LO PASS' : 'FILTER') : f.name, cx, y0 + 128, {c: LIGHT, align: 'c'});
+      hi.text(w ? Math.abs(w) + '%' : 'OFF', cx, y0 + 142, {c: w ? EMB : MID, sc: 2, align: 'c'});
       hi.text('◀', x0 + 10, y0 + 62, {c: MID}); hi.text('▶', x0 + 165, y0 + 62, {c: MID}) }
   } else if (!S.playing && Math.floor(t * 2) % 2 === 0) { const s = 'SELECT ▶ PLAY';   // outlined in black all round, so it reads over the lit planet, the sun and the solid alike
     for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if (dx || dy) hi.text(s, W / 2 + dx, 110 + dy * .5, {c: [0, 0, 0], sc: 1, align: 'c', track: 1});
@@ -697,8 +706,8 @@ function drawPlay(t, c) {
   // bottom strip
   hi.veil(0, 210, W, 30);
   { const nm = chordName(), right = hi.textW(R.PATTERNS[S.pattern].name + ' · ' + R.DIRECTIONS[S.dir].name) + 16, big = hi.textW(nm, 2) <= W - right - 16;
-    hi.text(nm, 8, big ? 217 : 220, {c: WHITE, sc: big ? 2 : 1}) }
-  hi.text('AUTO', 8 + S.slots.length * 8 + 2, 233, {c: S.auto ? EMB : DIM, sc: .5, track: 1});
+    hi.text(nm, 8, big ? 213 : 218, {c: WHITE, sc: big ? 2 : 1}) }   // lifted clear of the dots below it (Zac 12-15: breathing room)
+  hi.text('AUTO', 8 + S.slots.length * 8 + 2, 232.9, {c: S.auto ? EMB : DIM, sc: .69, track: .5});   // exactly the dots' height, centred on them (Zac 12-15)
   for (let i = 0; i < S.slots.length; i++) hi.text(i === S.slot ? '●' : '○', 8 + i * 8, 234 - 2, {c: i === S.slot ? EMB : MID});
   hi.text('CX' + S.cx + ' ' + R.LEVEL_NAMES[S.cx - 1], W - 8, 217, {c: WHITE, align: 'r'});
   hi.text(R.PATTERNS[S.pattern].name + ' · ' + R.DIRECTIONS[S.dir].name, W - 8, 228, {c: LIGHT, align: 'r'});
@@ -740,23 +749,32 @@ function drawMenu(t) {
   hint('SELECT ' + (S.playing ? 'STOP' : 'PLAY'), 12, 226, {c: DIM});
 }
 /* a small line picture for every row of the menu: one weight of line, drawn in a 9 × 9 box around (x, y) */
-function menuIcon(k, x, y, c) { const g = hi.pen(c, 255, hi.lw * 1.2), P = Math.PI, dot = (px, py, r) => { g.moveTo(px + r, py); g.arc(px, py, r, 0, P * 2) }; g.beginPath();
-  if (k === 'RESET') { g.arc(x, y, 3.4, -P * .35, P * 1.3); g.moveTo(x + 3.9, y - 4.3); g.lineTo(x + 2, y - 3); g.lineTo(x + 4.3, y - 1.9) }                       // an arrow coming round
-  else if (k === 'ENGINE') { dot(x, y, 2.3); g.moveTo(x - 4.4, y + .8); g.ellipse(x, y, 4.4, 1.5, -.35, P * .93, P * 2.07) }                                       // a world and its ring
-  else if (k === 'SOUND') { g.moveTo(x - 4.4, y); g.bezierCurveTo(x - 3, y - 6.2, x - 1.4, y - 6.2, x, y); g.bezierCurveTo(x + 1.4, y + 6.2, x + 3, y + 6.2, x + 4.4, y) }   // one wave
-  else if (k === 'PATTERN') { for (let i = 0; i < 4; i++) g.rect(x - 4.4 + i * 2.4, y - 1, 1.6, 2) }                                                               // four steps (two of them filled below)
-  else if (k === 'DIRECTION') { g.moveTo(x - 4.2, y + 3.4); g.lineTo(x - 1.4, y + 3.4); g.lineTo(x - 1.4, y); g.lineTo(x + 1.4, y); g.lineTo(x + 1.4, y - 3.4); g.lineTo(x + 4.2, y - 3.4) }   // stairs going up
-  else if (k === 'RANGE') { g.moveTo(x - 3.4, y - 3.8); g.lineTo(x + 3.4, y - 3.8); g.moveTo(x - 3.4, y + 3.8); g.lineTo(x + 3.4, y + 3.8); g.moveTo(x, y - 2.2); g.lineTo(x, y + 2.2); g.moveTo(x - 1.4, y - .9); g.lineTo(x, y - 2.3); g.lineTo(x + 1.4, y - .9); g.moveTo(x - 1.4, y + .9); g.lineTo(x, y + 2.3); g.lineTo(x + 1.4, y + .9) }   // how high and how low
-  else if (k === 'TEMPO') { g.moveTo(x - 3.2, y + 3.8); g.lineTo(x - 1.3, y - 3.8); g.lineTo(x + 1.3, y - 3.8); g.lineTo(x + 3.2, y + 3.8); g.closePath(); g.moveTo(x, y + 2.2); g.lineTo(x + 2.4, y - 2.6) }   // a metronome
-  else if (k === 'CHORDS') { for (const q of [-3, 0, 3]) dot(x - .6, y + q, 1.15); g.moveTo(x + 1.6, y + 3); g.lineTo(x + 1.6, y - 4.2) }                             // three notes on one stem
-  else if (k === 'SAVES') { g.moveTo(x - 3.6, y - 3.8); g.lineTo(x + 2.2, y - 3.8); g.lineTo(x + 3.6, y - 2.4); g.lineTo(x + 3.6, y + 3.8); g.lineTo(x - 3.6, y + 3.8); g.closePath(); g.rect(x - 1.8, y - 3.8, 3, 2.3); g.rect(x - 2, y + .6, 4, 3.2) }   // a disk
-  else if (k === 'BUTTONS') { for (const [dx, dy] of [[0, -2.9], [2.9, 0], [0, 2.9], [-2.9, 0]]) dot(x + dx, y + dy, 1.25) }                                       // the four buttons
-  else if (k === 'RESUME') { g.moveTo(x - 2.6, y - 3.8); g.lineTo(x + 3.6, y); g.lineTo(x - 2.6, y + 3.8); g.closePath() }                                         // play
-  else if (k === 'DRUMS') { g.moveTo(x + 3.8, y - 1.6); g.ellipse(x, y - 1.6, 3.8, 1.5, 0, 0, P * 2); g.moveTo(x - 3.8, y - 1.6); g.lineTo(x - 3.8, y + 2.4); g.moveTo(x + 3.8, y - 1.6); g.lineTo(x + 3.8, y + 2.4); g.moveTo(x + 3.8, y + 2.4); g.ellipse(x, y + 2.4, 3.8, 1.5, 0, 0, P) }   // a drum
-  else if (k === 'EXPORT') { g.moveTo(x - 3.8, y + .8); g.lineTo(x - 3.8, y + 3.8); g.lineTo(x + 3.8, y + 3.8); g.lineTo(x + 3.8, y + .8); g.moveTo(x, y + 1.6); g.lineTo(x, y - 4.1); g.moveTo(x - 2.2, y - 1.9); g.lineTo(x, y - 4.2); g.lineTo(x + 2.2, y - 1.9) }   // out of the tray
-  else if (k === 'QUIT') { g.arc(x, y + .4, 3.4, -P * .28, P * 1.28); g.moveTo(x, y - 4.2); g.lineTo(x, y - .4) }                                                  // the power mark
+/* THE MENU ICONS (2.22, Zac 12-15: "make every icon TE level"). One system: every icon sits in the same 8 × 8 box, drawn with the same
+   single stroke, plain geometry only, and each carries ONE solid accent — the part that says what it is (an arrowhead, a key, a weight). */
+function menuIcon(k, x, y, c) { const g = hi.pen(c, 255, hi.lw * 1.2), P = Math.PI, F = [];   // F: the solid accents, filled after the strokes
+  const dot = (px, py, r) => { g.moveTo(px + r, py); g.arc(px, py, r, 0, P * 2) }, fdot = (px, py, r) => F.push(f => { f.moveTo(px + r, py); f.arc(px, py, r, 0, P * 2) });
+  const tri = (ax, ay, bx, by, cx2, cy2) => F.push(f => { f.moveTo(ax, ay); f.lineTo(bx, by); f.lineTo(cx2, cy2); f.closePath() }), box = (bx, by, w, h) => F.push(f => f.rect(bx, by, w, h));
+  const head = (px, py, ang, len, wid) => { const ux = Math.cos(ang), uy = Math.sin(ang); tri(px, py, px - ux * len - uy * wid, py - uy * len + ux * wid, px - ux * len + uy * wid, py - uy * len - ux * wid) };   // a solid arrowhead pointing along ang
+  g.beginPath();
+  if (k === 'RESET') { const e = -P * .5; g.arc(x, y, 3.3, -P * .12, e + P * 2 - .05); head(x + 1.6, y - 3.3, 0, 1.8, 1.25) }                                    // ↻ round, its head solid at the top, pointing on
+  else if (k === 'ENGINE') { const tl = -.28, rx = 4.2, ry = 1.35, at = a => [x + Math.cos(tl) * rx * Math.cos(a) - Math.sin(tl) * ry * Math.sin(a), y + Math.sin(tl) * rx * Math.cos(a) + Math.cos(tl) * ry * Math.sin(a)];
+    const ring = (a0, a1) => { const [px, py] = at(a0); g.moveTo(px, py); g.ellipse(x, y, rx, ry, tl, a0, a1) };
+    ring(P, P * 1.5 - .62); ring(P * 1.5 + .62, P * 2); ring(0, P); dot(x, y, 2.3); const [mx, my] = at(-.35); fdot(mx, my, .62) }   // a ringed world (the far ring hidden behind it), a solid moon on the ring
+  else if (k === 'CHORDS') { g.rect(x - 4, y - 3, 8, 6); for (const kx of [-2, 0, 2]) { g.moveTo(x + kx, y); g.lineTo(x + kx, y + 3) } for (const kx of [-2, 0, 2]) box(x + kx - .55, y - 3, 1.1, 3.2) }   // four white keys, three black (solid)
+  else if (k === 'SOUND') { g.moveTo(x - 4, y); g.bezierCurveTo(x - 2.9, y - 4, x - 1.1, y - 4, x, y); g.bezierCurveTo(x + 1.1, y + 4, x + 2.9, y + 4, x + 4, y); fdot(x - 2, y - 3, .6) }   // one wave, a solid dot on its crest
+  else if (k === 'PATTERN') { for (let i = 0; i < 4; i++) g.rect(x - 3.5 + (i % 2) * 4, y - 3.5 + (i >> 1) * 4, 3, 3); box(x - 3.5, y - 3.5, 3, 3); box(x + .5, y + .5, 3, 3) }   // four steps, 2 × 2, two of them played (solid)
+  else if (k === 'DIRECTION') { g.moveTo(x - 4, y + 3.5); g.lineTo(x - 1.5, y + 3.5); g.lineTo(x - 1.5, y + .9); g.lineTo(x + 1.1, y + .9); g.lineTo(x + 1.1, y - 1.7); g.lineTo(x + 2.4, y - 1.7); head(x + 4, y - 1.7, 0, 1.7, 1.25) }   // stairs climbing, ending in a solid arrowhead
+  else if (k === 'RANGE') { g.moveTo(x, y - 2.3); g.lineTo(x, y + 2.3); head(x, y - 4, -P / 2, 1.8, 1.4); head(x, y + 4, P / 2, 1.8, 1.4) }   // how high and how low: two solid heads (Zac 12-15: just the arrows)
+  else if (k === 'TEMPO') { g.moveTo(x - 3.3, y + 4); g.lineTo(x - 1.2, y - 4); g.lineTo(x + 1.2, y - 4); g.lineTo(x + 3.3, y + 4); g.closePath(); g.moveTo(x - 1.6, y + 2.4); g.lineTo(x + 1.6, y + 2.4); g.moveTo(x, y + 2.4); g.lineTo(x + 1.9, y - 2.4); fdot(x + 1.1, y - .4, .75) }   // a metronome, its pendulum carrying a solid weight
+  else if (k === 'DRUMS') { g.moveTo(x - 3.8, y - 1.8); g.lineTo(x - 3.8, y + 2.4); g.ellipse(x, y + 2.4, 3.8, 1.2, 0, P, 0, true); g.lineTo(x + 3.8, y - 1.8); g.moveTo(x - 1.5, y - .2); g.lineTo(x - 1.5, y + 3.5); g.moveTo(x + 1.5, y - .2); g.lineTo(x + 1.5, y + 3.5);
+    F.push(f => { f.moveTo(x + 3.8, y - 1.8); f.ellipse(x, y - 1.8, 3.8, 1.2, 0, 0, P * 2) }) }   // a drum: its head solid, the shell strapped
+  else if (k === 'SAVES') { g.moveTo(x - 3.6, y - 3.8); g.lineTo(x + 2.2, y - 3.8); g.lineTo(x + 3.6, y - 2.4); g.lineTo(x + 3.6, y + 3.8); g.lineTo(x - 3.6, y + 3.8); g.closePath(); g.rect(x - 2.1, y + .7, 4.2, 3.1); box(x - 1.6, y - 3.8, 2.6, 2.2) }   // a disk, its shutter solid
+  else if (k === 'EXPORT') { g.moveTo(x - 3.8, y + .6); g.lineTo(x - 3.8, y + 3.8); g.lineTo(x + 3.8, y + 3.8); g.lineTo(x + 3.8, y + .6); g.moveTo(x, y + 1.8); g.lineTo(x, y - 2.1); head(x, y - 4, -P / 2, 1.9, 1.5) }   // out of the tray, a solid head
+  else if (k === 'BUTTONS') { for (const [dx, dy] of [[0, -2.8], [0, 2.8], [-2.8, 0]]) dot(x + dx, y + dy, 1.2); fdot(x + 2.8, y, 1.2) }   // the four buttons, A (right) solid
+  else if (k === 'RESUME') { tri(x - 2.6, y - 3.8, x + 3.8, y, x - 2.6, y + 3.8) }   // play, solid
+  else if (k === 'QUIT') { g.arc(x, y + .4, 3.3, -P * .3, P * 1.3); g.moveTo(x, y - 4); g.lineTo(x, y - .3) }   // the power mark
   g.stroke();
-  if (k === 'PATTERN') { g.fillStyle = g.strokeStyle; g.fillRect(x - 4.4, y - 1, 1.6, 2); g.fillRect(x + .4, y - 1, 1.6, 2) } }
+  if (F.length) { g.fillStyle = g.strokeStyle; g.beginPath(); F.forEach(fn => fn(g)); g.fill() } }
 /* a hint line is drawn AND remembered, so a finger or the mouse can press what it says: "A LOAD" is a button, "◀▶ SLOT" is two (Zac 12-16:
    everything on the screen answers to touch) */
 const hints = [];
@@ -1077,11 +1095,11 @@ function drawFrame() {
   const wet = id => au.wets[id] / 100;
   const live = S.screen === 'play' || S.screen === 'menu' || S.screen === 'chords' || S.screen === 'lib';
   P.drive = live ? wet('dist') : 0; P.crush = live ? wet('crush') : 0; P.fold = live ? wet('fold') : 0;
-  P.lp = live ? wet('lp') : 0; P.hp = live ? wet('hp') : 0; P.wah = live ? wet('wah') : 0;
+  P.lp = live ? Math.max(0, -wet('djf')) : 0; P.hp = live ? Math.max(0, wet('djf')) : 0; P.wah = live ? wet('wah') : 0; P.tape = live ? wet('tape') : 0;
   P.phase = live ? wet('phase') : 0; P.chor = 0; P.trem = live ? wet('trem') : 0;
   P.delay = live ? wet('delay') : 0; P.ping = live ? wet('ping') : 0; P.verb = live ? wet('verb') : 0;
   const gl = t - S.glitchT0 < S.glitchLen ? Math.sin((t - S.glitchT0) / S.glitchLen * Math.PI) : 0;
-  if (S.screen === 'boot') { hi.clear(); if (frameNo++ % 60 === 0) { vec.fit(); hi.fit() } vec.begin(0); const bt = bootTime(), w = S.boot.phase === 'wait' || S.boot.phase === 'loading'; boot.draw(vec, {t: w ? bt : Math.max(0, bt), wait: w}); drawBoot(bt); titleSound(bt) }   // the intro and the title are line drawings too: nothing is drawn in pixels any more
+  if (S.screen === 'boot') { hi.clear(); if (frameNo++ % 60 === 0) { vec.fit(); hi.fit() } vec.begin(0); const bt = bootTime(), w = S.boot.phase === 'wait' || S.boot.phase === 'loading'; boot.draw(vec, {t: w ? bt : Math.max(0, bt), wait: w}); vec.present({}, null, t, 1); drawBoot(bt); titleSound(bt) }   // the intro and the title are line drawings too: nothing is drawn in pixels any more
   else {
     /* the picture costs what it costs. If it's heavy for this device (or a menu covers it), the world and the effects' bending of it
        are redrawn every other frame, while the panels, the controls and the music stay at full speed. A held frame costs almost nothing:
@@ -1092,8 +1110,10 @@ function drawFrame() {
       vec.begin(live ? Math.min(.8, wet('delay') * .7 + wet('ping') * .5 + wet('verb') * .45) : 0);   // echo and reverb leave trails behind everything that moves
       ctx.steps = half ? 2 : 1; worlds[S.engine].draw(gfx, ctx); seenArt = at; if (gl > 0) vec.glitch(gl, t);
       artMs = artMs * .9 + (performance.now() - a0) * .1 }   // a held frame simply leaves the world's canvas as it is
+    const rp = au.fx && au.fx.rpt, stutter = !!(live && rp && rp.fbk.gain.value > .5);   // REPEAT is stuttering right now
+    vec.present(live ? P : {}, m, t, beat, stutter);   // the effects bend the world on its way to the screen (every frame, even a held one)
     if (ctx.hud) { SC.hudMini(hi, ctx); if (gl > 0) hi.glitch(gl, t) }
-    if (S.screen === 'play') drawPlay(t, ctx); else if (S.screen === 'menu') drawMenu(t); else if (S.screen === 'chords') drawChords(t); else if (S.screen === 'lib') drawLib() }
+    if (S.screen === 'play') { drawPlay(t, ctx); hi.bend(P.crush, P.drive, m.rms, t) } else if (S.screen === 'menu') drawMenu(t); else if (S.screen === 'chords') drawChords(t); else if (S.screen === 'lib') drawLib() }
   if (t < S.toastUntil && S.screen === 'play' && !S.held) { const w = hi.textW(S.toast) + 12; hi.veil(W / 2 - w / 2, 20, w, 13, true); hi.text(S.toast, W / 2, 23, {c: WHITE, align: 'c'}) }
   const ft = performance.now() - f0; perf.n++; perf.sum += ft; perf.max = Math.max(perf.max, ft);
 }
