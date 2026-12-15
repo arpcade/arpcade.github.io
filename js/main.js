@@ -2,7 +2,7 @@
 (function (A) {
 'use strict';
 const T = A.theory, R = A.arp, AU = A.audio, G = A.gfx, SC = A.scenes;
-const RAMP = G.RAMP, EMB = G.EMBER, W = G.W, H = G.H, VERSION = '2.24.8';   // keep in step with sw.js and the Android / iOS version
+const RAMP = G.RAMP, EMB = G.EMBER, W = G.W, H = G.H, VERSION = '2.24.9';   // keep in step with sw.js and the Android / iOS version
 /* THE GAME LOG (Zac 12-15: "are there game logs or anything?"). A short diary kept on the device itself — never sent anywhere: errors, the
    sound system stopping or starting, the audio clock falling behind, every roll, tempo change, effect setting and RESET, and a health line
    every 30 s while playing. The last 400 lines survive a reload. CONTROLS › GAME LOG shows it, with COPY, so it can be pasted to us. */
@@ -347,11 +347,14 @@ if (/[?&]native/.test(location.search)) setInterval(() => {
 /* RANGE: three keyboards, each set to any octave (-3 … +3) or OFF. The arp plays the chord in every octave that's on. */
 const OCT_MIN = -3, OCT_MAX = 3;
 const fold = n => { while (n < 21) n += 12; while (n > 108) n -= 12; return n };   // every note stays on the piano (A0–C8): nothing sub-audible, nothing past hearing
-function octPool(chord, shift) { const out = []; for (const o of S.octs) if (o !== null) for (const n of chord) out.push(fold(n + 12 * o + (shift || 0)));
+/* the keyboards the arp plays through. While a RANGE keyboard is open in the menu, the arp already plays the octave being marked, so you hear it
+   as you move (Zac 12-15: "I'm changing the RANGE and the arp is not changing"); A keeps it, B puts back what was there */
+function octsNow() { if (S.screen === 'menu' && S.mlv === 2 && MENU[S.menuIdx] && MENU[S.menuIdx].k === 'RANGE') { const o = S.octs.slice(); o[S.ctl] = OCTS[S.cand]; return o.some(v => v !== null) ? o : S.octs } return S.octs }
+function octPool(chord, shift) { const out = []; for (const o of octsNow()) if (o !== null) for (const n of chord) out.push(fold(n + 12 * o + (shift || 0)));
   return [...new Set(out)].sort((a, b) => a - b) }
 /* AS DRAWN: the chord in the order its notes were placed, through every keyboard that's on (keyboard 1's octave first) */
 function drawnOrder() { const ord = S.orders[S.slot]; if (!ord.length) return []; const out = [];
-  for (const o of S.octs) if (o !== null) for (const n of ord) out.push(fold(n + 12 * o + SHIFT[S.engine])); return out }
+  for (const o of octsNow()) if (o !== null) for (const n of ord) out.push(fold(n + 12 * o + SHIFT[S.engine])); return out }
 const octName = o => o === null ? 'OFF' : (o > 0 ? '+' + o : String(o));
 function octStep(d) { const i = S.octSel, cur = S.octs[i]; let nx;
   if (cur === null) nx = d > 0 ? OCT_MIN : null; else nx = cur + d < OCT_MIN ? null : Math.min(OCT_MAX, cur + d);
