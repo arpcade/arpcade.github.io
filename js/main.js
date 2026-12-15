@@ -2,7 +2,7 @@
 (function (A) {
 'use strict';
 const T = A.theory, R = A.arp, AU = A.audio, G = A.gfx, SC = A.scenes;
-const RAMP = G.RAMP, EMB = G.EMBER, W = G.W, H = G.H, VERSION = '2.15.0';   // keep in step with sw.js and the Android / iOS version
+const RAMP = G.RAMP, EMB = G.EMBER, W = G.W, H = G.H, VERSION = '2.16.0';   // keep in step with sw.js and the Android / iOS version
 const WHITE = RAMP[9], LIGHT = RAMP[7], MID = RAMP[5], DIM = RAMP[3], INK = RAMP[0];
 
 const cv = document.getElementById('screen'), hiCv = document.getElementById('hi');
@@ -105,12 +105,19 @@ function startIntro() {
   S.boot.shimNext = null; S.boot.bedNow = false;
   if (!au.unlock()) { atTitle(); return }   // no sound on this device: straight to the title
   S.boot.phase = 'loading';
-  const cues = [['erupt', INTRO.erupt - .04], ['impact', INTRO.bang - .02], ['impact_boom', INTRO.bang]];   // Cosmic Creatures' own timing nudges: the suction 40 ms early, the impact 20 ms early
-  let mix = null;
-  const go = () => { if (S.boot.phase !== 'loading') return; const T0 = au.now() + .12; S.boot.t0 = T0; S.boot.wall0 = nowS() + .12;
-    S.boot.handles = [au.playBuffer(mix, T0)]; S.boot.phase = 'intro' };
-  Promise.resolve(au.loadSfx()).then(() => au.renderIntro(cues, 9.5)).then(b => { mix = b; go() }, go); setTimeout(go, 3500);   // never hang on a slow decode
+  /* THE LAUNCH SFX START WITH THE PICTURE, ON THE PRESS (Zac 12-15: on his phone the bang came late, after he'd gone into the game).
+     A phone only switches sound on when a finger LIFTS, so the bang waits for the sound to be truly running — and the picture waits
+     with it, so the two never part. The mix itself was made while the page loaded (prepIntro). */
+  let mix = au.introBuf || null, ok = !!mix;
+  const go = force => { if (S.boot.phase !== 'loading') return; if (!force && (!ok || !au.ready())) return;
+    const T0 = au.now() + .06; S.boot.t0 = T0; S.boot.wall0 = nowS() + .06;
+    S.boot.handles = [au.ready() && mix ? au.playBuffer(mix, T0) : null]; S.boot.phase = 'intro' };
+  const tick = () => { if (S.boot.phase !== 'loading') return; go(); if (S.boot.phase === 'loading') requestAnimationFrame(tick) };
+  if (!ok) prepIntro().then(b => { mix = b; ok = true }, () => { ok = true });
+  tick(); setTimeout(() => go(true), 3500);   // never hang: a device that never lets sound on still gets the picture
 }
+const INTRO_CUES = [['erupt', INTRO.erupt - .04], ['impact', INTRO.bang - .02], ['impact_boom', INTRO.bang]];
+function prepIntro() { return Promise.resolve(au.loadSfx()).then(() => au.renderIntro(INTRO_CUES, 9.5)) }
 function atTitle() { stopTitleSound(.3); S.boot.bedNow = true; S.boot.shimNext = null; S.boot.phase = 'title'; S.boot.t0 = au.ac ? au.heard() - INTRO.title : 0; S.boot.wall0 = nowS() - INTRO.title }
 /* the title's sound, kept in time with the picture: the 81/81 energy bed comes in 0.6 s after the impact (as it does after the 81's impact) and
    stays under the title; each orange run of ARPCADE — the type-on, then every shimmer — rings the prismatic twinkle */
@@ -908,7 +915,7 @@ function pgButtons() {
   hi.text('MATCH YOUR CONTROLLER', PC, PY + 72, {c: DIM, align: 'c'});
   hi.uline(PX + 8, PY + 86, PX + PW - 8, PY + 86, HD);
   // the whole instrument on one card
-  [['▲▼', 'COMPLEXITY'], ['◀▶', 'DIRECTION'], ['L · R', 'CHORD'], ['L2 · R2', 'GROOVE'], ['HOLD A B X Y', 'EFFECTS'], ['SELECT', 'PLAY · STOP'], ['START', 'MENU'], ['●', 'NEXT ENGINE']].forEach(([k, v], i) => ledger(k, v, PY + 93 + i * 11.5, true));
+  [['▲▼', 'COMPLEXITY'], ['◀▶', 'DIRECTION'], ['L · R', 'CHORD'], ['LB · RB', 'GROOVE'], ['HOLD A B X Y', 'EFFECTS'], ['SELECT', 'PLAY · STOP'], ['START', 'MENU'], ['●', 'NEXT ENGINE']].forEach(([k, v], i) => ledger(k, v, PY + 93 + i * 11.5, true));
 }
 function pgResume(L) {
   const cx = PC, cy = PY + 62, c = L.on && L.ph < .2 ? EMB : HL;
@@ -1044,6 +1051,9 @@ A.snap = (eng, cx, t, hud) => { const hits = [{h: .9, idx: 1, vel: 1, fresh: tru
   const o = document.createElement('canvas'); o.width = 640; o.height = 480; const x = o.getContext('2d'); x.imageSmoothingEnabled = false; x.drawImage(cv, 0, 0, 640, 480); x.imageSmoothingEnabled = true; x.drawImage(vec.cv, 0, 0, 640, 480); x.imageSmoothingEnabled = false; x.drawImage(hiCv, 0, 0); return o.toDataURL('image/png') };
 /* start straight away when sound is allowed (the Android app); browsers wait for the first press */
 if (S.boot.phase === 'title') atTitle();   // ?skipintro (tests): land on the finished title
-try { au.build(); au.loadSfx(); const ac = au.ac; ac.resume().then(() => { if (ac.state === 'running' && S.boot.phase === 'wait') startIntro() }).catch(() => {}) } catch (e) {}
+/* a phone turns sound on only inside a finger LIFT or a click (not a touch-down): unlock on those too, everywhere on the page */
+for (const ev of ['touchend', 'click', 'keydown']) addEventListener(ev, () => { if (!au.ready()) au.unlock() }, {capture: true, passive: true});
+try { if (navigator.audioSession) navigator.audioSession.type = 'playback' } catch (e) {}   // an iPhone's silent switch mutes web sound; an instrument plays like a music app does
+try { au.build(); prepIntro().catch(() => {}) } catch (e) {}   // the launch waits for a press on every device (Zac 12-15: "it needs to launch right on PRESS ANY BUTTON"); it never starts by itself because the browser happens to allow sound
 A.game = {S, press, release, au, enterPlay, bars: () => barsAcc, menu: MENU, menuY, beats: BEATS, bootT: () => bootTime(), saves: () => saves, exportLoop, exportName};
 })(window.ARP = window.ARP || {});

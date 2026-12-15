@@ -1,0 +1,127 @@
+[
+ {
+  "phone": true
+ },
+ {
+  "wait": 500
+ },
+ {
+  "eval": "(()=>{const b=document.body.classList.contains('phone'),bad=[...document.querySelectorAll('[data-k]')].filter(x=>{const r=x.getBoundingClientRect(),e=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);return !e||e.dataset.k!==x.dataset.k}).map(x=>x.dataset.k);const sh=[['l2',.08],['l',.33],['r',.67],['r2',.92]].filter(([k,f])=>{const e=document.elementFromPoint(innerWidth*f,8);return !e||e.dataset.k!==k}).map(x=>x[0]);const sc=document.documentElement.scrollHeight<=innerHeight+1;return (b&&!bad.length&&!sh.length&&sc?'ok':'FAIL')+' phone: every button lands on itself, the top edge is LB · L · R · RB, nothing scrolls'+(bad.length?' (wrong: '+bad+')':'')+(sh.length?' (shoulders: '+sh+')':'')})()"
+ },
+ {
+  "eval": "(()=>{const f=document.querySelector('.phfoot'),r=f.getBoundingClientRect(),d=document.querySelector('.dev').getBoundingClientRect(),c=document.getElementById('ctl-open2');return (getComputedStyle(f).display!=='none'&&r.top>d.bottom&&r.bottom<=innerHeight&&/CONTROLS/.test(c.textContent)&&document.getElementById('help').hidden?'ok':'FAIL')+' phone: the byline + CONTROLS sit under the handheld; controls start closed'})()"
+ },
+ {
+  "touch": "#ctl-open2"
+ },
+ {
+  "wait": 150
+ },
+ {
+  "eval": "(()=>{const h=document.getElementById('help');const pc=[...h.querySelectorAll('.grp.pc')].some(g=>g.offsetParent),tc=[...h.querySelectorAll('.grp.touch')].some(g=>g.offsetParent);return (!h.hidden&&h.offsetParent!==null||getComputedStyle(h).display!=='none')&&!pc&&tc?'ok phone: CONTROLS opens the sheet, touch help shown, keyboard + mouse help hidden':'FAIL phone controls sheet'})()"
+ },
+ {
+  "touch": "#ctl-title"
+ },
+ {
+  "wait": 150
+ },
+ {
+  "eval": "(()=>document.getElementById('help').hidden?'ok phone: tapping CONTROLS again closes it':'FAIL phone: sheet did not close')()"
+ },
+ {
+  "eval": "(async()=>{const G=ARP.game,ac=G.au.ac;await ac.suspend();const real=ac.resume.bind(ac);ac.resume=function(){return window.__lift?real():Promise.resolve()};addEventListener('touchend',()=>{window.__lift=true},{capture:true});return 'locked the sound like an iPhone, phase '+G.S.boot.phase})()"
+ },
+ {
+  "wait": 2500
+ },
+ {
+  "eval": "(()=>{const S=ARP.game.S;return (S.boot.phase==='wait'?'ok':'FAIL')+' the launch never starts by itself (still waiting after 2.5 s: '+S.boot.phase+')'})()"
+ },
+ {
+  "touch": "#hi",
+  "gx": 160,
+  "gy": 120,
+  "hold_ms": 120
+ },
+ {
+  "wait": 500
+ },
+ {
+  "eval": "(()=>{const G=ARP.game,S=G.S,au=G.au,d=Math.abs(G.bootT()-(au.heard()-S.boot.t0));return (S.boot.phase==='intro'&&!!S.boot.handles[0]&&au.ready()&&d<.02?'ok':'FAIL')+' one tap on a locked phone: sound unlocks on the lift, the LAUNCH SFX and the picture start together (off by '+Math.round(d*1000)+' ms)'})()"
+ },
+ {
+  "touch": "#hi",
+  "gx": 160,
+  "gy": 120
+ },
+ {
+  "touch": "[data-k=a]"
+ },
+ {
+  "wait": 300
+ },
+ {
+  "eval": "(()=>{const S=ARP.game.S;return (S.boot.phase==='intro'&&S.screen==='boot'?'ok':'FAIL')+' presses during the launch do nothing'})()"
+ },
+ {
+  "eval": "(async()=>{const G=ARP.game,S=G.S;const a=performance.now();while(S.boot.phase!=='title'&&performance.now()-a<8000)await new Promise(r=>setTimeout(r,50));return (S.boot.phase==='title'?'ok':'FAIL')+' the launch plays through to the title'})()"
+ },
+ {
+  "touch": "[data-k=a]"
+ },
+ {
+  "wait": 200
+ },
+ {
+  "eval": "(()=>ARP.game.S.screen==='play'?'ok A on the title starts the instrument':'FAIL title → play')()"
+ },
+ {
+  "touch": "[data-k=start]"
+ },
+ {
+  "touch": "[data-k=down]"
+ },
+ {
+  "touch": "[data-k=a]"
+ },
+ {
+  "wait": 100
+ },
+ {
+  "eval": "(()=>{const S=ARP.game.S;window.__c=S.cand;return (S.screen==='menu'&&S.mlv===2?'ok':'FAIL')+' phone menu: START, ▼, A opens a control'})()"
+ },
+ {
+  "touch": "[data-k=right]"
+ },
+ {
+  "wait": 80
+ },
+ {
+  "eval": "(()=>{const S=ARP.game.S,d=S.cand-window.__c;window.__c=S.cand;return (d===1?'ok':'FAIL')+' phone menu: ▶ moves the mark one ('+d+')'})()"
+ },
+ {
+  "touch": "[data-k=left]"
+ },
+ {
+  "wait": 80
+ },
+ {
+  "eval": "(()=>{const S=ARP.game.S,d=S.cand-window.__c;return (d===-1?'ok':'FAIL')+' phone menu: ◀ moves it back ('+d+')'})()"
+ },
+ {
+  "touch": "[data-k=b]"
+ },
+ {
+  "touch": "[data-k=b]"
+ },
+ {
+  "touch": "[data-k=start]"
+ },
+ {
+  "wait": 100
+ },
+ {
+  "eval": "(()=>ARP.game.S.screen==='play'?'ok phone menu: B steps back, START returns to playing':'FAIL phone menu back ('+ARP.game.S.screen+')')()"
+ }
+]

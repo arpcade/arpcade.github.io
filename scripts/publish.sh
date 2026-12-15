@@ -9,6 +9,9 @@ for t in theory_test arp_test glyphs_test scenes_test progressions_test; do node
 node tests/drive.mjs "file://$PWD/index.html?skipintro" /tmp/arpcade-gate 600 1000 tests/regress.json > /tmp/arpcade-gate.log 2>&1 || true; cat /tmp/arpcade-gate.log
 # a pass is: the browser reported no errors, every check said ok, and nothing said FAIL — anything else (a crash, an empty log, a caught frame error) stops the release
 grep -q '^no console errors' /tmp/arpcade-gate.log && [ "$(grep -c '"ok ' /tmp/arpcade-gate.log)" = "$(grep -c "'ok'" tests/regress.json)" ] && ! grep -q 'FAIL\|EXC\|TIMEOUT\|Uncaught' /tmp/arpcade-gate.log || { echo "behaviour gate failed"; exit 1; }
+# the phone gate: real touches on a phone-sized screen — every button lands on itself, the menu answers the d-pad, CONTROLS, the launch on a locked iPhone-style sound
+node tests/drive.mjs "file://$PWD/index.html" /tmp/arpcade-phone 390 844 tests/phone_gate.json > /tmp/arpcade-phone.log 2>&1 || true; cat /tmp/arpcade-phone.log
+grep -q '^no console errors' /tmp/arpcade-phone.log && [ "$(grep -c '"ok ' /tmp/arpcade-phone.log)" = "13" ] && ! grep -q 'FAIL\|EXC\|TIMEOUT' /tmp/arpcade-phone.log || { echo "phone gate failed"; exit 1; }
 gh repo view arpcade/arpcade.github.io >/dev/null 2>&1 || gh repo create arpcade/arpcade.github.io --public --description "ARPCADE — an arcade style synthesizer" 
 git remote get-url origin >/dev/null 2>&1 || git remote add origin https://github.com/arpcade/arpcade.github.io.git
 git branch -M main && git push -u origin main

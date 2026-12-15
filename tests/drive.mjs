@@ -22,11 +22,16 @@ await cmd('Page.navigate', {url}); await sleep(800);
 const KEY = {up: 'ArrowUp', down: 'ArrowDown', left: 'ArrowLeft', right: 'ArrowRight', select: ' ', start: 'Enter', l: 'q', r: 'e', home: 'h', a: 'a', b: 'b', x: 'x', y: 'y', f: 'f'};
 const key = async (type, k) => { const key = KEY[k] || k; await cmd('Input.dispatchKeyEvent', {type, key, code: key.length === 1 ? 'Key' + key.toUpperCase() : key, text: type === 'keyDown' && key.length === 1 ? key : undefined}) };
 const plan = JSON.parse(fs.readFileSync(planFile, 'utf8'));
+/* a plan that starts with {"phone": true} runs as a phone: touch screen, phone size and pixel density (body.phone layout) */
+if (plan[0] && plan[0].phone) { await cmd('Emulation.setDeviceMetricsOverride', {width: +w, height: +h, deviceScaleFactor: 2, mobile: true}); await cmd('Emulation.setTouchEmulationEnabled', {enabled: true, maxTouchPoints: 5}); await cmd('Page.reload', {}); await sleep(1200) }
 for (const st of plan) {
   if (st.offline !== undefined) { await cmd('Network.enable'); await cmd('Network.emulateNetworkConditions', {offline: st.offline, latency: 0, downloadThroughput: -1, uploadThroughput: -1}) }
   if (st.reload) { await cmd('Page.reload', {ignoreCache: false}); await sleep(1500) }
   if (st.click) { const r = await cmd('Runtime.evaluate', {expression: `(()=>{const b=document.querySelector(${JSON.stringify(st.click)}).getBoundingClientRect();return [b.left+b.width/2,b.top+b.height/2]})()`, returnByValue: true});
     const [x, y] = r.result.result.value; await cmd('Input.dispatchMouseEvent', {type: 'mousePressed', x, y, button: 'left', clickCount: 1}); await sleep(st.hold_ms || 80); await cmd('Input.dispatchMouseEvent', {type: 'mouseReleased', x, y, button: 'left', clickCount: 1}) }
+  /* a real finger: {touch: "<selector>"} taps the middle of an element; {touch: "#hi", gx, gy} taps that point of the 320x240 game screen */
+  if (st.touch) { const r = await cmd('Runtime.evaluate', {expression: `(()=>{const b=document.querySelector(${JSON.stringify(st.touch)}).getBoundingClientRect();const gx=${st.gx ?? 'null'},gy=${st.gy ?? 'null'};return gx==null?[b.left+b.width/2,b.top+b.height/2]:[b.left+gx/320*b.width,b.top+gy/240*b.height]})()`, returnByValue: true});
+    const [x, y] = r.result.result.value, pt = [{x, y, id: 1}]; await cmd('Input.dispatchTouchEvent', {type: 'touchStart', touchPoints: pt}); await sleep(st.hold_ms || 70); await cmd('Input.dispatchTouchEvent', {type: 'touchEnd', touchPoints: []}) }
   if (st.cpu) await cmd('Emulation.setCPUThrottlingRate', {rate: st.cpu});
   if (st.wait) await sleep(st.wait);
   if (st.tap) { await key('keyDown', st.tap); await sleep(60); await key('keyUp', st.tap) }
