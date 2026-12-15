@@ -62,7 +62,7 @@ body.phone .phfoot .ctlbtn,body.appmode .phfoot .ctlbtn{font-size:7.5px;padding:
 .phfoot p{margin:0;color:var(--ink);font-size:9px;letter-spacing:.24em}
 .phfoot .ctlbtn{margin:0;color:var(--ember);border-color:var(--ember);font-size:8.5px;padding:5px 10px 4px;letter-spacing:.22em}
 .phfoot .ctlbtn:hover{color:#fff;border-color:#fff}
-.help{position:fixed;inset:0;z-index:50;background:#000;overflow-y:auto;overscroll-behavior:contain;padding:max(14px,env(safe-area-inset-top)) 14px 28px}
+.help{position:fixed;inset:0;z-index:50;}.logv{z-index:60}.help{background:#000;overflow-y:auto;overscroll-behavior:contain;padding:max(14px,env(safe-area-inset-top)) 14px 28px}
 .help[hidden]{display:none}
 /* THE WINDOW = the in-game MENU (Zac 12-15 "same vibe"): black, a hairline frame with crop marks at its corners, grey spaced caps for
    names, white for what you read, orange only for A and the lit bar. Keys are hairline boxes like the menu's chord cards. */
@@ -83,6 +83,8 @@ kbd{display:inline-flex;align-items:center;justify-content:center;width:28px;hei
 kbd.w{width:auto;min-width:62px;padding:0 10px;letter-spacing:.12em}
 kbd.o{border-color:var(--ember);color:var(--ember)}
 kbd.dot{border-radius:50%}
+.sfoot2{margin:10px 0 0;text-align:center}.lhint{margin:14px 0 8px;color:var(--mute);font-size:11px}.lbtns{display:flex;gap:10px;margin:0 0 12px}.lbtns .ctlbtn,.sfoot2 .ctlbtn{margin:0;display:inline-block}
+#log-text{margin:0;max-height:none;white-space:pre-wrap;word-break:break-word;font:400 10.5px/1.55 ui-monospace,"SF Mono",Menlo,monospace;letter-spacing:0;text-transform:none;color:#c4c1bb}
 .sfoot{margin-top:14px;padding-top:12px;border-top:1px solid #2c2c2e;text-align:center;color:var(--mute);font-size:11px;letter-spacing:.24em}
 /* the help fits the device: a touch screen (phone, iPad) gets TOUCH, a mouse gets MOUSE; phones and the apps skip the keyboard */
 .grp.touch{display:none}
@@ -156,7 +158,7 @@ body.appmode .testbar,body.appmode header{display:none}
   <div class="grp"><h2>Play</h2>
     <div class="row"><span class="keys"><kbd class="w">SELECT</kbd></span><span>Play / stop</span></div>
     <div class="row"><span class="keys"><kbd class="w">START</kbd></span><span>Menu. The music keeps playing</span></div>
-    <div class="row"><span class="keys"><kbd class="dot">●</kbd></span><span>Randomize: a new progression in your key, a sound, a calm pattern and a light touch of effects. Tempo, key and drums stay</span></div>
+    <div class="row"><span class="keys"><kbd class="dot">●</kbd></span><span>Randomize: a whole new idea in a style, like DEEP MINIMAL or DRUM AND BASS, with its own tempo, sound, pattern, two matched effects and a progression in your key. Key, keyboards and drums stay</span></div>
     <div class="row"><span class="keys"><kbd class="w">ENGINE</kbd></span><span>Change engine (BASS, BEDS, LEAD): tap its name at the top of the game screen, or MENU › ENGINE</span></div>
   </div>
   <div class="grp"><h2>Shape the pattern</h2>
@@ -203,6 +205,15 @@ body.appmode .testbar,body.appmode header{display:none}
     <div class="row"><span class="keys"><kbd class="w">STICK</kbd></span><span>While holding a rack: swirl its three effects together. Touch the d-pad to go back to buttons</span></div>
   </div>
   <p class="sfoot">TAP CONTROLS TO CLOSE</p>
+  <p class="sfoot2"><button class="ctlbtn" id="log-open" type="button">GAME LOG</button></p>
+ </div>
+</section>
+<section class="help logv" id="logv" aria-label="Game log" hidden>
+ <div class="sheet">
+  <div class="shead"><button class="title" id="log-title" type="button" aria-label="Close the log">GAME LOG</button><button class="close" id="log-close" type="button" aria-label="Close the log">✕</button></div>
+  <p class="lhint">Kept on this device only. If something goes wrong, COPY and send it to us.</p>
+  <p class="lbtns"><button class="ctlbtn" id="log-copy" type="button">COPY</button><button class="ctlbtn" id="log-clear" type="button">CLEAR</button></p>
+  <pre id="log-text"></pre>
  </div>
 </section>
 <script src="js/sfx.js"></script>
@@ -236,9 +247,19 @@ body.appmode .testbar,body.appmode header{display:none}
   const h = document.getElementById('help'), open = () => { h.hidden = false; h.scrollTop = 0 }, close = () => { h.hidden = true };
   for (const id of ['ctl-open']) { const b = document.getElementById(id); if (b) b.addEventListener('click', open) }
   for (const id of ['ctl-close', 'ctl-title']) document.getElementById(id).addEventListener('click', close);
+  /* the game log: opens over the controls; ?log in the address opens it straight away */
+  const lv = document.getElementById('logv'), lt = document.getElementById('log-text');
+  const lopen = () => { lt.textContent = (window.ARP && ARP.logText ? ARP.logText() : '') || '(nothing logged yet)'; lv.hidden = false; lv.scrollTop = 1e9 }, lclose = () => { lv.hidden = true };
+  document.getElementById('log-open').addEventListener('click', lopen);
+  for (const id of ['log-close', 'log-title']) document.getElementById(id).addEventListener('click', lclose);
+  document.getElementById('log-clear').addEventListener('click', () => { if (ARP.logClear) ARP.logClear(); lt.textContent = '(nothing logged yet)' });
+  document.getElementById('log-copy').addEventListener('click', e => { const b = e.currentTarget, t = ARP.logText ? ARP.logText() : '', done = () => { b.querySelector('.sr') ? null : 0; b.style.color = '#fff'; setTimeout(() => { b.style.color = '' }, 900) };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(done, () => { const r = document.createRange(); r.selectNodeContents(lt); const sel = getSelection(); sel.removeAllRanges(); sel.addRange(r) });
+    else { const r = document.createRange(); r.selectNodeContents(lt); const sel = getSelection(); sel.removeAllRanges(); sel.addRange(r) } });
+  if (/[?&]log(&|=|$)/.test(location.search)) setTimeout(lopen, 600);
   h.addEventListener('click', e => { if (e.target === h) close() });
-  addEventListener('keydown', e => { if (h.hidden) return; e.stopImmediatePropagation(); if (e.key === 'Escape') close() }, true);
-  addEventListener('keyup', e => { if (!h.hidden) e.stopImmediatePropagation() }, true);
+  addEventListener('keydown', e => { const lvv = document.getElementById('logv'); if (h.hidden && lvv.hidden) return; e.stopImmediatePropagation(); if (e.key === 'Escape') { if (!lvv.hidden) lvv.hidden = true; else close() } }, true);
+  addEventListener('keyup', e => { if (!h.hidden || !document.getElementById('logv').hidden) e.stopImmediatePropagation() }, true);
 })();
 </script>
 </body>

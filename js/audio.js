@@ -120,9 +120,7 @@ Audio.prototype.wire = function (offline) {   // offline: an OfflineAudioContext
      and its feedback opens, so that last slice goes round and round in time — a stutter — until the bar line, when everything opens again.
      The windows are planned bar by bar by repeat() below. The loop is only closed while the effect is on (see route). */
   { const gate = g(1), dl = ac.createDelay(2), fbk = g(0); gate.connect(dl); dl.connect(fbk); fx.rpt = slot(gate, dl, {gate, dl, fbk, loop: fbk, loopTo: dl}); }
-  { const vca = g(1), lfo = ac.createOscillator(), dep = g(0); lfo.type = 'square'; lfo.frequency.value = this.bpm / 60 * 2; lfo.start();
-    const lp = ac.createBiquadFilter(); lp.frequency.value = 40; // soften the square so the chop does not click
-    lfo.connect(lp); lp.connect(dep); dep.connect(vca.gain); fx.trem = slot(vca, vca, {lfo, vca, dep}); }   // dep = how deep the chop goes: it follows the dial
+  { const vca = g(1); fx.trem = slot(vca, vca, {vca}); }   // the chop is drawn on the gain bar by bar (trem below), always on the beat
   // SPACE
   { const inp = g(1), d = ac.createDelay(4), fb = g(.48), lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 3200;
     d.delayTime.value = this.step() * 3; inp.connect(d); d.connect(lp); lp.connect(fb); fb.connect(d); fx.delay = slot(inp, lp, {d}); }
@@ -174,13 +172,26 @@ Audio.prototype.step = function () { return 60 / this.bpm / 4 };
 /* REPEAT's plan for one bar. For every 10 % of the dial: how many sixteenths at the end of the bar the stutter takes over, and how long the slice
    it repeats is (in sixteenths). Low = a quick flick before the bar line; high = half the bar and more, chopped fine. */
 const RPT = [[1, .5], [2, 1], [2, .5], [4, 1], [4, .5], [8, 2], [8, 1], [8, .5], [12, 1], [16, 1]];
-Audio.prototype.repeat = function (t0, barSec, w) { const s = this.fx.rpt; this.rptBar = [t0, barSec]; if (!this.ac || !s || !(w > 0)) return;
-  const [W, S] = RPT[Math.max(0, Math.min(9, Math.round(w / 10) - 1))], six = barSec / 16, slice = Math.min(1.9, S * six), r = .004, b = t0 + barSec, a = Math.max(this.ac.currentTime + .01, b - W * six);
-  if (b - a < slice * .9) return;
+/* THE BAR PLAN (2.19, Zac 12-15: "the beat repeater is always in sync with the BPM" · "tremolo sounds bad"). At every bar line the scheduler
+   hands over the bar exactly: where it starts, how long it is, its grid step and its pulse. REPEAT and TREMOLO are both planned from it, so
+   both always sit on the beat — and when the tempo changes, both stop at once and start again on the next bar line at the new tempo. */
+Audio.prototype.bar = function (t0, len, unit, pulse, swing) { this.plan = {t0, len, unit, pulse, swing}; this.repeat(this.wets.rpt); this.trem(t0) };
+Audio.prototype.repeat = function (w) { const s = this.fx.rpt, P = this.plan; if (!this.ac || !s || !P || !(w > 0)) return;
+  const [W, Sl] = RPT[Math.max(0, Math.min(9, Math.round(w / 10) - 1))], u = P.unit, b = P.t0 + P.len, r = .004;
+  const slice = Math.min(1.9, (P.swing && Sl === 1 ? 2 : Sl) * u);   // with swing on, a one-step slice would cut a swung pair in half: take the whole pair
+  let a = Math.max(P.t0, b - W * u); const now = this.ac.currentTime + .02;
+  if (a < now) a = P.t0 + Math.ceil((now - P.t0) / u - 1e-6) * u;   // planned late (the dial moved mid-bar): start on the next grid step, never between steps
+  if (b - a < slice * .99) return;
   s.dl.delayTime.setValueAtTime(slice, Math.max(0, a - r));
   for (const [p, on, off] of [[s.gate.gain, 0, 1], [s.fbk.gain, 1, 0], [s.wet.gain, 1, 0], [s.dry.gain, 0, 1]]) { p.setValueAtTime(off, Math.max(0, a - r)); p.linearRampToValueAtTime(on, a); p.setValueAtTime(on, b - r); p.linearRampToValueAtTime(off, b) }
   for (let q = a + slice; q < b - .012; q += slice) { s.wet.gain.setValueAtTime(1, q - r); s.wet.gain.linearRampToValueAtTime(0, q); s.wet.gain.linearRampToValueAtTime(1, q + r) }   // a tiny dip at every seam of the loop, so the splice never clicks
 };
+/* TREMOLO, on the beat: full on each eighth note, dipping in its second half, with soft edges (no clicks). The depth follows the dial:
+   10% = a gentle pulse, 100% = a hard chop. Planned bar by bar like REPEAT, so it can never drift off the beat. */
+Audio.prototype.trem = function (from) { const s = this.fx.trem; if (!this.ac || !s) return; const g = s.vca.gain, now = this.ac.currentTime + .01, P = this.plan, w = this.wets.trem;
+  const t = Math.max(now, from || now); g.cancelScheduledValues(t); g.setTargetAtTime(1, t, .01);
+  if (!P || !(w > 0)) return; const lo = 1 - Math.min(.95, w / 100), end = P.t0 + P.len;
+  for (let p = P.t0 + Math.max(0, Math.floor((t - P.t0) / P.pulse + 1e-6)) * P.pulse; p < end - .001; p += P.pulse) { if (p >= t) g.setTargetAtTime(1, p, .004); if (p + P.pulse * .5 >= t) g.setTargetAtTime(lo, p + P.pulse * .5, .01) } };   // a plan that arrives mid-pulse still dips that pulse
 Audio.prototype.repeatOff = function () { const s = this.fx.rpt; if (!this.ac || !s) return; const t = this.ac.currentTime;
   for (const [p, v] of [[s.gate.gain, 1], [s.fbk.gain, 0], [s.wet.gain, 0], [s.dry.gain, 1]]) { p.cancelScheduledValues(t); p.setTargetAtTime(v, t, .004) } };
 /* DRUMS: five voices made right here, no samples, nothing tonal (Zac 12-16: kicks, snares, hats, rides — no beeps or goofy sounds).
@@ -225,7 +236,7 @@ Audio.prototype.setTempo = function (bpm) {
   fx.delay.d.delayTime.setTargetAtTime(this.step() * 3, t, .05);
   fx.ping.dl.delayTime.setTargetAtTime(this.step() * 2, t, .05); fx.ping.dr.delayTime.setTargetAtTime(this.step() * 2, t, .05);
   fx.wah.lfo.frequency.setTargetAtTime(bpm / 60 / 2, t, .05); fx.phase.lfo.frequency.setTargetAtTime(bpm / 60 / 8, t, .05);
-  fx.trem.lfo.frequency.setTargetAtTime(bpm / 60 * 2, t, .05);
+  this.plan = null; this.repeatOff(); this.trem();   // a new tempo: REPEAT and TREMOLO stop at once and come back on the next bar line, in time
 };
 /* wet 0..100. For distortion-type effects the amount also pushes the drive; filters move their cutoff. */
 /* true bypass: an effect at 0 is cut off from the signal, so it costs nothing. */
@@ -252,8 +263,8 @@ Audio.prototype.setWet = function (id, w) {
     case 'hp': s.f.frequency.setTargetAtTime(20 * Math.pow(2400 / 20, x), t, .03); mix(w ? 1 : 0, w ? 0 : 1); break;
     case 'wah': mix(x, 1 - x * .7); break;
     case 'phase': mix(x, 1 - x * .35); break;
-    case 'rpt': this.repeatOff(); if (w > 0 && this.rptBar) this.repeat(this.rptBar[0], this.rptBar[1], w); break;   // re-planned for the bar that is playing, so the dial answers at once
-    case 'trem': s.vca.gain.setTargetAtTime(1 - x * .5, t, .02); s.dep.gain.setTargetAtTime(x * .5, t, .02); mix(w ? 1 : 0, w ? 0 : 1); break;   // 10% = a gentle pulse, 100% = a full chop, never louder than dry
+    case 'rpt': this.repeatOff(); if (w > 0) this.repeat(w); break;   // re-planned for the bar that is playing (from the next grid step), so the dial answers at once
+    case 'trem': mix(w ? 1 : 0, w ? 0 : 1); this.trem(); break;   // 10% = a gentle pulse, 100% = a full chop, never louder than dry
     case 'delay': case 'ping': mix(x * .75, 1); break;
     case 'verb': mix(x * .9, 1 - x * .25); break;
   }

@@ -23,7 +23,7 @@
     el.textContent = ''; const sr = document.createElement('span'); sr.className = 'sr'; sr.textContent = text; el.append(sr);
     text.toUpperCase().replace(/[’‘›–—←→↑↓✕…]/g, c => MAP[c]).split(/\s+/).filter(Boolean).forEach((w, i) => { if (i) el.append(' '); el.append(word(w, /^[▲▼◀▶●]$/.test(w) && el.tagName === 'KBD' ? u * 1.7 : u, tr)) });   // a lone arrow or dot on a key is drawn bigger, so it reads like the key's own mark
   }
-  const SEL = 'header h1, header .hook, .testbar, .lbl, .phfoot p, .ctlbtn, .help .title, .help .shead + .grp h2, .help h2, .help kbd, .help .row > span:last-child, .help .sfoot, .help .close';
+  const SEL = 'header h1, header .hook, .testbar, .lbl, .phfoot p, .ctlbtn, .help .title, .help .shead + .grp h2, .help h2, .help kbd, .help .row > span:last-child, .help .sfoot, .help .close, .help .lhint';
   const all = () => document.querySelectorAll(SEL).forEach(letter);
   A.retro = {all, letter};
   if (document.readyState === 'loading') addEventListener('DOMContentLoaded', all); else all();

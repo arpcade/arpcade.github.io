@@ -2,7 +2,18 @@
 (function (A) {
 'use strict';
 const T = A.theory, R = A.arp, AU = A.audio, G = A.gfx, SC = A.scenes;
-const RAMP = G.RAMP, EMB = G.EMBER, W = G.W, H = G.H, VERSION = '2.18.1';   // keep in step with sw.js and the Android / iOS version
+const RAMP = G.RAMP, EMB = G.EMBER, W = G.W, H = G.H, VERSION = '2.19.0';   // keep in step with sw.js and the Android / iOS version
+/* THE GAME LOG (Zac 12-15: "are there game logs or anything?"). A short diary kept on the device itself — never sent anywhere: errors, the
+   sound system stopping or starting, the audio clock falling behind, every roll, tempo change, effect setting and RESET, and a health line
+   every 30 s while playing. The last 400 lines survive a reload. CONTROLS › GAME LOG shows it, with COPY, so it can be pasted to us. */
+const LOG_KEY = 'arpcade.log'; let logBuf = []; try { logBuf = JSON.parse(localStorage.getItem(LOG_KEY) || '[]') || [] } catch (e) { logBuf = [] }
+let logDirty = false; const logFlush = () => { if (!logDirty) return; logDirty = false; try { localStorage.setItem(LOG_KEY, JSON.stringify(logBuf)) } catch (e) {} };
+A.log = (k, d) => { const t = new Date(), p = n => String(n).padStart(2, '0'); logBuf.push(`${p(t.getMonth() + 1)}-${p(t.getDate())} ${p(t.getHours())}:${p(t.getMinutes())}:${p(t.getSeconds())} ${VERSION} ${k}${d == null ? '' : ' ' + (typeof d === 'string' ? d : JSON.stringify(d))}`);
+  if (logBuf.length > 400) logBuf.splice(0, logBuf.length - 400); logDirty = true };
+A.logText = () => logBuf.join('\n'); A.logClear = () => { logBuf = []; logDirty = true; logFlush() };
+setInterval(logFlush, 2000); addEventListener('pagehide', logFlush); addEventListener('visibilitychange', () => { A.log(document.hidden ? 'hidden' : 'shown'); logFlush() });
+addEventListener('error', e => { A.log('ERROR', (e.message || '') + ' @' + (e.filename || '').split('/').pop() + ':' + (e.lineno || '')); logFlush() });
+addEventListener('unhandledrejection', e => { A.log('ERROR promise', String(e.reason && (e.reason.stack || e.reason)).slice(0, 300)); logFlush() });
 const WHITE = RAMP[9], LIGHT = RAMP[7], MID = RAMP[5], DIM = RAMP[3], INK = RAMP[0];
 
 const cv = document.getElementById('screen'), hiCv = document.getElementById('hi');
@@ -129,24 +140,38 @@ function titleSound(t) { if (!au.ready() || (S.boot.phase !== 'intro' && S.boot.
     S.boot.shimNext = first ? HT.shimmer : at + 3.5 } }
 function stopTitleSound(secs) { if (S.boot.bed) au.fadeSfx(S.boot.bed, secs || .6); S.boot.bed = null }
 function nextEngine() { S.engine = (S.engine + 1) % 3; glitch(.7); toast(AU.ENGINES[S.engine].name + ' · ' + AU.ENGINES[S.engine].sounds[S.sound[S.engine]].name); if (!S.playing) preview() }
-/* THE RANDOMIZER (Zac 12-15: "anything with that extra middle button, that's a randomizer ... it selects a chord progression for you, a sound
-   for you, it shapes it, and then it gives you some sprinkling of effects. But it's measured, it is calculated" · "no drums on any of it").
-   A new idea in one press, always tame: a known progression in YOUR key (AUTO on), any engine + sound with its dials near home, a calm
-   complexity (2–5), a musical direction and groove, and one or two effects from different racks at low levels. It never touches the
-   tempo, the key, the keyboards or the drums. The effects that were on ring out (their tails), then the new ones come in. */
-const ROLL_DIRS = ['up', 'down', 'updown', 'downup', 'converge', 'diverge', 'pinky', 'thumb'], ROLL_PATS = ['straight', 'swing', 'sync', 'dotted', 'triplet', 'gallop'];
-const ROLL_FX = {b: [['delay', 15, 35], ['ping', 15, 30], ['verb', 15, 40]], x: [['phase', 10, 30], ['trem', 10, 20]], y: [['lp', 10, 30]], a: [['dist', 10, 20]]};
-function roll(rnd) { rnd = rnd || Math.random; const pick = a => a[Math.floor(rnd() * a.length)], tens = (lo, hi) => Math.round((lo + rnd() * (hi - lo)) / 5) * 5;
-  const ps = T.progsFor(S.mode); S.progIdx = Math.floor(rnd() * ps.length); applyProg();
-  S.engine = Math.floor(rnd() * 3); S.sound[S.engine] = Math.floor(rnd() * 3);
-  S.shape[S.engine][S.sound[S.engine]] = [0, 1, 2, 3].map(() => 4 + Math.floor(rnd() * 3));   // each dial 4, 5 or 6: the sound as designed, nudged
-  S.cx = 2 + Math.floor(rnd() * 4);
-  S.dir = Math.max(0, R.DIRECTIONS.findIndex(d => d.id === pick(ROLL_DIRS))); S.pattern = Math.max(0, R.PATTERNS.findIndex(p => p.id === pick(ROLL_PATS)));
-  for (const r in AU.RACKS) { S.swirl[r] = false; AU.RACKS[r].fx.forEach(f => { if (au.wets[f.id] > 0) au.setWet(f.id, 0) }) }
-  const racks = rnd() < .75 ? ['b'] : [pick(['x', 'y'])]; if (rnd() < .55) racks.push(pick(['x', 'y', 'a'].filter(r => !racks.includes(r))));
-  const on = racks.map(r => { const [id, lo, hi] = pick(ROLL_FX[r]); au.setWet(id, tens(lo, hi)); S.rackSel[r] = AU.RACKS[r].fx.findIndex(f => f.id === id); return id });
-  glitch(.7); toast(AU.ENGINES[S.engine].sounds[S.sound[S.engine]].name + ' · ' + T.progsFor(S.mode)[S.progIdx].name + ' · CX' + S.cx); if (!S.playing) preview(); saveSettings();
-  return {engine: S.engine, sound: S.sound[S.engine], cx: S.cx, prog: S.progIdx, fx: on.map(id => [id, au.wets[id]])} }
+/* THE RANDOMIZER (Zac 12-15: "anything with that extra middle button, that's a randomizer ... a chord progression, a sound, it shapes it, some
+   sprinkling of effects ... measured, calculated" · then: "should change BPMs too. all the ones I randomized did sound bad. we gotta make that
+   way better"). It no longer throws dice at every setting separately — that is what sounded bad. It rolls a RECIPE: a whole idea built
+   by hand around the music Zac named (deep minimal, drum and bass, Fred again.. house, ambient), where the tempo, the sound, the progressions,
+   the complexity, the direction, the groove and the two effects were chosen to go together. Within a recipe only small things vary (a few
+   BPM, one of two sounds, one of three progressions, the effect levels a little), so every roll is a finished idea and no two are the same.
+   Every sound plays as designed (its dials at home). It never changes the key, the keyboards or the drums. */
+const RECIPES = [
+  {name: 'DEEP MINIMAL',  bpm: [120, 124], eng: 0, snd: [0, 1], cx: [2, 3], dir: ['up', 'updown'], pat: ['straight', 'sync'], maj: ['LUSH', 'ROYAL ROAD'], min: ['DEEP', 'DORIAN', 'AEOLIAN'], fx: [['lp', 15, 25], ['delay', 15, 20]]},
+  {name: 'DRUM AND BASS', bpm: [172, 174], eng: 0, snd: [2], rate: 0, cx: [2, 3], dir: ['up', 'down', 'updown'], pat: ['straight', 'sync'], maj: ['SENSITIVE', 'LUSH'], min: ['DEEP', 'EPIC', 'RISE'], fx: [['verb', 10, 15]]},
+  {name: 'NIGHT DRIVE',   bpm: [128, 132], eng: 1, snd: [0, 1], cx: [2, 3], dir: ['updown', 'converge'], pat: ['straight'], maj: ['SENSITIVE', 'ANTHEM', 'POP'], min: ['EPIC', 'CADENCE', 'RISE'], fx: [['verb', 25, 35], ['delay', 15, 25]]},
+  {name: 'HAZE',          bpm: [72, 84], eng: 1, snd: [2, 0], cx: [1, 2], dir: ['updown', 'diverge'], pat: ['straight'], maj: ['LUSH', 'ROYAL ROAD'], min: ['DEEP', 'AEOLIAN'], fx: [['verb', 35, 40], ['lp', 10, 20]]},
+  {name: 'GARAGE',        bpm: [130, 134], eng: 2, snd: [1], cx: [3, 3], dir: ['up', 'pinky'], pat: ['swing'], maj: ['ROYAL ROAD', 'TWO FIVE ONE'], min: ['DORIAN', 'MINOR TWO FIVE'], fx: [['delay', 20, 30]]},
+  {name: 'TRANCE',        bpm: [136, 140], eng: 2, snd: [2], cx: [4, 5], dir: ['updown', 'up'], pat: ['straight'], maj: ['ANTHEM', 'POP'], min: ['EPIC', 'RISE'], fx: [['ping', 20, 30], ['verb', 15, 25]]},
+  {name: 'CITY POP',      bpm: [100, 108], eng: 2, snd: [0, 1], cx: [3, 4], dir: ['up', 'thumb'], pat: ['straight', 'dotted'], maj: ['ROYAL ROAD', 'TURNAROUND', 'TWO FIVE ONE'], min: ['MINOR TWO FIVE', 'DORIAN'], fx: [['ping', 15, 25], ['phase', 10, 15]]},
+  {name: 'HALF TIME',     bpm: [140, 140], eng: 0, snd: [1, 2], rate: 0, cx: [2, 3], dir: ['up', 'updown'], pat: ['dotted', 'straight'], maj: ['ROCK', 'SENSITIVE'], min: ['DRAMA', 'NATURAL'], fx: [['delay', 15, 20], ['lp', 15, 25]]},
+  {name: 'LO FI',         bpm: [82, 90], eng: 1, snd: [1], cx: [2, 3], dir: ['up', 'updown'], pat: ['swing'], maj: ['TWO FIVE ONE', 'LUSH'], min: ['DORIAN', 'DEEP'], fx: [['lp', 20, 30], ['verb', 20, 25]]},
+  {name: 'SYNTHWAVE',     bpm: [104, 112], eng: 2, snd: [0, 1], cx: [3, 4], dir: ['up', 'updown'], pat: ['straight'], maj: ['ANTHEM', 'POP'], min: ['EPIC', 'ANDALUSIAN'], fx: [['ping', 15, 20], ['verb', 15, 20]]},
+];
+let lastRecipe = -1;
+function roll(rnd) { rnd = rnd || Math.random; const pick = a => a[Math.floor(rnd() * a.length)], within = ([lo, hi]) => lo + Math.floor(rnd() * (hi - lo + 1)), fives = (lo, hi) => Math.round((lo + rnd() * (hi - lo)) / 5) * 5;
+  let ri; do { ri = Math.floor(rnd() * RECIPES.length) } while (ri === lastRecipe && RECIPES.length > 1); lastRecipe = ri; const rc = RECIPES[ri];   // never the same recipe twice in a row
+  const ps = T.progsFor(S.mode), want = S.mode ? rc.min : rc.maj, pi = ps.findIndex(p => p.name === pick(want)); S.progIdx = pi >= 0 ? pi : 0; applyProg();
+  S.engine = rc.eng; S.sound[S.engine] = pick(rc.snd); S.shape[S.engine][S.sound[S.engine]] = [5, 5, 5, 5];   // the sound exactly as designed
+  S.cx = within(rc.cx); S.rate = rc.rate === undefined ? 1 : rc.rate; S.gate = 5; S.swing = 0;
+  S.dir = Math.max(0, R.DIRECTIONS.findIndex(d => d.id === pick(rc.dir))); S.pattern = Math.max(0, R.PATTERNS.findIndex(p => p.id === pick(rc.pat)));
+  setBpm(within(rc.bpm));
+  for (const r in AU.RACKS) { S.swirl[r] = false; AU.RACKS[r].fx.forEach(f => { if (au.wets[f.id] > 0) au.setWet(f.id, 0) }) }   // what was on rings out
+  const on = rc.fx.map(([id, lo, hi]) => { au.setWet(id, fives(lo, hi)); const r = Object.keys(AU.RACKS).find(k => AU.RACKS[k].fx.some(f => f.id === id)); S.rackSel[r] = AU.RACKS[r].fx.findIndex(f => f.id === id); return id });
+  A.log && A.log('roll', {recipe: rc.name, bpm: S.bpm, engine: S.engine, sound: S.sound[S.engine], cx: S.cx, prog: ps[S.progIdx].name, fx: on.map(id => id + ' ' + au.wets[id])});
+  glitch(.7); toast(rc.name + ' · ' + S.bpm + ' BPM'); if (!S.playing) preview(); saveSettings();
+  return {recipe: rc.name, engine: S.engine, sound: S.sound[S.engine], cx: S.cx, bpm: S.bpm, prog: S.progIdx, fx: on.map(id => [id, au.wets[id]])} }
 function enterPlay() { stopTitleSound(.6); au.unlock(); au.playSfx('click'); au.playSfx('ko_chime'); S.screen = 'play'; glitch(.9) }
 function toast(s) { S.toast = s; S.toastUntil = nowS() + 1.4 }
 function glitch(len) { S.glitchT0 = nowS(); S.glitchLen = len }
@@ -204,7 +229,7 @@ async function renderLoop() { const {L, grid, step, bars, barSec} = loopPlan(), 
   const slot0 = S.slot, shape = shapeNow(), notes = [], eng = S.engine, snd = S.sound[eng]; let P = pool(), order = drawnOrder();
   for (let pass = 0; pass < 2; pass++) { const pk = new R.Picker(), base = lead + pass * bars * barSec;
     for (let k = 0; k < bars * grid; k++) { const sw = (k % 2 === 1 && swing > .5) ? (swing - .5) * 2 * step : 0, t0 = base + k * step + sw;
-      if (k % grid === 0) { if (S.auto && S.slots.length > 1) { S.slot = (slot0 + Math.floor(k / grid / S.prog)) % S.slots.length; P = pool(); order = drawnOrder() } oa.repeat(t0, barSec, au.wets.rpt) }
+      if (k % grid === 0) { if (S.auto && S.slots.length > 1) { S.slot = (slot0 + Math.floor(k / grid / S.prog)) % S.slots.length; P = pool(); order = drawnOrder() } oa.bar(t0, barSec, barSec / grid, 60 / S.bpm / (grid === 12 ? 3 : 2), swing > .5) }
       emitStep(k, t0, step, L, P, order, shape, pk, (t, m, v, d, o) => { oa.note(t, m, v, d, eng, snd, o); if (pass) notes.push({t: t - base, m, v, d}) }) } }
   S.slot = slot0;   // (the render walked the chords; the instrument is back on the one it was on)
   const buf = await oc.startRendering(), off = Math.round(lead * sr) + n, F = Math.min(960, n >> 3), ch = [0, 1].map(c => { const d = buf.getChannelData(c), out = d.slice(off, off + n);
@@ -248,7 +273,7 @@ function schedule() {
   while (nextT < horizon) {
     const sw = (stepNo % 2 === 1 && swing > .5) ? (swing - .5) * 2 * step : 0, t0 = nextT + sw;
     if (stepNo % grid === 0) { if (S.auto && S.slots.length > 1 && barNo > 0 && barNo % S.prog === 0) { S.slot = (S.slot + 1) % S.slots.length; P = pool(); order = drawnOrder() }   // the chords step on by themselves
-      barNo++; barTimes.push(t0); au.repeat(t0, grid * step, au.wets.rpt) }   // each bar line: plan this bar's stutter, if REPEAT is up
+      barNo++; barTimes.push(t0); au.bar(t0, grid * step, step, 60 / S.bpm / (grid === 12 ? 3 : 2), swing > .5) }   // each bar line: REPEAT and TREMOLO are planned for this bar, on its grid
     stepLog.push({t: t0, n: stepNo, grid, dur: step});
     emitStep(stepNo, t0, step, L, P, order, shape, picker, (t, m, v, d, o) => au.note(t, m, v, d, S.engine, S.sound[S.engine], o), e => events.push(e));
     nextT += step; stepNo++;
@@ -261,9 +286,18 @@ function schedule() {
   while (barTimes.length > 8) barTimes.shift();
   while (stepLog.length && stepLog[0].t < au.now() - 2) stepLog.shift();
 }
-setInterval(schedule, 25);
+let schedErr = ''; setInterval(() => { try { schedule() } catch (e) { const m = String(e && e.stack || e).slice(0, 300); if (m !== schedErr) { schedErr = m; A.log('ERROR schedule', m); logFlush() } } }, 25);
 /* diagnostics: in the Android app, every 5 s the device logs how the clock, sound and drawing are keeping up (read with adb logcat) */
 const diag = {calls: 0, lastCall: 0, maxGap: 0, skipped: 0};
+/* the audio clock should move as fast as the wall clock. If it crawls while the sound system says it is running, the device's sound thread is
+   choking — the "stuck broken loop" kind of trouble — and that goes in the log, with what was playing. */
+let hw = {wall: 0, ct: 0, n: 0, skip: 0, gap: 0, slow: 0};
+setInterval(() => { const ac = au.ac; if (!ac) return; const w = performance.now() / 1000, ct = ac.currentTime;
+  if (hw.wall && ac.state === 'running' && !document.hidden) { const rate = (ct - hw.ct) / (w - hw.wall);
+    if (rate < .85 || rate > 1.15) { hw.slow++; A.log('audio-clock', {rate: +rate.toFixed(2), state: ac.state, playing: S.playing, fx: Object.keys(au.wets).filter(k => au.wets[k] > 0), voices: au.voices ? au.voices.length : 0}) } }
+  hw.wall = w; hw.ct = ct; hw.skip += diag.skipped; hw.gap = Math.max(hw.gap, diag.maxGap); diag.skipped = 0; diag.maxGap = 0;
+  if (S.playing && ++hw.n % 6 === 0) { const p = A.perf || {n: 0, sum: 0, max: 0};
+    A.log('health', {state: ac.state, sr: ac.sampleRate, out: Math.round((ac.outputLatency || ac.baseLatency || 0) * 1000), bpm: S.bpm, eng: S.engine, snd: S.sound[S.engine], cx: S.cx, skipped: hw.skip, timerGap: Math.round(hw.gap), frameMs: p.n ? +(p.sum / p.n).toFixed(1) : 0, voices: au.voices ? au.voices.length : 0, fx: Object.keys(au.wets).filter(k => au.wets[k] > 0).map(k => k + ' ' + au.wets[k]), slowClock: hw.slow}); hw.skip = 0; hw.gap = 0; hw.slow = 0 } }, 5000);
 if (/[?&]native/.test(location.search)) setInterval(() => {
   const ac = au.ac, p = A.perf || {n: 0, sum: 0, max: 0};
   console.log('ARPDIAG ' + JSON.stringify({playing: S.playing, engine: S.engine, sound: S.sound[S.engine], cx: S.cx, fxOn: Object.keys(au.wets).filter(k => au.wets[k] > 0),
@@ -337,7 +371,8 @@ const progActive = () => S.progIdx >= 0 && S.progSig === JSON.stringify(S.slots)
 function applyProg() { const p = T.progsFor(S.mode)[S.progIdx]; if (!p) return; S.slots = T.buildProgression(S.key, p); S.orders = S.slots.map(() => []); S.slot = 0; S.prog = p.rate; S.auto = true; S.progSig = JSON.stringify(S.slots) }
 function play(on) {
   if (on && !au.ready()) { try { au.unlock() } catch (e) {} }
-  S.playing = on; if (!on) au.repeatOff();
+  if (S.playing !== on) A.log(on ? 'play' : 'stop', on ? {bpm: S.bpm, eng: S.engine, snd: S.sound[S.engine], cx: S.cx, fx: Object.keys(au.wets).filter(k => au.wets[k] > 0).map(k => k + ' ' + au.wets[k])} : null);
+  S.playing = on; if (!on) { au.plan = null; au.repeatOff(); au.trem() }
   if (on) { nextT = Math.max(nextT, au.now() + .06); picker.i = 0; barNo = 0; drumT = nextT; drumNo = 0 }   // notes already handed to the sound engine are not scheduled a second time
   toast(on ? (au.ready() ? 'PLAY' : 'TAP THE SCREEN FOR SOUND') : 'STOP');
 }
@@ -378,8 +413,8 @@ const hintOf = it => { const cs = ctlsOf(it), c = cs[S.ctl];
   if (c.k === 'saves') return saves[S.saveSel] ? '▲▼ SLOT · A LOAD · Y SAVE' + (S.undo ? ' · X UNDO' : '') : '▲▼ SLOT · A SAVE · B BACK';
   return '◀▶ ' + c.n + ' · Y HEAR · A DONE' };
 /* RESET: complexity back to 1, every effect off (swirls too). Chords, key, sound, tempo and groove stay. */
-function resetAll() { S.cx = 1; for (const r in AU.RACKS) { S.swirl[r] = false; AU.RACKS[r].fx.forEach(f => au.setWet(f.id, 0)) } S.resetFlash = nowS(); glitch(.35) }
-function setBpm(b) { S.bpm = Math.max(40, Math.min(240, Math.round(b))); au.setTempo(S.bpm) }
+function resetAll() { A.log('RESET'); S.cx = 1; for (const r in AU.RACKS) { S.swirl[r] = false; AU.RACKS[r].fx.forEach(f => au.setWet(f.id, 0)) } S.resetFlash = nowS(); glitch(.35) }
+function setBpm(b) { S.bpm = Math.max(40, Math.min(240, Math.round(b))); au.setTempo(S.bpm); A.log('tempo', S.bpm) }
 let taps = [];
 function tapTempo() { const t = nowS(); taps = taps.filter(x => t - x < 2.5); taps.push(t); S.tapFlash = t;
   if (taps.length >= 2) { const iv = []; for (let i = 1; i < taps.length; i++) iv.push(taps[i] - taps[i - 1]); setBpm(60 / (iv.reduce((a, b) => a + b, 0) / iv.length)) } }
@@ -479,6 +514,7 @@ function release(k) {
     S.yDeleted = true }   // every release of Y closes the question, on any screen
   if (S.screen === 'play' && S.held === k) {
     if (!S.heldUsed && S.heldWasOn) { S.swirl[k] = false; AU.RACKS[k].fx.forEach(f => au.setWet(f.id, 0)) }   // pressed and let go with nothing touched: the rack goes off, whatever in it was on (a latched stick blend too)
+    if (S.heldUsed) A.log('rack ' + AU.RACKS[k].name, AU.RACKS[k].fx.map(f => f.id + ' ' + au.wets[f.id]).join(', ') + (S.swirl[k] ? ' (stick)' : ''));
     S.held = null; S.centerUntil = nowS() + 1.2;
   }
 }
@@ -1001,7 +1037,7 @@ let lastT = nowS(), seen = 0, seenArt = 0, lastBar = 0, chordKey = '', chordPcs 
 let artMs = 0, artHalf = false, artFresh = true, frameNo = 0, poolN = 6; const stepMem = [[], [], []];
 const perf = {n: 0, sum: 0, max: 0}; A.perf = perf;
 let frameErr = '';
-function frame() { try { drawFrame() } catch (e) { const m = String(e && e.stack || e); if (m !== frameErr) { frameErr = m; console.error('ARPCADE frame: ' + m) } } requestAnimationFrame(frame) }   // one bad frame is skipped, never the end of the picture
+function frame() { try { drawFrame() } catch (e) { const m = String(e && e.stack || e); if (m !== frameErr) { frameErr = m; A.log('ERROR frame', m.slice(0, 300)); console.error('ARPCADE frame: ' + m) } } requestAnimationFrame(frame) }   // one bad frame is skipped, never the end of the picture
 function drawFrame() {
   const f0 = performance.now();
   pollPad(); repeats();
@@ -1073,6 +1109,8 @@ if (S.boot.phase === 'title') atTitle();   // ?skipintro (tests): land on the fi
 /* a phone turns sound on only inside a finger LIFT or a click (not a touch-down): unlock on those too, everywhere on the page */
 for (const ev of ['touchend', 'click', 'keydown']) addEventListener(ev, () => { if (!au.ready()) au.unlock() }, {capture: true, passive: true});
 try { if (navigator.audioSession) navigator.audioSession.type = 'playback' } catch (e) {}   // an iPhone's silent switch mutes web sound; an instrument plays like a music app does
-try { au.build(); prepIntro().catch(() => {}) } catch (e) {}   // the launch waits for a press on every device (Zac 12-15: "it needs to launch right on PRESS ANY BUTTON"); it never starts by itself because the browser happens to allow sound
+try { au.build(); prepIntro().catch(() => {}); const ac = au.ac; A.log('load', {ua: navigator.userAgent.replace(/^Mozilla\/5\.0 /, '').slice(0, 140), sr: ac && ac.sampleRate, screen: innerWidth + 'x' + innerHeight + '@' + (devicePixelRatio || 1)});
+  // sound back after the phone took it away (a call, the lock screen): no stutter or chop is left half-way; both rejoin on the next bar line
+  if (ac) ac.addEventListener('statechange', () => { A.log('audio ' + ac.state); if (ac.state === 'running') { au.plan = null; au.repeatOff(); au.trem() } }) } catch (e) {}   // the launch waits for a press on every device (Zac 12-15: "it needs to launch right on PRESS ANY BUTTON"); it never starts by itself because the browser happens to allow sound
 A.game = {S, press, release, au, enterPlay, roll, bars: () => barsAcc, menu: MENU, menuY, beats: BEATS, bootT: () => bootTime(), saves: () => saves, exportLoop, exportName};
 })(window.ARP = window.ARP || {});
