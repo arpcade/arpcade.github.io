@@ -68,15 +68,27 @@ body.full .dev{width:min(100vw,133.333vh);aspect-ratio:4/3;background:none}
 body.full .glass{position:static;width:100%;height:100%;background:#000}
 body.full .stack{width:100%;height:100%}
 @media (max-width:480px){body{padding:12px 10px 30px}.testbar{width:calc(100% + 20px);margin:-12px -10px 12px}}
-/* on a phone's browser: the handheld opens filling the screen, ready to play; the explanations wait below it */
-body.phone{padding:0 0 30px}
-body.phone .testbar,body.phone header{display:none}
-body.phone .dev{width:min(100vw,calc(100svh * .7156))}
-body.phone .help{padding:0 12px;box-sizing:border-box}
+/* on a phone (browser or app) the phone IS the handheld (Zac 12-16): it fills the width, sits dead centre, nothing else on the page */
+body.phone{padding:0;justify-content:center;min-height:100svh;height:100svh;overflow:hidden;background:#000}
+body.phone .testbar,body.phone header,body.phone .help{display:none}
+body.phone .dev,body.appmode .dev{width:min(100vw,calc(100svh * .7156));--up:max(0px,calc((100svh - 139.75vw) / 2))}
+/* the shoulders' printed names, just above each one; they light orange while held */
+.lbl{position:absolute;bottom:100%;margin-bottom:4px;text-align:center;font-size:10px;letter-spacing:.12em;color:#68635e;pointer-events:none;transition:color .08s}
+.z.s.down+.lbl{color:#fb5701}
+/* the shoulders on a phone: the whole top of the screen is the four shoulders — everything above the glass, from the very top edge down,
+   split LB · L · R · RB (outer corners = the bumpers). The names sit in the middle of the space above the handheld. */
+body.phone .z.s,body.appmode .z.s{top:calc(-1 * var(--up)) !important;height:calc(var(--up) + 4.6%) !important;border-radius:0}
+body.phone .z.lb,body.appmode .z.lb{left:0 !important;width:16% !important}
+body.phone .z.l,body.appmode .z.l{left:16% !important;width:34% !important}
+body.phone .z.r,body.appmode .z.r{left:50% !important;width:34% !important}
+body.phone .z.rb,body.appmode .z.rb{left:84% !important;width:16% !important}
+body.phone .z.s.down,body.appmode .z.s.down{background:none;box-shadow:none}
+body.phone .lbl,body.appmode .lbl{bottom:auto;top:calc(var(--up) / -2);transform:translateY(-50%);margin:0;font-size:13px}
+body.phone .lbl:after,body.appmode .lbl:after{content:"";position:absolute;left:50%;top:calc(100% + 8px);width:1px;height:calc(var(--up) / 2 - 22px);background:currentColor;opacity:.45}
+body.full .lbl{display:none}
 /* inside the phone app: only the handheld, fitted to the screen (the website's banner, heading and help stay on the website) */
 body.appmode{padding:0;justify-content:center;min-height:100svh;background:#000}
 body.appmode .testbar,body.appmode header,body.appmode .help{display:none}
-body.appmode .dev{width:min(100vw,calc(100svh * .7156))}
 </style>
 </head>
 <body>
@@ -96,8 +108,10 @@ body.appmode .dev{width:min(100vw,calc(100svh * .7156))}
     <button class="z c" data-k="b" aria-label="b" style="left:71.781%;top:73.058%;width:8.683%;height:6.106%"></button>
     <button class="z p" data-k="select" aria-label="select" style="left:36.826%;top:83.235%;width:10.180%;height:4.821%"></button>
     <button class="z p" data-k="start" aria-label="start" style="left:51.048%;top:83.235%;width:10.180%;height:4.821%"></button>
-    <button class="z s" data-k="l" aria-label="l" style="left:17.814%;top:0.107%;width:8.683%;height:2.785%"></button>
-    <button class="z s" data-k="r" aria-label="r" style="left:73.503%;top:0.107%;width:8.533%;height:2.785%"></button>
+    <button class="z s lb" data-k="l2" aria-label="left bumper" style="left:1.5%;top:1.4%;width:14.2%;height:4%"></button><span class="lbl" style="left:1.5%;width:14.2%">LB</span>
+    <button class="z s l" data-k="l" aria-label="l" style="left:17.814%;top:0.107%;width:8.683%;height:2.785%"></button><span class="lbl" style="left:17.814%;width:8.683%">L</span>
+    <button class="z s r" data-k="r" aria-label="r" style="left:73.503%;top:0.107%;width:8.533%;height:2.785%"></button><span class="lbl" style="left:73.503%;width:8.533%">R</span>
+    <button class="z s rb" data-k="r2" aria-label="right bumper" style="left:84.6%;top:1.4%;width:13.6%;height:4%"></button><span class="lbl" style="left:84.6%;width:13.6%">RB</span>
 </div>
 <section class="help" aria-label="Controls">
   <div class="grp"><h2>Play</h2>
