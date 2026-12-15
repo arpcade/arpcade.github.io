@@ -660,5 +660,5 @@ function hudMini(hi, c) { const ln = (c.lanes || [])[0] || {n: 16}, grid = ln.n,
   hi.rect(8, 198, hi.textW(st, .5) + 4, 7.5, [0, 0, 0]); hi.rect(W - 12 - hi.textW(br, .5), 198, hi.textW(br, .5) + 4, 7.5, [0, 0, 0]);   // a clear patch behind each, so a line of the world never runs through a reading
   hi.text(st, 10, 200, {c: on ? BP.g1 : BP.g3, sc: .5}); hi.text(br, W - 10, 200, {c: on ? BP.g1 : BP.g3, sc: .5, align: 'r'}) }
 
-A.scenes = { Boot, Saturn, Ocean, Sculpture, SOLIDS, hudMini };
+A.scenes = { Boot, Saturn, Ocean, Sculpture, SOLIDS, hudMini, HOME_T: HOME.T };
 })(typeof window !== 'undefined' ? (window.ARP = window.ARP || {}) : (globalThis.ARP = globalThis.ARP || {}));

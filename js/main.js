@@ -2,7 +2,7 @@
 (function (A) {
 'use strict';
 const T = A.theory, R = A.arp, AU = A.audio, G = A.gfx, SC = A.scenes;
-const RAMP = G.RAMP, EMB = G.EMBER, W = G.W, H = G.H, VERSION = '2.11.0';   // keep in step with sw.js and the Android / iOS version
+const RAMP = G.RAMP, EMB = G.EMBER, W = G.W, H = G.H, VERSION = '2.12.0';   // keep in step with sw.js and the Android / iOS version
 const WHITE = RAMP[9], LIGHT = RAMP[7], MID = RAMP[5], DIM = RAMP[3], INK = RAMP[0];
 
 const cv = document.getElementById('screen'), hiCv = document.getElementById('hi');
@@ -102,6 +102,7 @@ function bootTime() {
 }
 function startIntro() {
   if (S.boot.phase !== 'wait') return;
+  S.boot.shimNext = null; S.boot.bedNow = false;
   if (!au.unlock()) { atTitle(); return }   // no sound on this device: straight to the title
   S.boot.phase = 'loading';
   const cues = [['erupt', INTRO.erupt], ['impact', INTRO.bang], ['impact_boom', INTRO.bang]];
@@ -110,9 +111,19 @@ function startIntro() {
     S.boot.handles = [au.playBuffer(mix, T0)]; S.boot.phase = 'intro' };
   Promise.resolve(au.loadSfx()).then(() => au.renderIntro(cues, 9.5)).then(b => { mix = b; go() }, go); setTimeout(go, 3500);   // never hang on a slow decode
 }
-function atTitle() { S.boot.phase = 'title'; S.boot.t0 = au.ac ? au.heard() - INTRO.title : 0; S.boot.wall0 = nowS() - INTRO.title }
+function atTitle() { stopTitleSound(.3); S.boot.bedNow = true; S.boot.shimNext = null; S.boot.phase = 'title'; S.boot.t0 = au.ac ? au.heard() - INTRO.title : 0; S.boot.wall0 = nowS() - INTRO.title }
+/* the title's sound, kept in time with the picture: the static comes in under the impact's tail and stays; each orange run of ARPCADE — the
+   type-on, then every shimmer — rings a chime per letter, rising through A minor pentatonic */
+const CHIMES = [81, 84, 86, 88, 91, 93, 96];
+function titleSound(t) { if (!au.ready() || (S.boot.phase !== 'intro' && S.boot.phase !== 'title')) return; const HT = SC.HOME_T, ac = x => au.now() + (x - t);
+  if (!S.boot.bed && (t >= 7.6 || S.boot.bedNow)) { S.boot.bed = au.titleBed(S.boot.bedNow ? au.now() : ac(8)); S.boot.bedNow = false }
+  if (S.boot.shimNext == null) S.boot.shimNext = HT.title;
+  while (S.boot.shimNext - t < .3) { const at = S.boot.shimNext, first = at === HT.title;
+    if (t - at < .25) CHIMES.forEach((m, i) => au.chime(ac(at + i * .09), m, first ? .9 : .5, (i - 3) * .22));
+    S.boot.shimNext = first ? HT.shimmer : at + 3.5 } }
+function stopTitleSound(secs) { if (S.boot.bed) au.fadeSfx(S.boot.bed, secs || .6); S.boot.bed = null }
 function skipIntro() { S.boot.handles.forEach(h => au.fadeSfx(h, .25)); S.boot.handles = []; atTitle() }
-function enterPlay() { au.unlock(); au.playSfx('click'); au.playSfx('ko_chime'); S.screen = 'play'; glitch(.9) }
+function enterPlay() { stopTitleSound(.6); au.unlock(); au.playSfx('click'); au.playSfx('ko_chime'); S.screen = 'play'; glitch(.9) }
 function toast(s) { S.toast = s; S.toastUntil = nowS() + 1.4 }
 function glitch(len) { S.glitchT0 = nowS(); S.glitchLen = len }
 const fxOf = r => AU.RACKS[r].fx[S.rackSel[r]];
@@ -261,15 +272,15 @@ const pickOf = (n, count, get, put, box, more) => Object.assign({n, k: 'pick', c
 const CTL = {
   RESET: [{n: 'RESET', k: 'act', act: () => resetAll(), box: () => [PW / 2 - 36, 16, 72, 70]}],
   ENGINE: [pickOf('ENGINE', () => 3, () => S.engine, i => { S.engine = i }, () => [2, 2, PW - 4, 78], {done: () => glitch(.7), hear: true, then: 'open', hit: (x, y) => y < 80 ? Math.floor((x - 4) / 61) : -1}),
-           pickOf('SOUND', () => 3, () => S.sound[S.engine], i => { S.sound[S.engine] = i }, () => [2, 92, PW - 4, 58], {hear: true, hit: (x, y) => Math.floor((y - 107) / 16)})],
-  SOUND: [pickOf('SOUND', () => 3, () => S.sound[S.engine], i => { S.sound[S.engine] = i }, () => [2, 88, PW - 4, 30], {hear: true}),
-          ...['TONE', 'PUNCH', 'MOVE', 'TAIL'].map((n, k) => Object.assign(macro(n, k), {k: 'value', box: () => [3 + k * 46, 124, 40, 44]}))],
+           pickOf('SOUND', () => 3, () => S.sound[S.engine], i => { S.sound[S.engine] = i }, () => [2, 89, PW - 4, 67], {hear: true, hit: (x, y) => Math.floor((y - 107) / 16)})],
+  SOUND: [pickOf('SOUND', () => 3, () => S.sound[S.engine], i => { S.sound[S.engine] = i }, () => [2, 89, PW - 4, 33], {hear: true}),
+          ...['TONE', 'PUNCH', 'MOVE', 'TAIL'].map((n, k) => Object.assign(macro(n, k), {k: 'value', box: () => [3 + k * 46, 124, 40, 52]}))],
   PATTERN: [pickOf('GROOVE', () => R.PATTERNS.length, () => S.pattern, i => { S.pattern = i }, () => [2, 72, PW - 4, 30]),
             ...[['RATE', 3, 'rate'], ['GATE', 11, 'gate'], ['SWING', 8, 'swing']].map(([n, c, key], i) => pickOf(n, () => c, () => S[key], v => { S[key] = v }, () => [2.5 + i * 59.5, 102, 59, 40]))],
   DIRECTION: [pickOf('DIRECTION', () => R.DIRECTIONS.length, () => S.dir, i => { S.dir = i }, () => [2, 118, PW - 4, 32])],
   RANGE: [0, 1, 2].map(r => pickOf('KEYBOARD ' + (r + 1), () => 8, () => OCTS.indexOf(S.octs[r]), i => { S.octs[r] = OCTS[i] }, () => [2, 3 + r * 33, PW - 4, 31],
           {ok: i => OCTS[i] !== null || S.octs.some((o, k) => k !== r && o !== null)})),   // at least one keyboard stays on
-  TEMPO: [Object.assign({n: 'BPM', k: 'value', step: d => setBpm(S.bpm + d), repeat: true}, {box: () => [14, 6, PW - 28, 120]}), {n: 'TAP', k: 'act', act: () => tapTempo(), box: () => [PW - 40, 128, 38, 16]}],
+  TEMPO: [Object.assign({n: 'BPM', k: 'value', step: d => setBpm(S.bpm + d), repeat: true}, {box: () => [2, 2, PW - 4, 122]}), {n: 'TAP', k: 'act', act: () => tapTempo(), box: () => [PW - 40, 128, 38, 16]}],
   DRUMS: [pickOf('BEAT', () => BEATS.length, () => S.drums, i => { S.drums = i }, () => [2, 76, PW - 4, 32]), pickOf('LEVEL', () => 3, () => S.drumLv, i => { S.drumLv = i }, () => [2, 108, PW - 4, 32])],
   CHORDS: [pickOf('KEY', () => 12, () => S.key, i => { S.key = i }, () => [2, 2, PW / 2 - 3, 30], {done: old => { if (S.key === old) return;
               if (progActive()) applyProg(); else { const dk = ((S.key - old + 18) % 12) - 6; S.slots = S.slots.map(c => { let m = c.map(n => n + dk); while (Math.max(...m) > NOTE_HI) m = m.map(n => n - 12); while (Math.min(...m) < NOTE_LO) m = m.map(n => n + 12); return m }); S.orders = S.orders.map((o, k) => o.map(n => n + dk)) } }, then: 'open'}),   // a new key: the chords move with it; then the scale is waiting, then the progressions
@@ -654,7 +665,7 @@ function drawMenu(t) {
   if (peek) cc.put(real);
   if (inPage && cc) { const [bx, by, bw, bh] = cc.box(), open = S.mlv === 2, col = open ? EMB : WHITE; hi.frame(PX + bx, PY + by, bw, bh, col);
     if (open && cc.k !== 'act') { hi.text('◀', PX + bx - 1, PY + by + bh / 2 - 3.5, {c: EMB, align: 'r'}); hi.text('▶', PX + bx + bw + 1.5, PY + by + bh / 2 - 3.5, {c: EMB}) }   // arrows either side of what is open
-    if (peek && real !== S.cand) hi.text('A SETS IT', PX + bx + bw - 3, PY + by + 2.5, {c: EMB, sc: .5, align: 'r', track: 1}) }
+    if (peek && real !== S.cand && bw > 100) hi.text('A SETS IT', PX + bx + bw - 3, PY + by + 2.5, {c: EMB, sc: .5, align: 'r', track: 1}) }
   hint(hintOf(MENU[it]), PC, 226, {c: MID, align: 'c'});
   hint('SELECT ' + (S.playing ? 'STOP' : 'PLAY'), 12, 226, {c: DIM});
 }
@@ -843,7 +854,7 @@ function pgTempo(L) {
   hi.ucirc(cx, cy, R0, HG, 255, Math.PI, Math.PI * 2); hi.ucirc(cx, cy, R0 - 10, HD, 255, Math.PI, Math.PI * 2);
   for (let b = 40; b <= 240; b += 10) { const a = ang(b), major = b % 40 === 0, r0 = major ? R0 - 7 : R0 - 4;
     hi.uline(cx + Math.cos(a) * r0, cy + Math.sin(a) * r0, cx + Math.cos(a) * R0, cy + Math.sin(a) * R0, major ? HL : HG);
-    if (major) hi.text(String(b), cx + Math.cos(a) * (R0 + 9), cy + Math.sin(a) * (R0 + 9) - 3, {c: DIM, align: 'c'}) }
+    if (major) hi.text(String(b), Math.max(PX + 12, Math.min(PX + PW - 14, cx + Math.cos(a) * (R0 + 9))), cy + Math.sin(a) * (R0 + 9) - 3 - (b === 40 || b === 240 ? 6 : 0), {c: DIM, align: 'c'}) }   // the end numbers sit just above their ticks, inside the box
   const a = ang(S.bpm), tap = nowS() - (S.tapFlash || 0) < .15;
   hi.uline(cx, cy, cx + Math.cos(a) * (R0 - 3), cy + Math.sin(a) * (R0 - 3), HL); hi.udisc(cx + Math.cos(a) * (R0 - 3), cy + Math.sin(a) * (R0 - 3), 1.2, EMB);
   hi.ucirc(cx, cy, 3, tap ? EMB : HL); hi.udisc(cx, cy, 1, HL);
@@ -1000,7 +1011,7 @@ function drawFrame() {
   P.phase = live ? wet('phase') : 0; P.chor = 0; P.trem = live ? wet('trem') : 0;
   P.delay = live ? wet('delay') : 0; P.ping = live ? wet('ping') : 0; P.verb = live ? wet('verb') : 0;
   const gl = t - S.glitchT0 < S.glitchLen ? Math.sin((t - S.glitchT0) / S.glitchLen * Math.PI) : 0;
-  if (S.screen === 'boot') { hi.clear(); if (frameNo++ % 60 === 0) { vec.fit(); hi.fit() } vec.begin(0); const bt = bootTime(), w = S.boot.phase === 'wait' || S.boot.phase === 'loading'; boot.draw(vec, {t: w ? bt : Math.max(0, bt), wait: w}); drawBoot(bt) }   // the intro and the title are line drawings too: nothing is drawn in pixels any more
+  if (S.screen === 'boot') { hi.clear(); if (frameNo++ % 60 === 0) { vec.fit(); hi.fit() } vec.begin(0); const bt = bootTime(), w = S.boot.phase === 'wait' || S.boot.phase === 'loading'; boot.draw(vec, {t: w ? bt : Math.max(0, bt), wait: w}); drawBoot(bt); titleSound(bt) }   // the intro and the title are line drawings too: nothing is drawn in pixels any more
   else {
     /* the picture costs what it costs. If it's heavy for this device (or a menu covers it), the world and the effects' bending of it
        are redrawn every other frame, while the panels, the controls and the music stay at full speed. A held frame costs almost nothing:
