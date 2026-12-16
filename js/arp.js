@@ -100,7 +100,7 @@ function buildLanes(patternIndex, level) {
   const hits = Array.from({length: n}, (_, i) => pick.includes(i) ? 1 : 0);
   const lanes = [{n, hits, ratchet: level >= 6 ? 3 : 0, leap: level >= 5}];
   if (level >= 4) lanes.push({n: P.odd ? 7 : (n === 12 ? 16 : 12), hits: euclid(level >= 6 ? 4 : 3, P.odd ? 7 : (n === 12 ? 16 : 12), 0), lane: 1});
-  if (level >= 7) lanes.push({n: P.odd ? 5 : 5, hits: euclid(2, 5, 1), lane: 2});
+  if (level >= 7) lanes.push({n: 5, hits: euclid(2, 5, 1), lane: 2});
   return {grid: n, swing: P.swing, lanes};
 }
 
@@ -117,10 +117,13 @@ Picker.prototype.next = function (dirId, pool, drawOrder) {
     return [pool[this.bag.pop()]] }
   if (dirId === 'once') { const key = pool.join(','); if (this.onceKey !== key) { this.onceKey = key; this.onceN = n; this.onceP = Array.from({length: 8}, () => Math.floor(this.rand() * n)) }
     return [pool[this.onceP[this.i++ % 8] % n]] }
-  if (dirId === 'walk') { this.walk = Math.max(0, Math.min(n - 1, this.walk + (this.rand() < .5 ? -1 : 1))); return [pool[this.walk]] }
+  /* one step up or down each time; at the top or bottom note it turns round (it used to stand still there and repeat the note) */
+  if (dirId === 'walk') { if (n === 1) return [pool[0]]; let w = Math.min(n - 1, this.walk) + (this.rand() < .5 ? -1 : 1); if (w < 0) w = 1; if (w > n - 1) w = n - 2; this.walk = w; return [pool[w]] }
   if (dirId === 'order') { const c = drawOrder.length ? drawOrder : pool; return [c[this.i++ % c.length]] }
-  const c = cycle(dirId, n); return [pool[c[this.i++ % c.length]]];
+  const c = CYCLES[dirId + n] || (CYCLES[dirId + n] = cycle(dirId, n)); return [pool[c[this.i++ % c.length]]];
 };
+// worked out once per direction and chord size: the clock asks on every step
+const CYCLES = {};
 
 /* The chord spread over 1–3 octaves, low → high, deduplicated. */
 function spread(notes, octaves, shift) {

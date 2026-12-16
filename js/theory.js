@@ -81,6 +81,13 @@ function spell(r, q) { const L = 'CDEFGAB', NAT = [0, 2, 4, 5, 7, 9, 11], li = L
   return q.iv.map((iv, k) => { const d = parseInt(q.deg[k].replace(/[♭♯]/g, ''), 10), l = (li + d - 1) % 7, t = pc(r + iv), acc = ((t - NAT[l] + 18) % 12) - 6, nm = L[l] + (acc === 1 ? '♯' : acc === -1 ? '♭' : '');
     return acc === 0 || (Math.abs(acc) === 1 && !['E♯', 'B♯', 'C♭', 'F♭'].includes(nm)) ? nm : (acc > 0 ? SHARP : FLAT)[t] }) }
 const fullName = n => NOTE[pc(n)] + (Math.floor(n / 12) - 1);
+/* one pitch as a chord of root r and quality q would write it: a chord tone takes its spelled name (the G♯ of E, the A♭ of Fm); a note outside the
+   chord keeps to the root's side of the keyboard (sharps with C♯m, flats with A♭) */
+function toneName(r, q, p) { const k = q.iv.findIndex(iv => pc(r + iv) === pc(p)); if (k >= 0) return spell(r, q)[k];
+  const rn = rootName(r, q); return (rn.includes('♯') ? SHARP : rn.includes('♭') ? FLAT : NOTE)[pc(p)] }
+/* the notes of any chord, each named as that chord spells it (A♭7 = A♭ C E♭ G♭); a set of notes that is no known chord keeps the everyday names */
+function spellNotes(notes) { const nm = nameChord(notes), q = nm.quality == null ? null : QUALITIES.find(x => x.sym === nm.quality);
+  return q && nm.root != null ? notes.map(n => toneName(nm.root, q, n)) : notes.map(noteName) }
 
 /* Name any set of MIDI notes: exact match first (root in the bass wins), then slash chords, then the closest chord
    plus its extra notes. Returns {name, root, quality} — name is what the screen shows. */
@@ -104,7 +111,7 @@ function nameChord(notes) {
     });
   }
   if (best) {
-    const name = rootName(best.r, best.q) + best.q.sym + (best.r === bass ? '' : '/' + NOTE[bass]);
+    const name = rootName(best.r, best.q) + best.q.sym + (best.r === bass ? '' : '/' + toneName(best.r, best.q, bass));
     return {name, root:best.r, quality:best.q.sym};
   }
   // nearest: the biggest library chord fully inside the set, extra notes listed
@@ -119,8 +126,8 @@ function nameChord(notes) {
     });
   }
   if (near && near.q.pcs.length >= 2) {
-    const add = near.extra.map(p => NOTE[pc(near.r + p)]).join(',');
-    return {name: rootName(near.r, near.q) + near.q.sym + (near.r === bass ? '' : '/' + NOTE[bass]) + ' +' + add, root:near.r, quality:near.q.sym};
+    const add = near.extra.map(p => toneName(near.r, near.q, near.r + p)).join(',');
+    return {name: rootName(near.r, near.q) + near.q.sym + (near.r === bass ? '' : '/' + toneName(near.r, near.q, bass)) + ' +' + add, root:near.r, quality:near.q.sym};
   }
   return {name: set.map(p => NOTE[p]).join(' '), root:bass, quality:null};
 }
@@ -174,5 +181,5 @@ function romanOf(notes, key, mode) { const nm = nameChord(notes); if (nm.root ==
   const minor = /^m(?!aj)/.test(q) || q === 'dim' || q === 'dim7', num = ACC[mode][d] + (minor ? base.toLowerCase() : base);
   if (q === 'dim') return num + '°'; if (q === 'dim7') return num + '°7'; if (q === 'm7♭5') return num + 'ø7';
   return num + (minor ? q.replace(/^m/, '') : q) }
-A.theory = { NOTE, BOTH, QUALITIES, FAMILIES, SCALES, MODES, PROGRESSIONS, progsFor, buildProgression, keyName, romanOf, pc, noteName, fullName, rootName, spell, nameChord, buildChord };
+A.theory = { NOTE, BOTH, QUALITIES, FAMILIES, SCALES, MODES, PROGRESSIONS, progsFor, buildProgression, keyName, romanOf, pc, noteName, fullName, rootName, spell, spellNotes, toneName, nameChord, buildChord };
 })(typeof window !== 'undefined' ? (window.ARP = window.ARP || {}) : (globalThis.ARP = globalThis.ARP || {}));
