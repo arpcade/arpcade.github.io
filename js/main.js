@@ -2,7 +2,7 @@
 (function (A) {
 'use strict';
 const T = A.theory, R = A.arp, AU = A.audio, G = A.gfx, SC = A.scenes;
-const RAMP = G.RAMP, EMB = G.EMBER, W = G.W, H = G.H, VERSION = '2.36.0';   // keep in step with sw.js and the Android / iOS version
+const RAMP = G.RAMP, EMB = G.EMBER, W = G.W, H = G.H, VERSION = '2.36.1';   // keep in step with sw.js and the Android / iOS version
 /* THE GAME LOG (Zac 12-15: "are there game logs or anything?"). A short diary kept on the device itself — never sent anywhere: errors, the
    sound system stopping or starting, the audio clock falling behind, every roll, tempo change, effect setting and RESET, and a health line
    every 30 s while playing. The last 400 lines survive a reload. CONTROLS › GAME LOG shows it, with COPY, so it can be pasted to us. */
@@ -767,7 +767,9 @@ function swirlSticks(axes) {
 function holds() { // hold Y for 0.6 s in the chord editor = delete this chord
   const d = down.get('y'); if (S.screen === 'chords' && d && S.yDeleted === false && nowS() - d.t > .6) { S.yDeleted = true;
     if (S.slots.length > 1) { S.slots.splice(S.slot, 1); S.orders.splice(S.slot, 1); S.slot = Math.min(S.slot, S.slots.length - 1); preview() } } }
-function repeats() { holds(); const t = nowS(); for (const [k, d] of down) { if (!['up', 'down', 'left', 'right'].includes(k)) continue; if (t - d.t > .33 && t - d.last > .08) { d.last = t; press(k, true) } } }
+/* a held arrow repeats after a third of a second — precise at first, then (held past 1.4 s) more than twice as fast, the way a controller's d-pad
+   should feel on long runs (BPM 40 → 240, an effect from 0 to 100) */
+function repeats() { holds(); const t = nowS(); for (const [k, d] of down) { if (!['up', 'down', 'left', 'right'].includes(k)) continue; if (t - d.t > .33 && t - d.last > (t - d.t > 1.4 ? .035 : .08)) { d.last = t; press(k, true) } } }
 
 /* piano hit-testing for touch / mouse in the chord editor */
 const PIANO = {x: 20, y: 140, ww: 20, wh: 56, bw: 12, bh: 34, lo: 48};
