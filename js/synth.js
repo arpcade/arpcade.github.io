@@ -107,6 +107,11 @@ function dsp() {
       // (WARMTH, for pure tones: TONE above 5 grows real harmonics with a soft saturation, level held)
       if (this.soft) this.aInc = 1 / Math.max(1, (ev.E.a + this.soft) * sr);
       else if (punch > 0 && ev.E.a > .03) this.aInc = 1 / Math.max(1, ev.E.a * (1 - .75 * punch) * sr);   // a pad's punch: a snappier start
+      /* A SLOW ATTACK NEVER MOVES OR STRETCHES A NOTE (Zac 12-16: "it should still keep intact the starting position of every note right? just slower
+         onset?"). Every note starts on its step and ends when the pattern says. An attack longer than the note is fitted inside it: the rise takes the
+         whole note and arrives exactly as it ends; and the further ATTACK is turned past that point, the later the rise blooms (aw bends the straight
+         rise into a curve that hangs back). Notes used to be held on until a long attack had finished, which ran them into each other. */
+      { const a = 1 / this.aInc / sr, hold = this.off / sr; this.au = 0; this.aw = 0; if (a > hold) { this.aInc = 1 / this.off; this.aw = Math.min(1, (a / hold - 1) / 3) } }
     }
     control() {   // every 16 samples: pitch (drift, vibrato, glide), filter coefficients
       const ev = this.ev, t = this.t, P = this.P, sr = this.sr;
@@ -147,9 +152,9 @@ function dsp() {
       const P = this.P, sr = this.sr, drive = P.d || 0;
       for (let i = from; i < to; i++) {
         if ((this.ctl++ & 15) === 0) this.control();
-        // amplitude envelope: linear attack, exponential decay to sustain, exponential release from the note-off
+        // amplitude envelope: a straight attack (bent late when it has been fitted inside a short note), exponential decay to sustain, exponential release from the note-off
         if (this.n === this.off) this.stage = 3;
-        if (this.stage === 0) { this.env += this.aInc; if (this.env >= 1) { this.env = 1; this.stage = 1 } }
+        if (this.stage === 0) { this.au += this.aInc; if (this.au >= 1) { this.env = 1; this.stage = 1 } else this.env = this.aw ? this.au * (1 - this.aw + this.aw * this.au * this.au) : this.au }
         else if (this.stage === 1) this.env = this.E.s + (this.env - this.E.s) * this.dK;
         else if (this.stage === 3) { this.env *= this.rK; if (this.env < 1e-4) { this.done = true; return } }   // a voice is let go at -80 dB (it was held to -100: a fifth more work on long tails for nothing anyone hears)
         if (this.fading) { this.fade -= this.fading; if (this.fade <= 0) { this.done = true; return } }

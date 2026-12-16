@@ -2,7 +2,7 @@
 (function (A) {
 'use strict';
 const T = A.theory, R = A.arp, AU = A.audio, G = A.gfx, SC = A.scenes;
-const RAMP = G.RAMP, EMB = G.EMBER, W = G.W, H = G.H, VERSION = '2.37.1';   // keep in step with sw.js and the Android / iOS version
+const RAMP = G.RAMP, EMB = G.EMBER, W = G.W, H = G.H, VERSION = '2.38.0';   // keep in step with sw.js and the Android / iOS version
 /* THE GAME LOG (Zac 12-15: "are there game logs or anything?"). A short diary kept on the device itself — never sent anywhere: errors, the
    sound system stopping or starting, the audio clock falling behind, every roll, tempo change, effect setting and RESET, and a health line
    every 30 s while playing. The last 400 lines survive a reload. CONTROLS › GAME LOG shows it, with COPY, so it can be pasted to us. */
@@ -115,13 +115,14 @@ function saveAct(k) { const i = S.saveSel, has = !!saves[i], t = nowS(), say = t
   const was = saves[i]; saves[i] = slotOf({patch: capture(), name: was && was.name}); S.replaceUntil = 0;
   if (saves[i] && storeSaves()) { say('SAVED'); startNaming(i) } else { saves[i] = was; say('COULD NOT SAVE') } }
 /* NAMING A SAVE (Zac 12-15: "when you click a slot to save you should be able to name it"). Arcade high-score style, so it works on a handheld
-   with no keyboard: ▲▼ the letter, ◀▶ the place, A done, B keeps the name it had. A keyboard can simply type. The sound is already saved
+   with no keyboard: ▲▼ the letter, ◀▶ the place, X deletes, A done, B keeps the name it had. A keyboard can simply type. The sound is already saved
    before the name is asked for, so nothing is ever lost by leaving it. */
 function startNaming(i) { const nm = (saves[i] && saves[i].name || '').padEnd(NAME_LEN, ' ').slice(0, NAME_LEN).split(''); S.naming = {slot: i, ch: nm, pos: Math.max(0, Math.min(NAME_LEN - 1, (saves[i] && saves[i].name || '').length)), was: saves[i] && saves[i].name} }
 function nameDone(keep) { const N = S.naming; if (!N) return; if (keep && saves[N.slot]) { const nm = cleanName(N.ch.join('')); if (nm) { saves[N.slot].name = nm; storeSaves() } } S.naming = null }
 function nameKey(k, rep) { const N = S.naming, i = NAME_CH.indexOf(N.ch[N.pos]);
   if (k === 'up' || k === 'down') N.ch[N.pos] = NAME_CH[(Math.max(0, i) + (k === 'up' ? 1 : -1) + NAME_CH.length) % NAME_CH.length];
   else if ((k === 'left' || k === 'right') && !rep) N.pos = Math.max(0, Math.min(NAME_LEN - 1, N.pos + (k === 'right' ? 1 : -1)));
+  else if (k === 'x') { N.pos = Math.max(0, N.pos - (N.ch[N.pos] === ' ' ? 1 : 0)); N.ch[N.pos] = ' ' }   // X DELETES (Zac 12-16: "so i dont have to scroll through every letter and number to find the blank"): this letter, then the ones before it — hold it to wipe the name
   else if ((k === 'a' || k === 'start') && !rep) nameDone(true); else if (k === 'b' && !rep) nameDone(false) }
 addEventListener('keydown', e => { const N = S.naming; if (!N || e.metaKey || e.ctrlKey || e.altKey) return; const ch = e.key.length === 1 ? e.key.toUpperCase() : '';   // a keyboard just types
   if (ch && NAME_CH.includes(ch)) { N.ch[N.pos] = ch; N.pos = Math.min(NAME_LEN - 1, N.pos + 1) } else if (e.key === 'Backspace') { N.pos = Math.max(0, N.pos - (N.ch[N.pos] === ' ' ? 1 : 0)); N.ch[N.pos] = ' ' }
@@ -282,12 +283,12 @@ function exportName() { const b = EXPORT_BARS[S.exportBars], safe = x => x.repla
   const tonal = S.auto && S.slots.length > 1 ? T.keyName(S.key, S.mode).split(' ')[0] + (S.mode ? 'm' : '') : chordName();   // chords that step on by themselves: the file is named by the key; one chord: by the chord
   return 'ARPCADE_' + safe(AU.ENGINES[S.engine].sounds[S.sound[S.engine]].name) + '_' + safe(tonal) + '_' + S.bpm + 'bpm_' + b + (b > 1 ? 'bars' : 'bar') }
 async function renderLoop() { const {L, grid, step, bars, barSec} = loopPlan(), sr = 48000, n = Math.round(bars * barSec * sr), lead = .02, swing = S.swing ? R.SWINGS[S.swing] : (L.swing || .5);
-  const OC = window.OfflineAudioContext || window.webkitOfflineAudioContext, oc = new OC(2, Math.round(lead * sr) + n * 2 + Math.round(.013 * sr), sr), oa = new AU.Audio(); oa.tapeSpeed = () => 1; oa.build(oc); await oa.enableSynth(); if (au.limOn) await oa.enableLimiter(); oa.setTempo(S.bpm); for (const id in au.wets) oa.setWet(id, au.wets[id]);
+  const OC = window.OfflineAudioContext || window.webkitOfflineAudioContext, oc = new OC(2, Math.round(lead * sr) + n * 2 + Math.round(.013 * sr), sr), oa = new AU.Audio(); oa.tapeSpeed = () => 1; oa.build(oc); await oa.enableSynth(); if (au.limOn) await oa.enableLimiter(); oa.groove(grid === 12 ? 3 : 4, swing > .5); oa.setTempo(S.bpm); for (const id in au.wets) oa.setWet(id, au.wets[id]);
   const slot0 = S.slot, shape = shapeNow(), notes = [], eng = S.engine, snd = S.sound[eng]; let P = pool(), order = drawnOrder();
   for (let pass = 0; pass < 2; pass++) { const pk = new R.Picker(), base = lead + pass * bars * barSec;
     for (let k = 0; k < bars * grid; k++) { const sw = (k % 2 === 1 && swing > .5) ? (swing - .5) * 2 * step : 0, t0 = base + k * step + sw;
       if (k % grid === 0) { if (S.auto && S.slots.length > 1) { S.slot = (slot0 + Math.floor(k / grid / S.prog)) % S.slots.length; P = pool(); order = drawnOrder() } oa.bar(t0, barSec, barSec / grid, 60 / S.bpm / (grid === 12 ? 3 : 2), swing > .5) }
-      emitStep(k, t0, step, L, P, order, shape, pk, (t, m, v, d, o) => { oa.note(t, m, v, d, eng, snd, o); if (pass) notes.push({t: t - base, m, v, d}) }) } }
+      emitStep(k, t0, step, L, P, order, shape, pk, (t, m, v, d, o) => { oa.note(t, m, v, d, eng, snd, o); if (pass) notes.push({t: t - base, m, v, d: AU.holdFor(d, shape, 440 * Math.pow(2, (m - 69) / 12))}) }) } }
   S.slot = slot0;   // (the render walked the chords; the instrument is back on the one it was on)
   /* the loop is cut where the sound actually comes OUT (the limiter's look-ahead holds it back a couple of ms): the file starts exactly on its first note, in step with its MIDI */
   const buf = await oc.startRendering(), off = Math.round(lead * sr) + n + Math.round(oa.pathDelay() * sr), F = Math.min(960, n >> 3), ch = [0, 1].map(c => { const d = buf.getChannelData(c), out = d.slice(off, off + n);
@@ -323,6 +324,8 @@ async function exportNow() { if (S.exporting) return; S.exporting = true; S.expo
   try { const x = await exportLoop(); S.exportMsg = await deliver([{name: x.name + '.wav', type: 'audio/wav', bytes: x.wav}, {name: x.name + '.mid', type: 'audio/midi', bytes: x.mid}]) } catch (e) { S.exportMsg = 'COULD NOT EXPORT'; A.exportError = String(e && e.message || e) }
   S.exporting = false; S.exportMsgUntil = nowS() + 4 }
 function schedule() {
+  // the echoes are counted in the groove's own steps (a note you try with Y while stopped echoes in time too)
+  { const G = R.PATTERNS[S.pattern]; au.groove(G.grid === 12 ? 3 : 4, (S.swing ? R.SWINGS[S.swing] : (G.swing || .5)) > .5) }
   if (!S.playing) return;
   const L = R.lanesFor(S.pattern, S.cx), grid = L.grid, step = stepSeconds(grid), swing = S.swing ? R.SWINGS[S.swing] : (L.swing || .5);
   const now = au.now(), horizon = now + .2;   // 200 ms ahead: handheld timers can stall ~100 ms
@@ -477,7 +480,7 @@ MENU.find(m => m.k === 'RESUME').open = () => resume();
 const menuY = i => (PY - 1.6) + i * ((PH + 8 - 11.6) / (MENU.length - 1));
 const hintOf = it => { const cs = ctlsOf(it), c = cs[S.ctl];
   if (S.mlv === 0 || !c) return cs.length ? '▲▼ CHOOSE · A OPEN' : '▲▼ CHOOSE · A PLAY';
-  if (c.k === 'saves' && S.naming) return '▲▼ LETTER · ◀▶ MOVE · A DONE';
+  if (c.k === 'saves' && S.naming) return '▲▼ LETTER · ◀▶ MOVE · X DELETE · A DONE';
   if (c.k === 'saves') return '▲▼ SLOT · A ' + (saves[S.saveSel] ? 'LOAD · Y SAVE' : 'SAVE') + (S.undo ? ' · X UNDO' : '') + ' · B BACK';
   const mv = cs.length > 1 ? '▲▼ MOVE · ' : '';
   if (c.k === 'act') return mv + 'A ' + c.n + ' · B BACK';
@@ -519,7 +522,7 @@ function press(k, rep) {
       if ((k === 'left' || k === 'right') && !rep) { S.rackSel[r] = (S.rackSel[r] + (k === 'right' ? 1 : 2)) % 3; S.heldUsed = true }
       return }
     if (S.held && !rep) S.heldUsed = true;   // a rack held while another button is pressed is being HELD, not tapped: letting go of it leaves its effects as they are
-    if (k === 'up' || k === 'down') { if (rep) return; const was = tierOf(S.cx); S.cx = Math.max(1, Math.min(8, S.cx + (k === 'up' ? 1 : -1))); if (tierOf(S.cx) !== was) glitch(.45) }   // (the corner shows it: no pop-up)
+    if (k === 'up' || k === 'down') { if (rep) return; const was = tierOf(S.cx); S.cx = Math.max(1, Math.min(8, S.cx + (k === 'up' ? 1 : -1))) }   // (the corner shows it: no pop-up, and no glitch — Zac 12-16: "looks glitchy and accidental, delete that")
     else if (k === 'left' || k === 'right') { if (rep) return; S.dir = (S.dir + (k === 'right' ? 1 : R.DIRECTIONS.length - 1)) % R.DIRECTIONS.length }
     else if ((k === 'l' || k === 'r') && !rep) chordStep(k === 'r' ? 1 : -1);
     else if ((k === 'l2' || k === 'r2') && !rep) { S.pattern = (S.pattern + (k === 'r2' ? 1 : R.PATTERNS.length - 1)) % R.PATTERNS.length }   // back triggers: the groove
@@ -621,7 +624,7 @@ function keyFor(e) { if (S.screen === 'menu' || S.screen === 'chords' || S.scree
    T tap tempo · M menu. (Naming a save, or the CONTROLS sheet being open, takes the keys first.) */
 addEventListener('keydown', e => { if (e.metaKey || e.ctrlKey || e.altKey || e.repeat && !['-', '=', '_', '+'].includes(e.key) || S.naming || S.screen === 'boot') return;
   const play = S.screen === 'play', k = e.key; let did = true;
-  if (/^[1-8]$/.test(k) && play) { const was = tierOf(S.cx); S.cx = +k; if (tierOf(S.cx) !== was) glitch(.45) }
+  if (/^[1-8]$/.test(k) && play) S.cx = +k;
   else if (k === 'Tab') { if (play) nextEngine() }
   else if (k === '-' || k === '_' || k === '=' || k === '+') { setBpm(S.bpm + (k === '-' || k === '_' ? -1 : 1) * (e.shiftKey ? 5 : 1)) }
   else if (k === 't' || k === 'T') { tapTempo() }
@@ -703,7 +706,7 @@ hiCv.addEventListener('pointermove', e => { const [x, y] = screenPoint(e);
   if (e.pointerType === 'mouse' && !e.buttons && S.screen === 'menu' && S.mlv === 0 && x < LISTW && !S.naming) for (let i = 0; i < MENU.length; i++) { const ry = menuY(i); if (y >= ry - 2.5 && y < ry + 9.8 && S.menuIdx !== i) { S.menuIdx = i; break } } });
 hiCv.addEventListener('wheel', e => { e.preventDefault(); const [x, y] = screenPoint(e), d = e.deltaY < 0 ? 1 : -1; if (Math.abs(e.deltaY) < 2 || S.naming) return;
   const tw = nowS(); if (tw - (hiCv._w || 0) < .06) return; hiCv._w = tw;   // one step per notch, even on a fast trackpad
-  if (S.screen === 'play') { if (S.held) { const f = fxOf(S.held); au.setWet(f.id, Math.max(f.bi ? -100 : 0, Math.min(100, au.wets[f.id] + d * 2))); S.heldUsed = true } else { const was = tierOf(S.cx); S.cx = clamp(S.cx + d, 1, 8); if (tierOf(S.cx) !== was) glitch(.45) } return }
+  if (S.screen === 'play') { if (S.held) { const f = fxOf(S.held); au.setWet(f.id, Math.max(f.bi ? -100 : 0, Math.min(100, au.wets[f.id] + d * 2))); S.heldUsed = true } else S.cx = clamp(S.cx + d, 1, 8); return }
   if (S.screen !== 'menu') return;
   if (x < LISTW) { S.menuIdx = clamp(S.menuIdx - d, 0, MENU.length - 1); S.mlv = 0; return }
   /* over the page: the wheel turns the control under it (or the one in focus) at once, exactly as ◀▶ would. It never PRESSES anything: an action
@@ -989,8 +992,10 @@ function pgSound(L) {
      as wide as its time allows on a gentle scale, so a 4 ms attack and a 2 s tail share one drawing. The dashed line is the peak as designed:
      PUNCH lifts the peak above it or eases it below. A dot rides the curve with every note that plays. */
   const E = AU.shaped(e, sd, sh), ey = PY + 54, eh = 42, x0 = bx + 6, x1 = bx + bw - 6, base = ey + eh - 12, topY = ey + 10, pk = 1 + .18 * (sh[1] - 5) / 5, yOf = v => base - v / 1.18 * (base - topY);
-  const wr = x => Math.pow(Math.max(.002, x), .45), ws = [wr(E.a), wr(E.d), wr(.25), wr(E.r)], wt = ws[0] + ws[1] + ws[2] + ws[3], W4 = ws.map(w => w / wt * (x1 - x0)), X = [x0, x0 + W4[0], x0 + W4[0] + W4[1], x0 + W4[0] + W4[1] + W4[2], x1];
-  const dk = u => (Math.exp(-4 * u) - Math.exp(-4)) / (1 - Math.exp(-4)), lev = [u => pk * u, u => E.s + (pk - E.s) * dk(u), () => E.s, u => E.s * dk(u)];
+  /* the note's real length on this pattern (TAIL below 5 shortens the note itself) · an attack longer than the note is fitted inside it and blooms late */
+  const gate0 = [.85, 2.6, .7][e] * stepSeconds(R.PATTERNS[S.pattern].grid) * R.GATES[S.gate], gate = AU.holdFor(gate0, sh, hz || 220), ea = Math.min(E.a, gate), aw = E.a > gate ? Math.min(1, (E.a / gate - 1) / 3) : 0;
+  const wr = x => Math.pow(Math.max(.002, x), .45), ws = [wr(E.a), wr(E.d), wr(.25 * gate / gate0), wr(E.r)], wt = ws[0] + ws[1] + ws[2] + ws[3], W4 = ws.map(w => w / wt * (x1 - x0)), X = [x0, x0 + W4[0], x0 + W4[0] + W4[1], x0 + W4[0] + W4[1] + W4[2], x1];
+  const dk = u => (Math.exp(-4 * u) - Math.exp(-4)) / (1 - Math.exp(-4)), lev = [u => pk * u * (1 - aw + aw * u * u), u => E.s + (pk - E.s) * dk(u), () => E.s, u => E.s * dk(u)];
   hi.frame(bx, ey, bw, eh, HD); hi.uline(x0, base, x1, base, HD); hi.dash(x0, yOf(1), x1, yOf(1), HD, 255, 1, 3);
   for (let k = 0; k < 4; k++) { const p = hi.pen((k === 0 && fd === 3) || (k === 3 && fd === 4) ? EMB : HL, 255, hi.lw * 1.15); p.beginPath();
     for (let q = 0; q <= 24; q++) { const u = q / 24, x = X[k] + u * W4[k] + .25, y = yOf(lev[k](u)) + .25; if (q) p.lineTo(x, y); else p.moveTo(x, y) } p.stroke();
@@ -998,8 +1003,8 @@ function pgSound(L) {
     hi.text('ADSR'[k], (X[k] + X[k + 1]) / 2, base + 4, {c: (k === 0 && fd === 3) || (k === 3 && fd === 4) ? EMB : HG, sc: .5, align: 'c'}) }
   hi.udisc(X[2], yOf(E.s), .9, HG); hi.udisc(X[3], yOf(E.s), .9, HG); hi.udisc(X[1], yOf(pk), fd === 2 ? 1.6 : 1.1, fd === 2 ? EMB : HL); if (fd === 2) hi.uline(X[1] - 5, yOf(pk), X[1] + 5, yOf(pk), EMB);
   hi.text('A ' + fmtT(E.a), bx + 4, ey + 3.5, {c: fd === 3 ? EMB : HG, sc: .5, track: .5}); hi.text('R ' + fmtT(E.r), bx + bw - 4, ey + 3.5, {c: fd === 4 ? EMB : HG, sc: .5, track: .5, align: 'r'});
-  if (L.ev) { const el = au.heard() - L.ev.t, gate = Math.max(E.a, [.85, 2.6, .7][e] * stepSeconds(R.PATTERNS[S.pattern].grid) * R.GATES[S.gate]), td = E.d * 3; let st = -1, u = 0;
-    if (el < 0) st = -1; else if (el < Math.min(E.a, gate)) { st = 0; u = el / E.a } else if (el < gate) { if (el - E.a < td) { st = 1; u = (el - E.a) / td } else { st = 2; u = Math.min(1, (el - E.a - td) / Math.max(.001, gate - E.a - td)) } } else if (el - gate < E.r) { st = 3; u = (el - gate) / E.r }
+  if (L.ev) { const el = au.heard() - L.ev.t, td = E.d * 3; let st = -1, u = 0;
+    if (el < 0) st = -1; else if (el < ea) { st = 0; u = el / ea } else if (el < gate) { if (el - ea < td) { st = 1; u = (el - ea) / td } else { st = 2; u = Math.min(1, (el - ea - td) / Math.max(.001, gate - ea - td)) } } else if (el - gate < E.r) { st = 3; u = (el - gate) / E.r }
     if (st >= 0) hi.udisc(X[st] + u * W4[st], yOf(lev[st](u)), 1.5, EMB) }
   chips(AU.ENGINES[e].sounds.map(x => x.name), sd, PY + 108, fd === 0);
   ['TONE', 'PUNCH', 'ATTACK', 'TAIL'].forEach((nm, k) => dial(PX + 23 + k * 46, PY + 142, 10, sh[k], nm, fd === k + 1, null, 'detent'));
@@ -1253,7 +1258,7 @@ function drawFrame() {
     let best = base + frac; for (const cand of [base - 1 + frac, base + 1 + frac]) if (Math.abs(cand - est) < Math.abs(best - est)) best = cand; barsAcc = Math.max(0, est + (best - est) * .2); lastStepF = stepF }   // (a change of groove length glides, it never jumps)
   else { lastStepF = -1; barsAcc += (Math.round(barsAcc) - barsAcc) * .06 }   // stopped: everything glides to rest on the nearest bar line, where the figures are symmetric
   const ctx = {hi, vx: vec, bars: barsAcc, barN: heardBars, hud: S.screen === 'play', stepMem, poolN, stepNow, stepF, stepDur: stepSeconds(LN.grid), slot: S.slot, dir: S.dir, pcs, note: S.playing ? noteNow : '', bpm: S.bpm, t, beat, phase: ph, bar: bar % 1, cx: S.cx, I: S.I, tier: tierOf(S.cx), hits, m, barFresh, lanes: LN.lanes};
-  const P = fxPost; P.t = t; P.beat = beat; ctx.fx = P;   // the worlds see the effects too (WAH breathes elements inside them)
+  const P = fxPost; P.t = t; P.beat = beat; P.bars = barsAcc; P.play = S.playing; ctx.fx = P;   // the worlds see the effects too (WAH breathes elements inside them)
   const wet = id => au.wets[id] / 100;
   const live = S.screen === 'play' || S.screen === 'menu' || S.screen === 'chords' || S.screen === 'lib';
   P.drive = live ? wet('dist') : 0; P.crush = live ? wet('crush') : 0; P.fold = live ? wet('fold') : 0;

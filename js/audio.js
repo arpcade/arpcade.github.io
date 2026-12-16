@@ -435,10 +435,19 @@ Audio.prototype.synthNodeFor = function (ac, events, offline, eng) { const n = n
 Audio.prototype.releaseHeld = function (eng, id) { const sn = this.synthNodes && this.synthNodes[eng]; if (sn) sn.port.postMessage({cmd: 'release', hold: id});
   const pend = this.synthPend && this.synthPend[eng]; if (pend) for (const q of pend) if (q.hold === id) q.off = Math.min(q.off, q.t + .25) };
 Audio.prototype.flushSynth = function () { if (!this.synthOn) return; for (const e in this.synthPend) if (!this.synthNodes[e] && this.synthPend[e].length) { this.synthNodes[e] = this.synthNodeFor(this.ac, this.synthPend[e], true, +e) } this.synthPend = {} };
+/* THE ECHOES KEEP THE GROOVE'S TIME (Zac 12-16: "delay and pingpong are out of sync with the BPM/rhythm"). They were always counted in straight
+   sixteenths — three for DELAY, two for PING PONG — which is right on a straight groove and wrong on the others: on TRIPLET the echoes fell between
+   the notes, and on a swung groove (SWING, BROKEN, or the SWING dial) DELAY's echo landed just ahead of every late off-beat, a flam on each one.
+   Now they are counted in the groove's OWN steps: PING PONG two steps a bounce; DELAY three steps, or four on a swung groove (swing repeats every
+   two steps, so only an even count puts each echo back on a note's own place). The game tells the engine the groove (groove()) as it plays. */
+Audio.prototype.groove = function (div, swung) { div = div === 3 ? 3 : 4; swung = !!swung; if (div === this.eDiv && swung === this.eSw) return; this.eDiv = div; this.eSw = swung; this.setTempo(this.bpm) };
+Audio.prototype.echoTimes = function () { const e = 60 / this.bpm / (this.eDiv || 4); return [e * (this.eSw ? 4 : 3), e * 2] };
 Audio.prototype.setTempo = function (bpm) {
-  this.bpm = bpm; if (!this.ac || !this.fx.delay) return; const t = this.ac.currentTime, fx = this.fx;
-  fx.delay.d.delayTime.setTargetAtTime(this.step() * 3, t, .05); if (fx.delay.node) fx.delay.node.parameters.get('time').setTargetAtTime(this.step() * 3, t, .05); if (fx.ping.node) fx.ping.node.parameters.get('time').setTargetAtTime(this.step() * 2, t, .05);
-  fx.ping.dl.delayTime.setTargetAtTime(this.step() * 2, t, .05); fx.ping.dr.delayTime.setTargetAtTime(this.step() * 2, t, .05);
+  this.bpm = bpm; if (!this.ac || !this.fx.delay) return; const t = this.ac.currentTime, fx = this.fx, [dT, pT] = this.echoTimes();
+  // (a new time is glided to, like a tape echo changing speed — except at the very start of a render, where it is simply set)
+  const to = (p, v) => { if (t < .05) { p.cancelScheduledValues(0); p.value = v } else p.setTargetAtTime(v, t, .05) };
+  to(fx.delay.d.delayTime, dT); if (fx.delay.node) to(fx.delay.node.parameters.get('time'), dT); if (fx.ping.node) to(fx.ping.node.parameters.get('time'), pT);
+  to(fx.ping.dl.delayTime, pT); to(fx.ping.dr.delayTime, pT);
   fx.wah.lfo.frequency.setTargetAtTime(bpm / 60 / 2, t, .05); if (fx.wah.wahNode) fx.wah.wahNode.parameters.get('rate').setTargetAtTime(bpm / 60 / 2, t, .05); fx.phase.lfo.frequency.setTargetAtTime(bpm / 60 / 8, t, .05); if (fx.phase.node) fx.phase.node.parameters.get('rate').setTargetAtTime(bpm / 60 / 8, t, .05);
   this.plan = null; this.repeatOff(); this.drumRepeatOff(); this.trem();   // a new tempo: REPEAT and TREMOLO stop at once and come back on the next bar line, in time
 };
@@ -518,6 +527,11 @@ function shaped(eng, snd, sh) { sh = sh || DEF_SHAPE; const e = ENV[eng][snd], a
      exponentially to a hard 15 ms stop at 0 on every sound (it used to bottom out at 30% of the designed tail); 5 = as designed; 10 = long */
   const r = tail < 0 ? e[3] * Math.pow(.015 / e[3], -tail) : e[3] * Math.pow(2, tail * 1.8);
   return {a: Math.max(.002, att < 0 ? e[0] * Math.pow(.002 / Math.max(.002, e[0]), -att) : e[0] + att * att * (.9 - e[0]) + att * .25), d: e[1] * (1 + Math.max(0, tail) * .8), s: e[2], r} }
+/* HOW LONG A NOTE IS HELD (Zac 12-16: "tail at 0 isnt cutting my clips short enough either, each note should be TINY right?"). TAIL below 5 shortens
+   the NOTE ITSELF, not only the fade behind it: at 5 a note lasts as long as the pattern asks (GATE); turning down it shrinks, evenly, to a tiny blip
+   at 0 — about 30 ms, a little longer on the lowest notes so that they still speak — with the 15 ms hard stop behind it. A slow ATTACK no longer
+   stretches a note either (see the voice in synth.js): notes keep their place and their length whatever the dials say. */
+function holdFor(dur, sh, f) { const tail = ((sh || DEF_SHAPE)[3] - 5) / 5; if (tail >= 0) return dur; const tiny = Math.max(.03, Math.min(.055, 2.5 / Math.max(20, f || 440))); return dur <= tiny ? dur : dur * Math.pow(tiny / dur, -tail) }
 /* per-sound loudness trim (dB), measured so every sound sits at the same level */
 const TRIM = [[-4.72, -0.67, -5.4, -9.3, -7.4, -2.4, 0, -0.8, -4.1], [5.0, -0.76, 2.66, 3.0, -3.6, 1.4, .8, -2.6, .8], [14, 9.02, 6.9, 16.0, -0.1, 7.8, .8, 3.8, 2.9]].map(r => r.map(db => Math.pow(10, db / 20)));   // 2.21 + 2.26: each new sound measured (offline render, RMS of the middle) to sit level with the engine's originals; the two subs 2 dB over, as low sine reads quieter than it measures
 const VOWEL = [[300, 870], [460, 850], [620, 1000], [730, 1250], [560, 1800]];   // CHOIR HAZE: oo → oh → ah → eh as TONE turns up
@@ -527,11 +541,12 @@ Audio.prototype.note = function (time, midi, vel, dur, eng, snd, o) {
   const tone = (sh[0] - 5) / 5, punch = (sh[1] - 5) / 5, move = 1, tail = (sh[3] - 5) / 5;   // -1..1, -1..1, (movement as designed), -1..1
   const bright = Math.pow(2, tone * 1.5), envAmt = 1 + punch * .5, fr = Math.max(0, Math.min(4, Math.round(sh[0] / 10 * 4)));
   const E = shaped(eng, snd, sh), lv = vel * TRIM[eng][snd], f = 440 * Math.pow(2, (midi - 69) / 12) * (o.speed || this.tapeSpeed());
+  const hold = o.hold ? dur : holdFor(dur, sh, f);   // (a key that is being held down sounds for as long as it is held)
   if (this.synthOn && SYNTH_ENGINES.includes(eng)) {   // ── the synth engine plays it ──
     { const wd = this.wide && this.wide[eng]; if (wd && wd.at !== WIDTH[eng][snd]) { wd.at = WIDTH[eng][snd]; wd.gain.setTargetAtTime(wd.at, ac.currentTime, .08) } }
     const pv = this.last[eng], gap = pv ? time - pv.t : 0, G = GLIDE[eng][snd]; let gf = 0, gs = 0; if (G && pv && gap > .02 && gap < G[0] && pv.f !== f) { gf = pv.f; gs = Math.min(G[1], gap * .35) }
     this.last[eng] = {t: time, f};
-    const ev = {t: time, off: time + Math.max(dur, E.a), f, vel, midi, lv: PEAK[eng][snd] * lv * SYN_TRIM[eng][snd] * lcurve(eng, snd, midi), eng, snd, sh: sh.slice(), E: {a: E.a, d: E.d, s: E.s, r: E.r}, pan: eng ? [-.6, -.3, 0, .3, .6][Math.max(0, Math.min(4, Math.round((o.pan || 0) / .3) + 2))] : 0, gf, gs, rnd: Math.random(), hold: o.hold};
+    const ev = {t: time, off: time + hold, f, vel, midi, lv: PEAK[eng][snd] * lv * SYN_TRIM[eng][snd] * lcurve(eng, snd, midi), eng, snd, sh: sh.slice(), E: {a: E.a, d: E.d, s: E.s, r: E.r}, pan: eng ? [-.6, -.3, 0, .3, .6][Math.max(0, Math.min(4, Math.round((o.pan || 0) / .3) + 2))] : 0, gf, gs, rnd: Math.random(), hold: o.hold};
     const sn = this.synthNodes[eng]; if (sn) sn.port.postMessage(ev); else (this.synthPend[eng] = this.synthPend[eng] || []).push(ev);
     return }
   const cut = hz => Math.min(17000, Math.max(40, hz));
@@ -542,9 +557,9 @@ Audio.prototype.note = function (time, midi, vel, dur, eng, snd, o) {
   const osc = (wave, det, level, freq) => { const x = ac.createOscillator(), og = ac.createGain(); if (typeof wave === 'string') x.type = wave; else x.setPeriodicWave(wave);
     x.frequency.value = freq || f; x.detune.value = (det || 0) + (eng ? Math.random() * 6 - 3 : 0);   // pads and leads drift a few cents per note: alive, never out of tune
     og.gain.value = level; x.connect(og); og.connect(into); oscs.push(x); x.og = og; return x };
-  const off = time + Math.max(dur, E.a);   // a note never lets go before it has arrived (a short note with a slow attack used to hang)
-  const env = () => { const pk = PEAK[eng][snd] * lv; amp.gain.setValueAtTime(0, time); amp.gain.linearRampToValueAtTime(pk, time + E.a);
-    amp.gain.setTargetAtTime(pk * E.s, time + E.a, E.d); amp.gain.setTargetAtTime(0, off, E.r / 3) };
+  const off = time + hold, ea = Math.min(E.a, hold);   // the note ends when the pattern says; a slow attack is fitted inside it (as in the synth engine)
+  const env = () => { const pk = PEAK[eng][snd] * lv; amp.gain.setValueAtTime(0, time); amp.gain.linearRampToValueAtTime(pk, time + ea);
+    amp.gain.setTargetAtTime(pk * E.s, time + ea, E.d); amp.gain.setTargetAtTime(0, off, E.r / 3) };
   const vibrato = (hz, cents, after) => { if (cents <= 0) return; const v = ac.createOscillator(), vd = ac.createGain(); v.frequency.value = hz; vd.gain.value = 0;
     vd.gain.setValueAtTime(0, time + after); vd.gain.linearRampToValueAtTime(cents, time + after + .25); v.connect(vd); oscs.forEach(x => vd.connect(x.detune)); v.start(time); v.stop(off + E.r * 2.5 + .05) };
   /* FM: a modulator that sweeps a carrier's frequency — the bark of an electric piano, the strike of a bell. idx = how far it sweeps
@@ -740,5 +755,5 @@ Audio.prototype.meter = function () {
   return {rms: Math.min(1, Math.sqrt(s / this.abuf.length) * 3.2), low: band(1, 8), mid: band(8, 60), high: band(60, 260)};
 };
 
-A.audio = { ENGINES, RACKS, CHAIN, Audio, ENV, shaped, DEF_SHAPE, TRIM, loopExtra: () => LOOP_EXTRA };
+A.audio = { ENGINES, RACKS, CHAIN, Audio, ENV, shaped, holdFor, DEF_SHAPE, TRIM, loopExtra: () => LOOP_EXTRA };
 })(typeof window !== 'undefined' ? (window.ARP = window.ARP || {}) : (globalThis.ARP = globalThis.ARP || {}));

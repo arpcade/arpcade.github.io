@@ -136,12 +136,11 @@ Vec.prototype.present = function (P, m, t, beat, freeze) {
   if (freeze && this.held) return;   // REPEAT: the picture holds while the sound stutters
   this.held = !!freeze;
   let img = src;
-  // BITCRUSH: blocks, easing in (a hint at 10%, coarse at 100%)
-  if (P.crush > .02) { const b = Math.max(1, Math.round((1.5 + Math.pow(P.crush, 1.6) * 22) * k / 2)), sw = Math.max(8, Math.round(w / b)), sh = Math.max(6, Math.round(h / b));
-    tx.setTransform(1, 0, 0, 1, 0, 0); tx.imageSmoothingEnabled = false; tx.clearRect(0, 0, w, h); tx.drawImage(src, 0, 0, sw, sh); tx.drawImage(tm, 0, 0, sw, sh, 0, 0, w, h); tx.imageSmoothingEnabled = true; img = tm }
+  // BITCRUSH: the world shown on a PIXEL DISPLAY (see mosaic below) — all pixels from the first percent
+  if (P.crush > .004) img = this.mosaic(src, P.crush, P, m, t, beat);
   // LOW PASS: a soft blur (drawn small and stretched back, smoothed)
   if (P.lp > .02) { const f = 1 + P.lp * 5, sw = Math.max(8, Math.round(w / f)), sh = Math.max(6, Math.round(h / f));
-    if (img === src) { tx.setTransform(1, 0, 0, 1, 0, 0); tx.clearRect(0, 0, w, h); tx.drawImage(src, 0, 0, sw, sh); tx.drawImage(tm, 0, 0, sw, sh, 0, 0, w, h); img = tm }
+    if (img !== tm) { tx.setTransform(1, 0, 0, 1, 0, 0); tx.clearRect(0, 0, w, h); tx.drawImage(img, 0, 0, sw, sh); tx.drawImage(tm, 0, 0, sw, sh, 0, 0, w, h); img = tm }
     else { tx.drawImage(tm, 0, 0, w, h, 0, 0, sw, sh); tx.drawImage(tm, 0, 0, sw, sh, 0, 0, w, h) } }
   o.fillStyle = '#000'; o.fillRect(0, 0, w, h); o.save();
   // whole-picture motion: wah breathes (zoom on its own sweep), phaser swings, distort shakes
@@ -149,10 +148,27 @@ Vec.prototype.present = function (P, m, t, beat, freeze) {
   const tp = P.tape || 0, tsx = tp ? (Math.sin(t * Math.PI * 2 * .55) * 7 + Math.sin(t * Math.PI * 2 * 6.3) * 1.2) * tp * k * .5 : 0, tsy = tp ? Math.sin(t * Math.PI * 2 * 6.3 + 1) * .8 * tp * k * .5 : 0;   // TAPE: the picture wavers with the wow and flutter
   // (2.24.2: no whole-picture shake — Zac: "the whole screen is shaking a ton. that's wrong")
   o.translate(w / 2 + tsx, h / 2 + tsy); o.rotate(ang); o.scale(wz, wz); o.translate(-w / 2, -h / 2);
-  if (P.drive > .02) {   // DISTORT: bands torn sideways, a ghost smear
-    const n = 14, bh = Math.ceil(h / n), amp = Math.pow(P.drive, 1.6) * (1.5 + 9 * m.rms) * k, seed = Math.floor(t * 12);   // gentle: a few pixels at 50%, a clear tear only near 100% on loud notes
-    for (let i = 0; i < n; i++) { const r = Math.sin(seed * 12.9898 + i * 78.233) * 43758.5453, dx = ((r - Math.floor(r)) - .5) * 2 * amp; o.drawImage(img, 0, i * bh, w, bh, dx, i * bh, w, bh) }
-    o.globalAlpha = .12 * P.drive; o.globalCompositeOperation = 'lighter'; o.drawImage(img, amp * .6, 0); o.globalAlpha = 1; o.globalCompositeOperation = 'source-over' }
+  /* DISTORT = AN OVERDRIVEN ANALOG PICTURE (Zac 12-16: "we need analog glitching ... more intentional and artistic"). Nothing random, nothing torn:
+     the picture BENDS like a screen fed too hot a signal — every line leans a little on two slow waves, harder on loud notes; a narrow tracking band
+     rolls down the glass once every two bars and the lines inside it shiver; a soft orange halo blooms off everything bright (the glow of a driven
+     tube); and fine scan lines deepen as the dial climbs. All of it glides — no jumps from frame to frame. */
+  if (P.drive > .02) { const d = P.drive, rows = Math.min(160, Math.max(60, Math.round(h / (2 * k)))), bh = Math.ceil(h / rows), amp = Math.pow(d, 1.3) * (1.2 + 2.2 * Math.min(1, m.rms * 1.6)) * k, roll = ((t * beat / 8) % 1) * 1.3 - .15;
+    for (let i = 0; i < rows; i++) { const u = (i + .5) / rows, e = (u - roll) / .07, band = Math.exp(-e * e);
+      const dx = (fsin(u * 8.5 + t * 1.9) * .62 + fsin(u * 21 - t * 3.1) * .38 + band * 2.4 * fsin(t * 27 + u * 70)) * amp;
+      o.drawImage(img, 0, i * bh, w, bh, dx, i * bh, w, bh) }
+    /* the tracking band itself: a faint warm bar, and in it a few short streaks of static — mirrored left and right, new ones on every sixteenth note */
+    { const by = roll * h, bw = .07 * h * 1.6; if (by > -bw && by < h + bw) { const gr = o.createLinearGradient(0, by - bw, 0, by + bw); gr.addColorStop(0, 'rgba(251,87,1,0)'); gr.addColorStop(.5, 'rgba(251,87,1,' + (.2 * d).toFixed(3) + ')'); gr.addColorStop(1, 'rgba(251,87,1,0)');
+        o.globalCompositeOperation = 'lighter'; o.fillStyle = gr; o.fillRect(0, by - bw, w, bw * 2); const tick = Math.floor(t * beat * 4), th = Math.max(1, Math.round(k * .5)); o.fillStyle = 'rgb(255,176,56)';
+        for (let j = 0; j < 7; j++) { const len = (6 + 22 * hash(j, tick)) * k, yy = Math.round(by + (hash(j * 29 + tick * 13, 47) - .5) * bw * 1.3), xx = hash(j * 17 + tick * 7, 91) * (w / 2 - len); o.globalAlpha = d * (.3 + .5 * hash(j + 5, tick)); o.fillRect(w / 2 - xx - len, yy, len, th); o.fillRect(w / 2 + xx, yy, len, th) }
+        o.globalAlpha = 1; o.globalCompositeOperation = 'source-over' } }
+    // the halo: a small soft copy of the picture, tinted orange, laid back over it brighter
+    const gl = this.gl || (this.gl = document.createElement('canvas')), gx = this.glx || (this.glx = gl.getContext('2d')), gw = Math.max(8, w >> 3), gh = Math.max(6, h >> 3);
+    if (gl.width !== gw || gl.height !== gh) { gl.width = gw; gl.height = gh }
+    gx.globalCompositeOperation = 'source-over'; gx.globalAlpha = 1; gx.drawImage(img, 0, 0, gw, gh); gx.globalCompositeOperation = 'multiply'; gx.fillStyle = 'rgb(251,110,24)'; gx.fillRect(0, 0, gw, gh);
+    o.globalCompositeOperation = 'lighter'; o.globalAlpha = Math.min(1, .25 + .75 * d); o.drawImage(gl, 0, 0, gw, gh, amp * .5, 0, w, h); o.globalAlpha = 1; o.globalCompositeOperation = 'source-over';
+    // scan lines: one fine dark line every two units
+    const sp = Math.max(3, Math.round(2 * k)); if (!this.scan || this.scan.sp !== sp) { const pc = document.createElement('canvas'); pc.width = 2; pc.height = sp; const px = pc.getContext('2d'); px.fillStyle = '#000'; px.fillRect(0, sp - Math.max(1, Math.round(sp * .34)), 2, Math.max(1, Math.round(sp * .34))); this.scan = {sp, pat: o.createPattern(pc, 'repeat')} }
+    o.globalAlpha = .42 * d; o.fillStyle = this.scan.pat; o.fillRect(0, 0, w, h); o.globalAlpha = 1 }
   else o.drawImage(img, 0, 0);
   if (P.fold > .02) { o.globalAlpha = .55 * P.fold; o.globalCompositeOperation = 'lighter'; o.translate(w, 0); o.scale(-1, 1); o.drawImage(img, 0, 0); o.globalAlpha = 1; o.globalCompositeOperation = 'source-over' }   // WAVEFOLD: the world folded onto its mirror
   o.restore();
@@ -163,6 +179,54 @@ Vec.prototype.present = function (P, m, t, beat, freeze) {
   // TREMOLO: the same eighth-note gate as the sound (loud on the beat, dipped in the second half)
   if (P.trem > .02) { const q = (t * beat * 2) % 1; if (q > .5) { o.fillStyle = 'rgba(0,0,0,' + (.7 * P.trem) + ')'; o.fillRect(0, 0, w, h) } }
 };
+/* BITCRUSH = THE WORLD ON A PIXEL DISPLAY (Zac 12-16: "its gotta be all pixels even on 1%" · "way more color movement ... tons of movement on
+   screen"). From the first percent the whole picture is shown on a grid of square pixels — fine at 1% (160 across), huge at 100% (14 across) —
+   always whole squares, the grid centred so both halves of the glass match. Each square takes the light that falls in it, lifted so that even a
+   hairline lights its square, and is held to a few levels of brightness (ten at the bottom of the dial, three at the top: that is the crush).
+   Then the display comes alive, all of it mirrored left and right and all of it in time:
+     · HEAT RINGS leave the centre on every beat and travel out to the corners as diamonds. As a ring passes, the picture's pixels flare from
+       maroon through red and orange to white-hot and cool again behind it; a second, slower tide drifts across so no two bars look alike
+     · higher on the dial the rings light the EMPTY squares too, so the whole glass pulses, not only where the world is drawn
+     · every sixteenth note each pixel settles on a slightly new level (a shimmer in time) and SPARKS are thrown into the dark — more of them the
+       louder the music plays
+   Low on the dial the picture keeps its own colours and the movement is a gentle ripple; at the top it is a furnace. Warm colours only. */
+const HEATLUT = (() => { const st = [[0, 0, 0, 0], [.14, 58, 6, 10], [.34, 168, 22, 14], [.55, 251, 87, 1], [.78, 255, 176, 56], [1, 255, 246, 220]], o = new Uint8Array(256 * 3);
+  for (let i = 0; i < 256; i++) { const u = i / 255; let q = 1; while (q < st.length - 1 && u > st[q][0]) q++; const a = st[q - 1], b = st[q], f = (u - a[0]) / (b[0] - a[0]); for (let c = 0; c < 3; c++) o[i * 3 + c] = Math.round(a[c + 1] + (b[c + 1] - a[c + 1]) * Math.max(0, Math.min(1, f))) } return o })();
+Vec.prototype.mosaic = function (src, c, P, m, t, beat) { const w = src.width, h = src.height, k = this.k, tm = this.tmp, tx = this.tctx;
+  const cell = Math.max(3, Math.round(2 * Math.pow(11.5, c) * k)), gw = Math.ceil(w / cell), gh = Math.ceil(h / cell), ox = Math.round((w - gw * cell) / 2), oy = Math.round((h - gh * cell) / 2);
+  const sm = this.sm || (this.sm = document.createElement('canvas')), sx = this.smx || (this.smx = sm.getContext('2d', {willReadFrequently: true}));
+  /* the rings' clock: it runs at the tempo all the time, and while the music plays it is pulled onto the beat itself, so a ring leaves the centre on each one */
+  { const dt = Math.min(.1, Math.max(0, t - (this.mzT === undefined ? t : this.mzT))); this.mzT = t; this.rg = (this.rg || 0) + dt * beat;
+    if (P.play && P.bars !== undefined) { let e = (P.bars * 4 - this.rg) % 1; if (e > .5) e -= 1; else if (e < -.5) e += 1; this.rg += e * .15 } }
+  this.mzN = (this.mzN || 0) + 1;
+  if (sm.width !== gw || sm.height !== gh || (this.mzN & 1)) {   // every other frame (and whenever the grid changes) the display is worked out afresh: 30 times a second
+    if (sm.width !== gw || sm.height !== gh) { sm.width = gw; sm.height = gh }
+    /* the light under each square: the picture is halved (each step a true 2 × 2 average) until it is near the grid's size, then laid onto the grid */
+    let cur = src, cw = w, ch = h; const ha = this.hA || (this.hA = document.createElement('canvas')), hb = this.hB || (this.hB = document.createElement('canvas')); let flip = false;
+    while (cw / 2 >= gw * 1.5 && ch / 2 >= gh * 1.5) { const nx = flip ? hb : ha, nw = Math.ceil(cw / 2), nh = Math.ceil(ch / 2); if (nx.width !== nw || nx.height !== nh) { nx.width = nw; nx.height = nh }
+      const g = nx.getContext('2d'); g.imageSmoothingEnabled = true; g.globalCompositeOperation = 'copy'; g.drawImage(cur, 0, 0, cw, ch, 0, 0, nw, nh); cur = nx; cw = nw; ch = nh; flip = !flip }
+    sx.imageSmoothingEnabled = true; sx.globalCompositeOperation = 'source-over'; sx.fillStyle = '#000'; sx.fillRect(0, 0, gw, gh); sx.drawImage(cur, 0, 0, cw, ch, -ox / cell, -oy / cell, w / cell, h / cell);
+    const id = sx.getImageData(0, 0, gw, gh), d = id.data, tick = Math.floor(t * beat * 4), lift = 7 + 9 * c, lv = Math.round(10 - 7 * c), heat = .18 + .82 * Math.pow(c, .8), shim = .08 + .3 * c, rms = Math.min(1, (m.rms || 0) * 1.6);
+    const cxg = (gw - 1) / 2, cyg = (gh - 1) / 2, RN = 3, rg = this.rg, bgA = Math.pow(Math.max(0, (c - .06) / .94), 1.2) * .55 * (.55 + .9 * rms), spark = Math.pow(c, 1.5) * .05 * (.3 + 1.6 * rms), off = 1 / (2 * lv), tide = t * .9, hudA = 1 - 2 * 44 / 240;
+    for (let y = 0, i = 0; y < gh; y++) { const ay = Math.abs(y - cyg) / (gh / 2); for (let x = 0; x < gw; x++, i += 4) { const r = d[i], g2 = d[i + 1], b = d[i + 2], mx = r > g2 ? (r > b ? r : b) : (g2 > b ? g2 : b);
+      const ax = Math.abs(x - cxg) / (gw / 2), hx = x < cxg ? x : gw - 1 - x, ph = rg - (ax + ay) * .5 * RN, f = ph - Math.floor(ph), q = 1 - f, pulse = q * q, h1 = hash(hx + tick * 57, y + tick * 131);
+      let v = 0, own = 0;
+      if (mx > 2) { v = (1 - Math.exp(-mx / 255 * lift)) * (1 - shim + 2 * shim * h1) * (.8 + .42 * pulse); own = 1 }
+      else { v = bgA * pulse * q; if (h1 < spark) v = .4 + .6 * hash(hx + tick * 13, y + 7 + tick * 29) }
+      if (v <= off) { d[i] = d[i + 1] = d[i + 2] = 0; continue }
+      v = Math.min(1, Math.max(1 / lv, Math.round(v * lv) / lv));
+      if (!own && ay > hudA) v = Math.min(v, 1 / lv, .34);   // (behind the lettering, top and bottom, an empty square never rises above its dimmest: every word still reads)
+      /* its heat colour (the ring and the slow tide decide how hot) · mixed with its own colour at the new brightness */
+      const hi = Math.min(255, Math.round(255 * v * Math.min(1.25, .5 + .5 * pulse + .28 * fsin((ax * 2.2 - ay * 1.3) * 6.283 + tide)))) * 3, hr = HEATLUT[hi], hg = HEATLUT[hi + 1], hb2 = HEATLUT[hi + 2];
+      if (own) { const s0 = v * 255 / mx, kh = heat, ko = 1 - heat; d[i] = Math.min(255, r * s0) * ko + hr * kh; d[i + 1] = Math.min(255, g2 * s0) * ko + hg * kh; d[i + 2] = Math.min(255, b * s0) * ko + hb2 * kh }
+      else { d[i] = hr; d[i + 1] = hg; d[i + 2] = hb2 } } }
+    sx.putImageData(id, 0, 0) }
+  if (tm.width !== w || tm.height !== h) { tm.width = w; tm.height = h }
+  tx.setTransform(1, 0, 0, 1, 0, 0); tx.globalAlpha = 1; tx.globalCompositeOperation = 'source-over'; tx.imageSmoothingEnabled = false; tx.fillStyle = '#000'; tx.fillRect(0, 0, w, h); tx.drawImage(sm, 0, 0, gw, gh, ox, oy, gw * cell, gh * cell); tx.imageSmoothingEnabled = true;
+  /* the display's own grid: a hairline of dark between the squares, once they are big enough to carry one */
+  if (cell >= 6) { const gp = Math.max(1, Math.round(cell * .07)); if (!this.grid || this.grid.cell !== cell) { const pc = document.createElement('canvas'); pc.width = pc.height = cell; const px = pc.getContext('2d'); px.fillStyle = '#000'; px.fillRect(cell - gp, 0, gp, cell); px.fillRect(0, cell - gp, cell, gp); this.grid = {cell, pat: tx.createPattern(pc, 'repeat')} }
+    tx.save(); tx.translate(ox, oy); tx.fillStyle = this.grid.pat; tx.fillRect(-ox, -oy, w, h); tx.restore() }
+  return tm };
 /* start a frame: black, or (when an echo or reverb is on) the last frame left to fade, so everything that moves draws a trail */
 Vec.prototype.begin = function (trail) { const x = this.ctx; x.setTransform(1, 0, 0, 1, 0, 0); x.globalAlpha = trail > .01 && this.shown ? 1 - trail : 1; x.fillStyle = '#000'; x.fillRect(0, 0, this.cv.width, this.cv.height); x.globalAlpha = 1;
   x.setTransform(this.k, 0, 0, this.k, 0, 0); x.lineCap = 'round'; x.lineJoin = 'round'; x.setLineDash([]); this.shown = true };
