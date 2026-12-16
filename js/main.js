@@ -2,7 +2,7 @@
 (function (A) {
 'use strict';
 const T = A.theory, R = A.arp, AU = A.audio, G = A.gfx, SC = A.scenes;
-const RAMP = G.RAMP, EMB = G.EMBER, W = G.W, H = G.H, VERSION = '2.39.0';   // keep in step with sw.js and the Android / iOS version
+const RAMP = G.RAMP, EMB = G.EMBER, W = G.W, H = G.H, VERSION = '2.40.0';   // keep in step with sw.js and the Android / iOS version
 /* THE GAME LOG (Zac 12-15: "are there game logs or anything?"). A short diary kept on the device itself — never sent anywhere: errors, the
    sound system stopping or starting, the audio clock falling behind, every roll, tempo change, effect setting and RESET, and a health line
    every 30 s while playing. The last 400 lines survive a reload. CONTROLS › GAME LOG shows it, with COPY, so it can be pasted to us. */
@@ -35,12 +35,13 @@ const S = {
   glitchT0: -9, glitchLen: 0, I: 0,
   shape: [0, 1, 2].map(() => NSOUND.map(() => [5, 5, 5, 5])),   // per sound: TONE, PUNCH, ATTACK, TAIL (2.25.1) (0..10, 5 = as designed)
   rate: 1, gate: 5, swing: 0, field: 0,
-  src: 0, notes: [], ncur: 12,   // NOTES (2.39): what the arp plays — 0 the chords, 1 your own notes (in the order you lit them) · ncur: the NOTES keyboard's cursor
+  src: 0, notes: [], ncur: 12,
+  mono: [1, 0, 0],   // VOICE (2.40, Zac 12-16): per engine, 1 MONO (one note at a time, each cuts the last) or 0 POLY (notes ring over each other) — BASS starts MONO, BEDS and LEAD POLY   // NOTES (2.39): what the arp plays — 0 the chords, 1 your own notes (in the order you lit them) · ncur: the NOTES keyboard's cursor
 };
 const RACKKEYS = ['a', 'b', 'x', 'y'], NOTE_LO = 36, NOTE_HI = 84, MAX_NOTES = 8, NOTES_LO = 60, MAX_LIT = 12;   // NOTES: two octaves from middle C, up to twelve lit   // chords live on the editor's four octaves; RANGE moves them anywhere
 /* settings survive between visits (this browser only); a blocked or empty store just means defaults */
 const DRUM_KNOBS = ['FILTER', 'DRIVE', 'SMASH', 'RANDOM'];   // (2.25.1: REPEAT → RANDOM, a chance per bar of a musical variation)   // the DRUMS page's four knobs (2.23)
-const SAVE_KEY = 'arpcade.v1', SAVED = ['dfx', 'engine', 'sound', 'pattern', 'dir', 'cx', 'octs', 'bpm', 'slots', 'orders', 'slot', 'layout', 'rackSel', 'rack', 'shape', 'rate', 'gate', 'swing', 'prog', 'drums', 'drumLv', 'key', 'mode', 'progIdx', 'progSig', 'auto', 'ownChords', 'src', 'notes'];
+const SAVE_KEY = 'arpcade.v1', SAVED = ['dfx', 'engine', 'sound', 'pattern', 'dir', 'cx', 'octs', 'bpm', 'slots', 'orders', 'slot', 'layout', 'rackSel', 'rack', 'shape', 'rate', 'gate', 'swing', 'prog', 'drums', 'drumLv', 'key', 'mode', 'progIdx', 'progSig', 'auto', 'ownChords', 'src', 'notes', 'mono'];
 /* every saved value is checked on the way in: a damaged or older save can change a setting back to its default, never break the game */
 const int = (v, lo, hi, d) => { if (typeof v !== 'number' && (typeof v !== 'string' || v.trim() === '')) return d; v = Math.round(+v); return Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : d };
 /* a list of chords as it comes out of storage, made safe: real notes only, each chord brought home by whole octaves (an older version let a chord
@@ -66,6 +67,7 @@ function applySettings(o, live) {
     S.slot = int(o.slot, 0, S.slots.length - 1, 0);
     if (Array.isArray(o.notes)) S.notes = [...new Set(o.notes.map(v => int(v, NOTES_LO, NOTES_LO + 23, -1)).filter(v => v >= 0))].slice(0, MAX_LIT);
     if (o.src !== undefined) S.src = int(o.src, 0, 1, 0);
+    if (Array.isArray(o.mono) && o.mono.length === 3) S.mono = o.mono.map((v, e) => int(v, 0, 1, e ? 0 : 1));
     if (Array.isArray(o.octs) && o.octs.length === 3) S.octs = o.octs.map(v => v === null ? null : int(v, -3, 3, 0));
     else if (o.range !== undefined) S.octs = [0, 1, 2].map((v, k) => k < int(o.range, 1, 3, 2) ? v : null);   // older saves had '1, 2 or 3 octaves up'
     if (S.octs.every(v => v === null)) S.octs = [0, 1, null];
@@ -297,7 +299,7 @@ async function renderLoop() { const {L, grid, step, bars, barSec} = loopPlan(), 
   for (let pass = 0; pass < 2; pass++) { const pk = new R.Picker(), base = lead + pass * bars * barSec;
     for (let k = 0; k < bars * grid; k++) { const sw = (k % 2 === 1 && swing > .5) ? (swing - .5) * 2 * step : 0, t0 = base + k * step + sw;
       if (k % grid === 0) { if (S.auto && S.slots.length > 1) { S.slot = (slot0 + Math.floor(k / grid / S.prog)) % S.slots.length; P = pool(); order = drawnOrder() } oa.bar(t0, barSec, barSec / grid, 60 / S.bpm / (grid === 12 ? 3 : 2), swing > .5) }
-      emitStep(k, t0, step, L, P, order, shape, pk, (t, m, v, d, o) => { oa.note(t, m, v, d, eng, snd, o); if (pass) notes.push({t: t - base, m, v, d: AU.holdFor(d, shape, 440 * Math.pow(2, (m - 69) / 12))}) }) } }
+      emitStep(k, t0, step, L, P, order, shape, pk, (t, m, v, d, o) => { oa.note(t, m, v, d, eng, snd, Object.assign({}, o, {mono: S.mono[eng] === 1})); if (pass) notes.push({t: t - base, m, v, d: AU.holdFor(d, shape, 440 * Math.pow(2, (m - 69) / 12))}) }) } }
   S.slot = slot0;   // (the render walked the chords; the instrument is back on the one it was on)
   /* the loop is cut where the sound actually comes OUT (the limiter's look-ahead holds it back a couple of ms): the file starts exactly on its first note, in step with its MIDI */
   const buf = await oc.startRendering(), off = Math.round(lead * sr) + n + Math.round(oa.pathDelay() * sr), F = Math.min(960, n >> 3), ch = [0, 1].map(c => { const d = buf.getChannelData(c), out = d.slice(off, off + n);
@@ -352,7 +354,7 @@ function schedule() {
     if (stepNo % grid === 0) { if (S.auto && S.slots.length > 1 && barNo > 0 && barNo % S.prog === 0) { S.slot = (S.slot + 1) % S.slots.length; P = pool(); order = drawnOrder() }   // the chords step on by themselves
       barNo++; barTimes.push(t0); au.bar(t0, grid * step, step, 60 / S.bpm / au.tapeSpeed() / (grid === 12 ? 3 : 2), swing > .5) }   // each bar line: REPEAT and TREMOLO are planned for this bar, on its grid
     stepLog.push({t: t0, n: stepNo, grid, dur: step});
-    emitStep(stepNo, t0, step, L, P, order, shape, picker, (t, m, v, d, o) => au.note(t, m, v, d, S.engine, S.sound[S.engine], o), e => events.push(e));
+    emitStep(stepNo, t0, step, L, P, order, shape, picker, (t, m, v, d, o) => au.note(t, m, v, d, S.engine, S.sound[S.engine], Object.assign({}, o, {mono: S.mono[S.engine] === 1})), e => events.push(e));
     nextT += step; stepNo++;
   }
   { const ds = 60 / S.bpm / 4 / au.tapeSpeed(), B = S.drums ? BEATS[S.drums].lv[S.drumLv] : null, dsw = S.swing ? (R.SWINGS[S.swing] - .5) * 2 * ds : 0;   // the drums keep the tempo's own sixteenths, whatever RATE the arp is at (and with the drums off this clock still runs, silently)
@@ -409,7 +411,9 @@ const pickOf = (n, count, get, put, box, more) => Object.assign({n, k: 'pick', c
 const CTL = {
   RESET: [{n: 'RESET', k: 'act', act: () => resetAll(), box: () => [PW / 2 - 36, 15, 72, 70]}],
   ENGINE: [pickOf('ENGINE', () => 3, () => S.engine, i => { S.engine = i }, () => [2, 2, PW - 4, 76], {done: () => glitch(.7), hit: (x, y) => y < 80 ? Math.floor((x - 4) / 60.5) : -1}),
-           pickOf('SOUND', () => 9, () => S.sound[S.engine], i => { S.sound[S.engine] = i }, () => [2, 101, PW - 4, 64], {hit: (x, y) => { const r = Math.floor((y - 104.5) / 11.3); return r < 0 || r > 4 ? -1 : (x > PW / 2 ? 5 + r : r) > 8 ? -1 : (x > PW / 2 ? 5 + r : r) }})],
+           pickOf('SOUND', () => 9, () => S.sound[S.engine], i => { S.sound[S.engine] = i }, () => [2, 101, PW - 4, 64], {hit: (x, y) => { const r = Math.floor((y - 104.5) / 11.3); return r < 0 || r > 4 ? -1 : (x > PW / 2 ? 5 + r : r) > 8 ? -1 : (x > PW / 2 ? 5 + r : r) }}),
+           /* VOICE (Zac 12-16): MONO or POLY for this engine, under its sounds — ▼ from the sounds, ◀▶ flips it, a click on a half picks it */
+           pickOf('VOICE', () => 2, () => 1 - S.mono[S.engine], i => { S.mono[S.engine] = 1 - i }, () => [2, 165, PW - 4, 17], {stop: true, hit: (x, y) => y < 165 ? -1 : x < PW / 2 ? 0 : 1})],
   SOUND: [pickOf('SOUND', () => 9, () => S.sound[S.engine], i => { S.sound[S.engine] = i }, () => [2, 104, PW - 4, 18]),
           ...['TONE', 'PUNCH', 'ATTACK', 'TAIL'].map((n, k) => Object.assign(macro(n, k), {k: 'value', box: () => [3 + k * 46, 125, 40, 52]}))],
   PATTERN: [pickOf('GROOVE', () => R.PATTERNS.length, () => S.pattern, i => { S.pattern = i }, () => [2, 72, PW - 4, 18]),
@@ -515,7 +519,7 @@ const hintOf = it => { const cs = ctlsOf(it), c = cs[S.ctl];
    chords, the key, the tempo and the sound you are on. */
 function resetAll() { A.log('RESET'); S.cx = 1; for (const r in AU.RACKS) { S.swirl[r] = false; AU.RACKS[r].fx.forEach(f => au.setWet(f.id, 0)) }
   S.dfx = [0, 0, 0, 0]; S.dfx.forEach((v, i) => au.setDrumFx(i, v)); S.drums = 0; S.drumLv = 1; S.pattern = 0; S.dir = 0; S.rate = 1; S.gate = 5; S.swing = 0;
-  S.shape = [0, 1, 2].map(() => NSOUND.map(() => [5, 5, 5, 5])); S.octs = [0, 1, null]; S.octSel = 0; S.rackSel = {a: 0, b: 0, x: 0, y: 0};
+  S.shape = [0, 1, 2].map(() => NSOUND.map(() => [5, 5, 5, 5])); S.octs = [0, 1, null]; S.octSel = 0; S.rackSel = {a: 0, b: 0, x: 0, y: 0}; S.mono = [1, 0, 0];
   S.resetFlash = nowS(); glitch(.35); saveSettings() }
 function setBpm(b) { S.bpm = Math.max(40, Math.min(240, Math.round(b))); au.setTempo(S.bpm); A.log('tempo', S.bpm) }
 let taps = [];
@@ -998,6 +1002,12 @@ function pgEngine(L, t) { const pick = S.field === 1;
   AU.ENGINES[S.engine].sounds.forEach((sd, i) => { const col = i < 5 ? 0 : 1, y = PY + 107 + (i % 5) * 11.3, x = PX + 8 + col * (PW / 2), sel = i === S.sound[S.engine], shaped = S.shape[S.engine][i].some(v => v !== 5);
     if (sel) hi.rect(x, y + 2, 2, 2, EMB); else hi.frame(x, y + 2, 2, 2, shaped ? HL : HD);   // a sound you have shaped wears a brighter box
     const tw = hi.textW(sd.name), avail = col ? PW / 2 - 23 : PW / 2 - 11; hi.text(sd.name, x + 7, y + (tw > avail ? 3.5 * (1 - avail / tw) : 0), {c: sel ? WHITE : MID, sc: tw > avail ? avail / tw : 1}) });
+  /* VOICE: MONO | POLY for this engine — the one in use bright and underlined in orange */
+  const mo = S.mono[S.engine] === 1, vy = PY + 170, vOn = S.mlv === 1 && S.ctl === 2;
+  if (!vOn) hi.frame(PX + 2, PY + 165, PW - 4, 17, HD);
+  [['MONO', mo], ['POLY', !mo]].forEach(([nm, on], k) => { const cx = PX + PW / 4 + k * PW / 2, w = hi.textW(nm) + nm.length - 1;
+    hi.text(nm, cx, vy, {c: on ? WHITE : DIM, align: 'c'}); if (on) hi.uline(cx - w / 2, vy + 9.5, cx + w / 2, vy + 9.5, EMB) });
+  hi.uline(PX + PW / 2, PY + 168, PX + PW / 2, PY + 179, HD);
 }
 /* DRUMS: the beat as four rows of sixteen steps, its name between its neighbours, and its level: simple, layered, full */
 function pgDrums(L) { const B = S.drums ? BEATS[S.drums].lv[S.drumLv] : null, x0 = PX + 30, cw = (PW - 40) / 16, has = (a, i) => !!B && a.includes(i);

@@ -36,6 +36,9 @@ enum LiveUpdate {
             guard let data, (resp as? HTTPURLResponse)?.statusCode == 200, let text = String(data: data, encoding: .utf8),
                   let version = text.firstMatch(#"VERSION = '([^']+)'"#), let list = text.firstMatch(#"FILES = \[([^\]]+)\]"#) else { busy = false; return }
             if UserDefaults.standard.string(forKey: "liveVersion") == version { busy = false; return }
+            // the website holds the release already built into this app (a fresh install): nothing to fetch (the Nova stalled mid-intro doing it, 12-16)
+            let built = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0"
+            if !parts(built).lexicographicallyPrecedes(parts(version)) { UserDefaults.standard.set(version, forKey: "liveVersion"); try? FileManager.default.removeItem(at: live); busy = false; return }
             let files = list.matches(#"'([^']+)'"#).filter { $0 != "./" }
             // a file name is plain letters, digits, dots, dashes and folders — nothing that could climb out of the folder it is saved into
             guard files.allSatisfy({ $0.range(of: #"^[A-Za-z0-9._/-]+$"#, options: .regularExpression) != nil && !$0.contains("..") && !$0.hasPrefix("/") }) else { busy = false; return }
@@ -155,7 +158,7 @@ final class GameViewController: UIViewController, WKNavigationDelegate, WKScript
        still on its title (nothing is playing), it reloads into the new one straight away; if it is playing, the new one waits for the next open. */
     @objc private func checkForUpdate() { LiveUpdate.check { [weak self] in self?.reloadIfIdle() } }
     // (only while it waits for the first press or rests on the title — never in the middle of the launch animation, never while playing)
-    private func reloadIfIdle() { web.evaluateJavaScript("(!window.ARP||!ARP.game)?'idle':(ARP.game.S.screen==='boot'&&/^(wait|title)$/.test(ARP.game.S.boot.phase)?'idle':'busy')") { [weak self] r, _ in if (r as? String) == "idle" { self?.web.reload() } } }
+    private func reloadIfIdle() { web.evaluateJavaScript("(!window.ARP||!ARP.game)?'idle':(ARP.game.S.screen==='boot'&&ARP.game.S.boot.phase==='wait'?'idle':'busy')") { [weak self] r, _ in if (r as? String) == "idle" { self?.web.reload() } } }
     // the game never leaves its own files: any other address is simply not opened
     func webView(_ webView: WKWebView, decidePolicyFor navigationAction: WKNavigationAction, decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) { decisionHandler(navigationAction.request.url?.scheme == "arpcade" ? .allow : .cancel) }
 

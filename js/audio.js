@@ -550,7 +550,7 @@ Audio.prototype.note = function (time, midi, vel, dur, eng, snd, o) {
     { const wd = this.wide && this.wide[eng]; if (wd && wd.at !== WIDTH[eng][snd]) { wd.at = WIDTH[eng][snd]; wd.gain.setTargetAtTime(wd.at, ac.currentTime, .08) } }
     const pv = this.last[eng], gap = pv ? time - pv.t : 0, G = GLIDE[eng][snd]; let gf = 0, gs = 0; if (G && pv && gap > .02 && gap < G[0] && pv.f !== f) { gf = pv.f; gs = Math.min(G[1], gap * .35) }
     this.last[eng] = {t: time, f};
-    const ev = {t: time, off: time + hold, f, vel, midi, lv: PEAK[eng][snd] * lv * SYN_TRIM[eng][snd] * lcurve(eng, snd, midi), eng, snd, sh: sh.slice(), E: {a: E.a, d: E.d, s: E.s, r: E.r}, pan: eng ? [-.6, -.3, 0, .3, .6][Math.max(0, Math.min(4, Math.round((o.pan || 0) / .3) + 2))] : 0, gf, gs, rnd: Math.random(), hold: o.hold};
+    const ev = {t: time, off: time + hold, f, vel, midi, lv: PEAK[eng][snd] * lv * SYN_TRIM[eng][snd] * lcurve(eng, snd, midi), eng, snd, sh: sh.slice(), E: {a: E.a, d: E.d, s: E.s, r: E.r}, pan: eng ? [-.6, -.3, 0, .3, .6][Math.max(0, Math.min(4, Math.round((o.pan || 0) / .3) + 2))] : 0, gf, gs, rnd: Math.random(), hold: o.hold, mono: !!o.mono};
     const sn = this.synthNodes[eng]; if (sn) sn.port.postMessage(ev); else (this.synthPend[eng] = this.synthPend[eng] || []).push(ev);
     return }
   const cut = hz => Math.min(17000, Math.max(40, hz));
@@ -686,7 +686,10 @@ Audio.prototype.note = function (time, midi, vel, dur, eng, snd, o) {
   oscs.forEach(x => { x.start(time); x.stop(x.early || end) });
   oscs[0].onended = () => { try { amp.disconnect() } catch (e) {} };
   // voice limit: long pad tails can pile up at high complexity; past the limit the oldest note fades out in ~30 ms
-  const now = ac.currentTime; this.voices = this.voices.filter(v => v.end > now); this.voices.push({amp, oscs, end, start: time});
+  const now = ac.currentTime; this.voices = this.voices.filter(v => v.end > now);
+  if (o.mono) this.voices.forEach(v => { if (v.eng !== eng || v.choked) return; v.choked = true; const at = Math.max(now, time), p = v.amp.gain;   // MONO: the note before it stops as this one starts
+    if (p.cancelAndHoldAtTime) p.cancelAndHoldAtTime(at); else p.cancelScheduledValues(at); p.setTargetAtTime(0, at, .003); v.oscs.forEach(x => { try { x.stop(at + .05) } catch (e) {} }) });
+  this.voices.push({amp, oscs, end, start: time, eng});
   while (this.voices.length > MAX_VOICES) { const v = this.voices.shift(), at = Math.max(now, v.start);
     const p = v.amp.gain; if (p.cancelAndHoldAtTime) p.cancelAndHoldAtTime(at); else p.cancelScheduledValues(at);   // hold the level it has reached (cancelling alone would snap a note still fading in to silence: a click)
     p.setTargetAtTime(0, at, .01); v.oscs.forEach(x => { try { x.stop(at + .08) } catch (e) {} }) }

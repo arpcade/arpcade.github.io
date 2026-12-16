@@ -122,7 +122,9 @@ public class MainActivity extends Activity {
     }
     private static void wipe(File f) { if (f == null || !f.exists()) return; File[] k = f.listFiles(); if (k != null) for (File x : k) wipe(x); f.delete(); }
     private final java.util.concurrent.atomic.AtomicBoolean checking = new java.util.concurrent.atomic.AtomicBoolean(false); private volatile long lastCheck = 0;
+    private static boolean newer(String x, String y) { String[] a = x.split("\\."), b = y.split("\\."); for (int i = 0; i < Math.max(a.length, b.length); i++) { int p = i < a.length && !a[i].isEmpty() ? Integer.parseInt(a[i]) : 0, q = i < b.length && !b[i].isEmpty() ? Integer.parseInt(b[i]) : 0; if (p != q) return p > q; } return false; }
     private void liveUpdate() {
+        android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND);   // the download never competes with the drawing or the sound
         if (!live()) return;   // a store build: no connection, ever
         if (System.currentTimeMillis() - lastCheck < 30000 || !checking.compareAndSet(false, true)) return; lastCheck = System.currentTimeMillis();   // one check at a time (the launch and the return to the foreground both ask)
         try {
@@ -131,6 +133,9 @@ public class MainActivity extends Activity {
             if (!mv.find() || !mf.find()) return;
             String version = mv.group(1); SharedPreferences p = getSharedPreferences("live", MODE_PRIVATE);
             if (version.equals(p.getString("version", ""))) return;
+            // the website holds the release already built into this app (a fresh install): nothing to fetch — downloading it anyway cost the Nova
+            // a 131 ms stall and an audio dropout in the middle of the launch animation (12-16, 2.39.0), and the reload after it restarted the intro
+            try { String built = getPackageManager().getPackageInfo(getPackageName(), 0).versionName; if (!newer(version.replace("arpcade-", ""), built)) { p.edit().putString("version", version).apply(); wipe(new File(getFilesDir(), "www")); return; } } catch (Exception e) { }
             List<String> files = new ArrayList<>(); Matcher m = Pattern.compile("'([^']+)'").matcher(mf.group(1)); while (m.find()) if (!m.group(1).equals("./")) files.add(m.group(1));
             // a file name is plain letters, digits, dots, dashes and folders — nothing that could climb out of the folder it is saved into
             for (String f : files) if (!f.matches("[A-Za-z0-9._/-]+") || f.contains("..") || f.startsWith("/")) { Log.i("ARPCADE", "live update skipped: odd file name"); return; }
@@ -141,9 +146,9 @@ public class MainActivity extends Activity {
             if (!new File(stage, "js/main.js").exists() || !new File(stage, "index.html").exists()) { wipe(stage); return; }
             File live = new File(getFilesDir(), "www"); new File(live, "js/main.js").delete(); wipe(live);   // (the game file goes first: a half-removed folder is never played — the copy inside the app is)
             if (stage.renameTo(live)) { p.edit().putString("version", version).apply(); Log.i("ARPCADE", "live update ready: " + version);
-                // still on the title (nothing playing)? reload into the new release now; otherwise it waits for the next open
-                // (only while it waits for the first press or rests on the title — never in the middle of the launch animation, never while playing)
-                runOnUiThread(() -> web.evaluateJavascript("(!window.ARP||!ARP.game)?'idle':(ARP.game.S.screen==='boot'&&/^(wait|title)$/.test(ARP.game.S.boot.phase)?'idle':'busy')", v -> { if ("\"idle\"".equals(v)) web.reload(); })); }
+                // still waiting for the first press? reload into the new release now; otherwise it waits for the next open
+                // (only while it still waits for the first press — never once the launch animation has started, never on the title, never while playing)
+                runOnUiThread(() -> web.evaluateJavascript("(!window.ARP||!ARP.game)?'idle':(ARP.game.S.screen==='boot'&&ARP.game.S.boot.phase==='wait'?'idle':'busy')", v -> { if ("\"idle\"".equals(v)) web.reload(); })); }
         } catch (Exception e) { Log.i("ARPCADE", "live update skipped: " + e); }
         finally { checking.set(false); }
     }
