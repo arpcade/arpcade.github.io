@@ -34,13 +34,13 @@ android/build.sh >/dev/null && cp android/out/ARPCADE-$V.apk "$R/" && cp android
   echo "WHAT CHANGED${PREV:+ since $PREV}:"; git log --format='- %s' ${PREV:+$PREV..}HEAD | head -60; } > "$R/WHAT CHANGED.txt"
 echo "  ok  snapshot → Releases/$(date +%-m:%-d:%y)/$V ($(du -sh "$R" | cut -f1))"
 # 5: the Nova
-if $ADB devices 2>/dev/null | grep -q "^$NOVA[[:space:]]*device"; then $ADB -s $NOVA install -r "$R/ARPCADE-$V.apk" >/dev/null && echo "  ok  Nova: $V installed"
+if $ADB devices 2>/dev/null | grep -q "^${NOVA}[[:space:]]*device"; then $ADB -s $NOVA install -r "$R/ARPCADE-$V.apk" >/dev/null && echo "  ok  Nova: $V installed"
 else echo "  --  Nova not plugged in: the APK waits in Nova build/ (its web part updates itself online)"; fi
 # 6: the iPhone
 if xcrun devicectl list devices 2>/dev/null | grep "$IPHONE" | grep -q "available"; then
   DD=~/Library/Developer/Xcode/DerivedData/arpcade-lockin
-  xcodebuild -project ios/Arpcade.xcodeproj -scheme Arpcade -configuration Release -destination generic/platform=iOS -derivedDataPath $DD -allowProvisioningUpdates -quiet build >/dev/null
-  APP=$(ls -d $DD/Build/Products/Release-iphoneos/*.app | head -1); ok=0
+  xcodebuild -project ios/Arpcade.xcodeproj -scheme Arpcade -configuration Release -destination generic/platform=iOS -derivedDataPath $DD -allowProvisioningUpdates DEVELOPMENT_TEAM=L5A63ZBAJS CODE_SIGN_STYLE=Automatic build >$DD.log 2>&1 || { echo "  !!  iPhone: the build failed (log: $DD.log)"; }
+  APP=$(find $DD/Build/Products -maxdepth 2 -name '*.app' | head -1); ok=0
   for i in 1 2 3 4; do xcrun devicectl device install app --device $IPHONE "$APP" >/dev/null 2>&1 && { ok=1; break; }; sleep 10; done
   [ $ok = 1 ] && echo "  ok  iPhone: $V installed" || echo "  !!  iPhone: the install did not go through (wake the phone and run the iPhone step again)"
 else echo "  --  iPhone not reachable: its web part updates itself from the site"; fi
