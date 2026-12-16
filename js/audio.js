@@ -216,7 +216,7 @@ Audio.prototype.wire = function (offline) {   // offline: an OfflineAudioContext
 Audio.prototype.step = function () { return 60 / this.bpm / 4 };
 /* REPEAT's plan for one bar. For every 10 % of the dial: how many sixteenths at the end of the bar the stutter takes over, and how long the slice
    it repeats is (in sixteenths). Low = a quick flick before the bar line; high = half the bar and more, chopped fine. */
-const RPT = [[1, .5], [2, 1], [2, .5], [4, 1], [4, .5], [8, 2], [8, 1], [8, .5], [12, 1], [16, 1]];
+const RPT = [[1, 1], [2, 1], [2, 1], [4, 1], [4, 2], [8, 2], [8, 1], [8, 1], [12, 1], [16, 1]];   // (2.25.1: no half-step slices — they cut notes mid-sound and popped)
 /* THE BAR PLAN (2.19, Zac 12-15: "the beat repeater is always in sync with the BPM" · "tremolo sounds bad"). At every bar line the scheduler
    hands over the bar exactly: where it starts, how long it is, its grid step and its pulse. REPEAT and TREMOLO are both planned from it, so
    both always sit on the beat — and when the tempo changes, both stop at once and start again on the next bar line at the new tempo. */
@@ -229,7 +229,7 @@ Audio.prototype.repeat = function (w) { const s = this.fx.rpt, P = this.plan; if
   if (b - a < slice * .99) return;
   s.dl.delayTime.setValueAtTime(slice, Math.max(0, a - r));
   for (const [p, on, off] of [[s.gate.gain, 0, 1], [s.fbk.gain, 1, 0], [s.wet.gain, 1, 0], [s.dry.gain, 0, 1]]) { p.setValueAtTime(off, Math.max(0, a - r)); p.linearRampToValueAtTime(on, a); p.setValueAtTime(on, b - r); p.linearRampToValueAtTime(off, b) }
-  for (let q = a + slice; q < b - .012; q += slice) { s.wet.gain.setValueAtTime(1, q - r); s.wet.gain.linearRampToValueAtTime(0, q); s.wet.gain.linearRampToValueAtTime(1, q + r) }   // a tiny dip at every seam of the loop, so the splice never clicks
+  for (let q = a + slice; q < b - .012; q += slice) { s.wet.gain.setValueAtTime(1, q - .006); s.wet.gain.linearRampToValueAtTime(.25, q); s.wet.gain.linearRampToValueAtTime(1, q + .006) }   // a short, soft dip at every seam (2.25.1: was a hard cut to silence, which buzzed on small slices)
 };
 /* TREMOLO, on the beat: full on each eighth note, dipping in its second half, with soft edges (no clicks). The depth follows the dial:
    10% = a gentle pulse, 100% = a hard chop. Planned bar by bar like REPEAT, so it can never drift off the beat. */
@@ -238,6 +238,10 @@ Audio.prototype.trem = function (from) { const s = this.fx.trem; if (!this.ac ||
   if (!P || !(w > 0)) return; const lo = 1 - Math.min(.95, w / 100), end = P.t0 + P.len;
   for (let p = P.t0 + Math.max(0, Math.floor((t - P.t0) / P.pulse + 1e-6)) * P.pulse; p < end - .001; p += P.pulse) { if (p >= t) g.setTargetAtTime(1, p, .004); if (p + P.pulse * .5 >= t) g.setTargetAtTime(lo, p + P.pulse * .5, .01) } };   // a plan that arrives mid-pulse still dips that pulse
 /* the drum knobs. i: 0 FILTER (-10..10) · 1 DRIVE · 2 SMASH · 3 REPEAT (0..10) */
+/* TAPE STOP (2.25.1, Zac 12-15: "just make it wobbly? I want it like an analog manual stop kinda vibe, an expressive effect"). Up to 35% the TAPE
+   dial is wobble — wow, flutter, warmth. Past it the tape slows: the tempo and every new note's pitch drop together, down to about a seventh of
+   speed at 100%, the way a hand dragging the reel would; bring it back and it speeds up again. This is the speed everything is played at. */
+Audio.prototype.tapeSpeed = function () { const x = (this.wets.tape || 0) / 100; return x <= .35 ? 1 : 1 - .86 * Math.pow((x - .35) / .65, 1.15) };
 Audio.prototype.setDrumFx = function (i, v) { this.dfx[i] = v; const D = this.dk; if (!this.ac || !D) return; const t = this.ac.currentTime, x = Math.abs(v) / 10;
   if (i === 0) { D.lp.frequency.setTargetAtTime(v < 0 ? 20000 * Math.pow(420 / 20000, x) : 20000, t, .03); D.hp.frequency.setTargetAtTime(v > 0 ? 20 * Math.pow(2200 / 20, x) : 20, t, .03) }
   else if (i === 1) { D.pre.gain.setTargetAtTime(1 + 6 * x, t, .02); D.wet.gain.setTargetAtTime(x * .4 * (1 - .5 * x), t, .02); D.dry.gain.setTargetAtTime(1 - .7 * x, t, .02) }
@@ -274,7 +278,7 @@ Audio.prototype.drum = function (time, kind, vel, len, soft) { const ac = this.a
      one is a little louder or softer, a hair higher or lower, a few thousandths early or late (the kick stays on the grid), and every hit eases
      in rather than starting with a digital edge */
   const hz = k => { const q = Math.sin((time * 1000 + kind * 17.3 + k * 91.7) * 12.9898) * 43758.5453; return q - Math.floor(q) };
-  const v0 = v * (.88 + .24 * hz(1)), pf = 1 + (hz(2) - .5) * .035; if (kind !== 0 && kind !== 7) time = Math.max(ac.currentTime, time + (hz(3) - .5) * .005);
+  const v0 = v * (.88 + .24 * hz(1)), pf = (1 + (hz(2) - .5) * .035) * this.tapeSpeed(); if (kind !== 0 && kind !== 7) time = Math.max(ac.currentTime, time + (hz(3) - .5) * .005);
   v = v0; const A0 = soft ? .005 : .0015;
   const env = (node, lv, a, dec, t) => { const p = node.gain; t = t == null ? time : t; p.setValueAtTime(0, t); p.linearRampToValueAtTime(lv, t + Math.max(a, A0)); p.setTargetAtTime(0, t + Math.max(a, A0), dec) };
   const tone = (type, f0, f1, dur, lv, dec) => { const o = ac.createOscillator(), og = ac.createGain(); o.type = type; o.frequency.setValueAtTime(f0, time); o.frequency.exponentialRampToValueAtTime(f1, time + dur);
@@ -362,7 +366,7 @@ Audio.prototype.setWet = function (id, w) {
       const lo = Math.max(0, -x), hi = Math.max(0, x);
       s.lp.frequency.setTargetAtTime(20000 * Math.pow(340 / 20000, lo), t, .03); s.hp.frequency.setTargetAtTime(20 * Math.pow(1800 / 20, hi), t, .03); mix(w ? 1 : 0, w ? 0 : 1); break }
     case 'tape': {   // wow + flutter depth, saturation, the top rolling off and a little low-end bump; the tape replaces the clean sound
-      s.wd.gain.setTargetAtTime(.0019 * x, t, .05); s.fd.gain.setTargetAtTime(.00028 * x, t, .05); s.pre.gain.setTargetAtTime(.8 + 1.2 * x, t, .03); s.post.gain.setTargetAtTime(1 / (.8 + .9 * x), t, .03);
+      const wb = Math.min(1, x / .35); s.wd.gain.setTargetAtTime(.0024 * wb, t, .05); s.fd.gain.setTargetAtTime(.00035 * wb, t, .05); s.pre.gain.setTargetAtTime(.8 + 1.2 * x, t, .03); s.post.gain.setTargetAtTime(1 / (.8 + .9 * x), t, .03);
       s.tone.frequency.setTargetAtTime(16000 * Math.pow(5200 / 16000, x), t, .05); s.bump.gain.setTargetAtTime(3 * x, t, .05); mix(w ? 1 : 0, w ? 0 : 1); break }
     case 'wah': mix(x, 1 - x * .7); break;
     case 'phase': mix(x, 1 - x * .35); break;
@@ -384,8 +388,10 @@ const ENV = [[[.004, .18, .55, .12], [.003, .1, .4, .08], [.005, .2, .8, .09], [
              [[.003, .15, .45, .16], [.002, .08, .12, .25], [.004, .22, .55, .28], [.003, .12, .7, .1], [.002, 1.3, .0, 1.1], [.002, .4, .22, .3]]];
 const PEAK = [[.42, .34, .38, .5, .5, .4], [.32, .36, .5, .3, .4, .26], [.3, .32, .3, .2, .34, .3]];
 /* what the four dials do to an envelope: shared by the voices and by the drawing of them */
-// ATTACK (2.25, was PUNCH — Zac 12-15 "instead of PUNCH maybe attack?"): 0 = an instant, snappy start · 5 = as designed · 10 = a slow fade-in
-function shaped(eng, snd, sh) { sh = sh || DEF_SHAPE; const e = ENV[eng][snd], att = (sh[1] - 5) / 5, tail = (sh[3] - 5) / 5;
+/* THE FOUR DIALS (2.25.1, Zac 12-15): TONE · PUNCH · ATTACK · TAIL. PUNCH = how hard the note bites (velocity on the pads, the pick or slap grit on
+   COSMIC STRING) · ATTACK (in MOVE's old place) = 0 an instant start, 5 as designed, 10 a slow fade-in. MOVE is no longer a dial: each sound keeps
+   the movement it was designed with. */
+function shaped(eng, snd, sh) { sh = sh || DEF_SHAPE; const e = ENV[eng][snd], att = (sh[2] - 5) / 5, tail = (sh[3] - 5) / 5;
   /* TAIL (Zac 12-15: "tail barely changed from 0-10 on Glass Bed, should be a SUPER TIGHT cutoff on 0"): below 5 the release shrinks
      exponentially to a hard 15 ms stop at 0 on every sound (it used to bottom out at 30% of the designed tail); 5 = as designed; 10 = long */
   const r = tail < 0 ? e[3] * Math.pow(.015 / e[3], -tail) : e[3] * Math.pow(2, tail * 1.8);
@@ -396,9 +402,9 @@ const VOWEL = [[300, 870], [460, 850], [620, 1000], [730, 1250], [560, 1800]];  
 Audio.prototype.note = function (time, midi, vel, dur, eng, snd, o) {
   const ac = this.ac; if (!ac || !this.voiceBus) return;
   o = o || {}; const sh = o.shape || DEF_SHAPE, W = this.W;
-  const tone = (sh[0] - 5) / 5, punch = -(sh[1] - 5) / 5, move = sh[2] / 5, tail = (sh[3] - 5) / 5;   // -1..1, -1..1, 0..2, -1..1 (punch = the opposite of ATTACK: a snappy start also bites harder)
+  const tone = (sh[0] - 5) / 5, punch = (sh[1] - 5) / 5, move = 1, tail = (sh[3] - 5) / 5;   // -1..1, -1..1, (movement as designed), -1..1
   const bright = Math.pow(2, tone * 1.5), envAmt = 1 + punch * .5, fr = Math.max(0, Math.min(4, Math.round(sh[0] / 10 * 4)));
-  const E = shaped(eng, snd, sh), lv = vel * TRIM[eng][snd], f = 440 * Math.pow(2, (midi - 69) / 12);
+  const E = shaped(eng, snd, sh), lv = vel * TRIM[eng][snd], f = 440 * Math.pow(2, (midi - 69) / 12) * (o.speed || this.tapeSpeed());
   const cut = hz => Math.min(17000, Math.max(40, hz));
   const amp = ac.createGain(), flt = ac.createBiquadFilter(); amp.gain.value = 0; flt.connect(amp);
   amp.connect(eng ? this.seats[eng][Math.max(0, Math.min(4, Math.round((o.pan || 0) / .3) + 2))] : this.voiceBus);   // pads and leads take one of five seats across the stereo field; the bass stays dead centre
@@ -426,7 +432,7 @@ Audio.prototype.note = function (time, midi, vel, dur, eng, snd, o) {
       [t1, s1].forEach(x => { x.detune.setValueAtTime(18, time); x.detune.setTargetAtTime(x.detune.value, time + .004, .025) });
       flt.type = 'lowpass'; flt.Q.value = 2.2; flt.frequency.setValueAtTime(cut(2600 * bright * envAmt), time); flt.frequency.setTargetAtTime(cut(520 * bright), time + .004, .09);
       const nz = ac.createBufferSource(), nb = ac.createBiquadFilter(), ng = ac.createGain(); nz.buffer = this.noise; nb.type = 'bandpass'; nb.frequency.value = 650; nb.Q.value = 1.2;   // the thumb on the string
-      ng.gain.setValueAtTime(.4 * envAmt, time); ng.gain.setTargetAtTime(0, time, .012); nz.connect(nb); nb.connect(ng); ng.connect(flt); nz.start(time, Math.random() * .8); nz.stop(time + .1) }
+      ng.gain.setValueAtTime(.4 * envAmt * (1 + 2.2 * Math.max(0, punch)), time); ng.gain.setTargetAtTime(0, time, .012 + .01 * Math.max(0, punch)); nb.frequency.value = 650 + 1400 * Math.max(0, punch); nz.connect(nb); nb.connect(ng); ng.connect(flt); nz.start(time, Math.random() * .8); nz.stop(time + .1) }
     this.last[0] = {t: time, f};
   } else if (eng === 1 && snd >= 3) { // ── BEDS, the new three ──
     if (snd === 3) { [-30, -14, 0, 14, 30].forEach((d, k) => osc(W.saw[fr], d * (.4 + .6 * move), k === 2 ? .12 : .09)); flt.type = 'lowpass'; flt.Q.value = .7;   // NORTHERN LIGHTS: five saws fanned wide, opening slowly

@@ -268,7 +268,7 @@ function strokesOf(ch) { let st = STROKES[ch]; if (st) return st; const rows = G
 /* text: sc = units per square of the letter design (1 = the usual size; .5 = fine captions; 2 and up = headlines). opts: c (colour), align
    ('l', 'c', 'r'), track (extra spacing), shadow (a dark edge all round, for text that sits over the art), weight (stroke, in squares) */
 Hi.prototype.text = function (s, x, y, o) {
-  o = o || {}; const sc = o.sc || 1, c = o.c || RAMP[9], tr = o.track || 0, adv = 6 * sc + tr, g = this.ctx;
+  o = o || {}; const sc = this.css && this.css < 1.4 ? Math.max(o.sc || 1, .74) : o.sc || 1, c = o.c || RAMP[9], tr = o.track || 0, adv = 6 * sc + tr, g = this.ctx;   // small screens: no caption smaller than readable (Zac 12-15)
   const w = s.length * adv - sc - tr; if (o.align === 'c') x -= w / 2; else if (o.align === 'r') x -= w;
   const wt = Math.max(1.15 / this.k, (o.weight || .64) * Math.pow(sc, .82), .8 / (this.css || 9)), h = sc / 2;   // letters at least 0.8 of a CSS pixel thick (Zac 12-15: the menu was hard to read on a computer)
   const lay = (grow) => { g.beginPath(); let fills = null;
@@ -315,7 +315,7 @@ Vec.prototype.present = function (P, m, t, beat, freeze) {
     else { tx.drawImage(tm, 0, 0, w, h, 0, 0, sw, sh); tx.drawImage(tm, 0, 0, sw, sh, 0, 0, w, h) } }
   o.fillStyle = '#000'; o.fillRect(0, 0, w, h); o.save();
   // whole-picture motion: wah breathes (zoom on its own sweep), phaser swings, distort shakes
-  const wz = 1 + P.wah * .05 * Math.sin(t * Math.PI * beat), ang = P.phase * .05 * Math.sin(t * Math.PI * 2 * beat / 8);
+  const wz = 1, ang = 0;   // (2.25.1: no whole-picture zoom for WAH or swing for PHASER — cheesy; WAH moves elements inside the worlds instead)
   const tp = P.tape || 0, tsx = tp ? (Math.sin(t * Math.PI * 2 * .55) * 7 + Math.sin(t * Math.PI * 2 * 6.3) * 1.2) * tp * k * .5 : 0, tsy = tp ? Math.sin(t * Math.PI * 2 * 6.3 + 1) * .8 * tp * k * .5 : 0;   // TAPE: the picture wavers with the wow and flutter
   // (2.24.2: no whole-picture shake — Zac: "the whole screen is shaking a ton. that's wrong")
   o.translate(w / 2 + tsx, h / 2 + tsy); o.rotate(ang); o.scale(wz, wz); o.translate(-w / 2, -h / 2);
@@ -351,5 +351,7 @@ Vec.prototype.glitch = function (amt, t) { const x = this.ctx, w = this.cv.width
   for (let q = 0; q < 10; q++) { const y = (hash(q, seed) * h) | 0, bh = (4 + hash(q, seed + 3) * 22 * this.k / 4) | 0, sh = ((hash(q, seed + 7) - .5) * 160 * amt * this.k / 4) | 0; if (sh) x.drawImage(this.cv, 0, y, w, bh, sh, y, w, bh) }
   x.setTransform(this.k, 0, 0, this.k, 0, 0) };
 Hi.prototype.glitch = Vec.prototype.glitch;
+// the same glitch on the picture as it is shown (REPEAT's stutter, 2.25.1)
+Vec.prototype.glitchOut = function (amt, t) { const keep = [this.ctx, this.cv]; this.ctx = this.octx; this.cv = this.out; try { this.glitch(amt, t) } finally { this.ctx = keep[0]; this.cv = keep[1] } };
 A.gfx = { strokesOf, Gfx, Hi, Vec, W, H, HW, HH, RAMP, EMBER, EMBER_DIM, hash, vnoise, fbm, fsin, fcos, ramp, palette, GRAY, blendPal };
 })(typeof window !== 'undefined' ? (window.ARP = window.ARP || {}) : (globalThis.ARP = globalThis.ARP || {}));
