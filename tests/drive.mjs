@@ -4,6 +4,7 @@ const CH = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
 const [,, url, outDir, w = '600', h = '1000', planFile] = process.argv;
 fs.mkdirSync(outDir, {recursive: true});
 const prof = path.join(outDir, '.prof'); const port = 9300 + Math.floor(Math.random() * 500);
+fs.rmSync(prof, {recursive: true, force: true});   // every run is a first visit: nothing saved, cached or installed by an earlier run can help it pass
 const ch = spawn(CH, ['--headless=new', '--mute-audio', '--autoplay-policy=no-user-gesture-required', `--remote-debugging-port=${port}`, `--user-data-dir=${prof}`, `--window-size=${w},${h}`, '--hide-scrollbars', 'about:blank'], {stdio: 'ignore'});
 const kill = () => { try { ch.kill('SIGKILL') } catch {} }; process.on('exit', kill); setTimeout(() => { console.log('TIMEOUT'); process.exit(2) }, +(process.env.DRIVE_TIMEOUT || 120000));
 // the hidden browser never outlives its driver: a driver that is stopped (Ctrl-C, a timeout in whatever ran it, a closed terminal) takes it along
@@ -15,9 +16,12 @@ const ws = new WebSocket(tabs.find(t => t.type === 'page').webSocketDebuggerUrl)
 let id = 0; const pend = new Map(), errs = [];
 ws.onmessage = e => { const m = JSON.parse(e.data); if (m.id && pend.has(m.id)) { pend.get(m.id)(m); pend.delete(m.id) }
   if (m.method === 'Runtime.exceptionThrown') errs.push('EXC ' + (m.params.exceptionDetails.exception?.description || m.params.exceptionDetails.text));
-  if (m.method === 'Runtime.consoleAPICalled' && ['error', 'warning'].includes(m.params.type)) errs.push(m.params.type + ' ' + m.params.args.map(a => a.value ?? a.description).join(' ')) };
+  if (m.method === 'Runtime.consoleAPICalled' && ['error', 'warning'].includes(m.params.type)) errs.push(m.params.type + ' ' + m.params.args.map(a => a.value ?? a.description).join(' '));
+  // what the browser itself reports — a script or picture that failed to load, a blocked request — is an error too (it never reaches the page's console)
+  // (one exception: a page opened from a file may not read its own web-app manifest — the browser's rule for local files, nothing the site ever sees)
+  if (m.method === 'Log.entryAdded' && m.params.entry.level === 'error' && !(url.startsWith('file:') && /manifest\.webmanifest/.test(m.params.entry.text + (m.params.entry.url || '')))) errs.push('error ' + m.params.entry.text + ' ' + (m.params.entry.url || '')) };
 const cmd = (method, params = {}) => new Promise(r => { const i = ++id; pend.set(i, r); ws.send(JSON.stringify({id: i, method, params})) });
-await cmd('Runtime.enable'); await cmd('Page.enable');
+await cmd('Runtime.enable'); await cmd('Page.enable'); await cmd('Log.enable');
 // real controllers paired to this Mac must never reach a test (and tests never fight the person holding them): hide them
 await cmd('Page.addScriptToEvaluateOnNewDocument', {source: 'Object.defineProperty(navigator, "getGamepads", {configurable: true, writable: true, value: () => []});'});
 await cmd('Emulation.setDeviceMetricsOverride', {width: +w, height: +h, deviceScaleFactor: 1, mobile: false});

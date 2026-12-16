@@ -13,12 +13,13 @@ checks() { node -e "const p=JSON.parse(require('fs').readFileSync('$1','utf8'));
 # a browser gate passes when: the browser reported no errors, every check said ok, and nothing said FAIL / threw / timed out — anything else
 # (a crash, an empty log, a caught frame error) stops the release
 gate() { local name=$1 url=$2 w=$3 h=$4 plan=$5; local log=$T/$name.log want; want=$(checks $plan)
+  [ "$want" -gt 0 ] || { echo "$name: the plan $plan holds no checks"; exit 1; }
   DRIVE_TIMEOUT=${6:-120000} node tests/drive.mjs "$url" $T/$name $w $h $plan > $log 2>&1 || true
   if grep -q '^no console errors' $log && [ "$(grep -c '"ok ' $log)" = "$want" ] && ! grep -q 'FAIL\|EXC\|TIMEOUT\|Uncaught' $log; then echo "  ok  $name ($want checks)"
   else grep -o '"FAIL[^"]*' $log | cut -c1-600; grep 'EXC\|TIMEOUT\|Uncaught\|^error\|^warning' $log | cut -c1-600; echo "$name gate failed ($(grep -c '"ok ' $log) of $want ok) — log: $log"; exit 1; fi }
 # the versions must agree everywhere a release carries one: the offline cache, the game, the Android app and the iPhone app
 V=$(grep -o "VERSION = 'arpcade-[^']*'" sw.js | cut -d- -f2 | tr -d "'")
-[ "$(grep -o "VERSION = '[^']*'" js/main.js | head -1 | cut -d"'" -f2)" = "$V" ] && grep -q "versionName=\"$V\"" android/AndroidManifest.xml && grep -q "MARKETING_VERSION = $V;" ios/Arpcade.xcodeproj/project.pbxproj || { echo "version numbers disagree (sw.js says $V): check js/main.js, android/AndroidManifest.xml, ios MARKETING_VERSION"; exit 1; }
+[ "$(grep -o "VERSION = '[^']*'" js/main.js | head -1 | cut -d"'" -f2)" = "$V" ] && grep -q "versionName=\"$V\"" android/AndroidManifest.xml && [ "$(grep -c "MARKETING_VERSION = $V;" ios/Arpcade.xcodeproj/project.pbxproj)" = "$(grep -c "MARKETING_VERSION = " ios/Arpcade.xcodeproj/project.pbxproj)" ] || { echo "version numbers disagree (sw.js says $V): check js/main.js, android/AndroidManifest.xml, ios MARKETING_VERSION"; exit 1; }
 # every file the page loads is in the offline list (a file missing there would break the installed apps, which update from that list)
 for f in $(grep -o 'src="js/[^"]*"' index.html | cut -d'"' -f2); do grep -q "'$f'" sw.js || { echo "$f is loaded by index.html but missing from sw.js FILES"; exit 1; }; done
 node tests/comment_lint.js | grep -q "^comments ok" || { node tests/comment_lint.js; echo "a comment swallowed code"; exit 1; }
@@ -28,6 +29,10 @@ echo "  ok  logic tests · version $V"
 gate behaviour "file://$PWD/index.html?skipintro" 600 1000 tests/regress.json
 # the phone gate: real touches on a phone-sized screen — every button lands on itself, the menu answers the d-pad, CONTROLS, the launch on a locked iPhone-style sound
 gate phone "file://$PWD/index.html" 390 844 tests/phone_gate.json
+# the layout gate: a short phone, a phone on its side, an iPad-sized app — the whole handheld, every button and CONTROLS on the screen; a controller fills the screen and gives it back
+gate layout-short "file://$PWD/index.html?skipintro" 375 548 tests/layout_gate.json
+gate layout-side "file://$PWD/index.html?skipintro" 844 390 tests/layout_gate.json
+gate layout-ipad "file://$PWD/index.html?skipintro&ios" 820 1180 tests/layout_gate.json
 # the launch cannot be skipped (the real page, no ?skipintro)
 gate launch "file://$PWD/index.html" 600 1000 tests/launch_noskip.json
 # the monkey: thousands of random presses, clicks, drags, wheel turns and focus losses across every screen — the instrument must stay in a valid state, with no errors
@@ -42,7 +47,10 @@ for E in 0 1 2; do sed "s/for(let e=0;e<3;e++)for(let s=0;s<9;s++)/for(let e=$E;
 gate quality "file://$PWD/index.html?skipintro" 600 1000 tests/quality_gate.json 600000
 grep -o '"ok [A-Z]*:[^"]*' $T/quality.log | cut -c2- | sed 's/^/      /'
 [ $CHECK = 1 ] && { echo "Every gate passed. Nothing was pushed (--check)."; exit 0; }
-git diff --quiet && git diff --cached --quiet || { echo "there are changes that are not committed: commit them first, so what was tested is what goes out"; exit 1; }
+[ -z "$(git status --porcelain)" ] || { git status --short; echo "there are files that are changed or new and not committed: commit them first, so what was tested is what goes out"; exit 1; }
+for f in $(grep -o "FILES = \[[^]]*\]" sw.js | grep -o "'[^']*'" | tr -d "'" | grep -v '^\./$'); do git cat-file -e HEAD:$f 2>/dev/null || { echo "$f is in sw.js FILES but is not committed: the offline install and the apps' update would fail on it"; exit 1; }; done
+# a game that changed must carry a new version, or the installed apps (which update by version) would never get it
+if git rev-parse -q --verify origin/main >/dev/null; then git diff --quiet origin/main HEAD -- index.html js img manifest.webmanifest privacy.html || [ "$(git show origin/main:sw.js | grep -o "VERSION = 'arpcade-[^']*'")" != "$(grep -o "VERSION = 'arpcade-[^']*'" sw.js)" ] || { echo "the game's files changed but the version did not: bump it in sw.js, js/main.js, android/AndroidManifest.xml and the iOS project"; exit 1; }; fi
 gh repo view arpcade/arpcade.github.io >/dev/null 2>&1 || gh repo create arpcade/arpcade.github.io --public --description "ARPCADE — an arcade inspired synthesizer"
 git remote get-url origin >/dev/null 2>&1 || git remote add origin https://github.com/arpcade/arpcade.github.io.git
 git branch -M main && git push -u origin main

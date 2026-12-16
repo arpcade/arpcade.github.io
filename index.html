@@ -33,7 +33,7 @@ header h1{margin:0;font-size:22px;letter-spacing:.42em;font-weight:700}
 header p{margin:6px 0 0;color:var(--mute);font-size:11px;letter-spacing:.24em}
 header p.hook{margin:10px 0 0;color:var(--ink);font-size:12px;letter-spacing:.3em}
 /* ── the handheld: Zac's device art, the game lives in its glass ── */
-.dev{position:relative;margin-bottom:110px;width:min(600px,100%,max(440px,calc((100svh - 250px) * .7156)));aspect-ratio:1336/1867;background:url(img/device.jpg) center/100% 100% no-repeat;user-select:none;-webkit-user-select:none;touch-action:none}
+.dev{position:relative;margin-bottom:110px;width:min(600px,100%,max(420px,calc((100svh - 300px) * .7156)));aspect-ratio:1336/1867;background:url(img/device.jpg) center/100% 100% no-repeat;user-select:none;-webkit-user-select:none;touch-action:none}
 .glass{position:absolute;left:8.907%;top:7.124%;width:82.111%;height:45.046%;background:#0c0c0d;display:flex;align-items:center}
 .stack{position:relative;width:100%;aspect-ratio:4/3}
 #screen{position:absolute;inset:0;width:100%;height:100%;display:block;image-rendering:pixelated;image-rendering:crisp-edges}
@@ -104,7 +104,7 @@ body.full .stack{width:100%;height:100%}
 /* on a phone (browser or app) the phone IS the handheld (Zac 12-16): it fills the width, sits dead centre, nothing else on the page */
 body.phone{padding:0;justify-content:center;min-height:100svh;height:100svh;overflow:hidden;background:#000}
 body.phone .testbar,body.phone header{display:none}
-body.phone .dev,body.appmode .dev{width:min(100vw,calc(100svh * .7156));--up:max(0px,calc((100svh - 139.75vw) / 2))}
+body.phone .dev,body.appmode .dev{--dw:min(100vw,calc((100svh - 64px) * .7156));width:var(--dw);--up:max(0px,calc((100svh - var(--dw) * 1.3975) / 2))}   /* 64px stays free for the byline and CONTROLS under the handheld: on a short screen they used to hang off the bottom */
 /* the shoulders' printed names, just above each one; they light orange while held */
 .lbl{position:absolute;bottom:100%;margin-bottom:14px;text-align:center;font-size:10px;letter-spacing:.12em;color:#68635e;pointer-events:none;transition:color .08s}
 .z.s.down+.lbl{color:#fb5701}
@@ -130,6 +130,20 @@ body.full .lbl{display:none}
 /* inside the phone app: only the handheld, fitted to the screen (the website's banner, heading and help stay on the website) */
 body.appmode{padding:0;justify-content:center;min-height:100svh;background:#000}
 body.appmode .testbar,body.appmode header{display:none}
+/* screen-only on a phone or in the phone app (a controller was connected): the game fills the display here too — the phone rules above must not shrink it */
+body.full.phone .dev,body.full.appmode .dev{width:min(100vw,133.333vh);margin-top:0}
+body.full.phone,body.full.appmode{justify-content:center}
+/* a finger on the bare background of a phone page never scrolls, zooms or pulls to refresh (the CONTROLS sheet still scrolls: it is its own scroller) */
+html{overscroll-behavior:none}
+body.phone,body.appmode{touch-action:none}
+/* browsers without the small-viewport unit (iPhones before iOS 15.4): the same sizes from the plain viewport height, so the handheld is never 0 wide */
+@supports not (height:1svh){
+  .dev{width:min(600px,100%,max(420px,calc((100vh - 300px) * .7156)))}
+  body.phone{min-height:100vh;height:100vh}
+  body.appmode{min-height:100vh}
+  body.phone .dev,body.appmode .dev{--dw:min(100vw,calc((100vh - 64px) * .7156));--up:max(0px,calc((100vh - var(--dw) * 1.3975) / 2))}
+  @media (orientation:landscape){body.phone .dev,body.appmode .dev{width:calc(86vh * .7156);--up:7vh;margin-top:7vh}}
+}
 </style>
 </head>
 <body>
@@ -172,7 +186,7 @@ body.appmode .testbar,body.appmode header{display:none}
   </div>
   <div class="grp"><h2>Effects</h2>
     <div class="row"><span class="keys quad"><kbd class="o">A</kbd><kbd>B</kbd><kbd>X</kbd><kbd>Y</kbd></span><span>Hold one to open its rack: A DRIVE · B SPACE · X MOTION · Y FILTER</span></div>
-    <div class="row"><span class="keys"><kbd>▲</kbd><kbd>▼</kbd></span><span>While holding: the lit effect up / down. A press moves 5%, holding glides slowly</span></div>
+    <div class="row"><span class="keys"><kbd>▲</kbd><kbd>▼</kbd></span><span>While holding: the lit effect up / down. A press moves to the next 10%, holding glides slowly</span></div>
     <div class="row"><span class="keys"><kbd>◀</kbd><kbd>▶</kbd></span><span>While holding: pick one of its three effects</span></div>
     <div class="row"><span class="keys"><kbd class="w">TAP</kbd></span><span>A quick tap with nothing changed switches that rack off. Let go after a change and it stays on</span></div>
   </div>
@@ -246,11 +260,13 @@ body.appmode .testbar,body.appmode header{display:none}
   // installed as an app on a landscape screen (the Nova and friends): screen only
   if (q.has('app') && innerWidth > innerHeight) full(true);
   if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) navigator.serviceWorker.register('sw.js').catch(() => {});
-  addEventListener('gamepadconnected', () => full(true));
+  let padFull = false;   // screen-only because a controller came: it goes back to the handheld when the controller goes (a phone would be left with no buttons)
+  addEventListener('gamepadconnected', () => { if (!document.body.classList.contains('full')) { padFull = true; full(true) } });
+  addEventListener('gamepaddisconnected', () => { if (!padFull) return; const pads = navigator.getGamepads ? [...navigator.getGamepads()].filter(p => p && p.connected) : []; if (!pads.length) { padFull = false; full(false) } });
   // the fine layer stays pixel-sharp when shown at its size or bigger; smaller than that it's smoothed so hairlines never drop out
   const hiC = document.getElementById('hi'), fit = () => hiC.classList.toggle('soft', hiC.clientWidth < 600);
   addEventListener('resize', fit); new MutationObserver(fit).observe(document.body, {attributes: true}); setTimeout(fit, 0);
-  addEventListener('keydown', e => { if (e.key === 'f' || e.key === 'F') full(!document.body.classList.contains('full')) });
+  addEventListener('keydown', e => { if ((e.key === 'f' || e.key === 'F') && !e.metaKey && !e.ctrlKey && !e.altKey && !e.repeat) { padFull = false; full(!document.body.classList.contains('full')) } });   // (not Cmd / Ctrl + F: that is the browser's own Find)
 })();
 </script>
 
