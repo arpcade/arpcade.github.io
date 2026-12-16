@@ -200,8 +200,10 @@ function dsp() {
     process(ins, outs) {
       const out = outs[0], L = out[0], R = out[1] || out[0], N = L.length, f0 = currentFrame;
       while (this.q.length && Math.round(this.q[0].t * sampleRate) < f0 + N) { const ev = this.q.shift(), at = Math.max(0, Math.round(ev.t * sampleRate) - f0), v = new Voice(ev, sampleRate); v.at = at;
-        /* MONO (Zac 12-16): one note at a time — a new note cuts the one before it with an 8 ms fade (no click); POLY lets them ring over each other */
-        if (ev.mono) { const k = 1 / (sampleRate * .008); for (const x of this.v) if (!x.fading && !x.done) x.fading = k }
+        /* MONO (Zac 12-16): one note at a time — a new note takes over from the one before it; POLY lets them ring over each other. The hand-over grows
+           with TAIL (Zac 12-16, NEBULA at TAIL 10 "sounds clipped … it should connect all the way into the next START note"): 8 ms at TAIL 5 and below,
+           ~80 ms at 10 — the old note's tail flows into the new note's start instead of being chopped */
+        if (ev.mono) { const k = 1 / (sampleRate * (ev.mf || .008)); for (const x of this.v) if (!x.fading && !x.done) x.fading = k }
         this.v.push(v);
         // voice limit: past 24 the oldest fades out over 10 ms (no click)
         let live = 0, oldest = null; for (const x of this.v) if (!x.fading) { live++; if (!oldest) oldest = x } if (live > 24) oldest.fading = 1 / (sampleRate * .01) }
