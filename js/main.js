@@ -2,7 +2,7 @@
 (function (A) {
 'use strict';
 const T = A.theory, R = A.arp, AU = A.audio, G = A.gfx, SC = A.scenes;
-const RAMP = G.RAMP, EMB = G.EMBER, W = G.W, H = G.H, VERSION = '2.38.1';   // keep in step with sw.js and the Android / iOS version
+const RAMP = G.RAMP, EMB = G.EMBER, W = G.W, H = G.H, VERSION = '2.38.2';   // keep in step with sw.js and the Android / iOS version
 /* THE GAME LOG (Zac 12-15: "are there game logs or anything?"). A short diary kept on the device itself — never sent anywhere: errors, the
    sound system stopping or starting, the audio clock falling behind, every roll, tempo change, effect setting and RESET, and a health line
    every 30 s while playing. The last 400 lines survive a reload. CONTROLS › GAME LOG shows it, with COPY, so it can be pasted to us. */
@@ -686,6 +686,8 @@ function screenClick(e) { const [x, y] = screenPoint(e), s = S.screen, now = now
     const c = cs[j], [bx, , bw] = c.box(), u = (px - bx) / bw; S.ctl = j; S.mlv = 1;
     if (c.k === 'act') return c.act();
     if (c.k === 'pick') { const h = c.hit ? c.hit(px, py) : -1; if (h >= 0 && h < c.count()) { if (c.ok && !c.ok(h)) { toast('ONE KEYBOARD STAYS ON'); return } const old = c.get(); c.put(h); if (c.done) c.done(old); return }
+      const hw = c.hit ? undefined : chipHalf[Math.round(c.box()[1] + 4)];
+      if (hw !== undefined) { if (px < PW / 2 - hw - 2) return applyStep(c, -1); if (px > PW / 2 + hw + 2) return applyStep(c, 1); return }
       if (u < .35) return applyStep(c, -1); if (u > .65) return applyStep(c, 1); return }
     if (c.k === 'saves') { const r = c.hit(px, py); if (r >= 0 && r < NSAVES) { if (r === S.saveSel) saveAct('a'); else { S.saveSel = r; S.replaceUntil = 0 } } return }
     if (c.k === 'value') { dragCtl = {c, y, acc: 0, moved: false, side: u < .5 ? -1 : 1}; return } }   // a dial or the tempo: let go where you pressed = one step that way; drag up or down = turn it
@@ -730,6 +732,7 @@ function pollPad() {
   let p = null;
   if (nativePad.connected) p = nativePad;   // inside the Android app: its buttons, not the browser's gamepad list
   else { const pads = navigator.getGamepads ? navigator.getGamepads() : []; for (const x of pads) if (x && x.connected) { p = x; break } }
+  padHere = !!p;
   if (!p) { if (padKey !== null) for (const k in padPrev) if (padPrev[k]) { padPrev[k] = false; down.delete(k); release(k) }   // the controller dropped out: its buttons are let go
     padKey = null; return }
   const nin = S.layout !== 'bottom', id = (p.index || 0) + ':' + (p.id || ''), fresh = padKey !== id && p !== nativePad; padKey = id;   // the app sends real press/release edges, so nothing to guard
@@ -854,8 +857,9 @@ function drawMenu(t) {
   hi.frame(PX - 4, PY - 4, PW + 8, PH + 8, inPage ? EMB : HD);   // the box lights orange once it is opened
   for (const [x, y, dx, dy] of [[PX - 4, PY - 4, 1, 1], [PX + PW + 3.5, PY - 4, -1, 1], [PX - 4, PY + PH + 3.5, 1, -1], [PX + PW + 3.5, PY + PH + 3.5, -1, -1]]) { hi.uline(x, y, x + dx * 6, y, inPage ? EMB : HL); hi.uline(x, y, x, y + dy * 6, inPage ? EMB : HL) }   // (on the frame's own lines: the far ones are drawn at +3.5, where the frame's are)
   S.field = inPage && cc ? S.ctl : -1; if (MENU[it].k === 'RANGE' && inPage) S.octSel = S.ctl;
+  for (const q in chipHalf) delete chipHalf[q];
   ({RESET: pgReset, ENGINE: pgEngine, CHORDS: pgChords, SOUND: pgSound, PATTERN: pgPattern, DIRECTION: pgDirection, RANGE: pgRange, TEMPO: pgTempo, DRUMS: pgDrums, SAVES: pgSaves, EXPORT: pgExport, BUTTONS: pgButtons, RESUME: pgResume, QUIT: pgQuit})[MENU[it].k](L, t);
-  /* the control you are on: a white frame (BOX GLOW) — no arrows anywhere; the hint below says what ◀▶ and A do */
+  /* the control you are on: a white frame (BOX GLOW); a chooser box wears ◀ ▶ at its ends (see chips); the hint below says what ◀▶ and A do */
   if (inPage && cc) { const [bx, by, bw, bh] = cc.box(); hi.frame(PX + bx, PY + by, bw, bh, WHITE) }
   { const say = t < S.toastUntil && !!S.toast, hs = say ? S.toast : hintOf(MENU[it]), hw = hi.textW(hs); if (say) hi.text(hs, Math.min(PC, W - 6 - hw / 2), 226, {c: EMB, align: 'c'}); else hint(hs, Math.min(PC, W - 6 - hw / 2), 226, {c: MID, align: 'c'}) }
 }
@@ -895,8 +899,24 @@ function hintTap(x, y) { for (const h of hints) { if (y < h.y - 4 || y > h.y + 1
       return true } } return false }
 function label(s, y, c) { hi.text(s, PC, y, {c: c || WHITE, align: 'c', track: 1}) }
 /* the current choice between its two neighbours; `on` = this is what ◀▶ turns right now (it wears the orange mark) */
+/* A TRIANGLE AT EACH END (2.38.2, Zac 12-16: "boxes like this SYNCOPATE BOX should have a orange triangle far left and far right. you can click
+   those (or just left or right of the word generally)" · "arrows only appear when the box is open. UNLESS YOU ARE ON PC, they stay visible
+   because you can just click them from any position" · "MOBILE might be fine to keep the arrows up too ... GAMEBOY style you gotta click to
+   open the submenus obviously"). ◀ and ▶ are the hint line's own marks, always orange.
+   GAME BOY STYLE — buttons only: a device with its own buttons (the Nova), or the screen alone with a controller — only the open box wears
+   them (the one ◀▶ turn right now). ON A COMPUTER OR A PHONE the glass itself can be clicked or touched, so every box that can be changed
+   wears them, open or not. (The page shows the screen alone — body.full — when a controller comes and gives the handheld back when it goes;
+   a phone's Back key also arrives as a button, which is why a button alone does not make it Game Boy style.)
+   chipHalf remembers how wide the word is, so a click or a finger anywhere left of the word steps back and anywhere right of it steps on. */
+const OWN_BUTTONS = /[?&]nova(&|=|$)/.test(location.search), IN_APP = /[?&]native(&|=|$)/.test(location.search);
+let padHere = false, pointForce = null;
+const pointing = () => pointForce !== null ? pointForce : !(OWN_BUTTONS || (document.body.classList.contains('full') && (padHere || IN_APP)));
+const chipHalf = {};
+function sideArrows(x0, x1, y, on) { if (!on && !pointing()) return; hi.text('◀', x0, y, {c: EMB}); hi.text('▶', x1, y, {c: EMB, align: 'r'}) }
 function chips(names, sel, y, on) { const n = names.length, w = hi.textW(names[sel]) + names[sel].length - 1; label(names[sel], y, on === false ? LIGHT : WHITE);
   if (on !== false) { hi.uline(PC - w / 2, y + 9.5, PC + w / 2, y + 9.5, EMB) }
+  sideArrows(PX + 7, PX + PW - 7, y, on !== false);
+  chipHalf[Math.round(y - PY)] = w / 2;
  }   // (2.36: no neighbours either side — just the choice)
 /* a dial: a 270° sweep, 5 straight up (the detent tick), the value in orange when it's the one being turned */
 // shown: what to print under it (the drum FILTER prints LO 4 / HI 3 / 0)
@@ -1023,7 +1043,7 @@ function pgPattern(L) {
   [['RATE', R.RATES[S.rate].name], ['GATE', Math.round(R.GATES[S.gate] * 100) + '%'], ['SWING', S.swing ? Math.round(R.SWINGS[S.swing] * 100) + '%' : 'GROOVE']].forEach(([nm, val], i) => {
     const x = PX + 4 + i * 59.5, y = PY + 104, w = 57, h = 36, on = fd === i + 1, c = on ? WHITE : HG;
     hi.frame(x, y, w, h, HD); if (on) hi.uline(x + 8, y + h - .5, x + w - 8, y + h - .5, EMB);   // (the white focus frame is drawn round it by the menu; the orange mark lies on its own bottom line)
-    hi.text(nm, x + 4, y + 4, {c: on ? WHITE : MID});
+    hi.text(nm, x + w / 2, y + 4, {c: on ? WHITE : MID, align: 'c'}); sideArrows(x + 4, x + w - 4, y + 4, on);
     if (i === 0) [[16, 0], [8, 21], [4, 34]].forEach(([bwid, off], r) => { if (r === S.rate) hi.rect(x + 9.5 + off, y + 15, bwid, 5, on ? EMB : HL); else hi.frame(x + 9.5 + off, y + 15, bwid, 5, HD) });
     else if (i === 1) { hi.frame(x + 5, y + 15, 47, 5, HD); hi.rect(x + 6, y + 16, 45 * R.GATES[S.gate] / 3, 3, on ? EMB : HL); hi.uline(x + 6 + 15, y + 13, x + 6 + 15, y + 15, HG) }
     else for (let k = 0; k < 4; k++) hi.rect(x + 10.5 + k * 11 + (k % 2 ? (swing - .5) * 2 * 7 : 0), y + 15, 3, 5, k % 2 ? (on ? EMB : HL) : c);
@@ -1332,5 +1352,5 @@ try { if (navigator.audioSession) navigator.audioSession.type = 'playback' } cat
 try { au.build(); prepIntro().catch(() => {}); const ac = au.ac; A.log('load', {ua: navigator.userAgent.replace(/^Mozilla\/5\.0 /, '').slice(0, 140), sr: ac && ac.sampleRate, screen: innerWidth + 'x' + innerHeight + '@' + (devicePixelRatio || 1)});
   // sound back after the phone took it away (a call, the lock screen): no stutter or chop is left half-way; both rejoin on the next bar line
   watchAc(au.ac) } catch (e) {}   // the launch waits for a press on every device (Zac 12-15: "it needs to launch right on PRESS ANY BUTTON"); it never starts by itself because the browser happens to allow sound
-A.game = {S, press, release, au, enterPlay, roll, clock: () => ({steps: stepLog.slice(), drumT, drumNo}), recipes: RECIPES, bars: () => barsAcc, menu: MENU, menuY, beats: BEATS, bootT: () => bootTime(), saves: () => saves, exportLoop, exportName};
+A.game = {pointing: v => { pointForce = v === undefined ? null : !!v; return pointing() }, S, press, release, au, enterPlay, roll, clock: () => ({steps: stepLog.slice(), drumT, drumNo}), recipes: RECIPES, bars: () => barsAcc, menu: MENU, menuY, beats: BEATS, bootT: () => bootTime(), saves: () => saves, exportLoop, exportName};
 })(window.ARP = window.ARP || {});
