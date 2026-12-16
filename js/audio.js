@@ -10,7 +10,7 @@ const ENGINES = [
     {name:'SUB ORBIT',  mono:true},
     {name:'ACID RING',  mono:true},
     {name:'DARK MATTER',mono:true},
-    {name:'GRAVITY 808',mono:true},      // the 808: a sine that drops into its note, long, and growls when TONE pushes it
+    {name:'BLACK HOLE',mono:true},       // the 808 (2.26, rebuilt): a sine that falls into its note, a long round boom, warm enough for a phone
     {name:'EVENT HORIZON',mono:true},    // the serious sub: a pure sine with just enough of its octave to be heard on a phone
     {name:'COSMIC STRING',mono:true},    // (Zac 12-15 names: basses = space) a bass guitar: a plucked string, the thumb's thump, the pitch settling as the string does
     {name:'PULSAR',mono:true},           // (2.26, from Zac's references) two square pulses a hair apart, so the pulse seems to breathe: the deep-house organ bass
@@ -427,7 +427,7 @@ Audio.prototype.setWet = function (id, w) {
      MOVE   the life in it (width, drift, glide)     TAIL   how long it rings after the note ends                         */
 const MAX_VOICES = 24, MASTER = 1.2,  DEF_SHAPE = [5, 5, 5, 5];
 /* attack, decay, sustain, release of each sound at its designed setting (the SOUND page draws these) */
-const ENV = [[[.004, .18, .55, .12], [.003, .1, .4, .08], [.005, .2, .8, .09], [.002, .9, .45, .35], [.008, .3, .9, .14], [.003, .32, .35, .1], [.012, .5, .85, .12], [.004, .9, .45, .3], [.006, .4, .8, .1]],
+const ENV = [[[.004, .18, .55, .12], [.003, .1, .4, .08], [.005, .2, .8, .09], [.002, 1.3, .32, .5], [.008, .3, .9, .14], [.003, .32, .35, .1], [.012, .5, .85, .12], [.004, .9, .45, .3], [.006, .4, .8, .1]],
              [[.16, .5, .8, 1.4], [.006, .5, .35, 1.8], [.22, .6, .85, 1.5], [.28, .8, .8, 1.6], [.003, 1.1, .3, .6], [.006, .25, .92, .09], [.45, .8, .85, 2.2], [.18, .9, .8, 1.4], [.003, .85, 0, .7]],
              [[.003, .15, .45, .16], [.002, .08, .12, .25], [.004, .22, .55, .28], [.003, .12, .7, .1], [.002, 1.3, .0, 1.1], [.002, .4, .22, .3], [.09, .5, .75, .5], [.11, .5, .8, .35], [.005, .4, .85, .2]]];
 const PEAK = [[.42, .34, .38, .5, .5, .4, .45, .4, .42], [.32, .36, .5, .3, .4, .26, .3, .34, .4], [.3, .32, .3, .2, .34, .3, .3, .3, .3]];
@@ -443,7 +443,7 @@ function shaped(eng, snd, sh) { sh = sh || DEF_SHAPE; const e = ENV[eng][snd], a
   const r = tail < 0 ? e[3] * Math.pow(.015 / e[3], -tail) : e[3] * Math.pow(2, tail * 1.8);
   return {a: Math.max(.002, att < 0 ? e[0] * Math.pow(.002 / Math.max(.002, e[0]), -att) : e[0] + att * att * (.9 - e[0]) + att * .25), d: e[1] * (1 + Math.max(0, tail) * .8), s: e[2], r} }
 /* per-sound loudness trim (dB), measured so every sound sits at the same level */
-const TRIM = [[-4.72, -0.67, -3.5, -9.3, -7.4, -2.4, 0, -0.8, -4.1], [5.0, -0.76, 4.66, 3.0, -3.6, 1.4, .8, -2.6, .8], [14, 9.02, 6.9, 16.0, -0.1, 7.8, .8, 3.8, 2.9]].map(r => r.map(db => Math.pow(10, db / 20)));   // 2.21 + 2.26: each new sound measured (offline render, RMS of the middle) to sit level with the engine's originals; the two subs 2 dB over, as low sine reads quieter than it measures
+const TRIM = [[-4.72, -0.67, -5.4, -9.3, -7.4, -2.4, 0, -0.8, -4.1], [5.0, -0.76, 2.66, 3.0, -3.6, 1.4, .8, -2.6, .8], [14, 9.02, 6.9, 16.0, -0.1, 7.8, .8, 3.8, 2.9]].map(r => r.map(db => Math.pow(10, db / 20)));   // 2.21 + 2.26: each new sound measured (offline render, RMS of the middle) to sit level with the engine's originals; the two subs 2 dB over, as low sine reads quieter than it measures
 const VOWEL = [[300, 870], [460, 850], [620, 1000], [730, 1250], [560, 1800]];   // CHOIR HAZE: oo → oh → ah → eh as TONE turns up
 Audio.prototype.note = function (time, midi, vel, dur, eng, snd, o) {
   const ac = this.ac; if (!ac || !this.voiceBus) return;
@@ -485,9 +485,9 @@ Audio.prototype.note = function (time, midi, vel, dur, eng, snd, o) {
       flt.type = 'lowpass'; flt.Q.value = 1.1; const c = cut(f * 3.4 * bright + 90); flt.frequency.setValueAtTime(cut(c * 2.2 * envAmt), time); flt.frequency.setTargetAtTime(c, time + .004, .16); f2.frequency.value = cut(c * 1.6);
       glideFrom([x1, x2], .5, .06) }
     else if (eng === 1 && snd === 6) {   // MORNING FOG: a hushed pad with no saws — soft triangles, a whispered tone at the note's own pitch, and air over the top (the air skips the filter, so it stays airy)
-      osc('triangle', -6, .2); osc('triangle', 6, .2); osc('sine', 1200, .05);
+      osc('triangle', -6, .2); osc('triangle', 6, .2); osc('sine', 0, .1);
       flt.type = 'lowpass'; flt.Q.value = .5; const c = cut(1800 * bright); flt.frequency.setValueAtTime(cut(c * .5), time); flt.frequency.linearRampToValueAtTime(c, time + .6 + E.a * 2);
-      breath('bandpass', f * 2, 3, .05, .4, 0); breath('bandpass', 5200, .6, .09 * (1 + Math.max(0, tone)), .5, 0, amp) }
+      breath('bandpass', f, 3, .05, .4, 0); breath('bandpass', 5200, .6, .09 * (1 + Math.max(0, tone)), .5, 0, amp) }
     else if (eng === 1 && snd === 7) {   // FIREFLIES: near-pure tones on old tape — slow wow, quick flutter, a wavering level, a faint crackle
       osc('sine', 0, .34); osc('sine', 0, .012 + .02 * Math.max(0, tone), f * 2); osc('triangle', 0, .05);
       flt.type = 'lowpass'; flt.Q.value = .5; flt.frequency.value = cut(2800 * bright); vibrato(.6, 7, 0); vibrato(6.5, 2.5, 0);
@@ -511,10 +511,16 @@ Audio.prototype.note = function (time, midi, vel, dur, eng, snd, o) {
       vibrato(5, 5, .4); glideFrom([x1, x2], .6, .08) }
     this.last[eng] = {t: time, f};
   } else if (eng === 0 && snd >= 3) { // ── BASS, the new three ──
-    if (snd === 3) { const x = osc('sine', 0, .8); x.frequency.setValueAtTime(f * Math.pow(2, (3 + 9 * Math.max(0, punch + .5)) / 12), time); x.frequency.exponentialRampToValueAtTime(f, time + .045 + .03 * move);   // GRAVITY 808: drops into its note
-      const ws = ac.createWaveShaper(), k = 1 + 6 * Math.max(0, tone + .3); ws.curve = curve(v => Math.tanh(v * k) / Math.tanh(k), 1024); into = ws; ws.connect(flt); x.disconnect(); x.og.disconnect(); x.connect(x.og); x.og.connect(ws);
-      const click = osc('triangle', 0, 0, f * 4); click.og.gain.setValueAtTime(.35 * envAmt, time); click.og.gain.exponentialRampToValueAtTime(.001, time + .02); click.early = time + .03;
-      flt.type = 'lowpass'; flt.Q.value = .7; flt.frequency.value = cut(1400 * bright) }
+    if (snd === 3) {   // BLACK HOLE (2.26, replaces GRAVITY 808 — Zac 12-15 "gravity 808 is bad"): the 808 rebuilt. A pure sine that falls an octave
+      // into its note in a breath (the punch — PUNCH makes the fall bigger), warmed by a soft, slightly lopsided saturation so a phone hears it (TONE
+      // pushes it), a gentle knock of the beater on the front instead of a beep, a long round boom, and a slide when one note runs into the next.
+      const sat = ac.createWaveShaper(), k = 1.2 + 2.2 * Math.max(0, tone + .4), off0 = Math.tanh(k * .12); sat.curve = curve(v => (Math.tanh(k * (v + .12)) - off0) / Math.tanh(k), 1024); sat.oversample = '2x';
+      into = sat; sat.connect(flt); const x = osc('sine', 0, .78), drop = 1.55 + .45 * Math.max(0, punch + .5);
+      const pv = this.last[0]; if (pv && time - pv.t < .3 && pv.f !== f) { x.frequency.setValueAtTime(pv.f, time); x.frequency.exponentialRampToValueAtTime(f, time + .07) }   // 808 slide
+      else { x.frequency.setValueAtTime(f * drop, time); x.frequency.exponentialRampToValueAtTime(f, time + .055) }
+      into = flt; const kn = ac.createBufferSource(), kb = ac.createBiquadFilter(), kg = ac.createGain(); kn.buffer = this.noise; kb.type = 'bandpass'; kb.frequency.value = 1100; kb.Q.value = .8;
+      kg.gain.value = 0; kg.gain.setValueAtTime(0, time); kg.gain.linearRampToValueAtTime(.12 * envAmt, time + .002); kg.gain.setTargetAtTime(0, time + .002, .006); kn.connect(kb); kb.connect(kg); kg.connect(flt); kn.start(time, Math.random() * .8); kn.stop(time + .06);
+      flt.type = 'lowpass'; flt.Q.value = .5; flt.frequency.value = cut(900 * bright + 200) }
     else if (snd === 4) { osc('sine', 0, .85); osc('sine', 1200, .12 + .1 * Math.max(0, tone)); if (move > .2) osc('triangle', 3 * move, .06 * move);   // EVENT HORIZON: the pure sub (its octave lets a phone speaker hear it)
       flt.type = 'lowpass'; flt.Q.value = .5; flt.frequency.value = cut(520 * bright) }
     else { const t1 = osc('triangle', 0, .5), s1 = osc(W.saw[Math.max(0, fr - 1)], 4 * move, .22);   // FINGER BASS: a plucked string, settling into tune
@@ -540,13 +546,13 @@ Audio.prototype.note = function (time, midi, vel, dur, eng, snd, o) {
     else { [-7, 7].forEach(d => osc(W.saw[fr], d * (.5 + move), .16)); osc(W.pulse[1], 1200, .08); fm(4, .9 * envAmt, 0, .06, .1);   // HOUSE PIANO: bright detuned strings with a hammer's ping
       flt.type = 'lowpass'; flt.Q.value = 1; flt.frequency.setValueAtTime(cut(9000 * bright * envAmt), time); flt.frequency.setTargetAtTime(cut(1600 * bright), time + .005, .12) }
   } else if (eng === 0) { // ── BASS ──
-    if (snd === 0) { osc(W.saw[fr], 0, .45); osc('sine', -1200, .7); if (move > 1) osc(W.saw[fr], 9, .16 * (move - 1));   // SUB ORBIT: a round saw over a pure sub
+    if (snd === 0) { osc(W.saw[fr], 0, .45); osc('sine', 0, .45);   /* (2.26: the sub now sits ON the note, not an octave under it — every bass starts at the same depth, Zac 12-15) */ if (move > 1) osc(W.saw[fr], 9, .16 * (move - 1));   // SUB ORBIT: a round saw over a pure sub
       flt.type = 'lowpass'; flt.Q.value = 4;
       flt.frequency.setValueAtTime(cut(180 * bright), time); flt.frequency.linearRampToValueAtTime(cut((960 * vel + 300) * bright * envAmt), time + .008); flt.frequency.setTargetAtTime(cut(260 * bright), time + .01, .09) }
     else if (snd === 1) { const x = osc(W.saw[Math.min(4, fr + 1)], 0, .55); flt.type = 'lowpass'; flt.Q.value = 17 + punch * 3;   // ACID RING: one saw, a squelching filter, and a slide between notes
       flt.frequency.setValueAtTime(cut(200 * bright), time); flt.frequency.linearRampToValueAtTime(cut((3950 * vel + 400) * bright * envAmt), time + .006); flt.frequency.setTargetAtTime(cut(220 * bright), time + .008, .07);
       const pv = this.last[0]; if (move > 0 && pv && time - pv.t < .4 && pv.f !== f) { x.frequency.setValueAtTime(pv.f, time); x.frequency.exponentialRampToValueAtTime(f, time + .012 + .03 * move) } }
-    else { [-1, 1].forEach(k => osc(W.saw[fr], k * (7 + 11 * move), .3)); osc('sine', -1200, .5); flt.type = 'lowpass'; flt.Q.value = 3 + Math.max(0, punch) * 3;   // DARK MATTER (2.5.1, replaces SQUARE MOON): two saws pulled apart so they grind against each other, over a pure sub — the dark, moving bass of jungle and drum and bass. MOVE pulls them further apart.
+    else { [-1, 1].forEach(k => osc(W.saw[fr], k * (7 + 11 * move), .3)); osc('sine', 0, .4); flt.type = 'lowpass'; flt.Q.value = 3 + Math.max(0, punch) * 3;   // DARK MATTER (2.5.1, replaces SQUARE MOON): two saws pulled apart so they grind against each other, over a pure sub — the dark, moving bass of jungle and drum and bass. MOVE pulls them further apart.
       const c = cut((420 + 520 * vel) * bright); flt.frequency.setValueAtTime(cut(c * (1.9 + 1.2 * Math.max(0, punch))), time); flt.frequency.exponentialRampToValueAtTime(c, time + .14) }
     this.last[0] = {t: time, f};
   } else if (eng === 1) { // ── BEDS ──
@@ -559,6 +565,7 @@ Audio.prototype.note = function (time, midi, vel, dur, eng, snd, o) {
       const F1 = VOWEL[vi][0] + (VOWEL[vi + 1][0] - VOWEL[vi][0]) * vu, F2 = VOWEL[vi][1] + (VOWEL[vi + 1][1] - VOWEL[vi][1]) * vu;
       into = mix; [-9, 0, 9].forEach(d => osc(W.saw[2], d * move, .14)); mix.connect(flt); mix.connect(f2); f2.connect(g2); g2.connect(amp);
       flt.type = 'bandpass'; flt.Q.value = 3.2; flt.frequency.value = F1 + (midi % 12) * 12; f2.type = 'bandpass'; f2.Q.value = 5; f2.frequency.value = F2 + (midi % 12) * 18; g2.gain.value = .7;
+      { const fz = ac.createOscillator(), fg = ac.createGain(); fz.frequency.value = f; fg.gain.value = .09; fz.connect(fg); fg.connect(amp); oscs.push(fz) }   // (2.26) the voice's own note under the vowels, so the choir sits at the same depth as the other beds
       }
   } else { // ── LEAD ──
     if (snd === 0) { osc(W.pulse[fr], 0, .24); osc(W.pulse[Math.max(0, fr - 1)], 9 * move, .16); flt.type = 'lowpass'; flt.Q.value = 1.5;   // WINGBEAT: the arcade lead — two pulse waves of different widths beating against each other like wings
