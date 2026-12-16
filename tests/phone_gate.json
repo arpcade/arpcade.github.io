@@ -21,6 +21,16 @@
   "eval": "(()=>{const h=document.getElementById('help');const pcs=[...h.querySelectorAll('.grp.kbd,.grp.mouse')],pc=pcs.length<3||pcs.some(g=>g.offsetParent),tc=[...h.querySelectorAll('.grp.touch')].some(g=>g.offsetParent);return (!h.hidden&&h.offsetParent!==null||getComputedStyle(h).display!=='none')&&!pc&&tc?'ok phone: CONTROLS opens the sheet, touch help shown, keyboard + mouse help hidden':'FAIL phone controls sheet'})()"
  },
  {
+  "swipe": "#help",
+  "dy": -320
+ },
+ {
+  "eval": "(()=>{const h=document.getElementById('help');return (!h.hidden&&h.scrollTop>60?'ok':'FAIL')+' phone: the CONTROLS sheet scrolls under a finger (moved '+Math.round(h.scrollTop)+')'})()"
+ },
+ {
+  "eval": "(()=>{document.getElementById('help').scrollTop=0;return 1})()"
+ },
+ {
   "touch": "#ctl-title"
  },
  {

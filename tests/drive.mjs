@@ -39,6 +39,11 @@ for (const st of plan) {
   /* a real finger: {touch: "<selector>"} taps the middle of an element; {touch: "#hi", gx, gy} taps that point of the 320x240 game screen */
   if (st.touch) { const r = await cmd('Runtime.evaluate', {expression: `(()=>{const b=document.querySelector(${JSON.stringify(st.touch)}).getBoundingClientRect();const gx=${st.gx ?? 'null'},gy=${st.gy ?? 'null'};return gx==null?[b.left+b.width/2,b.top+b.height/2]:[b.left+gx/320*b.width,b.top+gy/240*b.height]})()`, returnByValue: true});
     const [x, y] = r.result.result.value, pt = [{x, y, id: 1}]; await cmd('Input.dispatchTouchEvent', {type: 'touchStart', touchPoints: pt}); await sleep(st.hold_ms || 70); await cmd('Input.dispatchTouchEvent', {type: 'touchEnd', touchPoints: []}) }
+  /* a finger dragged over an element: {swipe: "<selector>", dy: -300} (negative = the finger moves up, the content scrolls down) */
+  if (st.swipe) { const r = await cmd('Runtime.evaluate', {expression: `(()=>{const b=document.querySelector(${JSON.stringify(st.swipe)}).getBoundingClientRect();return [b.left+b.width/2,b.top+b.height*.6]})()`, returnByValue: true});
+    const [x, y0] = r.result.result.value, n = 12; await cmd('Input.dispatchTouchEvent', {type: 'touchStart', touchPoints: [{x, y: y0, id: 1}]});
+    for (let i = 1; i <= n; i++) { await cmd('Input.dispatchTouchEvent', {type: 'touchMove', touchPoints: [{x, y: y0 + (st.dy || -200) * i / n, id: 1}]}); await sleep(16) }
+    await cmd('Input.dispatchTouchEvent', {type: 'touchEnd', touchPoints: []}); await sleep(300) }
   if (st.cpu) await cmd('Emulation.setCPUThrottlingRate', {rate: st.cpu});
   if (st.wait) await sleep(st.wait);
   if (st.tap) { await key('keyDown', st.tap); await sleep(60); await key('keyUp', st.tap) }
