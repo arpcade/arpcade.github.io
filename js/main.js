@@ -2,7 +2,7 @@
 (function (A) {
 'use strict';
 const T = A.theory, R = A.arp, AU = A.audio, G = A.gfx, SC = A.scenes;
-const RAMP = G.RAMP, EMB = G.EMBER, W = G.W, H = G.H, VERSION = '2.43.0';   // keep in step with sw.js and the Android / iOS version
+const RAMP = G.RAMP, EMB = G.EMBER, W = G.W, H = G.H, VERSION = '2.44.0';   // keep in step with sw.js and the Android / iOS version
 /* THE GAME LOG (Zac 12-15: "are there game logs or anything?"). A short diary kept on the device itself — never sent anywhere: errors, the
    sound system stopping or starting, the audio clock falling behind, every roll, tempo change, effect setting and RESET, and a health line
    every 30 s while playing. The last 400 lines survive a reload. CONTROLS › GAME LOG shows it, with COPY, so it can be pasted to us. */
@@ -37,7 +37,7 @@ const S = {
   glitchT0: -9, glitchLen: 0, I: 0,
   shape: [0, 1, 2].map(() => NSOUND.map(() => [5, 5, 5, 5])),   // per sound: TONE, PUNCH, ATTACK, TAIL (2.25.1) (0..10, 5 = as designed)
   rate: 1, gate: 5, swing: 0, field: 0,
-  src: 0, notes: [], ncur: 12,
+  src: 0, notes: [], ncur: 12, ncRoot: 9, ncFam: 0, ncType: 0,
   mono: monoDefaults(),   // VOICE (2.40.2, Zac 12-16: per INSTRUMENT, "yes please"): [engine][sound] 1 MONO (one note at a time, each cuts the last) or 0 POLY (notes ring over each other) — every BASS and the gliding LEADs (PRISM, SPIRAL, MOBIUS) start MONO, the rest POLY   // NOTES (2.39): what the arp plays — 0 the chords, 1 your own notes (in the order you lit them) · ncur: the NOTES keyboard's cursor
 };
 const RACKKEYS = ['a', 'b', 'x', 'y'], NOTE_LO = 36, NOTE_HI = 84, MAX_NOTES = 8, NOTES_LO = 60, MAX_LIT = 12;   // NOTES: two octaves from middle C, up to twelve lit   // chords live on the editor's four octaves; RANGE moves them anywhere
@@ -230,7 +230,7 @@ function roll(rnd, force) { rnd = rnd || Math.random; S.src = 0;   // a roll dea
   /* AUTO is in the dice too (Zac 12-16: "all my random clicks are on AUTO chord cycle, I want that random too. sometimes a single chord on arp mode
      is cool to hear"): about one roll in three holds ONE chord of the progression and lets the arp live on it (AUTO off) — the rest cycle the
      progression. (Rolled last, so a seeded roll still deals the same style, sound and effects.) */
-  if (rnd() < .35) { S.auto = false; S.slot = Math.floor(rnd() * S.slots.length) }
+  S.auto = false; S.slot = Math.floor(rnd() * S.slots.length);   // (2.44, Zac 12-16: "dont AUTOMATICALLY do chord progressions unless people choose that … default to single chord") a roll holds ONE chord of the progression
   A.log && A.log('roll', {recipe: rc.name, bpm: S.bpm, engine: S.engine, sound: S.sound[S.engine], cx: S.cx, prog: ps[S.progIdx].name, auto: S.auto, fx: on.map(id => id + ' ' + au.wets[id])});
   if (!S.playing) preview(); saveSettings();   // (no glitch and no name on a roll — Zac 12-16: "i dont like the glitches on random clicks" · "when i click random i dont want a title or name to show up"; the new world simply arrives)
   return {recipe: rc.name, engine: S.engine, sound: S.sound[S.engine], cx: S.cx, bpm: S.bpm, prog: S.progIdx, fx: on.map(id => [id, au.wets[id]])} }
@@ -451,9 +451,15 @@ const CTL = {
            {n: 'EDIT', k: 'act', act: () => { S.screen = 'chords'; S.cursor = S.slots[S.slot][0] || 60 }, box: () => [2, chordsY(), PW - 4, Math.ceil(S.slots.length / 4) * 30 + 4]},
            pickOf('BARS PER CHORD', () => 5, () => S.auto ? [1, 2, 4, 8].indexOf(S.prog) + 1 : 0, i => { S.auto = i > 0; if (i) S.prog = [1, 2, 4, 8][i - 1] }, () => [2, PH - 18, PW - 4, 16], {hit: (x, y) => { const u = x - (PW - 101); return u < 0 ? -1 : u < 24 ? 0 : Math.max(1, Math.min(4, 1 + Math.floor((u - 26) / 18))) }})],   // BARS PER CHORD (Zac 12-15: "a BARS TO TRANSITION box"): OFF · 1 · 2 · 4 · 8
   NOTES: [pickOf('ARP PLAYS', () => 2, () => S.src, i => { S.src = i; if (i && !S.notes.length) toast('LIGHT SOME NOTES') }, () => [2, 2, PW - 4, 18]),
-          {n: 'KEYS', k: 'keys', box: () => [2, 25, PW - 4, 98], step: d => { S.ncur = clamp(S.ncur + d, 0, 23) }, hit: (x, y) => notesKeyAt(x, y),
+          {n: 'KEYS', k: 'keys', box: () => [2, 25, PW - 4, 93], step: d => { S.ncur = clamp(S.ncur + d, 0, 23) }, hit: (x, y) => notesKeyAt(x, y),
            toggle: i => { const m = NOTES_LO + i, j = S.notes.indexOf(m); if (j >= 0) S.notes.splice(j, 1); else if (S.notes.length < MAX_LIT) { S.notes.push(m); S.src = 1 } else return toast('TWELVE NOTES AT MOST');
              S.ncur = i; if (!S.notes.length) S.src = 0; au.note(au.now() + .02, fold(m + SHIFT[S.engine]), .7, .35, S.engine, S.sound[S.engine], {shape: shapeNow(), pan: 0}) }},
+          /* BIG CHORDS (2.44, Zac 12-16: "I want this big chunky jazz chord to just arpeggiate for me"): ROOT · FAMILY · CHORD — three families of
+             nine, each chord voiced wide across the two octaves; choosing one lights its notes and the arp plays them (single notes can still be
+             changed by hand after) */
+          pickOf('ROOT', () => 12, () => S.ncRoot, i => { S.ncRoot = i; applyNC() }, () => [2, 121, 44, 18]),
+          pickOf('FAMILY', () => 3, () => S.ncFam, i => { S.ncFam = i; S.ncType = Math.min(S.ncType, NCH[i].length - 1); applyNC() }, () => [48, 121, 62, 18]),
+          pickOf('CHORD', () => NCH[S.ncFam].length, () => S.ncType, i => { S.ncType = i; applyNC() }, () => [112, 121, PW - 114, 18]),
           {n: 'CLEAR', k: 'act', act: () => { S.notes = []; S.src = 0 }, box: () => [PW / 2 - 28, 162, 56, 18]}],
   /* 99 SLOTS (2.42, Zac 12-16: "9 save slots but you should be able to … do up to 99 … it just keeps scrolling down, if you hold the button or [the]
      joystick down it should go very fast"): nine rows on the page, the list scrolling under them; a held ▲▼ (or the stick) runs faster and faster,
@@ -522,6 +528,7 @@ function preview(dur, hold) { // a short stab of the current chord, even while p
 /* ───────── controls ───────── */
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 /* the menu's rows, top to bottom. What each page holds is in CTL; RESUME has no page — A on it goes straight back to the music. */
+const MENU_NAME = {CHORDS: 'PROGRESSIONS'};   // (2.44, Zac 12-16: "instead of CHORDS we call that category in the MENU PROGRESSIONS")
 const MENU = ['RESET', 'ENGINE', 'CHORDS', 'NOTES', 'SOUND', 'PATTERN', 'DIRECTION', 'RANGE', 'TEMPO', 'DRUMS', 'SAVES', 'EXPORT', 'BUTTONS', 'RESUME', 'QUIT'].map(k => ({k}));
 MENU.find(m => m.k === 'RESUME').open = () => resume();
 /* (2.36, Zac 12-15: "a clean line all the way down the side ... even length as this bar next to it") one even column, its first row level with the
@@ -942,7 +949,7 @@ function drawMenu(t) {
     /* the chosen row stands out (Zac 12-16: "make the selection even more prominent and bright"): a lit band (warm orange once its page is
        open, so the row and the orange page frame read as one), a solid orange edge, the name in full white */
     if (sel) { hi.rect(8, y - 2.4, 106, 11.6, inPage ? [74, 36, 18] : [50, 46, 43]); hi.rect(8, y - 2.4, 1.5, 11.6, EMB) }
-    const c = sel ? WHITE : (m.k === 'QUIT' || m.k === 'RESET' ? MID : inPage ? MID : LIGHT); menuIcon(m.k, 19, y + 3.5, sel ? EMB : c); hi.text(m.k, 30, y, {c});
+    const c = sel ? WHITE : (m.k === 'QUIT' || m.k === 'RESET' ? MID : inPage ? MID : LIGHT); menuIcon(m.k, 19, y + 3.5, sel ? EMB : c); hi.text(MENU_NAME[m.k] || m.k, 30, y, {c});
     /* CHORDS and NOTES compete: the one the arp is playing wears a play mark after its name (Zac 12-16) */
     if ((m.k === 'CHORDS' && !notesOn()) || (m.k === 'NOTES' && notesOn())) hi.text('▶', 30 + hi.textW(m.k) + 5, y, {c: EMB}) });
   // the drawing panel: a hairline frame with fine corner marks
@@ -1219,7 +1226,7 @@ function pgTempo(L) {
    numeral in the key — and AUTO at the foot. While a choice is open the cards show what it would give. */
 const chordsY = () => S.slots.length > 4 ? 96 : 112;   // the chord cards' box: one row sits centred between PROGRESSION and BARS PER CHORD, two rows fill it
 function pgChords(L) { const ps = T.progsFor(S.mode), pv = S.progIdx >= 0 && ps[S.progIdx], playing = L.ev ? L.ev.slot : -1;
-  chips(['CHORDS', 'NOTES'], S.src, PY + 6, S.field === 0);   // ARP PLAYS, the same switch as on NOTES
+  chips(['PROGRESSIONS', 'NOTES'], S.src, PY + 6, S.field === 0);   // ARP PLAYS, the same switch as on NOTES
   hi.text('KEY', PX + 6, PY + 27, {c: DIM, sc: .5, track: 1}); hi.text(T.keyName(S.key, S.mode).split(' ')[0], PX + PW / 4, PY + 33, {c: WHITE, sc: 2, align: 'c'});
   hi.text('SCALE', PX + PW / 2 + 5, PY + 27, {c: DIM, sc: .5, track: 1}); hi.text(T.MODES[S.mode], PX + PW * 3 / 4, PY + 36, {c: WHITE, align: 'c'});
   hi.text('PROGRESSION', PX + 6, PY + 59, {c: DIM, sc: .5, track: 1});
@@ -1238,13 +1245,22 @@ function pgChords(L) { const ps = T.progsFor(S.mode), pv = S.progIdx >= 0 && ps[
 /* NOTES: the source switch on top, then two octaves of keys from middle C — lit keys are orange, the cursor is the white frame (on a
    controller ◀▶ walk it, A lights or darkens the key; a click or a finger does the same on the key itself) — then the lit notes in the order
    they play (AS DRAWN follows it; UP, DOWN and the rest sort them) */
+const NCF = ['JAZZ', 'DREAMY', 'ABSTRACT'], NCH = [
+  [['MAJ9', [0, 4, 7, 11, 14]], ['MIN9', [0, 3, 7, 10, 14]], ['MIN11', [0, 3, 7, 10, 14, 17]], ['DOM13', [0, 4, 10, 14, 21]], ['13SUS', [0, 5, 10, 14, 21]], ['MAJ7#11', [0, 4, 7, 11, 18]], ['MIN9 B5', [0, 3, 6, 10, 14]], ['7#9', [0, 4, 10, 15]], ['MIN MAJ9', [0, 3, 7, 11, 14]]],
+  [['ADD9', [0, 7, 14, 16, 19]], ['SIX NINE', [0, 7, 9, 14, 16]], ['SUS2', [0, 2, 7, 14, 19]], ['MAJ7 OPEN', [0, 7, 11, 16, 19]], ['MIN7 OPEN', [0, 7, 10, 15, 19]], ['LYDIAN', [0, 7, 14, 18, 23]], ['MU', [0, 2, 4, 7, 14]], ['MAJ13', [0, 4, 11, 14, 21]], ['KENNY', [0, 7, 14, 15, 22]]],
+  [['SO WHAT', [0, 5, 10, 15, 19]], ['QUARTAL', [0, 5, 10, 15, 20]], ['QUINTAL', [0, 7, 14, 21]], ['CLUSTER', [0, 2, 3, 5, 7]], ['POLY II', [0, 4, 7, 14, 18, 21]], ['POLY VII', [0, 4, 7, 10, 14, 17]], ['WHOLE TONE', [0, 2, 4, 6, 8, 10]], ['DIM STACK', [0, 3, 6, 9, 15, 18]], ['AUG STACK', [0, 4, 8, 14, 18]]]];
+const PCN = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
+/* the chosen big chord, voiced inside the NOTES keyboard's two octaves (anything above folds down an octave), lit in rising order */
+function applyNC() { const iv = NCH[S.ncFam][S.ncType][1], root = NOTES_LO + S.ncRoot;
+  S.notes = [...new Set(iv.map(x => { let m = root + x; while (m > NOTES_LO + 23) m -= 12; return m }))].sort((a, b) => a - b).slice(0, MAX_LIT); S.src = 1;
+  if (!S.playing && au.ready()) { const t = au.now() + .02; S.notes.forEach((m, i) => au.note(t + i * .03, fold(m + SHIFT[S.engine]), .6, .6, S.engine, S.sound[S.engine], {shape: shapeNow(), pan: panFor(0, i, S.notes.length)})) } }
 const NK = {x: 6, y: 28, ww: (PW - 12) / 14, wh: 82, bw: 8, bh: 50};
 function notesKeys() { const out = []; let wi = 0; for (let i = 0; i < 24; i++) { const black = [1, 3, 6, 8, 10].includes(i % 12);
   if (!black) { out.push({i, black, x: NK.x + wi * NK.ww, w: NK.ww, h: NK.wh}); wi++ } else out.push({i, black, x: NK.x + wi * NK.ww - NK.bw / 2, w: NK.bw, h: NK.bh}) } return out }
 function notesKeyAt(x, y) { const ks = notesKeys(), inK = k => x >= k.x && x < k.x + k.w && y >= NK.y && y < NK.y + k.h;
   const k = ks.filter(k => k.black).find(inK) || ks.filter(k => !k.black).find(inK); return k ? k.i : -1 }
 function pgNotes(L) { const fd = S.field, lit = new Set(S.notes), playing = L.ev && notesOn() ? L.ev.midi - SHIFT[S.engine] : -1;
-  chips(['CHORDS', 'NOTES'], S.src, PY + 6, fd === 0);
+  chips(['PROGRESSIONS', 'NOTES'], S.src, PY + 6, fd === 0);
   /* drawn as the chord editor draws its keys (one line per edge, Zac 12-15): dark black keys, a dot on every lit note (orange = lit; the note
      sounding right now flashes white), the cursor key's own edges in orange while the keyboard is in focus */
   const ks = notesKeys().map(k => Object.assign({}, k, {x: PX + k.x})), y = PY + NK.y, wk = ks.filter(k => !k.black), bk = ks.filter(k => k.black);
@@ -1265,10 +1281,12 @@ function pgNotes(L) { const fd = S.field, lit = new Set(S.notes), playing = L.ev
       if (Lb) { hi.uline(Lb.x + Lb.w, y, Lb.x + Lb.w, yk, EMB); hi.uline(x0, yk, Lb.x + Lb.w, yk, EMB) }
       if (Rb) { hi.uline(Rb.x, y, Rb.x, yk, EMB); hi.uline(Rb.x, yk, x1, yk, EMB) } } }
   hi.text('C4', X0 + 1, yb + 3, {c: MID, sc: .5}); hi.text('C5', X0 + 7 * NK.ww + 1, yb + 3, {c: MID, sc: .5});
+  /* the big-chord picker: ROOT · FAMILY · CHORD */
+  [[PCN[S.ncRoot], 2, 44], [NCF[S.ncFam], 48, 62], [NCH[S.ncFam][S.ncType][0], 112, PW - 114]].forEach(([txt, x, w], q) => { const on = fd === 2 + q, bx = PX + x, k = Math.min(1, (w - 16) / hi.textW(txt));
+    hi.frame(bx, PY + 121, w, 18, HD); hi.text(txt, bx + w / 2, PY + 126 + 3.5 * (1 - k), {c: on ? WHITE : LIGHT, sc: k, align: 'c'}); sideArrows(bx + 4, bx + w - 4, PY + 126, on) });
   const order = S.notes.map(m => T.fullName(m)).join('  ');
-  if (S.notes.length) { const k = Math.min(1, (PW - 12) / hi.textW(order)); hi.text(order, PC, PY + 133, {c: notesOn() ? WHITE : MID, sc: k, align: 'c'}) }
-  else hi.text('LIGHT THE NOTES TO PLAY', PC, PY + 133, {c: MID, align: 'c'});
-  hi.text(notesOn() ? 'THE ARP PLAYS THESE · NO PROGRESSION' : 'THE ARP PLAYS THE CHORDS', PC, PY + 147, {c: DIM, sc: .6, align: 'c'});
+  if (S.notes.length) { const k = Math.min(1, (PW - 12) / hi.textW(order)); hi.text(order, PC, PY + 147, {c: notesOn() ? WHITE : MID, sc: k, align: 'c'}) }
+  else hi.text('LIGHT THE NOTES OR PICK A CHORD', PC, PY + 147, {c: MID, sc: .8, align: 'c'});
   hi.frame(PX + PW / 2 - 28, PY + 162, 56, 18, HD); hi.text('CLEAR', PC, PY + 167, {c: S.notes.length ? LIGHT : DIM, align: 'c'});
 }
 /* SAVES: the chosen slot's card on top (its world, sound, chords, feel, effects), the eight slots as a ledger below */
