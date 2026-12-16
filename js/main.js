@@ -2,7 +2,7 @@
 (function (A) {
 'use strict';
 const T = A.theory, R = A.arp, AU = A.audio, G = A.gfx, SC = A.scenes;
-const RAMP = G.RAMP, EMB = G.EMBER, W = G.W, H = G.H, VERSION = '2.42.2';   // keep in step with sw.js and the Android / iOS version
+const RAMP = G.RAMP, EMB = G.EMBER, W = G.W, H = G.H, VERSION = '2.42.3';   // keep in step with sw.js and the Android / iOS version
 /* THE GAME LOG (Zac 12-15: "are there game logs or anything?"). A short diary kept on the device itself — never sent anywhere: errors, the
    sound system stopping or starting, the audio clock falling behind, every roll, tempo change, effect setting and RESET, and a health line
    every 30 s while playing. The last 400 lines survive a reload. CONTROLS › GAME LOG shows it, with COPY, so it can be pasted to us. */
@@ -501,7 +501,12 @@ function play(on) {
 /* Y TO HEAR, held (Zac 12-15: "a press and hold should also work, when I release the hold it would untrigger"): Y starts the sound and it
    keeps sounding while Y is down; letting go fades it out. A quick tap still gives a short stab. */
 let heldVoices = null, heldSynth = null, holdId = 0;
-function previewHold() { previewLetGo(); const before = new Set(au.voices || []); heldSynth = {eng: S.engine, id: ++holdId}; previewNote(12, heldSynth.id); heldVoices = (au.voices || []).filter(v => !before.has(v)) }
+// Y held: the whole chord only on CHORDS, for BEDS and LEAD (Zac 12-16); one note everywhere else, and always for BASS
+/* RANGE: Y turns the keyboard in focus ON or OFF (Zac 12-16) — back on, it returns to the octave it had; the last keyboard that is on stays on */
+function octToggle(r) { if (r < 0 || r > 2) return; S.octMem = S.octMem || [0, 1, 2];
+  if (S.octs[r] !== null) { if (!S.octs.some((o, k) => k !== r && o !== null)) return toast('ONE KEYBOARD STAYS ON'); S.octMem[r] = S.octs[r]; S.octs[r] = null }
+  else S.octs[r] = S.octMem[r]; S.octSel = r; if (!S.playing) preview() }
+function previewHold() { previewLetGo(); const before = new Set(au.voices || []); heldSynth = {eng: S.engine, id: ++holdId}; if (S.screen === 'menu' && MENU[S.menuIdx].k === 'CHORDS' && S.engine !== 0) preview(12, heldSynth.id); else previewNote(12, heldSynth.id); heldVoices = (au.voices || []).filter(v => !before.has(v)) }
 function previewLetGo() { if (heldSynth) { au.releaseHeld(heldSynth.eng, heldSynth.id); heldSynth = null }   // the synth engine's notes (they carry the hold); below, the older voices of a device without it
   if (!heldVoices) return; const now = au.now(); heldVoices.forEach(v => { const p = v.amp.gain; if (p.cancelAndHoldAtTime) p.cancelAndHoldAtTime(now); else p.cancelScheduledValues(now);
   p.setTargetAtTime(0, now, .05); v.oscs.forEach(x => { try { x.stop(now + .5) } catch (e) {} }) }); heldVoices = null }
@@ -531,6 +536,7 @@ const hintOf = it => { const cs = ctlsOf(it), c = cs[S.ctl];
   if (c && c.k === 'keys') return mv + '◀▶ KEY · A NOTE ON / OFF';
   /* A = SELECT (Zac 12-16: "A should be SELECT not DONE") · on ENGINE, Y = HEAR (holding Y plays the sound you are on) */
   if (it.k === 'ENGINE') return mv + '◀▶ CHANGE · A SELECT · Y HEAR';
+  if (it.k === 'RANGE') return mv + '◀▶ OCTAVE · Y ON / OFF · A SELECT';
   return mv + '◀▶ CHANGE · A SELECT' };   // the same words on every page
 /* RESET (Zac 12-15: "takes everything back to 0 baseline"): every effect and stick blend off, the drum knobs to 0, the drums OFF, complexity 1, the
    groove, direction, rate, gate and swing to default, every sound's dials home (5), RANGE to its default keyboards. What you WROTE stays: the
@@ -605,7 +611,7 @@ function press(k, rep) {
       else if (side && c.k === 'keys') c.step(dd)
       else if (k === 'a' && !rep && c.k === 'keys') c.toggle(S.ncur)
       else if (k === 'a' && !rep) { if (c.k === 'act') c.act(); else S.mlv = 0 }   // A: the action — or, on anything you turn, done (back to the list)
-      else if (k === 'y' && !rep) previewHold() }
+      else if (k === 'y' && !rep) { if (MENU[S.menuIdx].k === 'RANGE') octToggle(S.ctl); else previewHold() } }
     return;
   }
   if (s === 'chords') {
