@@ -6,10 +6,11 @@ Plays at **https://arpcade.github.io** — on a phone, on a computer, or full-sc
 
 - `index.html` — the page and the handheld
 - `js/theory.js` — chord library and naming · `js/arp.js` — directions, grooves, complexity
-- `js/audio.js` — 9 sounds, 4 effect racks · `js/gfx.js` + `js/scenes.js` — the worlds · `js/main.js` — the game
-- `tests/` — `node tests/theory_test.js`, `arp_test.js`, `glyphs_test.js`, `scenes_test.js`; `drive.mjs` drives headless Chrome
+- `js/synth.js` — the synth engine (27 sounds, on the audio thread) · `js/audio.js` — the sound system: 4 effect racks (12 effects), drums, limiter
+- `js/gfx.js` + `js/scenes.js` — the vector drawing layers and the worlds · `js/retro.js` — the page's lettering · `js/main.js` — the game
+- `tests/` — `node tests/theory_test.js`, `arp_test.js`, `glyphs_test.js`, `scenes_test.js`, `progressions_test.js`, `comment_lint.js`; `drive.mjs` drives headless Chrome
 - `tests/regress.json` — the behaviour gate (sound, sequencer, inputs, saved settings): `node tests/drive.mjs "file://$PWD/index.html?skipintro" /tmp/gate 600 1000 tests/regress.json` must print only `ok` lines
-- `scripts/publish.sh` — release (bump `VERSION` in `sw.js` first)
+- `scripts/publish.sh` — release: runs every gate (behaviour, phone, layout, launch, monkey, sound audit, quality), then pushes. `scripts/publish.sh --check` runs the gates only. Bump the version first (four places, below).
 
 © 2026 Bazooka Zac. All rights reserved.
 

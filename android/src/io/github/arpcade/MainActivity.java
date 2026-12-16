@@ -50,15 +50,18 @@ public class MainActivity extends Activity {
         s.setMediaPlaybackRequiresUserGesture(false);    // sound starts from a button press, no screen tap needed
         s.setAllowFileAccess(true);
         web.addJavascriptInterface(new Bridge(), "ArpNative");
-        // the game's own messages (diagnostics, errors) go to the device log: adb logcat -s ARPCADE
+        // the game's own messages (diagnostics, errors) go to the device log in TEST builds only (adb logcat -s ARPCADE); a store build logs nothing
+        final boolean debuggable = (getApplicationInfo().flags & android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0;
         web.setWebChromeClient(new WebChromeClient() {
-            @Override public boolean onConsoleMessage(ConsoleMessage m) { Log.i("ARPCADE", m.message() + (m.messageLevel() == ConsoleMessage.MessageLevel.ERROR ? " @" + m.sourceId() + ":" + m.lineNumber() : "")); return true; }
+            @Override public boolean onConsoleMessage(ConsoleMessage m) { if (debuggable) Log.i("ARPCADE", m.message() + (m.messageLevel() == ConsoleMessage.MessageLevel.ERROR ? " @" + m.sourceId() + ":" + m.lineNumber() : "")); return true; }
         });
         /* the game's files: the newest complete release downloaded from the website if there is one, else the copy inside the app. The address
            stays file:///android_asset/www/ either way, so saved settings and saves always belong to the same place. */
         final File live = new File(getFilesDir(), "www"), liveMain = new File(live, "js/main.js");
         // (looked up on every request: a release that lands while the app is open is served at once)
         web.setWebViewClient(new WebViewClient() {
+            // the game never leaves its own files: any other address is simply not opened (the bridge to this app is for our pages alone)
+            @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) { return !r.getUrl().toString().startsWith("file:///android_asset/www/"); }
             @Override public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest r) {
                 String u = r.getUrl().toString(), pre = "file:///android_asset/www/";
                 if (!liveMain.exists() || !u.startsWith(pre) || !liveIsNewer()) return null;   // the downloaded copy only if it is at least as new as the one built in
@@ -90,9 +93,9 @@ public class MainActivity extends Activity {
         finally { c.disconnect(); }
     }
     private static void wipe(File f) { if (f == null || !f.exists()) return; File[] k = f.listFiles(); if (k != null) for (File x : k) wipe(x); f.delete(); }
-    private volatile boolean checking = false; private long lastCheck = 0;
+    private final java.util.concurrent.atomic.AtomicBoolean checking = new java.util.concurrent.atomic.AtomicBoolean(false); private volatile long lastCheck = 0;
     private void liveUpdate() {
-        if (checking || System.currentTimeMillis() - lastCheck < 30000) return; checking = true; lastCheck = System.currentTimeMillis();
+        if (System.currentTimeMillis() - lastCheck < 30000 || !checking.compareAndSet(false, true)) return; lastCheck = System.currentTimeMillis();   // one check at a time (the launch and the return to the foreground both ask)
         try {
             String site = "https://arpcade.github.io/", sw = new String(fetch(site + "sw.js?t=" + System.currentTimeMillis()), "UTF-8");
             Matcher mv = Pattern.compile("VERSION = '([^']+)'").matcher(sw), mf = Pattern.compile("FILES = \\[([^\\]]+)\\]").matcher(sw);
@@ -100,15 +103,20 @@ public class MainActivity extends Activity {
             String version = mv.group(1); SharedPreferences p = getSharedPreferences("live", MODE_PRIVATE);
             if (version.equals(p.getString("version", ""))) return;
             List<String> files = new ArrayList<>(); Matcher m = Pattern.compile("'([^']+)'").matcher(mf.group(1)); while (m.find()) if (!m.group(1).equals("./")) files.add(m.group(1));
+            // a file name is plain letters, digits, dots, dashes and folders — nothing that could climb out of the folder it is saved into
+            for (String f : files) if (!f.matches("[A-Za-z0-9._/-]+") || f.contains("..") || f.startsWith("/")) { Log.i("ARPCADE", "live update skipped: odd file name"); return; }
             File stage = new File(getFilesDir(), "stage"); wipe(stage);
-            for (String f : files) { byte[] d = fetch(site + f + "?t=" + System.currentTimeMillis()); File out = new File(stage, f); out.getParentFile().mkdirs(); FileOutputStream o = new FileOutputStream(out); o.write(d); o.close(); }
-            if (!new File(stage, "js/main.js").exists()) { wipe(stage); return; }
-            File live = new File(getFilesDir(), "www"); wipe(live);
+            for (String f : files) { byte[] d = fetch(site + f + "?t=" + System.currentTimeMillis()); File out = new File(stage, f); out.getParentFile().mkdirs(); FileOutputStream o = new FileOutputStream(out); o.write(d); o.close();
+                // the game file must BE the release that was announced (a site caught between two releases is not saved as either)
+                if (f.equals("js/main.js") && !new String(d, "UTF-8").contains("VERSION = '" + version.replace("arpcade-", "") + "'")) { wipe(stage); Log.i("ARPCADE", "live update skipped: files and version disagree"); return; } }
+            if (!new File(stage, "js/main.js").exists() || !new File(stage, "index.html").exists()) { wipe(stage); return; }
+            File live = new File(getFilesDir(), "www"); new File(live, "js/main.js").delete(); wipe(live);   // (the game file goes first: a half-removed folder is never played — the copy inside the app is)
             if (stage.renameTo(live)) { p.edit().putString("version", version).apply(); Log.i("ARPCADE", "live update ready: " + version);
                 // still on the title (nothing playing)? reload into the new release now; otherwise it waits for the next open
-                runOnUiThread(() -> web.evaluateJavascript("window.ARP&&ARP.game?ARP.game.S.screen:''", v -> { if ("\"boot\"".equals(v)) web.reload(); })); }
+                // (only while it waits for the first press or rests on the title — never in the middle of the launch animation, never while playing)
+                runOnUiThread(() -> web.evaluateJavascript("(!window.ARP||!ARP.game)?'idle':(ARP.game.S.screen==='boot'&&/^(wait|title)$/.test(ARP.game.S.boot.phase)?'idle':'busy')", v -> { if ("\"idle\"".equals(v)) web.reload(); })); }
         } catch (Exception e) { Log.i("ARPCADE", "live update skipped: " + e); }
-        finally { checking = false; }
+        finally { checking.set(false); }
     }
 
     private void hideBars() {
@@ -202,7 +210,7 @@ public class MainActivity extends Activity {
                     return "ok";
                 }
                 java.io.File dir = new java.io.File(getExternalFilesDir(null), "exports"); dir.mkdirs();
-                try (java.io.FileOutputStream o = new java.io.FileOutputStream(new java.io.File(dir, name))) { o.write(data); }
+                try (java.io.FileOutputStream o = new java.io.FileOutputStream(new java.io.File(dir, new java.io.File(name).getName()))) { o.write(data); }   // (the bare file name: it can only land in this folder)
                 return "ok";
             } catch (Exception e) { Log.w("ARPCADE", "export failed: " + e); return "fail"; }
         }
