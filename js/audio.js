@@ -311,52 +311,56 @@ Audio.prototype.drumRepeatOff = function () { const D = this.dk; if (!this.ac ||
   for (const [p, v] of [[D.gate.gain, 1], [D.fbk.gain, 0], [D.rWet.gain, 0], [D.rDry.gain, 1]]) { holdAt(p, t); p.setTargetAtTime(v, t, .004) } };
 Audio.prototype.repeatOff = function () { const s = this.fx.rpt; if (!this.ac || !s) return; const t = this.ac.currentTime;
   for (const [p, v] of [[s.gate.gain, 1], [s.fbk.gain, 0], [s.wet.gain, 0], [s.dry.gain, 1]]) { holdAt(p, t); p.setTargetAtTime(v, t, .004) } };
-/* DRUMS: five voices made right here, no samples, nothing tonal (Zac 12-16: kicks, snares, hats, rides — no beeps or goofy sounds).
-   kind: 0 kick · 1 snare · 2 closed hat · 3 open hat · 4 ride. */
+/* DRUMS (2.39, Zac 12-16: "as good as an OP-XY kit"). Zac recorded hits from his OP-XY as the REFERENCE: each voice here was measured
+   against one of them (pitch, its fall, and the level of twelve frequency bands every 4 ms as it dies away) and rebuilt from the engine's own
+   pieces — swept sines, filtered noise and the six-square METAL — until the two shapes matched. No sound from the recordings is in the game:
+   only these numbers, and every hit is synthesized from them as it plays.
+   kind: 0 kick · 1 snare (quiet = ghost) · 2 closed hat · 3 open hat · 4 ride · 5 TICK (a rim click) · 6 SWELL · 7 FELT KICK (the soft kit's kick)
+   · 8 9 10 low, mid, high TOM · 11 REVERSE.
+   soft = the SOFT KIT (ABSTRACT, CINEMATIC, DRIFT): the snare is a brush (Zac 12-16: "that tambo hit could be the brushed snare"), the hats
+   are a shaker, the kick is the felt kick, and the toms are the one tom Zac picked a semitone apart (Zac 12-16: "the last one for a potential
+   TOM ... pitch it up or down a semi-tone"). */
 const DRUM_LEVEL = .5;
-/* DRUMS, rebuilt 2.23 (Zac 12-15: "the cymbals on FULL HOUSE sound like crap ... rework everywhere ... a deep dive on your drum tracks").
-   Still made right here, no samples. The hats and the ride are no longer filtered hiss: like the drum machines that defined them, they are
-   METAL — six square waves at clashing, unrelated pitches, which together ring like a cymbal — shaped by filters and an envelope.
-   kind: 0 kick · 1 snare · 2 closed hat · 3 open hat · 4 ride · 5 TICK (a glitch click) · 6 SWELL (a rising wash, cinematic) · 7 FELT KICK (soft, round) */
 const METAL = [205.3, 304.4, 369.6, 522.7, 540, 800];   // the classic six: no two of them agree, so together they shimmer
-/* soft: the SOFT KIT (2.25, Zac 12-15: ABSTRACT "super sharp and spikey, they should be smooth and cool"): every hit eases in over a few
-   thousandths of a second instead of cracking, the metal is rounded off, a tick becomes a soft blip, the snare is darker.
-   kinds added 2.25: 8 low tom · 9 mid tom · 10 high tom · 11 REVERSE (a hit played backwards: it rises out of nothing and is cut on the beat) */
+/* a layer: ['s', start Hz, rest Hz, glide (s), level, attack, decay] — a sine that falls from start to rest
+            ['n', l/h/b (low-, high-, band-pass), Hz, Q, level, attack, decay, delay?] — filtered noise
+            ['m', pitch ×, band-pass Hz, high-pass Hz, Q, level, attack, decay] — the METAL squares
+   level rises in a straight line over the attack, then dies away with the decay as its time constant */
+const KIT = {kick: [['s',105.0,35.6,0.05,0.232,0.00227,0.216],['s',105.0,35.6,0.05,0.394,0.0114,0.0908],['n','l',700.0,0.0,0.375,0.00356,0.00251]],snare: [['s',167.0,150.0,0.006,0.129,0.00775,0.0441],['s',330.0,300.0,0.006,0.0472,0.00325,0.00643],['n','b',1800.0,0.7,0.00117,0.00197,0.43],['n','b',4500.0,0.7,0.171,0.00218,0.0385],['n','b',400.0,0.8,0.445,0.00324,0.00204]],chat: [['m',1.0,10200.0,7400.0,1.1,0.737,0.00339,0.0125],['n','h',9000.0,0.0,0.0715,0.00651,0.011]],ohat: [['m',1.0,9600.0,6800.0,0.9,0.133,0.00204,0.171],['n','h',9000.0,0.0,0.0315,0.00897,0.145]],ride: [['m',1.7,7600.0,5200.0,0.6,0.0674,0.0015,0.235],['n','h',10000.0,0.0,0.0225,0.00385,0.205],['n','b',7500.0,1.2,0.00505,0.00303,0.356],['n','b',800.0,1.0,0.001,0.00277,0.0587]],tick: [['n','b',7000.0,1.2,0.168,0.0075,0.00811]],felt: [['s',185.0,142.0,0.006,0.401,0.00729,0.0187],['s',60.0,50.0,0.02,0.0146,0.0367,0.0386],['n','l',900.0,0.0,0.287,0.00282,0.0199],['n','b',3000.0,0.7,0.0674,0.00282,0.0174]],tom: [['s',100.0,77.0,0.035,0.0109,0.00191,0.688],['s',150.0,116.0,0.035,0.00719,0.04,0.466],['s',200.0,154.0,0.03,0.000701,0.00198,0.5],['s',250.0,192.0,0.03,0.0132,0.00565,0.00861],['n','h',6000.0,0.0,0.0133,0.00194,0.0457],['n','b',2500.0,0.8,0.0149,0.00388,0.0374],['n','b',600.0,0.8,0.00232,0.00151,0.2]],brush: [['n','h',10000.0,0.0,0.0361,0.0036,0.0469],['n','b',7500.0,1.5,0.0611,0.00487,0.0455],['n','h',7000.0,0.0,0.0332,0.00219,0.0163,0.028],['n','h',7000.0,0.0,0.0105,0.00154,0.0123,0.088],['n','b',600.0,0.8,0.0128,0.0307,0.0286]],shaker: [['n','h',10000.0,0.0,0.0348,0.027,0.0407],['n','b',7000.0,1.2,0.0276,0.0215,0.0538]]};
+/* each voice's level against the others (set so every kind plays as loud as it did before 2.39: the mix Zac signed off) */
+const KIT_GAIN = {kick: 1.84, snare: 5.21, chat: 4.68, ohat: 10.1, ride: 15.8, tick: 1.81, felt: 4.07, tom: 30.3, brush: 17.3, shaker: 9.77};
+const KIT_OF = (kind, soft) => soft ? [null, 'brush', 'shaker', 'shaker', 'ride', null, null, 'felt', 'tom', 'tom', 'tom'][kind]
+  : ['kick', 'snare', 'chat', 'ohat', 'ride', 'tick', null, 'felt', 'tom', 'tom', 'tom'][kind];
 Audio.prototype.drum = function (time, kind, vel, len, soft) { const ac = this.ac; if (!ac || !this.drumBus) return; let v = (vel == null ? 1 : vel) * DRUM_LEVEL; const noise = this.noise;
-  let out = this.drumBus; if (soft) { const lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 4200; lp.Q.value = .4; lp.connect(this.drumBus); out = lp }
   /* ORGANIC (2.25, Zac 12-15: "way cooler more organic sounds on all the drums ... DNTEL and THE KOUNT inspired"): no two hits are the same — each
-     one is a little louder or softer, a hair higher or lower, a few thousandths early or late (the kick stays on the grid), and every hit eases
-     in rather than starting with a digital edge */
+     one is a little louder or softer, a hair higher or lower, a few thousandths early or late (the kick stays on the grid) */
   const hz = k => { const q = Math.sin((time * 1000 + kind * 17.3 + k * 91.7) * 12.9898) * 43758.5453; return q - Math.floor(q) };
-  const v0 = v * (.88 + .24 * hz(1)), pf = (1 + (hz(2) - .5) * .035) * this.tapeSpeed(); if (kind !== 0 && kind !== 7) time = Math.max(ac.currentTime, time + (hz(3) - .5) * .005);
-  v = v0; const A0 = soft ? (kind === 7 || kind === 0 ? .004 : .009) : .0015;
-  /* (2.25.1) every envelope starts silent: a new gain is 1 until its first scheduled value, so before this each voice played its first
-     thousandth of a second at FULL level — a hard click on every hit whatever its velocity. That click was the harshness (Zac 12-15). */
+  const pf = (1 + (hz(2) - .5) * .035) * this.tapeSpeed(); v *= .88 + .24 * hz(1); if (kind !== 0 && kind !== 7) time = Math.max(ac.currentTime, time + (hz(3) - .5) * .005);
+  const name = KIT_OF(kind, soft);
+  if (name) {   // the measured kit
+    const lv0 = v * KIT_GAIN[name], air = .94 + .12 * hz(4), long = soft && kind === 3 ? 2.6 : 1;   // the soft open hat: the shaker held longer
+    const semi = kind >= 8 && kind <= 10 ? Math.pow(2, (kind - 9) / 12) : 1;   // the toms: one drum, a semitone apart
+    for (const L of KIT[name]) { const g = ac.createGain(), t = time + ((L[0] === 'n' ? L[7] : 0) || 0), [lv, att, dec] = L[0] === 's' ? L.slice(4, 7) : L.slice(-3 - (L[0] === 'n' && L[7] ? 1 : 0)).slice(0, 3),
+        end = t + att + dec * long * 7 + .03, p = g.gain;
+      p.value = 0; p.setValueAtTime(0, t); p.linearRampToValueAtTime(lv * lv0, t + att); p.setTargetAtTime(0, t + att, dec * long); g.connect(this.drumBus);
+      if (L[0] === 's') { const o = ac.createOscillator(), k = pf * semi; o.type = 'sine'; o.frequency.setValueAtTime(L[1] * k, t); o.frequency.setTargetAtTime(L[2] * k, t, L[3]); o.connect(g); o.start(t); o.stop(end) }
+      else if (L[0] === 'n') { const nz = ac.createBufferSource(), f = ac.createBiquadFilter(); nz.buffer = noise; nz.loop = true; f.type = {l: 'lowpass', h: 'highpass', b: 'bandpass'}[L[1]]; f.frequency.value = L[2] * air * semi; f.Q.value = L[3];
+        nz.connect(f); f.connect(g); nz.start(t, (t * 7.3) % .7); nz.stop(end) }
+      else { const sum = ac.createGain(), b = ac.createBiquadFilter(), h = ac.createBiquadFilter(); sum.gain.value = 1 / 6;
+        METAL.forEach(f => { const o = ac.createOscillator(); o.type = 'square'; o.frequency.value = f * L[1] * pf; o.connect(sum); o.start(t); o.stop(end) });
+        b.type = 'bandpass'; b.frequency.value = L[2] * air; b.Q.value = L[4]; h.type = 'highpass'; h.frequency.value = L[3]; sum.connect(b); b.connect(h); h.connect(g) } }
+    return }
+  /* what is left is made by hand: the soft kick, the soft kit's knock, SWELL and REVERSE */
+  let out = this.drumBus; if (soft) { const lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 4200; lp.Q.value = .4; lp.connect(this.drumBus); out = lp }
+  const A0 = soft ? .004 : .0015;
+  /* (2.25.1) every envelope starts silent: a new gain is 1 until its first scheduled value (that click was the harshness, Zac 12-15) */
   const env = (node, lv, a, dec, t) => { const p = node.gain; t = t == null ? time : t; p.value = 0; p.setValueAtTime(0, t); p.linearRampToValueAtTime(lv, t + Math.max(a, A0)); p.setTargetAtTime(0, t + Math.max(a, A0), dec) };
   const tone = (type, f0, f1, dur, lv, dec) => { const o = ac.createOscillator(), og = ac.createGain(); o.type = type; o.frequency.setValueAtTime(f0, time); o.frequency.exponentialRampToValueAtTime(f1, time + dur);
     env(og, lv, .002, dec, time + .001); o.connect(og); og.connect(out); o.start(time); o.stop(time + .004 + dur + dec * 7) };
   const hiss = (type, hz, q, lv, dec, at) => { const nz = ac.createBufferSource(), f = ac.createBiquadFilter(), ng = ac.createGain(), t = time + (at || 0); nz.buffer = noise; f.type = type; f.frequency.value = hz; f.Q.value = q;
     env(ng, lv, .001, dec, t); nz.connect(f); f.connect(ng); ng.connect(out); nz.start(t, (t * 7.3) % .7); nz.stop(t + .002 + dec * 7 + .03) };
-  const metal = (mul, bp, hp, lv, dec, q) => { const sum = ac.createGain(), b = ac.createBiquadFilter(), h = ac.createBiquadFilter(), g = ac.createGain(); sum.gain.value = 1 / 6;
-    METAL.forEach(f => { const o = ac.createOscillator(); o.type = 'square'; o.frequency.value = f * mul; o.connect(sum); o.start(time); o.stop(time + .003 + dec * 7 + .02) });
-    b.type = 'bandpass'; b.frequency.value = soft ? bp * .55 : bp; b.Q.value = q || .9; h.type = 'highpass'; h.frequency.value = soft ? hp * .45 : hp; env(g, lv, .0015, dec); sum.connect(b); b.connect(h); h.connect(g); g.connect(out) };   // (the soft kit's metal sits lower, under its rounding filter)
-  if (kind === 0) { tone('sine', 150 * pf, 46 * pf, .09, v * 1.15, .17); tone('sine', 62 * pf, 52 * pf, .22, v * .5, .25); hiss('lowpass', 900, .7, v * .3, .012); hiss('highpass', 3000, .7, v * .06, .003) }                                           // kick: a round drop, a warm body under it, a felt beater's thud (was: a sharp click on the front
-  /* THE SOFT KIT, rebuilt 2.25.1 (Zac 12-15: "abstract is way too harsh"): no square-wave metal at all. Hats are brushes — air through a soft band,
-     easing in over a hundredth of a second; the snare is a brushed, muted drum; the tick is a wooden knock, low and short. Dusty, warm, round. */
-  else if (soft && kind === 1) { tone('triangle', 182 * pf, 160 * pf, .05, v * .38, .08); hiss('bandpass', 1250, .7, v * .55, .11); hiss('bandpass', 2600, .9, v * .16, .16) }   // brushed snare
-  else if (soft && kind === 2) { hiss('bandpass', 5600 * (.92 + .16 * hz(4)), 1.1, v * .85, .028) }   // brushed hat: a breath of air
-  else if (soft && kind === 3) { hiss('bandpass', 5000 * (.92 + .16 * hz(4)), .9, v * .6, .16) }    // open brush: a longer sigh
-  else if (soft && kind === 5) { const f = 620 + hz(5) * 380; tone('sine', f * 1.4, f, .012, v * .26, .03); tone('triangle', f * 2.2, f * 2, .01, v * .05, .012) }   // knock: a small piece of wood, a little different every time
-  else if (kind === 1) { tone('triangle', 190 * pf, 160 * pf, .045, v * .6, .08); tone('sine', 290 * pf, 262 * pf, .03, v * .28, .06); hiss('bandpass', 1800, .8, v * .75, .085); hiss('bandpass', 4000, .6, v * .22, .11); hiss('highpass', 7000, .7, v * .05, .015) }   // snare: a two-tone body under a bright crack
-  else if (kind === 2) { metal(pf, 10200, 7400, v * 3.1, .016, 1.1); hiss('highpass', 7600 * (.9 + .2 * hz(4)), .7, v * .32, .014) }                                                                                     // closed hat: metal and breath, a little brighter or darker each time
-  else if (kind === 3) { metal(pf, 9600, 6800, v * 2.2, .12, .9); hiss('highpass', 7000 * (.9 + .2 * hz(4)), .7, v * .22, .1) }                                                                                         // open hat: the metal, ringing
-  else if (kind === 4) { metal(1.7, 7600, 5200, v * 1.3, .42, .6); [3320, 5140].forEach((f, i) => tone('sine', f, f * .995, .4, v * (i ? .012 : .018), .22)) }   // ride: brighter metal that washes, with its bell on top
-  else if (kind === 5) { if (soft) tone('sine', 1700 + (time * 613 % 1) * 1300, 1600, .03, v * .22, .03);   // soft: a round little blip
-    else { hiss('bandpass', 3000 + (time * 997 % 1) * 2500, 7, v * .45, .005); tone('sine', 1500 + (time * 613 % 1) * 2200, 1400, .02, v * .12, .012) } }   // TICK: a glitch click with a little metallic ping, never the same twice
-  /* TOMS (2.26, rebuilt as a kit's toms — Zac 12-15: "DRUM KIT"): a skin, not a tone. The head's main mode bends down hard as the stick lands, a second,
-     unrelated mode (×1.59, as a real membrane has) rings under it and dies fast, the shell's knock is low noise, and the stick is a short dull tap */
-  else if (kind >= 8 && kind <= 10) { const f0 = [72, 98, 132][kind - 8] * pf; tone('sine', f0 * 1.9, f0, .06, v * .5, .22); tone('sine', f0 * 1.59 * 1.5, f0 * 1.59, .04, v * .12, .06);
-    hiss('lowpass', 650, .7, v * .22, .07); hiss('bandpass', soft ? 1800 : 2600, .9, v * .1, .012) }
+  if (kind === 0) { tone('sine', 150 * pf, 46 * pf, .09, v * 1.15, .17); tone('sine', 62 * pf, 52 * pf, .22, v * .5, .25); hiss('lowpass', 900, .7, v * .3, .012) }   // the soft kit's own kick (no soft beat plays it today)
+  else if (kind === 5) { const f = 620 + hz(5) * 380; tone('sine', f * 1.4, f, .012, v * .26, .03); tone('triangle', f * 2.2, f * 2, .01, v * .05, .012) }   // knock: a small piece of wood, a little different every time
   else if (kind === 11) { const L = len || .25, nz = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(), o = ac.createOscillator(), og = ac.createGain();   // REVERSE: the hit backwards — rising out of nothing, opening up, cut on the beat
     nz.buffer = noise; nz.loop = true; f.type = 'bandpass'; f.Q.value = .8; f.frequency.setValueAtTime(700, time); f.frequency.exponentialRampToValueAtTime(3800, time + L);
     g.gain.setValueAtTime(.0001, time); g.gain.exponentialRampToValueAtTime(v * .45, time + L * .96); g.gain.linearRampToValueAtTime(0, time + L);
@@ -365,7 +369,7 @@ Audio.prototype.drum = function (time, kind, vel, len, soft) { const ac = this.a
   else if (kind === 6) { const L = len || .5, nz = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(); nz.buffer = noise; nz.loop = true; f.type = 'bandpass'; f.Q.value = .7;   // SWELL: a wash that rises and opens, then is cut — like a cymbal played backwards
     f.frequency.setValueAtTime(400, time); f.frequency.exponentialRampToValueAtTime(7000, time + L); g.gain.setValueAtTime(0, time); g.gain.linearRampToValueAtTime(v * .35, time + L * .97); g.gain.linearRampToValueAtTime(0, time + L);
     nz.connect(f); f.connect(g); g.connect(out); nz.start(time); nz.stop(time + L + .02) }
-  else { tone('sine', 96, 52, .06, v * .85, .09); hiss('lowpass', 900, .6, v * .12, .006) } };                                                    // FELT KICK: soft, round, short
+};
 /* THE LOOK-AHEAD LIMITER (2.6.0): the clean way to more level. It reads the sound two thousandths of a second before it plays it, so it has
    already turned a peak down, smoothly, by the time the peak arrives: no overshoot for a clipper to flatten. With it in place the whole
    instrument is lifted LOUD_DB and held under −1 dBFS. It runs as an audio worklet; where a device cannot load one, nothing changes and
