@@ -361,10 +361,13 @@ Vec.prototype.glitch = function (amt, t) { if (!(amt > 0)) return;
   const x = this.ctx, w = this.cv.width, h = this.cv.height, K = this.k, fr = Math.floor(t * 30), R = n => hash(n, fr), opaque = !(this instanceof Hi);
   x.save(); x.setTransform(1, 0, 0, 1, 0, 0); x.globalCompositeOperation = 'source-over'; x.globalAlpha = 1;
   if (opaque && amt > .55 && R(1) < .3) { const dy = Math.round((.03 + .1 * R(2)) * h * (amt - .45)); x.drawImage(this.cv, 0, dy, w, h - dy, 0, 0, w, h - dy); x.fillStyle = '#000'; x.fillRect(0, h - dy, w, dy) }   // ROLL
-  const yc = (((t * .8) % 1.3) - .15) * h, bw = h * (.06 + .09 * amt), row = Math.max(1, Math.round(K));
-  for (let y = 0; y < h; y += row) { const d = (y - yc) / bw, band = Math.exp(-d * d), head = y > h * .965 ? 1 : 0;   // TRACKING + HEAD SWITCH
-    const sh = Math.round(K * (Math.sin(y / K * .05 + t * 6) * (.4 + 1.1 * amt) + band * (hash(y, fr) - .5) * 18 * amt + head * (hash(y, fr + 7) - .25) * 10 * amt));
-    if (!sh) continue; x.drawImage(this.cv, 0, y, w, row, sh, y, w, row); if (opaque) { x.fillStyle = '#000'; x.fillRect(sh > 0 ? 0 : w + sh, y, Math.abs(sh), row) } }
+  const yc = (((t * .8) % 1.3) - .15) * h, bw = h * (.06 + .09 * amt), row = Math.max(2, Math.round(2 * K));
+  /* only the rows that move are copied — the band and the head-switch lines — two pixels at a time, so a glitch costs ~60 small copies a frame */
+  const tear = y => { const d = (y - yc) / bw, band = Math.exp(-d * d), head = y > h * .965 ? 1 : 0;   // TRACKING + HEAD SWITCH
+    const sh = Math.round(K * (Math.sin(y / K * .05 + t * 6) * (.6 + 1.2 * amt) * band + band * (hash(y, fr) - .5) * 18 * amt + head * (hash(y, fr + 7) - .25) * 10 * amt));
+    if (!sh) return; x.drawImage(this.cv, 0, y, w, row, sh, y, w, row); if (opaque) { x.fillStyle = '#000'; x.fillRect(sh > 0 ? 0 : w + sh, y, Math.abs(sh), row) } };
+  for (let y = Math.max(0, Math.floor((yc - 1.8 * bw) / row) * row); y < Math.min(h, yc + 1.8 * bw); y += row) tear(y);
+  for (let y = Math.floor(h * .965 / row) * row; y < h; y += row) if (y < yc - 1.8 * bw || y >= yc + 1.8 * bw) tear(y);
   x.globalCompositeOperation = 'lighter';
   for (let i = 0, n = Math.round(34 * amt); i < n; i++) { const yy = yc + (R(10 + i) - .5) * bw * 2.2, xx = R(60 + i) * w, len = (3 + R(110 + i) * 46) * K;   // DROPOUTS
     x.fillStyle = 'rgba(255,255,255,' + ((.12 + .45 * R(160 + i)) * amt).toFixed(3) + ')'; x.fillRect(xx, yy, len, Math.max(1, K * .45)) }
