@@ -196,11 +196,12 @@ Audio.prototype.wire = function (offline) {   // offline: an OfflineAudioContext
      fills and glitches on the drums' own sixteenths, planned bar by bar) → the glue compressor. */
   { const D = this.dk = {}; this.drumBus = g(1);
     D.lp = ac.createBiquadFilter(); D.hp = ac.createBiquadFilter(); D.lp.type = 'lowpass'; D.hp.type = 'highpass'; D.lp.frequency.value = 20000; D.hp.frequency.value = 20; D.lp.Q.value = 1.6; D.hp.Q.value = 1.6;
-    D.dry = g(1); D.pre = g(1); D.ws = ac.createWaveShaper(); D.ws.curve = curve(v => Math.tanh(v * 3) / Math.tanh(3)); D.ws.oversample = '2x'; D.wet = g(0); D.sum = g(1);
+    D.dry = g(1); D.pre = g(1); D.ws = ac.createWaveShaper(); D.ws.curve = curve(v => Math.tanh(v * 1.6) / Math.tanh(1.6)); D.ws.oversample = '4x'; D.wTone = ac.createBiquadFilter(); D.wTone.type = 'lowpass'; D.wTone.frequency.value = 7000; D.wTone.Q.value = .5; D.wet = g(0); D.sum = g(1);
+    D.sub = ac.createBiquadFilter(); D.sub.type = 'highpass'; D.sub.frequency.value = 38; D.sub.Q.value = .6; D.deep = ac.createBiquadFilter(); D.deep.type = 'lowshelf'; D.deep.frequency.value = 85; D.deep.gain.value = 2; D.silk = ac.createBiquadFilter(); D.silk.type = 'highshelf'; D.silk.frequency.value = 9000; D.silk.gain.value = -2.5;   // every kit: deep and smooth (Zac 12-15)   // (2.25.1) the rumble under the kick goes; the kick's body (50–60 Hz) stays
     D.cDry = g(1); D.comp = ac.createDynamicsCompressor(); D.comp.threshold.value = -42; D.comp.knee.value = 4; D.comp.ratio.value = 20; D.comp.attack.value = .012; D.comp.release.value = .07;
-    D.cMake = g(Math.pow(10, 20 / 20)); D.cWet = g(0); D.cSum = g(1);
+    D.cMake = g(Math.pow(10, 12 / 20)); D.cWet = g(0); D.cSum = g(1);
     D.gate = g(1); D.dl = ac.createDelay(2); D.fbk = g(0); D.rWet = g(0); D.rDry = g(1); D.out = g(1);
-    this.drumBus.connect(D.lp); D.lp.connect(D.hp); D.hp.connect(D.dry); D.hp.connect(D.pre); D.pre.connect(D.ws); D.ws.connect(D.wet); D.dry.connect(D.sum); D.wet.connect(D.sum);
+    this.drumBus.connect(D.sub); D.sub.connect(D.deep); D.deep.connect(D.silk); D.silk.connect(D.lp); D.lp.connect(D.hp); D.hp.connect(D.dry); D.hp.connect(D.pre); D.pre.connect(D.ws); D.ws.connect(D.wTone); D.wTone.connect(D.wet); D.dry.connect(D.sum); D.wet.connect(D.sum);
     D.sum.connect(D.cDry); D.sum.connect(D.comp); D.comp.connect(D.cMake); D.cMake.connect(D.cWet); D.cDry.connect(D.cSum); D.cWet.connect(D.cSum);
     D.cSum.connect(D.rDry); D.cSum.connect(D.gate); D.gate.connect(D.dl); D.dl.connect(D.fbk); D.fbk.connect(D.dl); D.dl.connect(D.rWet); D.rDry.connect(D.out); D.rWet.connect(D.out); D.out.connect(glue); }
   /* Zac's sound effects get Cosmic Creatures' own chain, not the synth's: the -3 dB master trim, then a hard limiter at -0.5 dB
@@ -244,19 +245,37 @@ Audio.prototype.trem = function (from) { const s = this.fx.trem; if (!this.ac ||
 Audio.prototype.tapeSpeed = function () { const x = (this.wets.tape || 0) / 100; return x <= .35 ? 1 : 1 - .86 * Math.pow((x - .35) / .65, 1.15) };
 Audio.prototype.setDrumFx = function (i, v) { this.dfx[i] = v; const D = this.dk; if (!this.ac || !D) return; const t = this.ac.currentTime, x = Math.abs(v) / 10;
   if (i === 0) { D.lp.frequency.setTargetAtTime(v < 0 ? 20000 * Math.pow(420 / 20000, x) : 20000, t, .03); D.hp.frequency.setTargetAtTime(v > 0 ? 20 * Math.pow(2200 / 20, x) : 20, t, .03) }
-  else if (i === 1) { D.pre.gain.setTargetAtTime(1 + 6 * x, t, .02); D.wet.gain.setTargetAtTime(x * .4 * (1 - .5 * x), t, .02); D.dry.gain.setTargetAtTime(1 - .7 * x, t, .02) }
-  else if (i === 2) { D.cWet.gain.setTargetAtTime(x * .55, t, .02); D.cDry.gain.setTargetAtTime(1 - .3 * x, t, .02) }   // measured: full SMASH = more punch, about +3 dB, not +7
+  /* (2.25.1, Zac 12-15: "turned them up a bit and it's clipping like crazy"): both are LEVEL-MATCHED — turning them changes the character, not
+     the loudness, so the master limiter never gets slammed. DRIVE = warm tape-ish saturation with its fizz rolled off; SMASH = gentler parallel squash */
+  else if (i === 1) { D.pre.gain.setTargetAtTime(1 + 2.6 * x, t, .02); D.wet.gain.setTargetAtTime(x * .62 / (1 + 1.4 * x), t, .02); D.dry.gain.setTargetAtTime(1 - .62 * x, t, .02); D.wTone.frequency.setTargetAtTime(9000 - 3500 * x, t, .02) }
+  else if (i === 2) { D.cWet.gain.setTargetAtTime(x * .32, t, .02); D.cDry.gain.setTargetAtTime(1 - .45 * x, t, .02) }
   else if (i === 3) { this.drumRepeatOff(); if (v > 0) this.drumRepeat() } };
-/* DRUM REPEAT, planned bar by bar on the drums' own sixteenths. 1–3 a stutter on the last beat · 4–6 a fill across the last half bar that changes
-   every bar · 7–10 glitches: rolls and chopped slices, different every bar. */
+/* DRUM RANDOM (2.25.1, was REPEAT — Zac 12-15: "too frequent and predictable ... 1 = 10% chance of variation at random. musical and within the beat.
+   a stutter. a beat repeat. a drop out."). Each bar rolls the dice: the dial is the chance that this bar gets a variation (1 = 10%, 5 = 50%,
+   10 = every bar). A variation always lands on the beat, mostly at the end of the phrase where a drummer would put a fill:
+     STUTTER   the last beat's first sixteenth repeated (or an eighth at the low end)
+     REPEAT    the third beat played again over the fourth
+     ROLL      the last half bar rolls in thirty-seconds → sixteenths (dial 6 and up)
+     DROPOUT   the drums fall away for the last beat (or two), then crash back in on the one
+     HALF      the last half bar replays its first eighth twice, a lazy half-time feel
+   Every splice has a 6 ms fade and every loop seam a short soft dip, so nothing ever clicks. */
 Audio.prototype.drumRepeat = function () { const D = this.dk, P = this.plan, v = this.dfx[3]; if (!this.ac || !D || !P || !(v > 0)) return;
-  const u = 60 / this.bpm / 4, b = P.t0 + P.len, now = this.ac.currentTime + .02, r = .003, n = Math.max(1, Math.round(P.len / u)), seed = Math.floor(P.t0 * 7.13);
-  const rnd = k => { const q = Math.sin((seed + k) * 12.9898) * 43758.5453; return q - Math.floor(q) };
-  const wins = v <= 3 ? [[n - 4, 4, v === 1 ? 1 : .5]] : v <= 6 ? [[n - 8, 4, rnd(1) < .5 ? 1 : 2], [n - 4, 4, rnd(2) < .5 ? .5 : 1]]
-             : [[n - 8, 2, .25], [n - 6, 2, rnd(3) < .5 ? .5 : 1], [n - 4, 2, rnd(4) < .5 ? .25 : .5], [n - 2, 2, rnd(5) < .3 ? .125 : .25]];
-  for (const [s0, len, sl] of wins) { let a = P.t0 + Math.max(0, s0) * u; const e = Math.min(b, a + len * u), slice = Math.min(1.9, sl * u); if (a < now) continue; if (e - a < slice * .99) continue;
+  if (Math.random() >= v / 10) return;
+  const u = 60 / this.bpm / 4 / this.tapeSpeed(), n = Math.max(4, Math.round(P.len / u)), now = this.ac.currentTime + .02, r = .006, beat = 4;
+  const kinds = ['stutter', 'stutter', 'repeat', 'dropout', 'half'].concat(v >= 6 ? ['roll', 'repeat', 'dropout'] : []), kind = kinds[Math.floor(Math.random() * kinds.length)];
+  const at = s0 => P.t0 + s0 * u;
+  const loop = (s0, len, slice) => { const a = at(s0), e = Math.min(P.t0 + P.len, a + len * u); if (a < now || e - a < slice * .99) return;
     D.dl.delayTime.setValueAtTime(slice, a - r);
-    for (const [p, on, off] of [[D.gate.gain, 0, 1], [D.fbk.gain, 1, 0], [D.rWet.gain, 1, 0], [D.rDry.gain, 0, 1]]) { p.setValueAtTime(off, a - r); p.linearRampToValueAtTime(on, a); p.setValueAtTime(on, e - r); p.linearRampToValueAtTime(off, e) } } };
+    for (const [p, on, off] of [[D.gate.gain, 0, 1], [D.fbk.gain, 1, 0], [D.rWet.gain, 1, 0], [D.rDry.gain, 0, 1]]) { p.setValueAtTime(off, a - r); p.linearRampToValueAtTime(on, a); p.setValueAtTime(on, e - r); p.linearRampToValueAtTime(off, e) }
+    for (let q = a + slice; q < e - .012; q += slice) { D.rWet.gain.setValueAtTime(1, q - .005); D.rWet.gain.linearRampToValueAtTime(.3, q); D.rWet.gain.linearRampToValueAtTime(1, q + .005) } };
+  const drop = (s0, len) => { const a = at(s0), e = Math.min(P.t0 + P.len, a + len * u); if (a < now) return;
+    D.rDry.gain.setValueAtTime(1, a - .012); D.rDry.gain.linearRampToValueAtTime(0, a); D.rDry.gain.setValueAtTime(0, e - r); D.rDry.gain.linearRampToValueAtTime(1, e) };
+  if (kind === 'stutter') loop(n - beat, beat, (v <= 3 ? 2 : 1) * u);
+  else if (kind === 'repeat') loop(n - beat, beat, beat * u);
+  else if (kind === 'roll') { loop(n - 2 * beat, beat, u); loop(n - beat, beat, u / 2) }
+  else if (kind === 'dropout') drop(n - (v >= 6 && Math.random() < .4 ? 2 * beat : beat), v >= 6 ? 2 * beat : beat);
+  else loop(n - 2 * beat, 2 * beat, 2 * u);
+  this.lastDrumVar = kind };
 Audio.prototype.drumRepeatOff = function () { const D = this.dk; if (!this.ac || !D) return; const t = this.ac.currentTime;
   for (const [p, v] of [[D.gate.gain, 1], [D.fbk.gain, 0], [D.rWet.gain, 0], [D.rDry.gain, 1]]) { p.cancelScheduledValues(t); p.setTargetAtTime(v, t, .004) } };
 Audio.prototype.repeatOff = function () { const s = this.fx.rpt; if (!this.ac || !s) return; const t = this.ac.currentTime;
@@ -273,14 +292,16 @@ const METAL = [205.3, 304.4, 369.6, 522.7, 540, 800];   // the classic six: no t
    thousandths of a second instead of cracking, the metal is rounded off, a tick becomes a soft blip, the snare is darker.
    kinds added 2.25: 8 low tom · 9 mid tom · 10 high tom · 11 REVERSE (a hit played backwards: it rises out of nothing and is cut on the beat) */
 Audio.prototype.drum = function (time, kind, vel, len, soft) { const ac = this.ac; if (!ac || !this.drumBus) return; let v = (vel == null ? 1 : vel) * DRUM_LEVEL; const noise = this.noise;
-  let out = this.drumBus; if (soft) { const lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 5200; lp.Q.value = .5; lp.connect(this.drumBus); out = lp }
+  let out = this.drumBus; if (soft) { const lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 4200; lp.Q.value = .4; lp.connect(this.drumBus); out = lp }
   /* ORGANIC (2.25, Zac 12-15: "way cooler more organic sounds on all the drums ... DNTEL and THE KOUNT inspired"): no two hits are the same — each
      one is a little louder or softer, a hair higher or lower, a few thousandths early or late (the kick stays on the grid), and every hit eases
      in rather than starting with a digital edge */
   const hz = k => { const q = Math.sin((time * 1000 + kind * 17.3 + k * 91.7) * 12.9898) * 43758.5453; return q - Math.floor(q) };
   const v0 = v * (.88 + .24 * hz(1)), pf = (1 + (hz(2) - .5) * .035) * this.tapeSpeed(); if (kind !== 0 && kind !== 7) time = Math.max(ac.currentTime, time + (hz(3) - .5) * .005);
-  v = v0; const A0 = soft ? .005 : .0015;
-  const env = (node, lv, a, dec, t) => { const p = node.gain; t = t == null ? time : t; p.setValueAtTime(0, t); p.linearRampToValueAtTime(lv, t + Math.max(a, A0)); p.setTargetAtTime(0, t + Math.max(a, A0), dec) };
+  v = v0; const A0 = soft ? (kind === 7 || kind === 0 ? .004 : .009) : .0015;
+  /* (2.25.1) every envelope starts silent: a new gain is 1 until its first scheduled value, so before this each voice played its first
+     thousandth of a second at FULL level — a hard click on every hit whatever its velocity. That click was the harshness (Zac 12-15). */
+  const env = (node, lv, a, dec, t) => { const p = node.gain; t = t == null ? time : t; p.value = 0; p.setValueAtTime(0, t); p.linearRampToValueAtTime(lv, t + Math.max(a, A0)); p.setTargetAtTime(0, t + Math.max(a, A0), dec) };
   const tone = (type, f0, f1, dur, lv, dec) => { const o = ac.createOscillator(), og = ac.createGain(); o.type = type; o.frequency.setValueAtTime(f0, time); o.frequency.exponentialRampToValueAtTime(f1, time + dur);
     env(og, lv, .002, dec, time + .001); o.connect(og); og.connect(out); o.start(time); o.stop(time + .004 + dur + dec * 7) };
   const hiss = (type, hz, q, lv, dec, at) => { const nz = ac.createBufferSource(), f = ac.createBiquadFilter(), ng = ac.createGain(), t = time + (at || 0); nz.buffer = noise; f.type = type; f.frequency.value = hz; f.Q.value = q;
@@ -288,8 +309,14 @@ Audio.prototype.drum = function (time, kind, vel, len, soft) { const ac = this.a
   const metal = (mul, bp, hp, lv, dec, q) => { const sum = ac.createGain(), b = ac.createBiquadFilter(), h = ac.createBiquadFilter(), g = ac.createGain(); sum.gain.value = 1 / 6;
     METAL.forEach(f => { const o = ac.createOscillator(); o.type = 'square'; o.frequency.value = f * mul; o.connect(sum); o.start(time); o.stop(time + .003 + dec * 7 + .02) });
     b.type = 'bandpass'; b.frequency.value = soft ? bp * .55 : bp; b.Q.value = q || .9; h.type = 'highpass'; h.frequency.value = soft ? hp * .45 : hp; env(g, lv, .0015, dec); sum.connect(b); b.connect(h); h.connect(g); g.connect(out) };   // (the soft kit's metal sits lower, under its rounding filter)
-  if (kind === 0) { tone('sine', 150 * pf, 46 * pf, .09, v * 1.15, .15); tone('sine', 62 * pf, 55 * pf, .2, v * .35, .22); hiss('lowpass', 900, .7, v * .3, .012); hiss('highpass', 3000, .7, v * .06, .003) }                                           // kick: a round drop, a warm body under it, a felt beater's thud (was: a sharp click on the front
-  else if (kind === 1) { tone('triangle', 195 * pf, 168 * pf, .04, v * .45, .07); tone('sine', 290 * pf, 268 * pf, .03, v * .25, .055); hiss('bandpass', soft ? 1500 : 1900, .8, v * .7, soft ? .09 : .075); hiss('bandpass', soft ? 3400 : 4600, .6, v * .32, soft ? .14 : .12); if (!soft) hiss('highpass', 7000, .7, v * .1, .02) }   // snare: a two-tone body under a bright crack
+  if (kind === 0) { tone('sine', 150 * pf, 46 * pf, .09, v * 1.15, .17); tone('sine', 62 * pf, 52 * pf, .22, v * .5, .25); hiss('lowpass', 900, .7, v * .3, .012); hiss('highpass', 3000, .7, v * .06, .003) }                                           // kick: a round drop, a warm body under it, a felt beater's thud (was: a sharp click on the front
+  /* THE SOFT KIT, rebuilt 2.25.1 (Zac 12-15: "abstract is way too harsh"): no square-wave metal at all. Hats are brushes — air through a soft band,
+     easing in over a hundredth of a second; the snare is a brushed, muted drum; the tick is a wooden knock, low and short. Dusty, warm, round. */
+  else if (soft && kind === 1) { tone('triangle', 182 * pf, 160 * pf, .05, v * .38, .08); hiss('bandpass', 1250, .7, v * .55, .11); hiss('bandpass', 2600, .9, v * .16, .16) }   // brushed snare
+  else if (soft && kind === 2) { hiss('bandpass', 5600 * (.92 + .16 * hz(4)), 1.1, v * .85, .028) }   // brushed hat: a breath of air
+  else if (soft && kind === 3) { hiss('bandpass', 5000 * (.92 + .16 * hz(4)), .9, v * .6, .16) }    // open brush: a longer sigh
+  else if (soft && kind === 5) { const f = 620 + hz(5) * 380; tone('sine', f * 1.4, f, .012, v * .26, .03); tone('triangle', f * 2.2, f * 2, .01, v * .05, .012) }   // knock: a small piece of wood, a little different every time
+  else if (kind === 1) { tone('triangle', 190 * pf, 160 * pf, .045, v * .6, .08); tone('sine', 290 * pf, 262 * pf, .03, v * .28, .06); hiss('bandpass', 1800, .8, v * .75, .085); hiss('bandpass', 4000, .6, v * .22, .11); hiss('highpass', 7000, .7, v * .05, .015) }   // snare: a two-tone body under a bright crack
   else if (kind === 2) { metal(pf, 10200, 7400, v * 3.1, .016, 1.1); hiss('highpass', 7600 * (.9 + .2 * hz(4)), .7, v * .32, .014) }                                                                                     // closed hat: metal and breath, a little brighter or darker each time
   else if (kind === 3) { metal(pf, 9600, 6800, v * 2.2, .12, .9); hiss('highpass', 7000 * (.9 + .2 * hz(4)), .7, v * .22, .1) }                                                                                         // open hat: the metal, ringing
   else if (kind === 4) { metal(1.7, 7600, 5200, v * 1.3, .42, .6); [3320, 5140].forEach((f, i) => tone('sine', f, f * .995, .4, v * (i ? .012 : .018), .22)) }   // ride: brighter metal that washes, with its bell on top
@@ -366,7 +393,7 @@ Audio.prototype.setWet = function (id, w) {
       const lo = Math.max(0, -x), hi = Math.max(0, x);
       s.lp.frequency.setTargetAtTime(20000 * Math.pow(340 / 20000, lo), t, .03); s.hp.frequency.setTargetAtTime(20 * Math.pow(1800 / 20, hi), t, .03); mix(w ? 1 : 0, w ? 0 : 1); break }
     case 'tape': {   // wow + flutter depth, saturation, the top rolling off and a little low-end bump; the tape replaces the clean sound
-      const wb = Math.min(1, x / .35); s.wd.gain.setTargetAtTime(.0024 * wb, t, .05); s.fd.gain.setTargetAtTime(.00035 * wb, t, .05); s.pre.gain.setTargetAtTime(.8 + 1.2 * x, t, .03); s.post.gain.setTargetAtTime(1 / (.8 + .9 * x), t, .03);
+      const wb = Math.min(1, x / .35); s.wd.gain.setTargetAtTime(.0024 * wb, t, .05); s.fd.gain.setTargetAtTime(.00035 * wb, t, .05); s.pre.gain.setTargetAtTime(.8 + 1.2 * x, t, .03); s.post.gain.setTargetAtTime(Math.pow(this.tapeSpeed(), .42) / (.8 + .9 * x), t, .03);   // slowed down = deeper = louder; trimmed back to match
       s.tone.frequency.setTargetAtTime(16000 * Math.pow(5200 / 16000, x), t, .05); s.bump.gain.setTargetAtTime(3 * x, t, .05); mix(w ? 1 : 0, w ? 0 : 1); break }
     case 'wah': mix(x, 1 - x * .7); break;
     case 'phase': mix(x, 1 - x * .35); break;
