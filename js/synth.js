@@ -328,6 +328,31 @@ function dsp() {
       return !this.end || currentFrame + N < this.end }
   }
   registerProcessor('arp-glue', ArpGlue);
+
+  /* DRIVE (2.33): DISTORT and WAVEFOLD, alias-free. Each sample is shaped by the curve's ANTI-DERIVATIVE averaged across the step (first-order ADAA),
+     which removes most of the harsh fold-back a plain curve makes on bright, high, hard-driven notes — the difference between a cheap pedal and an
+     analog-modelled one. DISTORT: a slightly lopsided tube-like curve, rumble cut before it (no flub), its top easing down as it is pushed.
+     WAVEFOLD: a smooth sine folder. 'drive' 0..1 glides, so turning the dial never clicks. */
+  const lch = x => { const a = Math.abs(x); return a > 15 ? a - Math.LN2 : Math.log(Math.cosh(x)) };   // log cosh: the anti-derivative of tanh
+  class ArpDrive extends AudioWorkletProcessor {
+    static get parameterDescriptors() { return [{name: 'drive', defaultValue: 0, minValue: 0, maxValue: 1, automationRate: 'k-rate'}] }
+    constructor(opt) { super(); const po = (opt && opt.processorOptions) || {}; this.end = po.endFrame || 0; this.fold = !!po.fold; this.d = 0;
+      this.st = [{x: 0, h: 0, l: 0, dc: 0, dx: 0}, {x: 0, h: 0, l: 0, dc: 0, dx: 0}] }
+    shape(c, x) {   // one sample through the curve (ADAA): (F(x) - F(previous x)) / step, or the curve itself when the step is tiny
+      const dx = x - c.x, p = c.x; c.x = x;
+      if (this.fold) return Math.abs(dx) < 1e-5 ? Math.sin((x + p) * 1.2) : (Math.cos(p * 2.4) - Math.cos(x * 2.4)) / (2.4 * dx);
+      const B = .18, TB = .17808;   // the lean, and tanh(lean)
+      return Math.abs(dx) < 1e-5 ? Math.tanh((x + p) * .5 + B) - TB : (lch(x + B) - lch(p + B)) / dx - TB }
+    process(ins, outs, P) {
+      const inp = ins[0], out = outs[0], N = out[0].length, sr = sampleRate, hc = 1 - Math.exp(-TAU * 90 / sr), dcc = 1 - Math.exp(-TAU * 12 / sr);
+      for (let ch = 0; ch < 2; ch++) { const o = out[ch] || out[0], x0 = inp && (inp[ch] || inp[0]), c = this.st[ch]; let d = this.d;
+        for (let i = 0; i < N; i++) { d += (P.drive[0] - d) * .002; const pre = this.fold ? .6 + d * 2.4 : 1 + d * 9, lc = 1 - Math.exp(-TAU * (9000 - 4500 * d) / sr);
+          let x = x0 ? x0[i] : 0; if (!this.fold) { c.h += (x - c.h) * hc; x -= c.h }   // the rumble cut (DISTORT)
+          let y = this.shape(c, x * pre); c.dc += (y - c.dc) * dcc; y -= c.dc; c.l += (y - c.l) * lc; o[i] = c.l / (this.fold ? 1 : 1 + d * .25) }
+        if (ch === 1) this.d = d }
+      return !this.end || currentFrame + N < this.end }
+  }
+  registerProcessor('arp-drive', ArpDrive);
 }
 A.SYNTH_SRC = '(' + dsp.toString() + ')()';
 })(typeof window !== 'undefined' ? (window.ARP = window.ARP || {}) : (globalThis.ARP = globalThis.ARP || {}));

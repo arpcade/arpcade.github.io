@@ -392,7 +392,7 @@ Audio.prototype.enableSynth = async function () { const ac = this.ac; if (!ac ||
   return this.synthOn };
 /* THE EFFECTS, upgraded (2.30, js/synth.js): once the audio thread is ready, REVERB, DELAY and PING PONG swap their inner workings for the new
    processors (the hall network, the tape echoes); the dials, the tails and the tempo lock work exactly as before. */
-const VERB_OUT = 1.4, ECHO_OUT = 1.0, CHORUS_OUT = 1.4, WAH_OUT = .5, PHASE_OUT = 1.0, GLUE = [-18, 2.5, 2.8];   // the hall's return, matched to the old one's tail at the same dial
+const VERB_OUT = 1.4, ECHO_OUT = 1.0, CHORUS_OUT = 1.4, WAH_OUT = .5, PHASE_OUT = 1.0, GLUE = [-18, 2.5, 2.8], DIST_OUT = .75, FOLD_OUT = .75;   // the hall's return, matched to the old one's tail at the same dial
 Audio.prototype.upgradeFx = function (ac) { const OAC = window.OfflineAudioContext || window.webkitOfflineAudioContext, endFrame = OAC && ac instanceof OAC ? ac.length : 0;
   const swap = (id, node, gain) => { const sl = this.fx[id]; if (!sl || !sl.hp) return; const og = ac.createGain(); og.gain.value = gain; sl.hp.disconnect(); sl.hp.connect(node); node.connect(og);
     try { sl.wetOut.disconnect(sl.wet) } catch (e) {} og.connect(sl.wet); sl.node = node };
@@ -408,6 +408,10 @@ Audio.prototype.upgradeFx = function (ac) { const OAC = window.OfflineAudioConte
   // GLUE: the bus compressor takes over from the browser's (which stays in the chain, set to do nothing)
   { const comp = mk('arp-glue', {threshold: GLUE[0], ratio: GLUE[1], makeup: GLUE[2]}); this.glue.threshold.value = 0; this.glue.ratio.value = 1; this.glue.knee.value = 0; this.glue.disconnect(); this.glue.connect(comp); comp.connect(this.master); this.glueNode = comp }
   this.trem();
+  // DISTORT and WAVEFOLD, alias-free
+  for (const [id, fold] of [['dist', false], ['fold', true]]) { const sl = this.fx[id], node = mk('arp-drive', {fold}), og = ac.createGain(); og.gain.value = fold ? FOLD_OUT : DIST_OUT;
+    sl.pre.disconnect(); sl.pre.gain.cancelScheduledValues(0); sl.pre.gain.value = 1; sl.pre.connect(node); node.connect(og); try { sl.wetOut.disconnect(sl.wet) } catch (x) {} og.connect(sl.wet); sl.node = node;
+    if (this.wets[id]) this.setWet(id, this.wets[id]) }
   swap('verb', mk('arp-verb', {}), VERB_OUT); swap('delay', mk('arp-delay', {}), ECHO_OUT); swap('ping', mk('arp-delay', {ping: true}), ECHO_OUT);
   this.fx.ping.node.parameters.get('fb').value = .62; this.fx.ping.node.parameters.get('tone').value = 4200;
   this.setTempo(this.bpm); if (this.wets.verb) this.setWet('verb', this.wets.verb) };
@@ -438,7 +442,7 @@ Audio.prototype.setWet = function (id, w) {
     else s.wet.gain.setTargetAtTime(wet, t, .02);
     s.dry.gain.setTargetAtTime(dry, t, .02) };
   switch (id) {
-    case 'dist': s.pre.gain.setTargetAtTime(1 + x * 5, t, .02); mix(x * .3 * (1 - .55 * x), 1 - x * .85); break;   // 2.22 audit: the wet side is trimmed as it climbs, so 100% adds grit, not 6–9 dB of level
+    case 'dist': if (s.node) s.node.parameters.get('drive').setTargetAtTime(x, t, .02); else s.pre.gain.setTargetAtTime(1 + x * 5, t, .02); mix(x * .3 * (1 - .55 * x), 1 - x * .85); break;   // 2.22 audit: the wet side is trimmed as it climbs, so 100% adds grit, not 6–9 dB of level
     case 'crush': {   /* BITCRUSH, eased in (Zac 12-15: "like 10% is already super intense ... ease that in more"). The dial no longer blends in a fixed
          6-step crush: it sets HOW crushed — about 12 bits at 10% (a faint grain), 9 at 30%, 7 at 50%, 3 at 100% — and the crushed sound replaces
          the clean one. Its tone filter opens wide at the bottom of the dial and closes as it climbs. */
@@ -447,7 +451,7 @@ Audio.prototype.setWet = function (id, w) {
          keeps its levels instead of rounding away to silence at the bottom of the dial — and silence stays silence (no offset) */
       if (w > 0 && bits !== s.bits) { const q = Math.pow(2, bits - 1), MU = 255, L = Math.log(1 + MU); s.ws.curve = curve(v => { const c = Math.sign(v) * Math.log(1 + MU * Math.min(1, Math.abs(v))) / L, r = Math.round(c * q) / q; return Math.sign(r) * (Math.pow(1 + MU, Math.abs(r)) - 1) / MU }, 16384); s.bits = bits }
       s.lp.frequency.setTargetAtTime(Math.max(2600, 18000 - 15400 * Math.pow(x, .8)), t, .02); mix(w ? 1 : 0, w ? 0 : 1); break }
-    case 'fold': s.pre.gain.setTargetAtTime(.6 + x * 2.4, t, .02); mix(x * .28 * (1 - .55 * x), 1 - x * .8); break;   // (the same level trim as DISTORT)
+    case 'fold': if (s.node) s.node.parameters.get('drive').setTargetAtTime(x, t, .02); else s.pre.gain.setTargetAtTime(.6 + x * 2.4, t, .02); mix(x * .28 * (1 - .55 * x), 1 - x * .8); break;   // (the same level trim as DISTORT)
     case 'djf': {   // centre-zero: below 0 the low pass closes toward 340 Hz, above 0 the high pass opens toward 1.8 kHz
       const lo = Math.max(0, -x), hi = Math.max(0, x);
       s.lp.frequency.setTargetAtTime(20000 * Math.pow(340 / 20000, lo), t, .03); s.hp.frequency.setTargetAtTime(20 * Math.pow(1800 / 20, hi), t, .03); mix(w ? 1 : 0, w ? 0 : 1); break }
