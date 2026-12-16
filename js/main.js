@@ -2,7 +2,7 @@
 (function (A) {
 'use strict';
 const T = A.theory, R = A.arp, AU = A.audio, G = A.gfx, SC = A.scenes;
-const RAMP = G.RAMP, EMB = G.EMBER, W = G.W, H = G.H, VERSION = '2.26.4';   // keep in step with sw.js and the Android / iOS version
+const RAMP = G.RAMP, EMB = G.EMBER, W = G.W, H = G.H, VERSION = '2.27.0';   // keep in step with sw.js and the Android / iOS version
 /* THE GAME LOG (Zac 12-15: "are there game logs or anything?"). A short diary kept on the device itself — never sent anywhere: errors, the
    sound system stopping or starting, the audio clock falling behind, every roll, tempo change, effect setting and RESET, and a health line
    every 30 s while playing. The last 400 lines survive a reload. CONTROLS › GAME LOG shows it, with COPY, so it can be pasted to us. */
@@ -276,7 +276,7 @@ function loopPlan() { const L = R.lanesFor(S.pattern, S.cx), grid = L.grid, step
 function exportName() { const b = EXPORT_BARS[S.exportBars], safe = x => x.replace(/♯/g, '#').replace(/♭/g, 'b').replace(/[^A-Za-z0-9#]+/g, '-').replace(/^-|-$/g, '');
   return 'ARPCADE_' + safe(AU.ENGINES[S.engine].sounds[S.sound[S.engine]].name) + '_' + safe(chordName()) + '_' + S.bpm + 'bpm_' + b + (b > 1 ? 'bars' : 'bar') }
 async function renderLoop() { const {L, grid, step, bars, barSec} = loopPlan(), sr = 48000, n = Math.round(bars * barSec * sr), lead = .02, swing = S.swing ? R.SWINGS[S.swing] : (L.swing || .5);
-  const OC = window.OfflineAudioContext || window.webkitOfflineAudioContext, oc = new OC(2, Math.round(lead * sr) + n * 2, sr), oa = new AU.Audio(); oa.tapeSpeed = () => 1; oa.build(oc); if (au.limOn) await oa.enableLimiter(); oa.setTempo(S.bpm); for (const id in au.wets) oa.setWet(id, au.wets[id]);
+  const OC = window.OfflineAudioContext || window.webkitOfflineAudioContext, oc = new OC(2, Math.round(lead * sr) + n * 2, sr), oa = new AU.Audio(); oa.tapeSpeed = () => 1; oa.build(oc); await oa.enableSynth(); if (au.limOn) await oa.enableLimiter(); oa.setTempo(S.bpm); for (const id in au.wets) oa.setWet(id, au.wets[id]);
   const slot0 = S.slot, shape = shapeNow(), notes = [], eng = S.engine, snd = S.sound[eng]; let P = pool(), order = drawnOrder();
   for (let pass = 0; pass < 2; pass++) { const pk = new R.Picker(), base = lead + pass * bars * barSec;
     for (let k = 0; k < bars * grid; k++) { const sw = (k % 2 === 1 && swing > .5) ? (swing - .5) * 2 * step : 0, t0 = base + k * step + sw;

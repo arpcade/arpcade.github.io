@@ -93,13 +93,13 @@ function makeWaves(ac) {
 }
 
 /* build() either finishes or leaves no trace: a browser missing one piece (say, stereo panners) gets a silent game, not half a sound engine */
-Audio.prototype.build = function (offline) { try { this.wire(offline); if (!offline) this.enableLimiter() } catch (e) { try { if (!offline && this.ac && this.ac.close) this.ac.close() } catch (x) {} this.ac = null; this.voiceBus = null; this.dead = true; throw e } };
+Audio.prototype.build = function (offline) { try { this.wire(offline); if (!offline) { this.enableLimiter(); this.enableSynth() } else { const go = offline.startRendering.bind(offline); offline.startRendering = () => { this.flushSynth(); return go() } } } catch (e) { try { if (!offline && this.ac && this.ac.close) this.ac.close() } catch (x) {} this.ac = null; this.voiceBus = null; this.dead = true; throw e } };
 /* A FRESH SOUND ENGINE (2.20, Zac 12-15: on his iPhone the sound stopped and the steps froze — "stuck ... even reset kept glitching"). Phones can
    hand back a sound system that says it is running while its clock stands still, and no tap wakes it. The cure is a new one: the old
    context is closed and everything is built again — the same effects at the same levels, the same tempo, the same decoded sounds. */
 Audio.prototype.rebuild = function () { const wets = Object.assign({}, this.wets), bpm = this.bpm, sfx = this.sfx, sfxL = this.sfxLoading, intro = this.introBuf, old = this.ac;
   try { if (old && old.close) old.close().catch(() => {}) } catch (e) {}
-  this.ac = null; this.limOn = false; this.plan = null; this.gap = undefined; this.dead = false;
+  this.ac = null; this.limOn = false; this.synthOn = false; this.synthNode = null; this.synthPend = []; this.plan = null; this.gap = undefined; this.dead = false;
   for (const id in this.wets) this.wets[id] = 0;
   this.build(); this.sfx = sfx; this.sfxLoading = sfxL; this.introBuf = intro; this.setTempo(bpm); for (const id in wets) if (wets[id] > 0) this.setWet(id, wets[id]);
   return this.ac };
@@ -376,6 +376,19 @@ Audio.prototype.enableLimiter = async function () { const ac = this.ac; if (!ac 
     this.master.disconnect(this.tail.lim); this.master.connect(boost); boost.connect(node); node.connect(ac.destination); node.connect(this.analyser); this.limOn = true }
   catch (e) { this.limOn = false; this.limError = String(e && e.message || e) }
   return this.limOn };
+/* THE SYNTH ENGINE (2.27, js/synth.js): loaded into the audio thread like the limiter. Until it is ready (or on a browser without worklets)
+   the engine plays the 2.26 voices, so there is never silence. Live, every note is handed to it ahead of time with its exact start; in an offline
+   render (EXPORT, the tests) the notes are collected and handed over in one go as the render starts, so nothing can arrive late. */
+const SYNTH_ENGINES = [2];   // which engines it plays (LEAD first; BASS and BEDS follow)
+Audio.prototype.enableSynth = async function () { const ac = this.ac; if (!ac || this.synthOn) return !!this.synthOn; if (!ac.audioWorklet || typeof AudioWorkletNode === 'undefined' || !A.SYNTH_SRC) return false;
+  try { try { await ac.audioWorklet.addModule('data:application/javascript;charset=utf-8,' + encodeURIComponent(A.SYNTH_SRC)) }
+    catch (e1) { const url = URL.createObjectURL(new Blob([A.SYNTH_SRC], {type: 'application/javascript'})); try { await ac.audioWorklet.addModule(url) } finally { URL.revokeObjectURL(url) } }
+    if (ac !== this.ac) return false;
+    this.synthPend = []; if (!(ac instanceof (window.OfflineAudioContext || window.webkitOfflineAudioContext || Object))) { this.synthNode = this.synthNodeFor(ac, []) }
+    this.synthOn = true } catch (e) { this.synthOn = false; this.synthError = String(e && e.message || e) }
+  return this.synthOn };
+Audio.prototype.synthNodeFor = function (ac, events) { const n = new AudioWorkletNode(ac, 'arp-synth', {numberOfInputs: 0, numberOfOutputs: 1, outputChannelCount: [2], processorOptions: {events}}); n.connect(this.leadBus); return n };
+Audio.prototype.flushSynth = function () { if (this.synthOn && !this.synthNode && this.synthPend.length) { this.synthNode = this.synthNodeFor(this.ac, this.synthPend); this.synthPend = [] } };
 Audio.prototype.setTempo = function (bpm) {
   this.bpm = bpm; if (!this.ac || !this.fx.delay) return; const t = this.ac.currentTime, fx = this.fx;
   fx.delay.d.delayTime.setTargetAtTime(this.step() * 3, t, .05);
@@ -435,6 +448,9 @@ const ENV = [[[.004, .18, .55, .12], [.003, .1, .4, .08], [.005, .2, .8, .09], [
              [[.003, .15, .45, .16], [.002, .08, .12, .25], [.004, .22, .55, .28], [.003, .12, .7, .1], [.002, 1.3, .0, 1.1], [.002, .4, .22, .3], [.09, .5, .75, .5], [.11, .5, .8, .35], [.005, .4, .85, .2]]];
 const PEAK = [[.42, .34, .38, .5, .5, .4, .45, .4, .42], [.32, .36, .5, .3, .4, .26, .3, .34, .4], [.3, .32, .3, .2, .34, .3, .3, .3, .3]];
 /* WIDTH (2.26): how much of its engine's ensemble each sound gets (see wire) */
+/* the synth engine: GLIDE [within s, max s] per sound (null = none) and a level trim per sound (dB → gain), measured to match the 2.26 voices */
+const GLIDE = [[], [], [null, null, null, null, null, null, null, [.35, .045], [.6, .08]]];
+const SYN_TRIM = [[1, 1, 1, 1, 1, 1, 1, 1, 1], [1, 1, 1, 1, 1, 1, 1, 1, 1], [-8.3, 6.6, .7, -9.7, .3, 5.3, .1, 1.7, 5.9].map(db => Math.pow(10, db / 20))];
 const WIDTH = [[0, 0, .22, 0, 0, 0, .12, .45, 0], [.26, .26, .26, .36, .22, .18, .45, .34, .3], [0, .12, .3, 0, .2, .18, .32, .26, 0]];
 /* what the four dials do to an envelope: shared by the voices and by the drawing of them */
 /* THE FOUR DIALS (2.25.1, Zac 12-15): TONE · PUNCH · ATTACK · TAIL. PUNCH = how hard the note bites (velocity on the pads, the pick or slap grit on
@@ -454,6 +470,13 @@ Audio.prototype.note = function (time, midi, vel, dur, eng, snd, o) {
   const tone = (sh[0] - 5) / 5, punch = (sh[1] - 5) / 5, move = 1, tail = (sh[3] - 5) / 5;   // -1..1, -1..1, (movement as designed), -1..1
   const bright = Math.pow(2, tone * 1.5), envAmt = 1 + punch * .5, fr = Math.max(0, Math.min(4, Math.round(sh[0] / 10 * 4)));
   const E = shaped(eng, snd, sh), lv = vel * TRIM[eng][snd], f = 440 * Math.pow(2, (midi - 69) / 12) * (o.speed || this.tapeSpeed());
+  if (this.synthOn && SYNTH_ENGINES.includes(eng)) {   // ── the synth engine plays it ──
+    { const wd = this.wide && this.wide[eng]; if (wd && wd.at !== WIDTH[eng][snd]) { wd.at = WIDTH[eng][snd]; wd.gain.setTargetAtTime(wd.at, ac.currentTime, .08) } }
+    const pv = this.last[eng], gap = pv ? time - pv.t : 0, G = GLIDE[eng][snd]; let gf = 0, gs = 0; if (G && pv && gap > .02 && gap < G[0] && pv.f !== f) { gf = pv.f; gs = Math.min(G[1], gap * .35) }
+    this.last[eng] = {t: time, f};
+    const ev = {t: time, off: time + Math.max(dur, E.a), f, lv: PEAK[eng][snd] * lv * SYN_TRIM[eng][snd], eng, snd, sh: sh.slice(), E: {a: E.a, d: E.d, s: E.s, r: E.r}, pan: [-.6, -.3, 0, .3, .6][Math.max(0, Math.min(4, Math.round((o.pan || 0) / .3) + 2))], gf, gs, rnd: Math.random()};
+    if (this.synthNode) this.synthNode.port.postMessage(ev); else this.synthPend.push(ev);
+    return }
   const cut = hz => Math.min(17000, Math.max(40, hz));
   const amp = ac.createGain(), flt = ac.createBiquadFilter(); amp.gain.value = 0; flt.connect(amp);
   amp.connect(eng ? this.seats[eng][Math.max(0, Math.min(4, Math.round((o.pan || 0) / .3) + 2))] : this.bassBus);
