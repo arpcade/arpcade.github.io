@@ -19,7 +19,7 @@ await cmd('Runtime.enable'); await cmd('Page.enable');
 await cmd('Page.addScriptToEvaluateOnNewDocument', {source: 'Object.defineProperty(navigator, "getGamepads", {configurable: true, writable: true, value: () => []});'});
 await cmd('Emulation.setDeviceMetricsOverride', {width: +w, height: +h, deviceScaleFactor: 1, mobile: false});
 await cmd('Page.navigate', {url}); await sleep(800);
-const KEY = {up: 'ArrowUp', down: 'ArrowDown', left: 'ArrowLeft', right: 'ArrowRight', select: ' ', start: 'Enter', l: 'q', r: 'e', home: 'h', a: 'a', b: 'b', x: 'x', y: 'y', f: 'f'};
+const KEY = {up: 'ArrowUp', down: 'ArrowDown', left: 'ArrowLeft', right: 'ArrowRight', select: ' ', start: 'Enter', l: 'w', r: 'e', l2: 'q', r2: 'r', home: 'h', a: 'd', b: 'x', x: 's', y: 'z', f: 'f'};   // (2.25.1 keyboard: the S Z D X diamond, Q W E R shoulders)
 const key = async (type, k) => { const key = KEY[k] || k; await cmd('Input.dispatchKeyEvent', {type, key, code: key.length === 1 ? 'Key' + key.toUpperCase() : key, text: type === 'keyDown' && key.length === 1 ? key : undefined}) };
 const plan = JSON.parse(fs.readFileSync(planFile, 'utf8'));
 /* a plan that starts with {"phone": true} runs as a phone: touch screen, phone size and pixel density (body.phone layout) */
