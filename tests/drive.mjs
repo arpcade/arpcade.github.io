@@ -6,6 +6,9 @@ fs.mkdirSync(outDir, {recursive: true});
 const prof = path.join(outDir, '.prof'); const port = 9300 + Math.floor(Math.random() * 500);
 const ch = spawn(CH, ['--headless=new', '--mute-audio', '--autoplay-policy=no-user-gesture-required', `--remote-debugging-port=${port}`, `--user-data-dir=${prof}`, `--window-size=${w},${h}`, '--hide-scrollbars', 'about:blank'], {stdio: 'ignore'});
 const kill = () => { try { ch.kill('SIGKILL') } catch {} }; process.on('exit', kill); setTimeout(() => { console.log('TIMEOUT'); process.exit(2) }, +(process.env.DRIVE_TIMEOUT || 120000));
+// the hidden browser never outlives its driver: a driver that is stopped (Ctrl-C, a timeout in whatever ran it, a closed terminal) takes it along
+for (const sig of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(sig, () => { kill(); process.exit(130) });
+process.on('uncaughtException', e => { console.log('EXC driver ' + (e && e.stack || e)); kill(); process.exit(3) }); process.on('unhandledRejection', e => { console.log('EXC driver ' + (e && e.stack || e)); kill(); process.exit(3) });
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 let tabs; for (let i = 0; i < 50; i++) { try { tabs = await (await fetch(`http://127.0.0.1:${port}/json`)).json(); if (tabs.length) break } catch {} await sleep(200) }
 const ws = new WebSocket(tabs.find(t => t.type === 'page').webSocketDebuggerUrl); await new Promise(r => ws.onopen = r);
