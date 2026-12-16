@@ -105,13 +105,16 @@
   "eval": "(()=>{const S=ARP.game.S;window.__c=S.engine;return (S.screen==='menu'&&S.mlv===1?'ok':'FAIL')+' phone menu: START, ▼, A opens the page'})()"
  },
  {
+  "touch": "[data-k=a]"
+ },
+ {
   "touch": "[data-k=right]"
  },
  {
   "wait": 80
  },
  {
-  "eval": "(()=>{const S=ARP.game.S,d=(S.engine-window.__c+3)%3;window.__c=S.engine;return (d===1?'ok':'FAIL')+' phone menu: ▶ changes it at once ('+d+')'})()"
+  "eval": "(()=>{const S=ARP.game.S,d=(S.engine-window.__c+3)%3;window.__c=S.engine;return (d===1?'ok':'FAIL')+' phone menu: A grabs the box, ▶ changes it ('+d+')'})()"
  },
  {
   "touch": "[data-k=left]"
@@ -121,6 +124,9 @@
  },
  {
   "eval": "(()=>{const S=ARP.game.S,d=(S.engine-window.__c+3)%3;return (d===2?'ok':'FAIL')+' phone menu: ◀ changes it back ('+d+')'})()"
+ },
+ {
+  "touch": "[data-k=a]"
  },
  {
   "touch": "[data-k=b]"
