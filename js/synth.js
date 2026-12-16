@@ -30,10 +30,10 @@ function dsp() {
       case 2: { const vq = clamp((tone + 1) * 2, 0, 3.999), vi = vq | 0, vu = vq - vi, F1 = VOWEL[vi][0] + (VOWEL[vi + 1][0] - VOWEL[vi][0]) * vu, F2 = VOWEL[vi][1] + (VOWEL[vi + 1][1] - VOWEL[vi][1]) * vu;   // PRISM (2.29, replaces STARBURST — Zac: no EDM)
         return {o: [['saw', .26, -7], ['saw', .26, 7], ['pulse', .1, 0, .38], {t: 'saw', lv: .07, det: 1200}], f: ['formant', F1, F2, 4, 6, .8], kt: [523, .3], n: [[3000, .7, .03, .05, 0, 1, 0]], v: [5.5, 10, .25]} }   // a voice: vowels that morph with TONE, an octave harmony above, breath
       case 3: return {o: [['pulse', .3, 0, PW[clamp(Math.round((tone + 1) * 1.2), 0, 4)]]], f: ['svf', 12000, 12000, 1, 0], v: [5.8, 12, .18]};   // SQUARE ROOT
-      case 4: return {o: [['fm', .4, 0, 3.5, 2.4 * env * (1 + up), .2, .35], ['sine', .06, 1200]], f: ['svf', 9000 * bright, 9000 * bright, 1, 0]};   // CRYSTAL BELL
+      case 4: return {o: [['fm', .4 / (1 + .45 * up), 0, 3.5, 2.4 * env * (1 + up), .2, .35], ['sine', .06, 1200]], f: ['svf', 9000 * bright, 9000 * bright, 1, 0]};   // CRYSTAL BELL (level held as TONE brightens it)
       case 5: return {o: [['saw', .16, -10.5], ['saw', .16, 10.5], ['pulse', .08, 1200, .38], ['fm', .1, 0, 4, .9 * env, 0, .06]], f: ['ladder', 9000 * bright * env, 1600 * bright, .12, .25], kt: [523, .6]};   // KALEIDOSCOPE
-      case 6: return {o: [['sine', .42, 0], ['sine', .025 * (1 + 3 * up), 1200]], v: [5.2, 6, .3]};   // CIRCLE
-      case 7: return {o: [['tri', .3, 0], ['saw', .1, 0]], f: ['svf', f * 2.6 * bright + 400, f * 2.6 * bright + 400, 1, .1],
+      case 6: return {tilt: .5, warm: .8, o: [['sine', .42, 0], ['sine', .025 * (1 + 3 * up), 1200]], v: [5.2, 6, .3]};   // CIRCLE
+      case 7: return {tilt: .7, o: [['tri', .3, 0], ['saw', .1, 0]], f: ['svf', f * 2.6 * bright + 400, f * 2.6 * bright + 400, 1, .1],
                       n: [[f * 2.1, 1.6, .05 * (1 + up), .08, 0, 1, 0], [f * 3, 2, .25 * env, .003, .025, 1, 0]], v: [5.4, 7, .22]};   // SPIRAL
       default: { const c = f * 5 * bright + 300; return {o: [['saw', .26, 0], ['sq', .16, 5]], f: ['ladder', c * 1.7 * env, c, .2, .5], v: [5, 5, .4], d: 1.4} }   // MOBIUS
     }
@@ -45,12 +45,12 @@ function dsp() {
     const bright = Math.pow(2, tone * 1.5), env = 1 + punch * .5, up = Math.max(0, tone), pp = Math.max(0, punch);
     switch (s) {
       case 0: return {o: [['saw', .45, 0], ['sine', .45, 0]], f: ['ladder', (960 * vel + 300) * bright * env, 260 * bright, .09, .45], kt: [65, .8]};   // SUB ORBIT
-      case 1: return {o: [['sq', .4, 0], ['sine', .3, 0]], f: ['ladder', f * 14 * bright * env + 400, f * 2.5 * bright + 120, .09, .3], d: 1.2};   // COMET (2.29, replaces ACID RING — Zac: "no ACID noise"): the boogie square bass, a tight pluck
-      case 2: { const c = (420 + 520 * vel) * bright; return {o: [['saw', .3, -18], ['saw', .3, 18], ['sine', .4, 0]], f: ['svf', c * (1.9 + 1.2 * pp), c, .05, .5 + .2 * pp], kt: [65, .6]} }   // DARK MATTER
-      case 3: return {o: [['sine', .78, 0]], pe: [1.55 + .45 * Math.max(0, punch + .5), .055], d: 1.2 + 2.2 * Math.max(0, tone + .4), b: .12,
-                      f: ['svf', 900 * bright + 200, 900 * bright + 200, 1, 0], n: [[1100, .8, .12 * env, .002, .006, 1, 0]]};   // BLACK HOLE (the 808)
+      case 1: return {tilt: .6, o: [['sq', .4, 0], ['sine', .3, 0]], f: ['ladder', f * 14 * bright * env + 400, f * 2.5 * bright + 120, .09, .3], d: 1.2};   // COMET (2.29, replaces ACID RING — Zac: "no ACID noise"): the boogie square bass, a tight pluck
+      case 2: { const c = (420 + 520 * vel) * bright; return {tilt: .5, o: [['saw', .3, -18], ['saw', .3, 18], ['sine', .4, 0]], f: ['svf', c * (1.9 + 1.2 * pp), c, .05, .5 + .2 * pp], kt: [65, .6]} }   // DARK MATTER
+      case 3: { const dr = 1.2 + 2.2 * Math.max(0, tone + .4); return {o: [['sine', .78 * Math.pow(1.2 / dr, .35), 0]], pe: [1.55 + .45 * Math.max(0, punch + .5), .055], d: dr, b: .12,
+                      f: ['svf', 900 * bright + 200, 900 * bright + 200, 1, 0], n: [[1100, .8, .12 * env, .002, .006, 1, 0]]} }   // BLACK HOLE (the 808); its level held as TONE adds drive
       case 4: return {o: [['sine', .85, 0], ['sine', .12 + .1 * up, 1200], ['tri', .06, 3]], f: ['svf', 520 * bright, 520 * bright, 1, 0]};   // EVENT HORIZON
-      case 5: return {o: [['tri', .5, 0], ['saw', .22, 4]], pe: [Math.pow(2, 18 / 1200), .06], f: ['svf', 2600 * bright * env * (1 + .9 * pp), 520 * bright, .09, .45], kt: [65, .6],
+      case 5: return {tilt: .6, o: [['tri', .5, 0], ['saw', .22, 4]], pe: [Math.pow(2, 18 / 1200), .06], f: ['svf', 2600 * bright * env * (1 + .9 * pp), 520 * bright, .09, .45], kt: [65, .6],
                       n: [[200, .7, .14 * env, .002, .008, 0, 1]]};   // COSMIC STRING
       case 6: { const c = f * 6 * bright + 180; return {o: [['pulse', .3, 0, .38], ['pulse', .26, 0, .38, .6], ['sine', .16, 0]], f: ['svf', c * 1.8 * env, c, .12, .3]} }   // PULSAR
       case 7: return {o: [['fm', .34, 0, 1, 3.2 * env * (1 + up), .35, .3 + .2 * Math.max(0, tail)], ['fm', .14, 12, 1, 1.2 * env, .1, .5], ['sine', .26, 0]], f: ['svf', f * 14 * bright + 800, f * 14 * bright + 800, 1, 0]};   // NEBULA
@@ -70,12 +70,12 @@ function dsp() {
         return {o: [['saw', .14, -9], ['saw', .14, 0], ['saw', .14, 9], {t: 'sine', lv: .13, det: 0, raw: 1}], f: ['formant', F1 + (midi % 12) * 12, F2 + (midi % 12) * 18, 3.2, 5, .7], kt: [220, .25]} }   // CHOIR HAZE
       case 3: return {o: [['saw', .16, 0], ['saw', .08, 1200], ['pulse', .05, 0, .38]], f: ['svf', 4500 * bright, 4500 * bright, 1, 0], v: [5.8, 3, .2]};   // NORTHERN LIGHTS (2.29, rebuilt — no more supersaw): the string machine, in tune, made wide by the ensemble
       case 4: return {o: [['fm', .38, 0, 1, 1.6 * env * (1 + up), .15, .25], {t: 'fm', lv: .05, det: 0, ratio: 14, i0: 1.2 * env, i1: 0, fall: .02}], f: ['svf', 4200 * bright, 4200 * bright, 1, 0], tr: [4.5, .25]};   // RAIN KEYS
-      case 5: return {o: [['sine', .22, 0], {t: 'sine', lv: .16, det: 0, mul: 2}, {t: 'sine', lv: .08, det: 0, mul: 3}, {t: 'sine', lv: .07, det: 0, mul: 4}, {t: 'sine', lv: .03, det: 0, mul: 8},
+      case 5: return {tilt: 1, o: [['sine', .22, 0], {t: 'sine', lv: .16, det: 0, mul: 2}, {t: 'sine', lv: .08, det: 0, mul: 3}, {t: 'sine', lv: .07, det: 0, mul: 4}, {t: 'sine', lv: .03, det: 0, mul: 8},
                        {t: 'sine', lv: .16 * env, det: 0, mul: 3, ae: [1, .0125, .045]}], f: ['svf', 5200 * bright, 5200 * bright, 1, 0], v: [[6.2, 8, 0]]};   // WIND ORGAN
-      case 6: { const c = 1800 * bright; return {o: [['tri', .2, -6], ['tri', .2, 6], ['sine', .1, 0]], f: ['svf', c * .5, c, (.6 + E.a * 2) / 3, 0], kt: [220, .4],
+      case 6: { const c = 1800 * bright; return {tilt: .7, o: [['tri', .2, -6], ['tri', .2, 6], ['sine', .1, 0]], f: ['svf', c * .5, c, (.6 + E.a * 2) / 3, 0], kt: [220, .4],
                        n: [[f, 3, .05, .4, 0, 0, 1], [5200, .6, .09 * (1 + up), .5, 0, 1, 0]]} }   // MORNING FOG
-      case 7: return {o: [['sine', .34, 0], {t: 'sine', lv: .012 + .02 * up, det: 0, mul: 2}, ['tri', .05, 0]], f: ['svf', 2800 * bright, 2800 * bright, 1, 0], v: [[.6, 7, 0], [6.5, 2.5, 0]], tr: [8.5 + rnd(), .06], dust: .045};   // FIREFLIES
-      default: return {o: [['sine', .4, 0], {t: 'sine', lv: .07, det: 0, mul: 2}, {t: 'sine', lv: .02, det: 0, mul: 3.01}, {t: 'sine', lv: .09 * env, det: 0, mul: 4.2, ae: [1, .0055, .012]}],
+      case 7: return {tilt: .6, warm: 1, o: [['sine', .34, 0], {t: 'sine', lv: .012 + .02 * up, det: 0, mul: 2}, ['tri', .05, 0]], f: ['svf', 2800 * bright, 2800 * bright, 1, 0], v: [[.6, 7, 0], [6.5, 2.5, 0]], tr: [8.5 + rnd(), .06], dust: .045};   // FIREFLIES
+      default: return {tilt: .6, warm: 1, o: [['sine', .4, 0], {t: 'sine', lv: .07, det: 0, mul: 2}, {t: 'sine', lv: .02, det: 0, mul: 3.01}, {t: 'sine', lv: .09 * env, det: 0, mul: 4.2, ae: [1, .0055, .012]}],
                        pe: [Math.pow(2, 70 * env / 1200), .05], f: ['svf', 5200 * bright, 5200 * bright, 1, 0], n: [[260, 1.1, .5 * env, .002, .018, 1, 0]]};   // DRIFTWOOD
     }
   }
@@ -101,6 +101,13 @@ function dsp() {
       this.env = 0; this.stage = 0; this.E = ev.E; this.off = Math.max(1, Math.round((ev.off - ev.t) * sr));
       this.aInc = 1 / Math.max(1, ev.E.a * sr); this.dK = Math.exp(-1 / Math.max(1, ev.E.d * sr)); this.rK = Math.exp(-1 / Math.max(1, ev.E.r / 3 * sr));
       this.mul = new Float32Array(this.osc.length).fill(1); this.ctl = 0;
+      /* PUNCH, the same gesture on every sound (2.34): above 5 a short, tight transient at the start of the note (the bite); below 5 the start is
+         softened. TONE's TILT (sounds marked tilt): the console-style bright/dark control — the top is lifted or lowered around 1.2 kHz, and the
+         level is held (it changes the colour, not the volume). */
+      this.bite = Math.max(0, punch) * .9; this.soft = Math.max(0, -punch) * .035; this.tk = Math.pow(2, tone * 1.4 * (P.tilt || 0)); this.tn = this.tk > 1 ? 1 / Math.pow(this.tk, .35) : 1; this.warm = P.warm ? 1 + 3 * Math.max(0, tone) * P.warm : 0; this.tl = 0; this.tc = 1 - Math.exp(-TAU * 1200 / sr);
+      // (WARMTH, for pure tones: TONE above 5 grows real harmonics with a soft saturation, level held)
+      if (this.soft) this.aInc = 1 / Math.max(1, (ev.E.a + this.soft) * sr);
+      else if (punch > 0 && ev.E.a > .03) this.aInc = 1 / Math.max(1, ev.E.a * (1 - .75 * punch) * sr);   // a pad's punch: a snappier start
     }
     control() {   // every 16 samples: pitch (drift, vibrato, glide), filter coefficients
       const ev = this.ev, t = this.t, P = this.P, sr = this.sr;
@@ -159,7 +166,9 @@ function dsp() {
         ym += rawSum;
         if (P.dust) { if (rnd() < 9 / sr) { this.dk = 0; this.da = (rnd() * .8 + .2) * (rnd() < .5 ? -1 : 1) } if (this.dk !== undefined && this.dk < 60) { post += P.dust * this.da * Math.exp(-this.dk / 12) * Math.sin(TAU * 2500 * this.dk / sr); this.dk++ } }   // vinyl dust: a soft, rounded tick around 2.5 kHz, like a real record (not a hard digital edge)
         const trem = P.tr ? 1 - P.tr[1] * .5 * (1 - Math.sin(TAU * P.tr[0] * this.t)) : 1;
-        const a = this.env * this.lv * this.fade * trem;
+        if (this.warm > 1) ym = sat(ym * this.warm) / sat(this.warm * .35) * .35;   // unity at the voice's working level (about 0.35), so warmth adds harmonics, not loss
+        if (P.tilt) { const x = ym + post; this.tl += (x - this.tl) * this.tc; ym = (this.tl + (x - this.tl) * this.tk) * this.tn; post = 0 }
+        const a = this.env * this.lv * this.fade * trem * (this.bite ? 1 + this.bite * Math.exp(-this.t / .012) : 1);
         L[i] += ((ym + post) * this.pl + yl) * a; R[i] += ((ym + post) * this.pr + yr) * a;
         this.n++; this.t = this.n / sr;
       }
