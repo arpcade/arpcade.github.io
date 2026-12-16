@@ -16,8 +16,10 @@ addEventListener('error', e => { A.log('ERROR', (e.message || '') + ' @' + (e.fi
 addEventListener('unhandledrejection', e => { A.log('ERROR promise', String(e.reason && (e.reason.stack || e.reason)).slice(0, 300)); logFlush() });
 const WHITE = RAMP[9], LIGHT = RAMP[7], MID = RAMP[5], DIM = RAMP[3], INK = RAMP[0];
 
-const cv = document.getElementById('screen'), hiCv = document.getElementById('hi');
-const gfx = new G.Gfx(cv), hi = new G.Hi(hiCv), vec = new G.Vec(document.getElementById('world')), au = new AU.Audio();
+const hiCv = document.getElementById('hi');
+const hi = new G.Hi(hiCv), vec = new G.Vec(document.getElementById('world')), au = new AU.Audio();
+/* every effect's level as the picture sees it (0..1): present() bends the worlds with these, and the worlds read them too */
+const fxPost = {crush: 0, fold: 0, drive: 0, lp: 0, hp: 0, wah: 0, tape: 0, phase: 0, chor: 0, trem: 0, delay: 0, ping: 0, verb: 0, t: 0, beat: 0};
 addEventListener('resize', () => { vec.fit(); hi.fit() });
 const worlds = [new SC.Saturn(), new SC.Ocean(), new SC.Sculpture()], boot = new SC.Boot();
 
@@ -392,19 +394,19 @@ const macro = (n, k) => ({n, step: d => { const sh = shapeNow(), v = clamp(sh[k]
 const OCTS = [-3, -2, -1, 0, 1, 2, 3, null];
 const pickOf = (n, count, get, put, box, more) => Object.assign({n, k: 'pick', count, get, put, box}, more || {});
 const CTL = {
-  RESET: [{n: 'RESET', k: 'act', act: () => resetAll(), box: () => [PW / 2 - 36, 16, 72, 70]}],
-  ENGINE: [pickOf('ENGINE', () => 3, () => S.engine, i => { S.engine = i }, () => [2, 2, PW - 4, 78], {done: () => glitch(.7), hear: true, hit: (x, y) => y < 80 ? Math.floor((x - 4) / 61) : -1}),
-           pickOf('SOUND', () => 9, () => S.sound[S.engine], i => { S.sound[S.engine] = i }, () => [2, 89, PW - 4, 85], {hear: true, hit: (x, y) => { const r = Math.floor((y - 104.5) / 11.3); return r < 0 || r > 4 ? -1 : (x > PW / 2 ? 5 + r : r) > 8 ? -1 : (x > PW / 2 ? 5 + r : r) }})],
-  SOUND: [pickOf('SOUND', () => 9, () => S.sound[S.engine], i => { S.sound[S.engine] = i }, () => [2, 89, PW - 4, 33], {hear: true}),
-          ...['TONE', 'PUNCH', 'ATTACK', 'TAIL'].map((n, k) => Object.assign(macro(n, k), {k: 'value', box: () => [3 + k * 46, 124, 40, 52]}))],
-  PATTERN: [pickOf('GROOVE', () => R.PATTERNS.length, () => S.pattern, i => { S.pattern = i }, () => [2, 72, PW - 4, 30]),
-            ...[['RATE', 3, 'rate'], ['GATE', 11, 'gate'], ['SWING', 8, 'swing']].map(([n, c, key], i) => pickOf(n, () => c, () => S[key], v => { S[key] = v }, () => [2.5 + i * 59.5, 102, 59, 40]))],
-  DIRECTION: [pickOf('DIRECTION', () => R.DIRECTIONS.length, () => S.dir, i => { S.dir = i }, () => [2, 118, PW - 4, 32])],
-  RANGE: [0, 1, 2].map(r => pickOf('KEYBOARD ' + (r + 1), () => 8, () => OCTS.indexOf(S.octs[r]), i => { S.octs[r] = OCTS[i] }, () => [2, 3 + r * 33, PW - 4, 31],
+  RESET: [{n: 'RESET', k: 'act', act: () => resetAll(), box: () => [PW / 2 - 36, 15, 72, 70]}],
+  ENGINE: [pickOf('ENGINE', () => 3, () => S.engine, i => { S.engine = i }, () => [2, 2, PW - 4, 76], {done: () => glitch(.7), hit: (x, y) => y < 80 ? Math.floor((x - 4) / 60.5) : -1}),
+           pickOf('SOUND', () => 9, () => S.sound[S.engine], i => { S.sound[S.engine] = i }, () => [2, 101, PW - 4, 64], {hit: (x, y) => { const r = Math.floor((y - 104.5) / 11.3); return r < 0 || r > 4 ? -1 : (x > PW / 2 ? 5 + r : r) > 8 ? -1 : (x > PW / 2 ? 5 + r : r) }})],
+  SOUND: [pickOf('SOUND', () => 9, () => S.sound[S.engine], i => { S.sound[S.engine] = i }, () => [2, 104, PW - 4, 18]),
+          ...['TONE', 'PUNCH', 'ATTACK', 'TAIL'].map((n, k) => Object.assign(macro(n, k), {k: 'value', box: () => [3 + k * 46, 125, 40, 52]}))],
+  PATTERN: [pickOf('GROOVE', () => R.PATTERNS.length, () => S.pattern, i => { S.pattern = i }, () => [2, 72, PW - 4, 18]),
+            ...[['RATE', 3, 'rate'], ['GATE', 11, 'gate'], ['SWING', 8, 'swing']].map(([n, c, key], i) => pickOf(n, () => c, () => S[key], v => { S[key] = v }, () => [2 + i * 59.5, 102, 61, 40]))],
+  DIRECTION: [pickOf('DIRECTION', () => R.DIRECTIONS.length, () => S.dir, i => { S.dir = i }, () => [2, 120, PW - 4, 18])],
+  RANGE: [0, 1, 2].map(r => pickOf('KEYBOARD ' + (r + 1), () => 8, () => OCTS.indexOf(S.octs[r]), i => { S.octs[r] = OCTS[i] }, () => [2, 3.5 + r * 33, PW - 4, 31],
           {ok: i => OCTS[i] !== null || S.octs.some((o, k) => k !== r && o !== null), upIsMore: true})),   // at least one keyboard stays on · ▲ = an octave up (Zac 12-15: they were the wrong way round)
-  TEMPO: [Object.assign({n: 'BPM', k: 'value', step: d => setBpm(S.bpm + d), repeat: true}, {box: () => [2, 2, PW - 4, 122]}), {n: 'TAP', k: 'act', act: () => tapTempo(), box: () => [PW - 40, 128, 38, 16]}],
-  DRUMS: [pickOf('BEAT', () => BEATS.length, () => S.drums, i => { S.drums = i }, () => [2, 76, PW - 4, 32]), pickOf('LEVEL', () => 3, () => S.drumLv, i => { S.drumLv = i }, () => [2, 108, PW - 4, 32]),
-          ...DRUM_KNOBS.map((n, k) => ({n, k: 'value', repeat: true, step: d => { const v = clamp(S.dfx[k] + d, k ? 0 : -10, 10); if (v !== S.dfx[k]) { S.dfx[k] = v; au.setDrumFx(k, v) } }, box: () => [3 + k * 46, 142, 40, 40]}))],
+  TEMPO: [Object.assign({n: 'BPM', k: 'value', step: d => setBpm(S.bpm + d), repeat: true}, {box: () => [2, 2, PW - 4, 133]}), {n: 'TAP', k: 'act', act: () => tapTempo(), box: () => [PW - 40, 137, 38, 16]}],
+  DRUMS: [pickOf('BEAT', () => BEATS.length, () => S.drums, i => { S.drums = i }, () => [2, 78, PW - 4, 18]), pickOf('LEVEL', () => 3, () => S.drumLv, i => { S.drumLv = i }, () => [2, 110, PW - 4, 18]),
+          ...DRUM_KNOBS.map((n, k) => ({n, k: 'value', repeat: true, step: d => { const v = clamp(S.dfx[k] + d, k ? 0 : -10, 10); if (v !== S.dfx[k]) { S.dfx[k] = v; au.setDrumFx(k, v) } }, box: () => [3 + k * 46, 137, 40, 46]}))],
   /* a new key: everything moves with it — a progression is built again in the new key, your own chords shift by the same distance (and so do the
      ones tucked away). A new scale: a progression becomes the one in the same place of the other list (POP ↔ EPIC); your own chords stay as written. */
   CHORDS: [pickOf('KEY', () => 12, () => S.key, i => { S.key = i }, () => [2, 2, PW / 2 - 3, 30], {done: old => { if (S.key === old) return; const dk = ((S.key - old + 18) % 12) - 6;
@@ -420,9 +422,9 @@ const CTL = {
            {n: 'EDIT', k: 'act', act: () => { S.screen = 'chords'; S.cursor = S.slots[S.slot][0] || 60 }, box: () => [2, 90, PW - 4, Math.ceil(S.slots.length / 4) * 30 + 4]},
            pickOf('BARS PER CHORD', () => 5, () => S.auto ? [1, 2, 4, 8].indexOf(S.prog) + 1 : 0, i => { S.auto = i > 0; if (i) S.prog = [1, 2, 4, 8][i - 1] }, () => [2, PH - 18, PW - 4, 16], {hit: (x, y) => { const u = x - (PW - 101); return u < 0 ? -1 : u < 24 ? 0 : Math.max(1, Math.min(4, 1 + Math.floor((u - 26) / 18))) }})],   // BARS PER CHORD (Zac 12-15: "a BARS TO TRANSITION box"): OFF · 1 · 2 · 4 · 8
   SAVES: [{n: 'SLOT', k: 'saves', step: d => { S.saveSel = (S.saveSel + d + NSAVES) % NSAVES; S.replaceUntil = 0 }, box: () => [2, 86, PW - 4, 96], hit: (x, y) => Math.floor((y - 88.5) / 11.5)}],
-  EXPORT: [{n: 'EXPORT', k: 'act', act: () => exportNow(), box: () => [PW / 2 - 28, 6, 56, 46]}, pickOf('BARS', () => EXPORT_BARS.length, () => S.exportBars, i => { S.exportBars = i }, () => [2, 74, PW - 4, 32])],   // in reading order: ▼ goes down the page
+  EXPORT: [{n: 'EXPORT', k: 'act', act: () => exportNow(), box: () => [PW / 2 - 28, 7, 56, 46]}, pickOf('BARS', () => EXPORT_BARS.length, () => S.exportBars, i => { S.exportBars = i }, () => [2, 76, PW - 4, 18])],   // in reading order: ▼ goes down the page
   BUTTONS: [pickOf('LAYOUT', () => 2, () => S.layout === 'bottom' ? 1 : 0, i => { S.layout = i ? 'bottom' : 'right' }, () => [2, 6, PW - 4, 76])],
-  QUIT: [{n: 'QUIT', k: 'act', act: () => quit(), box: () => [PW / 2 - 36, 18, 72, 70]}],
+  QUIT: [{n: 'QUIT', k: 'act', act: () => quit(), box: () => [PW / 2 - 36, 17, 72, 70]}],
 };
 const ctlsOf = it => CTL[it.k] || [];
 /* which control of the open page lies under a point of the screen (-1 = none) */
@@ -649,7 +651,7 @@ if (hear) hear.addEventListener('click', () => { au.unlock(); hear.classList.add
    library: click a root, a family or a chord (a chosen chord again = use it) · chord editor: click the keys */
 const tapKey = k => { press(k); release(k) }, screenPoint = e => { const r = hiCv.getBoundingClientRect(); return [(e.clientX - r.left) / r.width * W, (e.clientY - r.top) / r.height * H] };
 function sliderAt(x, y, isDown) { const r = S.held, cx = W / 2; if (!r) return;
-  if (x < cx - 90 || x > cx + 90 || y < 36 || y > 202) { if (isDown) { if (latched) unlatch(); else if (y < 20 && x > 110 && x < 210) latchRack(RACKKEYS[Math.max(0, Math.min(3, Math.round((x - (W / 2 - 14.5)) / 10)))]) } return }
+  if (x < cx - 90 || x > cx + 90 || y < 36 || y > 202) { if (isDown) { if (latched) unlatch(); else if (y < 20 && x > 110 && x < 210) latchRack(RACKKEYS[Math.max(0, Math.min(3, Math.round((x - (W / 2 - 15)) / 10)))]) } return }
   const i = Math.round((x - cx) / 44) + 1; if (i < 0 || i > 2 || Math.abs(x - (cx + (i - 1) * 44)) > 16 || y < 52 || y > 152) return;
   const fi = AU.RACKS[r].fx[i]; S.swirl[r] = false; S.rackSel[r] = i; S.heldUsed = true; au.setWet(fi.id, fi.bi ? clamp(Math.round((102 - y) / .4), -100, 100) : clamp(Math.round((142 - y) / .8), 0, 100)) }   // a mouse or finger on a slider moves it smoothly, 1% at a time (Zac 12-15)   // the FILTER's slider is centre-zero
 /* a rack opened from the screen stays open until it is tapped again or the screen is tapped outside its panel */
@@ -663,12 +665,12 @@ function screenClick(e) { const [x, y] = screenPoint(e), s = S.screen, now = now
       if (i < S.slots.length) { if (i !== S.slot) { S.slot = i; S.cursor = S.slots[i][0]; preview() } } else if (i === S.slots.length && S.slots.length < 8) { press('y'); release('y') } return }
     return pianoClick(e) }
   if (s === 'play') { if (S.held) return sliderAt(x, y, true);
-    if (y < 20) { if (x < 112) return nextEngine(); if (x > 232) return openTempo(); const i = Math.round((x - (W / 2 - 14.5)) / 10); if (i >= 0 && i < 4) latchRack(RACKKEYS[i]); return }   // top bar: the engine's name = next engine · A B X Y = that rack · the tempo = the menu
+    if (y < 20) { if (x < 112) return nextEngine(); if (x > 232) return openTempo(); const i = Math.round((x - (W / 2 - 15)) / 10); if (i >= 0 && i < 4) latchRack(RACKKEYS[i]); return }   // top bar: the engine's name = next engine · A B X Y = that rack · the tempo = the menu
     if (y > 208) { if (x < 110) return tapKey('r'); if (x > 190) { if (y < 226) S.cx = S.cx % 8 + 1; else tapKey('right') } return }   // bottom strip: the chord = next chord · the level = one more (round again after 8) · the direction = next
     return tapKey('select') }
   if (s === 'menu' && y < 18 && x > W - 70) return openTempo();   // the BPM in the corner opens TEMPO, wherever you are
   if (s === 'menu') { const it = MENU[S.menuIdx];
-    if (x < 120) { for (let i = 0; i < MENU.length; i++) { const ry = menuY(i); if (y >= ry - 2.5 && y < ry + 9.8) { S.menuIdx = i; S.mlv = 0; enterPage(); return } } return }   // one click opens a row
+    if (x < LISTW) { for (let i = 0; i < MENU.length; i++) { const ry = menuY(i); if (y >= ry - 2.5 && y < ry + 9.8) { S.menuIdx = i; S.mlv = 0; enterPage(); return } } return }   // one click opens a row
     if (y > 216) return;
     const cs = ctlsOf(it); if (!cs.length) return tapKey('a');
     if (S.mlv === 0) enterPage();
@@ -677,7 +679,7 @@ function screenClick(e) { const [x, y] = screenPoint(e), s = S.screen, now = now
        a choice with its own targets (engine cards, sound rows, keys) is set by touching the target; an action box does its action */
     const c = cs[j], [bx, , bw] = c.box(), u = (px - bx) / bw; S.ctl = j; S.mlv = 1;
     if (c.k === 'act') return c.act();
-    if (c.k === 'pick') { const h = c.hit ? c.hit(px, py) : -1; if (h >= 0 && h < c.count()) { if (c.ok && !c.ok(h)) { toast('ONE KEYBOARD STAYS ON'); return } const old = c.get(); c.put(h); if (c.done) c.done(old); if (c.hear && !S.playing) preview(); return }
+    if (c.k === 'pick') { const h = c.hit ? c.hit(px, py) : -1; if (h >= 0 && h < c.count()) { if (c.ok && !c.ok(h)) { toast('ONE KEYBOARD STAYS ON'); return } const old = c.get(); c.put(h); if (c.done) c.done(old); return }
       if (u < .35) return applyStep(c, -1); if (u > .65) return applyStep(c, 1); return }
     if (c.k === 'saves') { const r = c.hit(px, py); if (r >= 0 && r < NSAVES) { if (r === S.saveSel) saveAct('a'); else { S.saveSel = r; S.replaceUntil = 0 } } return }
     if (c.k === 'value') { dragCtl = {c, y, acc: 0, moved: false, side: u < .5 ? -1 : 1}; return } }   // a dial or the tempo: let go where you pressed = one step that way; drag up or down = turn it
@@ -686,9 +688,9 @@ function screenClick(e) { const [x, y] = screenPoint(e), s = S.screen, now = now
     else if (x < 176) { if (r < F.length) { S.libCol = 1; if (r !== fi) S.libQ = F[r].q[0]; libApply() } }
     else if (r < F[fi].q.length) { const q = F[fi].q[r]; if (S.libCol === 2 && q === S.libQ) tapKey('a'); else { S.libCol = 2; S.libQ = q; libApply() } }
     else if (y >= 161) tapKey('a') } }
-/* a choice stepped by the mouse (or the wheel) is set at once — no confirming — and heard */
+/* a choice stepped by ◀▶, the mouse or the wheel is set at once — no confirming. Nothing in the menu sounds by itself: Y hears it (Zac 12-15) */
 function applyStep(c, d) { const n = c.count(), old = c.get(), nx = ((old < 0 ? 0 : old) + d + n) % n; if (c.ok && !c.ok(nx)) { toast('ONE KEYBOARD STAYS ON'); return }
-  c.put(nx); if (c.done) c.done(old); if (c.hear && !S.playing) preview() }
+  c.put(nx); if (c.done) c.done(old) }
 /* THE MOUSE, COMPUTER-STYLE (2.25.1): hover a menu row to see its page, one click opens it · the scroll wheel moves through the menu list, turns
    the control under it (or the one that is open), and changes the complexity on the play screen · a dial can be dragged up and down */
 let dragCtl = null;
@@ -697,12 +699,12 @@ addEventListener('pointerup', () => { const g = dragCtl; dragCtl = null; if (g &
 addEventListener('pointercancel', () => { dragCtl = null });
 hiCv.addEventListener('pointermove', e => { const [x, y] = screenPoint(e);
   if (dragCtl && (e.buttons & 1)) { dragCtl.acc += dragCtl.y - y; dragCtl.y = y; while (Math.abs(dragCtl.acc) >= 4) { const d = Math.sign(dragCtl.acc); dragCtl.c.step(d); dragCtl.acc -= d * 4; dragCtl.moved = true } return }
-  if (e.pointerType === 'mouse' && !e.buttons && S.screen === 'menu' && S.mlv === 0 && x < 120 && !S.naming) for (let i = 0; i < MENU.length; i++) { const ry = menuY(i); if (y >= ry - 2.5 && y < ry + 9.8 && S.menuIdx !== i) { S.menuIdx = i; break } } });
+  if (e.pointerType === 'mouse' && !e.buttons && S.screen === 'menu' && S.mlv === 0 && x < LISTW && !S.naming) for (let i = 0; i < MENU.length; i++) { const ry = menuY(i); if (y >= ry - 2.5 && y < ry + 9.8 && S.menuIdx !== i) { S.menuIdx = i; break } } });
 hiCv.addEventListener('wheel', e => { e.preventDefault(); const [x, y] = screenPoint(e), d = e.deltaY < 0 ? 1 : -1; if (Math.abs(e.deltaY) < 2 || S.naming) return;
   const tw = nowS(); if (tw - (hiCv._w || 0) < .06) return; hiCv._w = tw;   // one step per notch, even on a fast trackpad
   if (S.screen === 'play') { if (S.held) { const f = fxOf(S.held); au.setWet(f.id, Math.max(f.bi ? -100 : 0, Math.min(100, au.wets[f.id] + d * 2))); S.heldUsed = true } else { const was = tierOf(S.cx); S.cx = clamp(S.cx + d, 1, 8); if (tierOf(S.cx) !== was) glitch(.45) } return }
   if (S.screen !== 'menu') return;
-  if (x < 120) { S.menuIdx = clamp(S.menuIdx - d, 0, MENU.length - 1); S.mlv = 0; return }
+  if (x < LISTW) { S.menuIdx = clamp(S.menuIdx - d, 0, MENU.length - 1); S.mlv = 0; return }
   /* over the page: the wheel turns the control under it (or the one in focus) at once, exactly as ◀▶ would. It never PRESSES anything: an action
      (RESET, QUIT, EXPORT, TAP, EDIT) answers only to A or a click — a scroll over the RESET page used to reset the instrument */
   const cs = ctlsOf(MENU[S.menuIdx]); if (!cs.length) return; if (S.mlv === 0) enterPage();
@@ -766,8 +768,8 @@ function holds() { // hold Y for 0.6 s in the chord editor = delete this chord
 function repeats() { holds(); const t = nowS(); for (const [k, d] of down) { if (!['up', 'down', 'left', 'right'].includes(k)) continue; if (t - d.t > .33 && t - d.last > (t - d.t > 1.4 ? .035 : .08)) { d.last = t; press(k, true) } } }
 
 /* piano hit-testing for touch / mouse in the chord editor */
-const PIANO = {x: 20, y: 140, ww: 20, wh: 56, bw: 12, bh: 34, lo: 48};
-function pianoKeys() { const out = []; let wi = 0; for (let m = PIANO.lo; m < PIANO.lo + 24; m++) { const black = [1, 3, 6, 8, 10].includes(m % 12);
+const PIANO = {x: 20, y: 140, ww: 280 / 15, wh: 56, bw: 11.2, bh: 34, lo: 48};   // two octaves and the closing C: 15 white keys across 280 units
+function pianoKeys() { const out = []; let wi = 0; for (let m = PIANO.lo; m <= PIANO.lo + 24; m++) { const black = [1, 3, 6, 8, 10].includes(m % 12);
   if (!black) { out.push({m, black, x: PIANO.x + wi * PIANO.ww, w: PIANO.ww, h: PIANO.wh}); wi++ } else out.push({m, black, x: PIANO.x + wi * PIANO.ww - PIANO.bw / 2, w: PIANO.bw, h: PIANO.bh}) } return out }
 function pianoClick(e) {
   const r = hiCv.getBoundingClientRect(), x = (e.clientX - r.left) / r.width * W, y = (e.clientY - r.top) / r.height * H;
@@ -780,15 +782,15 @@ function pianoClick(e) {
 function drawPlay(t, c) {
   // top bar
   hi.text(AU.ENGINES[S.engine].name, 8, 5, {c: WHITE, shadow: INK}); hi.text(AU.ENGINES[S.engine].sounds[S.sound[S.engine]].name, 8, 16, {c: LIGHT, shadow: INK});   // a stack of two, like the bottom-right corner (Zac 12-15)
-  hi.text((S.playing ? '▶ ' : '❚❚ ') + S.bpm, W - 8, 7, {c: S.playing ? WHITE : LIGHT, shadow: INK, align: 'r'});
+  hi.text((S.playing ? '▶ ' : '❚ ') + S.bpm, W - 8, 7, {c: S.playing ? WHITE : LIGHT, shadow: INK, align: 'r'});
   // which racks are on: four small lights, centered in the top bar
-  ['a', 'b', 'x', 'y'].forEach((k, i) => { const on = AU.RACKS[k].fx.some(f => au.wets[f.id] !== 0); hi.text(k.toUpperCase(), W / 2 - 17 + i * 10, 7, {c: on ? (k === S.held ? EMB : WHITE) : DIM, shadow: INK}) });
+  ['a', 'b', 'x', 'y'].forEach((k, i) => { const on = AU.RACKS[k].fx.some(f => au.wets[f.id] !== 0); hi.text(k.toUpperCase(), W / 2 - 17.5 + i * 10, 7, {c: on ? (k === S.held ? EMB : WHITE) : DIM, shadow: INK}) });
   // holding A / B / X / Y: one panel, dead center, perfectly symmetrical. Let go and it's straight back to the art.
   const r = S.rack, RK = AU.RACKS[r];
   if (S.held) {
     const cx = W / 2, x0 = cx - 90, y0 = 36, sw = S.swirl[r], sel = S.rackSel[r];
     hi.veil(x0, y0, 180, 166, true);
-    hi.frame(x0, y0, 180, 166, RAMP[3]);
+    hi.frame(x0, y0, 180, 166, HD);
     const title = r.toUpperCase() + ' · ' + (sw ? 'SWIRL' : RK.name), tw = hi.textW(title);
     hi.text(title, cx, y0 + 9, {c: WHITE, align: 'c', track: 0}); hi.text(r.toUpperCase(), cx - tw / 2, y0 + 9, {c: EMB});
     RK.fx.forEach((f, i) => {
@@ -798,7 +800,7 @@ function drawPlay(t, c) {
       for (let k = 1; k < 10; k++) hi.rect(bx + 15, by + Math.round(bh * k / 10), 2, 1, RAMP[3]);
       if (f.bi) { const mid = by + bh / 2, fh = Math.round(bh / 2 * Math.abs(w) / 100); hi.rect(bx - 1, mid, 16, .5, HL); if (fh) hi.rect(bx + 1, w > 0 ? mid - fh : mid, 12, fh, on ? WHITE : MID) }   // centre-zero: up from the middle = high pass, down = low pass
       else { const fh = Math.round(bh * w / 100); if (fh) hi.rect(bx + 1, by + bh - fh, 12, fh, on ? (w ? WHITE : LIGHT) : MID) }
-      if (on) hi.frame(bx - 2, by - 2, 18, bh + 4, sw ? MID : EMB);
+      if (on) hi.frame(bx - 5, by - 3, 24, bh + 6, sw ? MID : EMB);   // (outside the tick marks, not through them)
       hi.text(f.short, bx + 7, by + bh + 7, {c: on ? WHITE : MID, align: 'c'});
       if (sw) hi.text(w ? (f.bi ? (w > 0 ? 'HI ' : 'LO ') + Math.abs(w) : w + '%') : '0', bx + 7, by + bh + 19, {c: w ? EMB : DIM, align: 'c'});
     });
@@ -821,7 +823,7 @@ function drawPlay(t, c) {
   hi.text(R.PATTERNS[S.pattern].name + ' · ' + R.DIRECTIONS[S.dir].name, W - 8, 228, {c: LIGHT, align: 'r'});
 }
 /* ───────── the menu: the list on the left, a live drawing on the right for whatever row you're on — every line a hairline ───────── */
-const PX = 126, PY = 28, PW = 184, PH = 184, PC = PX + PW / 2;
+const PX = 124, PY = 28, PW = 184, PH = 184, PC = PX + PW / 2, LISTW = 118;   // the list lives left of LISTW, the workstation right of it; both keep an 8-unit margin to the screen's edge
 const HL = [236, 232, 226], HG = [128, 122, 117], HD = [66, 62, 59];   // hairline white · grey · dim
 function live() {
   const at = au.heard(); let st = null; for (let i = stepLog.length - 1; i >= 0; i--) if (stepLog[i].t <= at) { st = stepLog[i]; break }
@@ -836,22 +838,21 @@ function drawMenu(t) {
   const L = live(), it = S.menuIdx;
   const cs = ctlsOf(MENU[it]), cc = cs[S.ctl], inPage = S.mlv > 0 && !!cc;
   hi.text('MENU', 12, 9, {c: WHITE, track: 2});
-  hi.text((S.playing ? '▶ ' : '❚❚ ') + S.bpm, W - 12, 9, {c: S.playing ? WHITE : MID, align: 'r'});
+  hi.text((S.playing ? '▶ ' : '❚ ') + S.bpm, W - 12, 9, {c: S.playing ? WHITE : MID, align: 'r'});
   for (let b = 0; b < 4; b++) { const x = W - 80 + b * 6; if (b === L.beat % 4) hi.rect(x, 10, 3.5, 3.5, L.on ? EMB : MID); else hi.frame(x, 10, 3.5, 3.5, HD) }
   hi.uline(8, 21, W - 8, 21, HD);
   MENU.forEach((m, i) => { const y = menuY(i), sel = i === it;
-    if (sel) { hi.rect(8, y - 2.4, 108, 11.6, [24, 22, 21]); hi.rect(8, y - 2.4, .5, 11.6, EMB) }
+    if (sel) { hi.rect(8, y - 2.4, 106, 11.6, [24, 22, 21]); hi.rect(8, y - 2.4, .5, 11.6, EMB) }
     const c = sel ? (inPage ? LIGHT : WHITE) : (m.k === 'QUIT' || m.k === 'RESET' ? MID : inPage ? MID : LIGHT); menuIcon(m.k, 19, y + 3.5, sel ? EMB : c); hi.text(m.k, 30, y, {c}) });
   // the drawing panel: a hairline frame with fine corner marks
   hi.frame(PX - 4, PY - 4, PW + 8, PH + 8, inPage ? EMB : HD);   // the box lights orange once it is opened
-  for (const [x, y, dx, dy] of [[PX - 4, PY - 4, 1, 1], [PX + PW + 4, PY - 4, -1, 1], [PX - 4, PY + PH + 4, 1, -1], [PX + PW + 4, PY + PH + 4, -1, -1]]) { hi.uline(x, y, x + dx * 6, y, inPage ? EMB : HL); hi.uline(x, y, x, y + dy * 6, HL) }
+  for (const [x, y, dx, dy] of [[PX - 4, PY - 4, 1, 1], [PX + PW + 3.5, PY - 4, -1, 1], [PX - 4, PY + PH + 3.5, 1, -1], [PX + PW + 3.5, PY + PH + 3.5, -1, -1]]) { hi.uline(x, y, x + dx * 6, y, inPage ? EMB : HL); hi.uline(x, y, x, y + dy * 6, inPage ? EMB : HL) }   // (on the frame's own lines: the far ones are drawn at +3.5, where the frame's are)
   S.field = inPage && cc ? S.ctl : -1; if (MENU[it].k === 'RANGE' && inPage) S.octSel = S.ctl;
   ({RESET: pgReset, ENGINE: pgEngine, CHORDS: pgChords, SOUND: pgSound, PATTERN: pgPattern, DIRECTION: pgDirection, RANGE: pgRange, TEMPO: pgTempo, DRUMS: pgDrums, SAVES: pgSaves, EXPORT: pgExport, BUTTONS: pgButtons, RESUME: pgResume, QUIT: pgQuit})[MENU[it].k](L, t);
   /* the control you are on: a white frame (BOX GLOW) — no arrows anywhere; the hint below says what ◀▶ and A do */
   if (inPage && cc) { const [bx, by, bw, bh] = cc.box(); hi.frame(PX + bx, PY + by, bw, bh, WHITE) }
-  hint(hintOf(MENU[it]), PC, 226, {c: MID, align: 'c'});
+  { const say = t < S.toastUntil && !!S.toast, hs = say ? S.toast : hintOf(MENU[it]), hw = hi.textW(hs); if (say) hi.text(hs, Math.min(PC, W - 6 - hw / 2), 226, {c: EMB, align: 'c'}); else hint(hs, Math.min(PC, W - 6 - hw / 2), 226, {c: MID, align: 'c'}) }
 }
-/* a small line picture for every row of the menu: one weight of line, drawn in a 9 × 9 box around (x, y) */
 /* THE MENU ICONS (2.22, Zac 12-15: "make every icon TE level"). One system: every icon sits in the same 8 × 8 box, drawn with the same
    single stroke, plain geometry only, and each carries ONE solid accent — the part that says what it is (an arrowhead, a key, a weight). */
 function menuIcon(k, x, y, c) { const g = hi.pen(c, 255, hi.lw * 1.2), P = Math.PI, F = [];   // F: the solid accents, filled after the strokes
@@ -860,7 +861,7 @@ function menuIcon(k, x, y, c) { const g = hi.pen(c, 255, hi.lw * 1.2), P = Math.
   const head = (px, py, ang, len, wid) => { const ux = Math.cos(ang), uy = Math.sin(ang); tri(px, py, px - ux * len - uy * wid, py - uy * len + ux * wid, px - ux * len + uy * wid, py - uy * len - ux * wid) };   // a solid arrowhead pointing along ang
   g.beginPath();
   if (k === 'RESET') { const e = -P * .5; g.arc(x, y, 3.3, -P * .12, e + P * 2 - .05); head(x + 1.6, y - 3.3, 0, 1.8, 1.25) }                                    // ↻ round, its head solid at the top, pointing on
-  else if (k === 'ENGINE') { const tl = -.28, rx = 4.2, ry = 1.35, at = a => [x + Math.cos(tl) * rx * Math.cos(a) - Math.sin(tl) * ry * Math.sin(a), y + Math.sin(tl) * rx * Math.cos(a) + Math.cos(tl) * ry * Math.sin(a)];
+  else if (k === 'ENGINE') { const tl = -.28, rx = 4, ry = 1.3, at = a => [x + Math.cos(tl) * rx * Math.cos(a) - Math.sin(tl) * ry * Math.sin(a), y + Math.sin(tl) * rx * Math.cos(a) + Math.cos(tl) * ry * Math.sin(a)];
     const ring = (a0, a1) => { const [px, py] = at(a0); g.moveTo(px, py); g.ellipse(x, y, rx, ry, tl, a0, a1) };
     ring(P, P * 1.5 - .62); ring(P * 1.5 + .62, P * 2); ring(0, P); dot(x, y, 2.3); const [mx, my] = at(-.35); fdot(mx, my, .62) }   // a ringed world (the far ring hidden behind it), a solid moon on the ring
   else if (k === 'CHORDS') { g.rect(x - 4, y - 3, 8, 6); for (const kx of [-2, 0, 2]) { g.moveTo(x + kx, y); g.lineTo(x + kx, y + 3) } for (const kx of [-2, 0, 2]) box(x + kx - .55, y - 3, 1.1, 3.2) }   // four white keys, three black (solid)
@@ -875,7 +876,7 @@ function menuIcon(k, x, y, c) { const g = hi.pen(c, 255, hi.lw * 1.2), P = Math.
   else if (k === 'EXPORT') { g.moveTo(x - 3.8, y + .6); g.lineTo(x - 3.8, y + 3.8); g.lineTo(x + 3.8, y + 3.8); g.lineTo(x + 3.8, y + .6); g.moveTo(x, y + 1.8); g.lineTo(x, y - 2.1); head(x, y - 4, -P / 2, 1.9, 1.5) }   // out of the tray, a solid head
   else if (k === 'BUTTONS') { for (const [dx, dy] of [[0, -2.8], [0, 2.8], [-2.8, 0]]) dot(x + dx, y + dy, 1.2); fdot(x + 2.8, y, 1.2) }   // the four buttons, A (right) solid
   else if (k === 'RESUME') { tri(x - 2.6, y - 3.8, x + 3.8, y, x - 2.6, y + 3.8) }   // play, solid
-  else if (k === 'QUIT') { g.arc(x, y + .4, 3.3, -P * .3, P * 1.3); g.moveTo(x, y - 4); g.lineTo(x, y - .3) }   // the power mark
+  else if (k === 'QUIT') { g.arc(x, y + .4, 3.3, -P * .3, P * 1.3); box(x - .55, y - 4, 1.1, 3.9) }   // the power mark, its stem solid
   g.stroke();
   if (F.length) { g.fillStyle = g.strokeStyle; g.beginPath(); F.forEach(fn => fn(g)); g.fill() } }
 /* a hint line is drawn AND remembered, so a finger or the mouse can press what it says: "A LOAD" is a button, "◀▶ SLOT" is two (Zac 12-16:
@@ -893,8 +894,9 @@ function chips(names, sel, y, on) { const n = names.length, w = hi.textW(names[s
  }   // (2.36: no neighbours either side — just the choice)
 /* a dial: a 270° sweep, 5 straight up (the detent tick), the value in orange when it's the one being turned */
 // shown: what to print under it (the drum FILTER prints LO 4 / HI 3 / 0)
-function dial(x, y, r, v10, name, on, shown) { const a0 = Math.PI * .75, a1 = a0 + Math.PI * 1.5, av = a0 + (a1 - a0) * v10 / 10;
-  hi.ucirc(x, y, r, HD, 255, a0, a1); hi.ucirc(x, y, r, on ? EMB : HL, 255, a0, av); hi.uline(x, y - r - 3, x, y - r - 1.5, HG);
+function dial(x, y, r, v10, name, on, shown, mode) { const a0 = Math.PI * .75, a1 = a0 + Math.PI * 1.5, av = a0 + (a1 - a0) * v10 / 10, top = Math.PI * 1.5;
+  hi.ucirc(x, y, r, HD, 255, a0, a1); if (mode === 'bi') { if (Math.abs(av - top) > .01) hi.ucirc(x, y, r, on ? EMB : HL, 255, Math.min(top, av), Math.max(top, av)) } else if (av > a0 + .01) hi.ucirc(x, y, r, on ? EMB : HL, 255, a0, av);
+  if (mode) hi.uline(x, y - r - 3, x, y - r - 1.5, HG);
   hi.uline(x, y, x + Math.cos(av) * (r - 2.5), y + Math.sin(av) * (r - 2.5), on ? WHITE : HG); hi.udisc(x, y, .8, on ? WHITE : HG);
   hi.text(name, x, y + r + 3, {c: on ? WHITE : MID, align: 'c'}); hi.text(shown != null ? String(shown) : String(v10), x, y + r + 14, {c: on ? EMB : DIM, align: 'c'}) }
 /* small hairline pictures of the three worlds */
@@ -904,13 +906,13 @@ function iconWorld(e, cx, cy, t, L, lit) {
     for (const dy of [-4, 0, 4]) { const hw = Math.sqrt(81 - dy * dy) - 1; hi.uline(cx - hw, cy + dy, cx + hw, cy + dy, c2) }
     hi.uellipse(cx, cy, 19, 5, c1, 'front'); const a = t * 1.4; hi.udisc(cx + Math.cos(a) * 24, cy + Math.sin(a) * 7, .9, lit ? EMB : c2) }
   else if (e === 1) { const R = 9, Y = cy + 6;   // the sun on the sea, the flock wheeling around it
-    hi.ucirc(cx, Y, R, lit ? [252, 170, 60] : c1, 255, Math.PI, Math.PI * 2); for (const k of [2, 5]) { const hw = Math.sqrt(R * R - k * k); hi.uline(cx - hw, Y - k, cx + hw, Y - k, lit ? [252, 196 - k * 14, 80] : c2) }
+    hi.ucirc(cx, Y, R, lit ? EMB : c1, 255, Math.PI, Math.PI * 2); for (const k of [2, 5]) { const hw = Math.sqrt(R * R - k * k); hi.uline(cx - hw, Y - k, cx + hw, Y - k, lit ? EMB : c2) }
     hi.uline(cx - 22, Y + .5, cx + 22, Y + .5, c1); for (const k of [3, 6]) hi.dash(cx - 14 + k, Y + k, cx + 14 - k, Y + k, c2, 255, 3, 3);
     for (let k = 0; k < 9; k++) { const a = t * .7 + k * .7 + Math.sin(k * 2.1) * .3, r = 15 + Math.sin(k * 1.7 + t) * 3, bx = cx + Math.cos(a) * r * 1.2, by = Y - 6 + Math.sin(a) * r * .55, w = Math.sin(t * 9 + k) > 0 ? -1 : 0;
       if (Math.sin(a) > 0 && Math.abs(bx - cx) < R) continue;   // behind the sun
       hi.uline(bx - 2, by + w, bx, by + 1, lit ? HL : c2); hi.uline(bx, by + 1, bx + 2, by + w, lit ? HL : c2) } }
-  else { hi.ucirc(cx, cy, 20, lit ? [236, 226, 196] : c2); hi.rect(cx - .25, cy - 23, .5, 3, lit ? EMB : c2); const a = t * .8, P = [[0, -13], [Math.cos(a) * 11, 0], [-Math.cos(a) * 11, 0], [0, 13], [Math.sin(a) * 6, -1], [-Math.sin(a) * 6, 1]];   // the orange octahedron in its ring
-    for (const [i0, i1] of [[0, 1], [0, 2], [0, 4], [0, 5], [3, 1], [3, 2], [3, 4], [3, 5], [1, 4], [4, 2], [2, 5], [5, 1]]) hi.uline(cx + P[i0][0], cy + P[i0][1], cx + P[i1][0], cy + P[i1][1], lit ? [255, 136, 40] : c1) }
+  else { hi.ucirc(cx, cy, 20, lit ? HL : c2); hi.rect(cx - .25, cy - 23, .5, 3, lit ? EMB : c2); const a = t * .8, P = [[0, -13], [Math.cos(a) * 11, 0], [-Math.cos(a) * 11, 0], [0, 13], [Math.sin(a) * 6, -1], [-Math.sin(a) * 6, 1]];   // the orange octahedron in its ring
+    for (const [i0, i1] of [[0, 1], [0, 2], [0, 4], [0, 5], [3, 1], [3, 2], [3, 4], [3, 5], [1, 4], [4, 2], [2, 5], [5, 1]]) hi.uline(cx + P[i0][0], cy + P[i0][1], cx + P[i1][0], cy + P[i1][1], lit ? EMB : c1) }
 }
 /* a ledger row: label ········· value */
 function ledger(k, v, y, hot) { hi.text(k, PX + 8, y, {c: MID}); const lw = hi.textW(k) + 4, vw = hi.textW(v) + 4; hi.dash(PX + 8 + lw, y + 5, PX + PW - 8 - vw, y + 5, HD, 255, 1, 3); hi.text(v, PX + PW - 8, y, {c: hot ? WHITE : DIM, align: 'r'}) }
@@ -918,24 +920,23 @@ function pgReset() {
   const cx = PC, cy = PY + 50, fl = nowS() - (S.resetFlash || 0) < .5, c = fl ? EMB : HL;
   hi.ucirc(cx, cy, 24, c, 255, -Math.PI * .3, Math.PI * 1.45); hi.ucirc(cx, cy, 20, HD);
   { const ae = Math.PI * 1.45, px = cx + Math.cos(ae) * 24, py = cy + Math.sin(ae) * 24, tx = -Math.sin(ae), ty = Math.cos(ae), nx = Math.cos(ae), ny = Math.sin(ae);   // a true arrowhead, on the arc's end, pointing along it
-    for (let k = 0; k <= 8; k++) { const f = k / 8; hi.uline(px + tx * 5, py + ty * 5, px + nx * (3.5 - 7 * f), py + ny * (3.5 - 7 * f), c) } }
+    const g = hi.pen(c); g.fillStyle = g.strokeStyle; g.beginPath(); g.moveTo(px + tx * 5 + .25, py + ty * 5 + .25); g.lineTo(px + nx * 3.5 + .25, py + ny * 3.5 + .25); g.lineTo(px - nx * 3.5 + .25, py - ny * 3.5 + .25); g.closePath(); g.fill() }
   hi.udisc(cx, cy, 1.2, c);
   const fxOn = Object.values(au.wets).filter(w => w !== 0).length + S.dfx.filter(v => v).length;
   ledger('EFFECTS + KNOBS', fxOn + ' ▶ 0', PY + 92, fxOn > 0); ledger('DRUMS', S.drums ? BEATS[S.drums].name + ' ▶ OFF' : 'OFF', PY + 106, S.drums > 0); ledger('COMPLEXITY', S.cx + ' ▶ 1', PY + 120, S.cx > 1);
-  ledger('GROOVE + DIALS', 'DEFAULT', PY + 134, true); ledger('CHORDS KEY TEMPO', 'STAY', PY + 148, false);
+  ledger('GROOVE + DIALS', 'DEFAULT', PY + 134, S.pattern !== 0 || S.dir !== 0 || S.rate !== 1 || S.gate !== 5 || S.swing !== 0 || S.shape.some(en => en.some(sh => sh.some(v => v !== 5)))); ledger('CHORDS KEY TEMPO', 'STAY', PY + 148, false);
   if (fl) label('RESET', PY + 168, EMB);
 }
 /* ENGINE: three worlds on top, the chosen one's nine sounds below. Choosing: the engine you are on wears a white frame. A locks it in — the
    frame turns orange — and the white frame drops to the sounds; A again locks the sound in and both show orange for a moment. */
 function pgEngine(L, t) { const pick = S.field === 1;
-  for (let e = 0; e < 3; e++) { const x = PX + 4 + e * 61, sel = e === S.engine;
+  for (let e = 0; e < 3; e++) { const x = PX + 4 + e * 60.5, sel = e === S.engine;
     hi.frame(x, PY + 4, 55, 72, sel ? HL : HD);
     iconWorld(e, x + 27.5, PY + 34, t, L, sel); hi.text(AU.ENGINES[e].name, x + 27.5, PY + 62, {c: sel ? WHITE : MID, align: 'c'}) }
   /* nine sounds (2.26) in two columns, five and four; a name too long for its column is drawn a little narrower */
-  const colW = PW / 2 - 16;
   AU.ENGINES[S.engine].sounds.forEach((sd, i) => { const col = i < 5 ? 0 : 1, y = PY + 107 + (i % 5) * 11.3, x = PX + 8 + col * (PW / 2), sel = i === S.sound[S.engine], shaped = S.shape[S.engine][i].some(v => v !== 5);
     if (sel) hi.rect(x, y + 2, 2, 2, EMB); else hi.frame(x, y + 2, 2, 2, shaped ? HL : HD);   // a sound you have shaped wears a brighter box
-    const tw = hi.textW(sd.name); hi.text(sd.name, x + 7, y, {c: sel ? WHITE : MID, sc: tw > colW ? colW / tw : 1}) });
+    const tw = hi.textW(sd.name), avail = col ? PW / 2 - 23 : PW / 2 - 11; hi.text(sd.name, x + 7, y + (tw > avail ? 3.5 * (1 - avail / tw) : 0), {c: sel ? WHITE : MID, sc: tw > avail ? avail / tw : 1}) });
 }
 /* DRUMS: the beat as four rows of sixteen steps, its name between its neighbours, and its level: simple, layered, full */
 function pgDrums(L) { const B = S.drums ? BEATS[S.drums].lv[S.drumLv] : null, x0 = PX + 30, cw = (PW - 40) / 16, has = (a, i) => !!B && a.includes(i);
@@ -951,53 +952,76 @@ function pgDrums(L) { const B = S.drums ? BEATS[S.drums].lv[S.drumLv] : null, x0
   chips(LEVELS, S.drumLv, PY + 114, S.field === 1);
   /* the four drum knobs (Zac 12-15): FILTER is centre-zero (− low pass, + high pass), the others 0..10 */
   DRUM_KNOBS.forEach((nm, k) => { const v = S.dfx[k], on = S.field === k + 2, v10 = k ? v : (v + 10) / 2, shown = k === 0 ? (v ? (v < 0 ? 'LO ' : 'HI ') + Math.abs(v) : '0') : v;
-    dial(PX + 23 + k * 46, PY + 151, 8, v10, nm, on, shown) }) }
+    dial(PX + 23 + k * 46, PY + 151, 8, v10, nm, on, shown, k ? '' : 'bi') }) }
 /* EXPORT: what will be written, how long it is, and the one thing to choose — how many bars */
 function pgExport() { const p = loopPlan(), now = nowS(), busy = S.exporting, said = busy || now < S.exportMsgUntil, g = hi.pen(said ? EMB : HL, 255, hi.lw * 1.3), x = PC, y = PY + 30, lift = busy ? (now * 2 % 1) * 5 : 0;
   g.beginPath(); g.moveTo(x - 15, y + 4); g.lineTo(x - 15, y + 15); g.lineTo(x + 15, y + 15); g.lineTo(x + 15, y + 4); g.moveTo(x, y + 8 - lift); g.lineTo(x, y - 15 - lift); g.moveTo(x - 8, y - 7 - lift); g.lineTo(x, y - 15 - lift); g.lineTo(x + 8, y - 7 - lift); g.stroke();   // a tray, and an arrow rising out of it
   label(said ? S.exportMsg : 'THE LOOP YOU HEAR', PY + 60, said ? EMB : WHITE);
-  chips(EXPORT_BARS.map(b => b + (b > 1 ? ' BARS' : ' BAR')), S.exportBars, PY + 80);
+  chips(EXPORT_BARS.map(b => b + (b > 1 ? ' BARS' : ' BAR')), S.exportBars, PY + 80, S.field === 1);
   hi.uline(PX + 8, PY + 112, PX + PW - 8, PY + 112, HD);
   ledger('LENGTH', p.secs.toFixed(2) + ' S', PY + 124, true); ledger('AUDIO', 'WAV · 24 BIT', PY + 135.5, true); ledger('NOTES', 'MIDI', PY + 147, true);   // (no TEMPO row, no file name: the corner shows the tempo — Zac 12-15 "NO REDUNDANCY")
  }
-let scopeBuf = null;   // the SOUND page's scope reads the output into this
+/* SOUND: two instruments and four dials. Every dial has a home on the page, and its home lights orange while that dial is the one in focus:
+   TONE the wave on the scope · PUNCH the peak of the envelope · ATTACK its rise · TAIL its fall.
+   (Zac 12-15: "the SCOPE and ENVELOPE boxes in SOUNDS could have a good deal more sophistication and fine design") */
+let scopeBuf = null, scopePk = 0;   // the scope reads the output into scopeBuf; scopePk = the level reading, held a moment so the number is calm
+const fmtT = x => x < .0995 ? Math.round(x * 1000) + ' MS' : (x < .995 ? x.toFixed(2).replace(/^0/, '') : x.toFixed(1)) + ' S';
 function pgSound(L) {
-  const e = S.engine, sd = S.sound[e], sh = shapeNow(), fd = S.field, bx = PX + 4, by = PY + 4, bw = PW - 8, bh = 46;
-  // the scope: what the sound is doing right now
-  hi.frame(bx, by, bw, bh, HD); hi.dash(bx, by + bh / 2, bx + bw, by + bh / 2, HD, 255, 1, 3);
-  for (let k = 1; k < 4; k++) hi.dash(bx + bw * k / 4, by, bx + bw * k / 4, by + bh, HD, 255, 1, 5);
-  if (au.analyser) { if (!scopeBuf) scopeBuf = new Float32Array(au.analyser.fftSize); au.analyser.getFloatTimeDomainData(scopeBuf); const tc = fd === 1 || fd === 3 ? EMB : HL;
-    let z = 0; for (let i = 1; i < scopeBuf.length / 2; i++) if (scopeBuf[i - 1] < 0 && scopeBuf[i] >= 0) { z = i; break }
-    let px = null; for (let x = 0; x <= bw; x += .5) { const v = scopeBuf[(z + Math.round(x * 3)) % scopeBuf.length], y = by + bh / 2 - Math.max(-1, Math.min(1, v * 2.2)) * (bh / 2 - 4);
-      if (px != null) hi.uline(bx + x - .5, px, bx + x, y, tc); px = y } }
-  // the envelope, as ATTACK and TAIL have shaped it
-  const E = AU.shaped(e, sd, sh), ey = PY + 54, eh = 36, hold = (E.a + E.d + E.r) * .2, tot = E.a + E.d + hold + E.r, sc = (bw - 12) / tot;
-  hi.frame(bx, ey, bw, eh, HD);
-  const P = [[0, 0], [E.a, 1], [E.a + E.d, E.s], [E.a + E.d + hold, E.s], [tot, 0]].map(([x, y]) => [bx + 6 + x * sc, ey + eh - 5 - y * (eh - 15)]);
-  for (let i = 1; i < P.length; i++) hi.uline(P[i - 1][0], P[i - 1][1], P[i][0], P[i][1], (i === 1 && fd === 2) || (i === 4 && fd === 4) ? EMB : HL);
-  P.slice(1, 4).forEach(p => hi.frame(p[0] - 1, p[1] - 1, 2, 2, HG));
-  chips(AU.ENGINES[e].sounds.map(x => x.name), sd, PY + 96, fd === 0);
-  ['TONE', 'PUNCH', 'ATTACK', 'TAIL'].forEach((nm, k) => dial(PX + 23 + k * 46, PY + 140, 10, sh[k], nm, fd === k + 1));
+  const e = S.engine, sd = S.sound[e], sh = shapeNow(), fd = S.field, bx = PX + 4, by = PY + 6, bw = PW - 8, bh = 44, g = hi.ctx;
+  /* THE SCOPE. A bench oscilloscope's glass: a centre cross ruled with fine ticks. The time base follows the note — two whole waves across the
+     glass, locked to a rising edge — so the wave stands still and you see its SHAPE (what TONE turns). Two readings: its pitch and its level. */
+  const my = by + bh / 2, mx = bx + bw / 2;
+  hi.frame(bx, by, bw, bh, HD); hi.uline(bx, my, bx + bw - .5, my, HD); hi.uline(mx, by, mx, by + bh - .5, HD);
+  for (let k = 1; k < 20; k++) { if (k === 10) continue; const x = bx + bw * k / 20, l = k % 5 ? 1 : 2; hi.uline(x, my - l, x, my + l, HD) }
+  for (let k = 1; k < 8; k++) { if (k === 4) continue; const y = by + bh * k / 8, l = k % 2 ? 1 : 2; hi.uline(mx - l, y, mx + l, y, HD) }
+  let hz = 0;
+  if (au.analyser && au.ac) { const N = au.analyser.fftSize, sr = au.ac.sampleRate; if (!scopeBuf || scopeBuf.length !== N) scopeBuf = new Float32Array(N); au.analyser.getFloatTimeDomainData(scopeBuf);
+    let peak = 0, z = 0, z2 = 0; for (let i = 0; i < N; i++) { const a = Math.abs(scopeBuf[i]); if (a > peak) peak = a } scopePk = Math.max(peak, scopePk * .94);
+    for (let i = 1; i < N / 2; i++) if (scopeBuf[i - 1] < 0 && scopeBuf[i] >= 0) { if (!z) z = i; else if (i - z > 8) { z2 = i; break } }
+    hz = L.ev ? 440 * Math.pow(2, (L.ev.midi - 69) / 12) * au.tapeSpeed() : (peak > .004 && z2 ? sr / (z2 - z) : 0);
+    const per = hz ? sr / hz : 0, room = N - z - 2, span = per ? (per * 2 <= room ? per * 2 : per <= room ? per : room) : Math.min(room, 528);
+    const p = hi.pen(fd === 1 ? EMB : HL, 255, hi.lw * 1.15); g.save(); g.beginPath(); g.rect(bx + .5, by + .5, bw - 1, bh - 1); g.clip(); p.beginPath();
+    for (let q = 0; q <= 176; q++) { const f = z + q / 176 * span, i0 = Math.floor(f), v = scopeBuf[i0] + (scopeBuf[Math.min(N - 1, i0 + 1)] - scopeBuf[i0]) * (f - i0), x = bx + .25 + q / 176 * bw, y = my + .25 - Math.max(-1, Math.min(1, v * 2.2)) * (bh / 2 - 5); if (q) p.lineTo(x, y); else p.moveTo(x, y) }
+    p.stroke(); g.restore() }
+  hi.text(hz ? Math.round(hz) + ' HZ' : '-- HZ', bx + 4, by + 3.5, {c: hz ? HG : HD, sc: .5, track: .5}); hi.text(scopePk > .0015 ? Math.round(20 * Math.log10(scopePk)) + ' DB' : '-- DB', bx + bw - 4, by + 3.5, {c: scopePk > .0015 ? HG : HD, sc: .5, track: .5, align: 'r'});
+  /* THE ENVELOPE. Its four stages — attack, decay, sustain, release — each drawn in its true shape (a straight rise, then curves that settle), each
+     as wide as its time allows on a gentle scale, so a 4 ms attack and a 2 s tail share one drawing. The dashed line is the peak as designed:
+     PUNCH lifts the peak above it or eases it below. A dot rides the curve with every note that plays. */
+  const E = AU.shaped(e, sd, sh), ey = PY + 54, eh = 42, x0 = bx + 6, x1 = bx + bw - 6, base = ey + eh - 12, topY = ey + 10, pk = 1 + .18 * (sh[1] - 5) / 5, yOf = v => base - v / 1.18 * (base - topY);
+  const wr = x => Math.pow(Math.max(.002, x), .45), ws = [wr(E.a), wr(E.d), wr(.25), wr(E.r)], wt = ws[0] + ws[1] + ws[2] + ws[3], W4 = ws.map(w => w / wt * (x1 - x0)), X = [x0, x0 + W4[0], x0 + W4[0] + W4[1], x0 + W4[0] + W4[1] + W4[2], x1];
+  const dk = u => (Math.exp(-4 * u) - Math.exp(-4)) / (1 - Math.exp(-4)), lev = [u => pk * u, u => E.s + (pk - E.s) * dk(u), () => E.s, u => E.s * dk(u)];
+  hi.frame(bx, ey, bw, eh, HD); hi.uline(x0, base, x1, base, HD); hi.dash(x0, yOf(1), x1, yOf(1), HD, 255, 1, 3);
+  for (let k = 0; k < 4; k++) { const p = hi.pen((k === 0 && fd === 3) || (k === 3 && fd === 4) ? EMB : HL, 255, hi.lw * 1.15); p.beginPath();
+    for (let q = 0; q <= 24; q++) { const u = q / 24, x = X[k] + u * W4[k] + .25, y = yOf(lev[k](u)) + .25; if (q) p.lineTo(x, y); else p.moveTo(x, y) } p.stroke();
+    if (k) hi.uline(X[k], base, X[k], base + 2, HG);
+    hi.text('ADSR'[k], (X[k] + X[k + 1]) / 2, base + 4, {c: (k === 0 && fd === 3) || (k === 3 && fd === 4) ? EMB : HG, sc: .5, align: 'c'}) }
+  hi.udisc(X[2], yOf(E.s), .9, HG); hi.udisc(X[3], yOf(E.s), .9, HG); hi.udisc(X[1], yOf(pk), fd === 2 ? 1.6 : 1.1, fd === 2 ? EMB : HL); if (fd === 2) hi.uline(X[1] - 5, yOf(pk), X[1] + 5, yOf(pk), EMB);
+  hi.text('A ' + fmtT(E.a), bx + 4, ey + 3.5, {c: fd === 3 ? EMB : HG, sc: .5, track: .5}); hi.text('R ' + fmtT(E.r), bx + bw - 4, ey + 3.5, {c: fd === 4 ? EMB : HG, sc: .5, track: .5, align: 'r'});
+  if (L.ev) { const el = au.heard() - L.ev.t, gate = Math.max(E.a, [.85, 2.6, .7][e] * stepSeconds(R.PATTERNS[S.pattern].grid) * R.GATES[S.gate]), td = E.d * 3; let st = -1, u = 0;
+    if (el < 0) st = -1; else if (el < Math.min(E.a, gate)) { st = 0; u = el / E.a } else if (el < gate) { if (el - E.a < td) { st = 1; u = (el - E.a) / td } else { st = 2; u = Math.min(1, (el - E.a - td) / Math.max(.001, gate - E.a - td)) } } else if (el - gate < E.r) { st = 3; u = (el - gate) / E.r }
+    if (st >= 0) hi.udisc(X[st] + u * W4[st], yOf(lev[st](u)), 1.5, EMB) }
+  chips(AU.ENGINES[e].sounds.map(x => x.name), sd, PY + 108, fd === 0);
+  ['TONE', 'PUNCH', 'ATTACK', 'TAIL'].forEach((nm, k) => dial(PX + 23 + k * 46, PY + 142, 10, sh[k], nm, fd === k + 1, null, 'detent'));
 }
 function pgPattern(L) {
   const LF = R.lanesFor(S.pattern, S.cx), swing = S.swing ? R.SWINGS[S.swing] : (LF.swing || .5), fd = S.field;
   LF.lanes.forEach((ln, li) => { const y = PY + 5 + li * 19, cw = (PW - 8) / ln.n, x0 = PX + 4, h = li ? 8 : 13, cur = L.step >= 0 ? L.step % ln.n : -1, sw = li === 0 ? (swing - .5) * 2 * cw * .9 : 0;
-    for (let i = 0; i < ln.n; i++) { const x = x0 + i * cw + (i % 2 ? sw : 0) + .5, wv = cw - 2, on = ln.hits[i];
+    for (let i = 0; i < ln.n; i++) { const x = x0 + i * cw + 1 + (i % 2 ? sw : 0), wv = cw - 2 - (i % 2 ? sw : 0), on = ln.hits[i];
       if (i === cur) hi.rect(x, y, wv, h, on ? EMB : HD); else if (on) hi.rect(x, y, wv, h, li ? LIGHT : WHITE); else hi.frame(x, y, wv, h, HD) }
-    if (li === 0) { const per = ln.n === 12 ? 3 : 4; for (let b = 0; b * per < ln.n; b++) { const bx = x0 + b * per * cw + .5; hi.uline(bx, y + h + 1.5, bx, y + h + 3.5, HG) } } });   // beat ticks
+    if (li === 0) { const per = ln.n === 12 ? 3 : 4; for (let b = 0; b * per < ln.n; b++) { const bx = x0 + b * per * cw + 1; hi.uline(bx, y + h + 1.5, bx, y + h + 3.5, HG) } } });   // beat ticks
   hi.text(LF.lanes.map(l => l.n).join(' : ') + ' STEPS', PC, PY + 62, {c: DIM, align: 'c'});
   chips(R.PATTERNS.map(p => p.name), S.pattern, PY + 76, fd === 0);
   // three small machines: how fast the steps go by, how long each note is held, how far the off-beats lean
   [['RATE', R.RATES[S.rate].name], ['GATE', Math.round(R.GATES[S.gate] * 100) + '%'], ['SWING', S.swing ? Math.round(R.SWINGS[S.swing] * 100) + '%' : 'GROOVE']].forEach(([nm, val], i) => {
     const x = PX + 4 + i * 59.5, y = PY + 104, w = 57, h = 36, on = fd === i + 1, c = on ? WHITE : HG;
-    hi.frame(x, y, w, h, on ? HL : HD); if (on) hi.uline(x + 8, y + h, x + w - 8, y + h, EMB);
+    hi.frame(x, y, w, h, HD); if (on) hi.uline(x + 8, y + h - .5, x + w - 8, y + h - .5, EMB);   // (the white focus frame is drawn round it by the menu; the orange mark lies on its own bottom line)
     hi.text(nm, x + 4, y + 4, {c: on ? WHITE : MID});
-    if (i === 0) [[16, 0], [8, 21], [4, 34]].forEach(([bwid, off], r) => { if (r === S.rate) hi.rect(x + 6 + off, y + 15, bwid, 5, on ? EMB : HL); else hi.frame(x + 6 + off, y + 15, bwid, 5, HD) });
+    if (i === 0) [[16, 0], [8, 21], [4, 34]].forEach(([bwid, off], r) => { if (r === S.rate) hi.rect(x + 9.5 + off, y + 15, bwid, 5, on ? EMB : HL); else hi.frame(x + 9.5 + off, y + 15, bwid, 5, HD) });
     else if (i === 1) { hi.frame(x + 5, y + 15, 47, 5, HD); hi.rect(x + 6, y + 16, 45 * R.GATES[S.gate] / 3, 3, on ? EMB : HL); hi.uline(x + 6 + 15, y + 13, x + 6 + 15, y + 15, HG) }
-    else for (let k = 0; k < 4; k++) hi.rect(x + 8 + k * 11 + (k % 2 ? (swing - .5) * 2 * 10 : 0), y + 15, 3, 5, k % 2 ? (on ? EMB : HL) : c);
+    else for (let k = 0; k < 4; k++) hi.rect(x + 10.5 + k * 11 + (k % 2 ? (swing - .5) * 2 * 7 : 0), y + 15, 3, 5, k % 2 ? (on ? EMB : HL) : c);
     hi.text(val, x + w / 2, y + 25, {c: on ? EMB : LIGHT, align: 'c'}) });
   hi.text('COMPLEXITY', PX + 8, PY + 148, {c: MID}); hi.text(S.cx + ' · ' + R.LEVEL_NAMES[S.cx - 1], PX + PW - 8, PY + 148, {c: WHITE, align: 'r'});
-  for (let k = 0; k < 8; k++) { const hgt = 4 + k * 2.2, x = PX + 8 + k * 21.5, y = PY + 181 - hgt;
+  for (let k = 0; k < 8; k++) { const hgt = 4 + k * 2.2, x = PX + 8 + k * 21.857, y = PY + 181 - hgt;
     if (k < S.cx) hi.rect(x, y, 15, hgt, k === S.cx - 1 ? EMB : LIGHT); else hi.frame(x, y, 15, hgt, HD) }
 }
 /* one cycle of a direction, as steps on the note ladder. Random kinds show a sample; RANDOM ONCE shows the very pattern that's looping. */
@@ -1011,29 +1035,32 @@ function dirSequence(id, n) {
   return {seq: R.cycle(id, n)};
 }
 function pgDirection(L) {
-  const id = R.DIRECTIONS[S.dir].id, n = pool().length, D = dirSequence(id, n), seq = D.seq.slice(0, 24), len = seq.length;
+  const id = R.DIRECTIONS[S.dir].id, n = pool().length, D = dirSequence(id, n), every = Math.ceil(D.seq.length / 24), seq = D.seq.filter((_, i) => i % every === 0), len = seq.length;
   const bx = PX + 6, by = PY + 8, bw = PW - 12, bh = 104, rh = Math.min(12, (bh - 12) / Math.max(1, n - 1)), cw = bw / Math.max(len, 4), x0 = bx + (bw - cw * len) / 2 + cw / 2;
   hi.frame(bx - 2, by - 2, bw + 4, bh + 4, HD);
-  const yOf = k => by + bh - 6 - k * rh;
+  const pad = (bh - (n - 1) * rh) / 2, yOf = k => by + bh - pad - k * rh;
   for (let k = 0; k < n; k++) hi.dash(bx, yOf(k), bx + bw, yOf(k), HD, 255, 1, 3);   // the staff: one line per note
-  const cur = !D.free && L.ev && L.ev.pi >= 0 ? L.ev.pi % len : -1, now = L.ev ? Math.min(n - 1, L.ev.idx) : -1;
+  const cur = !D.free && L.ev && L.ev.pi >= 0 ? Math.floor(L.ev.pi % D.seq.length / every) : -1, now = L.ev ? Math.min(n - 1, L.ev.idx) : -1;
   if (id === 'chord') { for (let k = 0; k < n; k++) { const y = yOf(k); hi.rect(PC - 6, y - 1.5, 12, 3, L.ev && L.ph < .4 ? EMB : HL) } }
   else { if (!D.scatter) for (let i = 1; i < len; i++) hi.uline(x0 + (i - 1) * cw, yOf(seq[i - 1]), x0 + i * cw, yOf(seq[i]), HG);   // a path for a pattern; loose dots for chance
     seq.forEach((k, i) => { const x = x0 + i * cw, y = yOf(k); if (i === cur) { hi.udisc(x, y, 1.6, EMB); hi.ucirc(x, y, 3.5, EMB) } else hi.udisc(x, y, 1.3, D.scatter ? HG : HL) });
     if (now >= 0) { hi.rect(bx - 2, yOf(now) - 1, 4, 2, EMB); if (D.free) hi.uline(bx + 3, yOf(now), bx + bw, yOf(now), [120, 44, 8]) } }   // the note sounding now, on its line
-  chips(R.DIRECTIONS.map(d => d.name), S.dir, PY + 124);
+  chips(R.DIRECTIONS.map(d => d.name), S.dir, PY + 124, S.field === 0);
 }
-function keyboard(x, y, wk, hgt, lo, on, play, act, octs) {   // a hairline keyboard: 7 white keys per octave
-  let wi = 0; const keys = [], span = 12 * (octs || 1);
-  for (let m = lo; m < lo + span; m++) if (![1, 3, 6, 8, 10].includes(m % 12)) { keys.push([m, x + wi * wk, false]); wi++ }
-  wi = 0; for (let m = lo; m < lo + span; m++) { if ([1, 3, 6, 8, 10].includes(m % 12)) keys.push([m, x + wi * wk - wk * .32, true]); else wi++ }
-  for (const [m, kx, blk] of keys) if (!blk) { hi.frame(kx, y, wk, hgt, act ? HG : HD); if (on.has(m)) hi.rect(kx + wk / 2 - 1, y + hgt - 5, 2, 2, m === play ? EMB : (act ? HL : HG)) }
-  for (const [m, kx, blk] of keys) if (blk) { hi.rect(kx, y, wk * .64, hgt * .6, [10, 9, 9]); hi.frame(kx, y, wk * .64, hgt * .6, act ? HG : HD); if (on.has(m)) hi.rect(kx + wk * .32 - 1, y + hgt * .6 - 5, 2, 2, m === play ? EMB : (act ? HL : HG)) }
+function keyboard(x, y, wk, hgt, lo, on, play, act, octs) {   // a hairline keyboard, 7 white keys to the octave, every edge between two keys ONE line (Zac 12-15: "don't have 2 lines competing")
+  const span = 12 * (octs || 1), BLK = [1, 3, 6, 8, 10], c = act ? HG : HD, bw = wk * .64, bh = hgt * .6, yb = y + hgt, whites = [], blacks = []; let wi = 0;
+  for (let m = lo; m < lo + span; m++) { if (BLK.includes(m % 12)) blacks.push([m, x + wi * wk - bw / 2]); else { whites.push([m, x + wi * wk]); wi++ } }
+  const X1 = x + wi * wk;
+  for (const [, kx] of blacks) hi.rect(kx, y, bw, bh, [10, 9, 9]);
+  hi.uline(x, y, X1, y, c); hi.uline(x, yb, X1, yb, c);
+  for (let i = 0; i <= wi; i++) { const xx = x + i * wk, b = blacks.find(q => q[1] < xx && q[1] + bw > xx); hi.uline(xx, b ? y + bh : y, xx, yb, c) }
+  for (const [, kx] of blacks) { hi.uline(kx, y, kx, y + bh, c); hi.uline(kx + bw, y, kx + bw, y + bh, c); hi.uline(kx, y + bh, kx + bw, y + bh, c) }
+  for (const [m, kx] of whites) if (on.has(m)) hi.rect(kx + wk / 2 - 1, yb - 5, 2, 2, m === play ? EMB : (act ? HL : HG));
+  for (const [m, kx] of blacks) if (on.has(m)) hi.rect(kx + bw / 2 - 1, y + bh - 5, 2, 2, m === play ? EMB : (act ? HL : HG));
 }
-function pgRange(L) {   // three keyboards; each shows the octave it's set to; the selected one wears the orange marker
+function pgRange(L) {   // three keyboards; each shows the octave it's set to (the menu frames the one in focus)
   const chord = S.slots[S.slot], lo = 12 * Math.floor(Math.min(...chord) / 12), playing = L.ev ? L.ev.midi - SHIFT[S.engine] : -1;
   for (let r = 0; r < 3; r++) { const y = PY + 6 + r * 33, o = S.octs[r], act = o !== null, sel = r === S.octSel;
-    if (sel) { hi.rect(PX + 2, y - 2, .5, 30, EMB); hi.uline(PX + 4, y - 2, PX + 8, y - 2, EMB) }
     hi.text('OCT', PX + 8, y + 5, {c: sel ? WHITE : (act ? LIGHT : DIM)}); hi.text(octName(o), PX + 8, y + 15, {c: act ? (sel ? EMB : WHITE) : DIM, sc: 1});
     keyboard(PX + 48, y, 9.4, 26, lo + (act ? o : 0) * 12, new Set(act ? chord.map(m => m + o * 12) : []), playing, act, 2) }
   const P = pool(), cur = L.ev ? L.ev.midi : -1, x0 = PX + 4, sy = PY + 150;
@@ -1048,16 +1075,16 @@ function pgTempo(L) {
   hi.ucirc(cx, cy, R0, HG, 255, Math.PI, Math.PI * 2); hi.ucirc(cx, cy, R0 - 10, HD, 255, Math.PI, Math.PI * 2);
   for (let b = 40; b <= 240; b += 10) { const a = ang(b), major = b % 40 === 0, r0 = major ? R0 - 7 : R0 - 4;
     hi.uline(cx + Math.cos(a) * r0, cy + Math.sin(a) * r0, cx + Math.cos(a) * R0, cy + Math.sin(a) * R0, major ? HL : HG);
-    if (major) hi.text(String(b), Math.max(PX + 12, Math.min(PX + PW - 14, cx + Math.cos(a) * (R0 + 9))), cy + Math.sin(a) * (R0 + 9) - 3 - (b === 40 || b === 240 ? 6 : 0), {c: DIM, align: 'c'}) }   // the end numbers sit just above their ticks, inside the box
+    if (major) { const end = b === 40 || b === 240; hi.text(String(b), end ? cx + Math.cos(a) * (R0 - 5) : cx + Math.cos(a) * (R0 + 9), end ? cy + 4 : cy + Math.sin(a) * (R0 + 9) - 3, {c: DIM, align: 'c'}) } }   // the two end numbers sit under their end ticks, the others outside theirs
   const a = ang(S.bpm), tap = nowS() - (S.tapFlash || 0) < .15;
   hi.uline(cx, cy, cx + Math.cos(a) * (R0 - 3), cy + Math.sin(a) * (R0 - 3), HL); hi.udisc(cx + Math.cos(a) * (R0 - 3), cy + Math.sin(a) * (R0 - 3), 1.2, EMB);
   hi.ucirc(cx, cy, 3, tap ? EMB : HL); hi.udisc(cx, cy, 1, HL);
   hi.text(String(S.bpm), cx, cy + 12, {c: WHITE, sc: 3, align: 'c'}); hi.text('BPM', cx, cy + 37, {c: DIM, align: 'c', track: 2});
-  for (let b = 0; b < 4; b++) { const x = cx - 22 + b * 12; if (b === L.beat % 4) hi.rect(x, cy + 50, 8, 4, L.ph < .5 ? EMB : LIGHT); else hi.frame(x, cy + 50, 8, 4, HD) }
+  for (let b = 0; b < 4; b++) { const x = cx - 22 + b * 12; if (b === L.beat % 4) hi.rect(x, cy + 55, 8, 4, L.ph < .5 ? EMB : LIGHT); else hi.frame(x, cy + 55, 8, 4, HD) }
   // the numbers a producer wants for delays and samples
   const g = R.PATTERNS[S.pattern].grid, st = stepSeconds(g);
-  hi.frame(PX + PW - 38, PY + 130, 34, 12, HD); hi.text('TAP', PX + PW - 21, PY + 133, {c: nowS() - (S.tapFlash || 0) < .15 ? EMB : LIGHT, align: 'c'});
-  ledger('ONE STEP', Math.round(st * 1000) + ' MS', PY + 156, true); ledger('ONE BAR', (st * g).toFixed(2) + ' S', PY + 170, true);
+  hi.frame(PX + PW - 38, PY + 139, 34, 12, HD); hi.text('TAP', PX + PW - 21, PY + 142, {c: nowS() - (S.tapFlash || 0) < .15 ? EMB : LIGHT, align: 'c'});
+  ledger('ONE STEP', Math.round(st * 1000) + ' MS', PY + 160, true); ledger('ONE BAR', (st * g).toFixed(2) + ' S', PY + 172, true);
 }
 /* CHORDS: the key on top (KEY and MAJOR / MINOR), the progressions that belong to it, the chords themselves as cards — each with its Roman
    numeral in the key — and AUTO at the foot. While a choice is open the cards show what it would give. */
@@ -1065,12 +1092,11 @@ function pgChords(L) { const ps = T.progsFor(S.mode), pv = S.progIdx >= 0 && ps[
   hi.text('KEY', PX + 6, PY + 5, {c: DIM, sc: .5, track: 1}); hi.text(T.keyName(S.key, S.mode).split(' ')[0], PX + PW / 4, PY + 13, {c: WHITE, sc: 2, align: 'c'});
   hi.text('SCALE', PX + PW / 2 + 5, PY + 5, {c: DIM, sc: .5, track: 1}); hi.text(T.MODES[S.mode], PX + PW * 3 / 4, PY + 16, {c: WHITE, align: 'c'});
   hi.text('PROGRESSION', PX + 6, PY + 39, {c: DIM, sc: .5, track: 1});
-  if (pv && progActive()) { label(pv.name, PY + 48, WHITE); hi.text(pv.roman.replace(/ /g, '  '), PC, PY + 62, {c: LIGHT, align: 'c'}) }
-  else label('YOUR OWN CHORDS', PY + 50, LIGHT)
+  label(pv && progActive() ? pv.name : 'YOUR OWN CHORDS', PY + 57.5, pv && progActive() ? WHITE : LIGHT);   // (its numerals are on the cards below, each under its own chord)
   const tw = (PW - 20) / 4; S.slots.forEach((c, i) => { const x = PX + 4 + (i % 4) * (tw + 4), y = PY + 94 + Math.floor(i / 4) * 30, sel = i === S.slot;
-    hi.frame(x, y, tw, 26, sel ? HL : HD); if (i === playing) hi.uline(x + 4, y + 26, x + tw - 4, y + 26, EMB);
-    let nm = T.nameChord(c).name; while (hi.textW(nm) > tw - 4 && nm.length > 1) nm = nm.slice(0, -1);
-    hi.text(nm, x + tw / 2, y + 5, {c: sel ? WHITE : LIGHT, align: 'c'}); hi.text(T.romanOf(c, S.key, S.mode), x + tw / 2, y + 17, {c: MID, sc: .5, align: 'c'}) });
+    hi.frame(x, y, tw, 26, sel ? HG : HD); if (i === playing) hi.uline(x + 4, y + 25.5, x + tw - 4, y + 25.5, EMB);
+    const nm = T.nameChord(c).name.split('/')[0].split(' +')[0], k = Math.min(1, (tw - 4) / hi.textW(nm)), rn = T.romanOf(c, S.key, S.mode), cs = hi.css && hi.css < 1.4 ? .74 : .5;   // (the root chord: a bass note or an added note is shown in the editor)
+    hi.text(nm, x + tw / 2, y + 5 + 3.5 * (1 - k), {c: sel ? WHITE : LIGHT, sc: k, align: 'c'}); if (rn !== '—' && hi.textW(rn, cs) <= tw - 3) hi.text(rn, x + tw / 2, y + 17, {c: MID, sc: .5, align: 'c'}) });
   /* BARS PER CHORD: how many bars each chord lasts before the next (AUTO); OFF = the chords stay until L / R */
   { const cur = S.auto ? [1, 2, 4, 8].indexOf(S.prog) + 1 : 0, y = PY + PH - 14;
     hi.text('BARS PER CHORD', PX + 6, y + 1, {c: LIGHT, sc: .85});
@@ -1089,8 +1115,10 @@ function pgSaves(L, t) {
     hi.text('SLOT ' + (N.slot + 1) + ' IS SAVED · A KEEPS THIS NAME', PC, PY + 70, {c: DIM, sc: .7, align: 'c'}) }
   else hi.text(msg || 'SLOT ' + (i + 1), tx, PY + 6, {c: msg ? EMB : MID});
   if (sv && !S.naming) { const f = sv.info; iconWorld(f.e, PX + 32, PY + 40, t, L, true);
-    hi.text(fit(sv.name || f.sound, tw), tx, PY + 20, {c: WHITE}); hi.text(fit(f.engine + ' · ' + f.sound, tw), tx, PY + 32, {c: MID});
-    hi.text(fit(f.key + ' · ' + f.bpm + ' BPM · ' + f.chords.join(' '), tw), tx, PY + 44, {c: LIGHT}); hi.text(fit(f.feel, tw), tx, PY + 56, {c: MID});
+    const line = (str, y, c) => { const k = Math.max(.78, Math.min(1, tw / hi.textW(str))); hi.text(fit(str, tw / k), tx, y + 3.5 * (1 - k), {c, sc: k}) };   // a long line is drawn a little narrower; nothing is cut mid-word
+    line(sv.name || f.sound, PY + 20, WHITE); line(f.engine + ' · ' + f.sound, PY + 32, MID);
+    { let str = f.key + ' · ' + f.bpm + ' BPM', q = 0; for (; q < f.chords.length; q++) { const nx = str + (q ? ' ' : ' · ') + f.chords[q].split('/')[0]; if (hi.textW(nx + (q < f.chords.length - 1 ? ' +9' : '')) > tw / .78) break; str = nx } line(q === f.chords.length ? str : q ? str + ' +' + (f.chords.length - q) : str + ' · ' + f.chords.length + ' CHORDS', PY + 44, LIGHT) }
+    line(f.feel, PY + 56, MID);
     let last = f.level, k = 0; for (; k < f.fx.length; k++) { const nx = last + (k ? ' ' : ' · ') + f.fx[k]; if (hi.textW(nx + (k < f.fx.length - 1 ? ' +9' : '')) > tw) break; last = nx }   // the effects that are on; if they don't all fit, the rest are counted, never cut mid-word
     hi.text(k < f.fx.length ? last + ' +' + (f.fx.length - k) : last, tx, PY + 68, {c: DIM}) }
   else if (!S.naming) { hi.frame(PX + 12, PY + 20, 40, 40, HD); hi.dash(PX + 18, PY + 40, PX + 46, PY + 40, HD, 255, 2, 3);
@@ -1116,12 +1144,12 @@ function pgButtons() {
 }
 function pgResume(L) {
   const cx = PC, cy = PY + 62, c = L.on && L.ph < .2 ? EMB : HL;
-  hi.uline(cx - 12, cy - 18, cx - 12, cy + 18, c); hi.uline(cx - 12, cy - 18, cx + 18, cy, c); hi.uline(cx - 12, cy + 18, cx + 18, cy, c);
-  hi.ucirc(cx + 1, cy, 30, HD);
+  hi.uline(cx - 10, cy - 18, cx - 10, cy + 18, c); hi.uline(cx - 10, cy - 18, cx + 20, cy, c); hi.uline(cx - 10, cy + 18, cx + 20, cy, c);
+  hi.ucirc(cx, cy, 30, HD);
   label('BACK TO THE MUSIC', PY + 112, WHITE);
 }
 function pgQuit() {
-  const cx = PC, cy = PY + 52; hi.frame(cx - 16, cy - 16, 32, 32, HL); hi.frame(cx - 10, cy - 10, 20, 20, HG); hi.ucirc(cx, cy, 30, HD);
+  const cx = PC, cy = PY + 52; hi.ucirc(cx, cy + 1.5, 15, HL, 255, -Math.PI * .3, Math.PI * 1.3); hi.rect(cx - .75, cy - 17, 1.5, 17, HL); hi.ucirc(cx, cy, 30, HD);   // the power mark
   label('STOP THE MUSIC', PY + 98, WHITE); hi.text('BACK TO THE TITLE', PC, PY + 112, {c: DIM, align: 'c'});
   // the about lines every store asks an app to carry: what it is, and that nothing about you leaves the device
   hi.uline(PX + 8, PY + 132, PX + PW - 8, PY + 132, HD);
@@ -1131,9 +1159,9 @@ function drawChords(t) {
   hi.veil(0, 0, W, H, true);
   hi.text('CHORDS', 12, 9, {c: WHITE, track: 2});
   for (let i = 0; i < S.slots.length; i++) { const x = 76 + i * 24, sel = i === S.slot;
-    hi.frame(x, 6, 20, 13, sel ? HL : HD); if (sel) hi.uline(x + 4, 19, x + 16, 19, EMB); hi.text(String(i + 1), x + 10.5, 9, {c: sel ? WHITE : MID, align: 'c'}) }
+    hi.frame(x, 6, 20, 13, sel ? HL : HD); if (sel) hi.uline(x + 4, 18.5, x + 16, 18.5, EMB); hi.text(String(i + 1), x + 10.5, 9, {c: sel ? WHITE : MID, align: 'c'}) }
   if (S.slots.length < 8) hi.text('+', 76 + S.slots.length * 24 + 8, 9, {c: DIM});
-  hi.uline(8, 24, W - 8, 24, HD);
+  hi.uline(8, 21, W - 8, 21, HD);
   const nm = T.nameChord(S.slots[S.slot]);
   hi.text(nm.name, W / 2, 42, {c: WHITE, sc: 3, align: 'c'});
   hi.text(T.spellNotes(S.slots[S.slot]).join('  '), W / 2, 76, {c: LIGHT, align: 'c', track: 1});
@@ -1171,13 +1199,13 @@ function drawChords(t) {
 function drawLib() {
   hi.veil(0, 0, W, H, true);
   const F = T.FAMILIES, fi = Math.max(0, F.findIndex(f => f.q.includes(S.libQ))), fam = F[fi], q = T.QUALITIES[S.libQ], col = S.libCol, fit = (s, w) => { while (hi.textW(s) > w && s.length > 1) s = s.slice(0, -1); return s };
-  hi.text('CHORD LIBRARY', 10, 8, {c: WHITE, track: 2}); hi.text(T.rootName(S.libRoot, q) + q.sym, W - 10, 8, {c: EMB, align: 'r'}); hi.uline(8, 21, W - 8, 21, HD);
+  hi.text('CHORD LIBRARY', 12, 9, {c: WHITE, track: 2}); hi.text(T.rootName(S.libRoot, q) + q.sym, W - 12, 9, {c: EMB, align: 'r'}); hi.uline(8, 21, W - 8, 21, HD);
   const row = (c, x0, w, y, sel) => { if (!sel) return; hi.rect(x0, y - 3, w, 13, col === c ? [36, 33, 31] : [20, 19, 18]); if (col === c) hi.rect(x0, y - 3, .5, 13, EMB) };
   [['ROOT', 14], ['FAMILY', 92], ['CHORD', 186]].forEach(([s, x], c) => hi.text(s, x, 27, {c: col === c ? WHITE : MID, sc: .5, track: 1}));
   for (let r = 0; r < 12; r++) { const y = 39 + r * 14.5, sel = r === S.libRoot, black = T.BOTH[r].length > 1; row(0, 8, 72, y, sel); hi.text(T.BOTH[r], 14, y, {c: sel ? WHITE : black ? DIM : LIGHT}) }   // white keys bright, black keys quiet: the column reads like a keyboard
   F.forEach((f, k) => { const y = 39 + k * 14.5, sel = k === fi; row(1, 86, 88, y, sel); hi.text(f.name, 92, y, {c: sel ? WHITE : MID}) });
   fam.q.forEach((qi, k) => { const y = 39 + k * 14.5, sel = qi === S.libQ; row(2, 180, 132, y, sel); hi.text(T.rootName(S.libRoot, T.QUALITIES[qi]) + T.QUALITIES[qi].sym, 186, y, {c: sel ? WHITE : LIGHT}) });
-  hi.uline(180, 161, 311, 161, HD);
+  hi.uline(180, 161, 312, 161, HD);
   hi.text(fit(q.name.toUpperCase(), 126), 186, 168, {c: LIGHT});
   hi.text(fit(q.deg.join(q.deg.length > 5 ? ' ' : '  '), 126), 186, 182, {c: MID});
   hi.text(fit(T.spell(S.libRoot, q).join(q.iv.length > 5 ? ' ' : '  '), 126), 186, 196, {c: WHITE});
@@ -1224,7 +1252,7 @@ function drawFrame() {
     let best = base + frac; for (const cand of [base - 1 + frac, base + 1 + frac]) if (Math.abs(cand - est) < Math.abs(best - est)) best = cand; barsAcc = Math.max(0, est + (best - est) * .2); lastStepF = stepF }   // (a change of groove length glides, it never jumps)
   else { lastStepF = -1; barsAcc += (Math.round(barsAcc) - barsAcc) * .06 }   // stopped: everything glides to rest on the nearest bar line, where the figures are symmetric
   const ctx = {hi, vx: vec, bars: barsAcc, barN: heardBars, hud: S.screen === 'play', stepMem, poolN, stepNow, stepF, stepDur: stepSeconds(LN.grid), slot: S.slot, dir: S.dir, pcs, note: S.playing ? noteNow : '', bpm: S.bpm, t, beat, phase: ph, bar: bar % 1, cx: S.cx, I: S.I, tier: tierOf(S.cx), hits, m, barFresh, lanes: LN.lanes};
-  const P = gfx.post; P.t = t; P.beat = beat; ctx.fx = P;   // the worlds see the effects too (WAH breathes elements inside them)
+  const P = fxPost; P.t = t; P.beat = beat; ctx.fx = P;   // the worlds see the effects too (WAH breathes elements inside them)
   const wet = id => au.wets[id] / 100;
   const live = S.screen === 'play' || S.screen === 'menu' || S.screen === 'chords' || S.screen === 'lib';
   P.drive = live ? wet('dist') : 0; P.crush = live ? wet('crush') : 0; P.fold = live ? wet('fold') : 0;
@@ -1241,12 +1269,12 @@ function drawFrame() {
     hi.clear(); hints.length = 0; if (frameNo % 60 === 0) { vec.fit(); hi.fit() }
     if (!half || frameNo % 2 === 0 || !vec.shown) { const a0 = performance.now();
       vec.begin(live ? Math.min(.8, wet('delay') * .7 + wet('ping') * .5 + wet('verb') * .45) : 0);   // echo and reverb leave trails behind everything that moves
-      ctx.steps = half ? 2 : 1; worlds[S.engine].draw(gfx, ctx); seenArt = at; if (gl > 0) vec.glitch(gl, t);
+      ctx.steps = half ? 2 : 1; worlds[S.engine].draw(null, ctx); seenArt = at; if (gl > 0) vec.glitch(gl, t);
       artMs = artMs * .9 + (performance.now() - a0) * .1 }   // a held frame simply leaves the world's canvas as it is
     const rp = au.fx && au.fx.rpt, stutter = !!(live && rp && rp.fbk.gain.value > .5);   // REPEAT is stuttering right now
     vec.present(live ? P : {}, m, t, beat, false); if (stutter) vec.glitchOut(.25 + .35 * au.wets.rpt / 100, Math.floor(t * 16) / 16);   // REPEAT: the worlds keep moving; the stutter shows as a quick clean glitch in time with it (2.25.1)
     if (ctx.hud) { SC.hudMini(hi, ctx); if (gl > 0) hi.glitch(gl, t) }
-    if (S.screen === 'play') { drawPlay(t, ctx); hi.bend(P.crush, 0, m.rms, t) } else if (S.screen === 'menu') drawMenu(t); else if (S.screen === 'chords') drawChords(t); else if (S.screen === 'lib') drawLib() }   // (distortion never touches the text, only the artwork — Zac 12-15)
+    if (S.screen === 'play') drawPlay(t, ctx); else if (S.screen === 'menu') drawMenu(t); else if (S.screen === 'chords') drawChords(t); else if (S.screen === 'lib') drawLib() }   // (distortion never touches the text, only the artwork — Zac 12-15)
   if (t < S.toastUntil && S.screen === 'play' && !S.held) { const w = hi.textW(S.toast) + 12; hi.veil(W / 2 - w / 2, 20, w, 13, true); hi.text(S.toast, W / 2, 23, {c: WHITE, align: 'c'}) }
   const ft = performance.now() - f0; perf.n++; perf.sum += ft; perf.max = Math.max(perf.max, ft);
 }
@@ -1254,19 +1282,18 @@ requestAnimationFrame(frame);
 /* timing probe for tests: draw n frames of one world straight through, return ms per frame */
 A.bench = (eng, cx, n) => { const hits = [{h: .8, idx: 1, vel: 1, fresh: true}, {h: .5, idx: 2, vel: .6, fresh: true}, {h: .3, idx: 0, vel: .6}];
   const ctx = {hi, vx: vec, t: 0, beat: 2, phase: 0, bar: 0, cx, I: (cx - 1) / 7, tier: tierOf(cx), hits, m: {rms: .4, low: .4, mid: .3, high: .2}, barFresh: true, lanes: R.lanesFor(0, cx).lanes};
-  const t0 = performance.now(); for (let i = 0; i < n; i++) { ctx.t = i / 60; hi.clear(); vec.begin(0); worlds[eng].draw(gfx, ctx); drawPlay(ctx.t, ctx) } return (performance.now() - t0) / n };
-A.benchMenu = (n) => { S.screen = 'menu'; const t0 = performance.now(); for (let i = 0; i < n; i++) { S.menuIdx = i % MENU.length; vec.begin(0); worlds[S.engine].draw(gfx, {vx: vec, t: i / 60, beat: 2, phase: 0, bar: 0, cx: 8, I: 1, tier: 2, hits: [{h: 0}, {h: 0}, {h: 0}], m: {rms: 0, low: 0, mid: 0, high: 0}, barFresh: false, lanes: R.lanesFor(0, 8).lanes}); gfx.present(0); drawMenu(i / 60) } S.screen = 'play'; return (performance.now() - t0) / n };
+  const t0 = performance.now(); for (let i = 0; i < n; i++) { ctx.t = i / 60; hi.clear(); vec.begin(0); worlds[eng].draw(null, ctx); drawPlay(ctx.t, ctx) } return (performance.now() - t0) / n };
+A.benchMenu = (n) => { S.screen = 'menu'; const t0 = performance.now(); for (let i = 0; i < n; i++) { S.menuIdx = i % MENU.length; hi.clear(); hints.length = 0; vec.begin(0); worlds[S.engine].draw(null, {vx: vec, t: i / 60, beat: 2, phase: 0, bar: 0, cx: 8, I: 1, tier: 2, hits: [{h: 0}, {h: 0}, {h: 0}], m: {rms: 0, low: 0, mid: 0, high: 0}, barFresh: false, lanes: R.lanesFor(0, 8).lanes}); vec.present({}, null, i / 60, 2); drawMenu(i / 60) } S.screen = 'play'; return (performance.now() - t0) / n };
 A.benchPanels = (n) => { const o = [S.screen, S.menuIdx], out = []; S.screen = 'menu';
   for (let k = 0; k < MENU.length; k++) { S.menuIdx = k; const t0 = performance.now(); for (let i = 0; i < n; i++) drawMenu(i / 60); out.push(MENU[k].k + ' ' + ((performance.now() - t0) / n).toFixed(1)) }
   const t1 = performance.now(); for (let i = 0; i < n; i++) hi.veil(0, 0, W, H, true); out.push('VEIL ' + ((performance.now() - t1) / n).toFixed(1));
   const t2 = performance.now(); for (let i = 0; i < n; i++) hi.text('ABCDEFGHIJKLMNOPQRSTUVWXYZ0123', 10, 10, {c: WHITE}); out.push('TEXT30 ' + ((performance.now() - t2) / n).toFixed(2));
   [S.screen, S.menuIdx] = o; return out.join(' · ') };
-A.snap = (eng, cx, t, hud) => { const hits = [{h: .9, idx: 1, vel: 1, fresh: true}, {h: .5, idx: 2, vel: .6}, {h: .3, idx: 0, vel: .6}];
-  const ctx = {hi, vx: vec, t: 0, beat: 2, phase: 0, bar: 0, cx, I: (cx - 1) / 7, tier: tierOf(cx), hits, m: {rms: .4, low: .4, mid: .3, high: .2}, barFresh: false, lanes: R.lanesFor(0, cx).lanes};
-  Object.keys(gfx.post).forEach(k => gfx.post[k] = 0);
-  for (let i = 0; i <= 90; i++) { ctx.t = t + i / 60; ctx.I = (cx - 1) / 7; hits[0].fresh = i % 15 === 0; hi.clear(); vec.begin(0); worlds[eng].draw(gfx, ctx) }
-  gfx.gray = false; gfx.L.fill(0); gfx.present(0); if (hud) { const k = [S.cx, S.playing, S.engine]; S.cx = cx; S.playing = true; S.engine = eng; drawPlay(ctx.t, ctx); [S.cx, S.playing, S.engine] = k } gfx.flush(); hi.flush();
-  const o = document.createElement('canvas'); o.width = 640; o.height = 480; const x = o.getContext('2d'); x.imageSmoothingEnabled = false; x.drawImage(cv, 0, 0, 640, 480); x.imageSmoothingEnabled = true; x.drawImage(vec.cv, 0, 0, 640, 480); x.imageSmoothingEnabled = false; x.drawImage(hiCv, 0, 0); return o.toDataURL('image/png') };
+A.snap = (eng, cx, t, hud) => { const hits = [{h: .9, idx: 1, vel: 1, fresh: true}, {h: .5, idx: 2, vel: .6}, {h: .3, idx: 0, vel: .6}];   // a still of one world at one level (previews, the link picture)
+  const ctx = {hi, vx: vec, t: 0, beat: 2, phase: 0, bar: 0, bars: 4, cx, I: (cx - 1) / 7, tier: tierOf(cx), hits, m: {rms: .4, low: .4, mid: .3, high: .2}, barFresh: false, lanes: R.lanesFor(0, cx).lanes, stepNow: -1, stepF: -1};
+  for (let i = 0; i <= 90; i++) { ctx.t = t + i / 60; hits[0].fresh = i % 15 === 0; hi.clear(); hints.length = 0; vec.begin(0); worlds[eng].draw(null, ctx) }
+  vec.present({}, null, ctx.t, 2); if (hud) { const k = [S.cx, S.playing, S.engine]; S.cx = cx; S.playing = true; S.engine = eng; drawPlay(ctx.t, ctx); [S.cx, S.playing, S.engine] = k }
+  const o = document.createElement('canvas'); o.width = 1280; o.height = 960; const x = o.getContext('2d'); x.drawImage(vec.out, 0, 0, 1280, 960); x.drawImage(hiCv, 0, 0, 1280, 960); return o.toDataURL('image/png') };
 /* start straight away when sound is allowed (the Android app); browsers wait for the first press */
 if (S.boot.phase === 'title') atTitle();   // ?skipintro (tests): land on the finished title
 /* a phone turns sound on only inside a finger LIFT or a click (not a touch-down): unlock on those too, everywhere on the page.
