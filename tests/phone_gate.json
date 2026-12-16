@@ -77,6 +77,9 @@
   "eval": "(()=>ARP.game.S.screen==='play'?'ok A on the title starts the instrument':'FAIL title → play')()"
  },
  {
+  "eval": "(()=>{ARP.game.S.menuIdx=0;return 'menu starts on its first row'})()"
+ },
+ {
   "touch": "[data-k=start]"
  },
  {
@@ -89,7 +92,7 @@
   "wait": 100
  },
  {
-  "eval": "(()=>{const S=ARP.game.S;window.__c=S.cand;return (S.screen==='menu'&&S.mlv===2?'ok':'FAIL')+' phone menu: START, ▼, A opens a control'})()"
+  "eval": "(()=>{const S=ARP.game.S;window.__c=S.engine;return (S.screen==='menu'&&S.mlv===1?'ok':'FAIL')+' phone menu: START, ▼, A opens the page'})()"
  },
  {
   "touch": "[data-k=right]"
@@ -98,7 +101,7 @@
   "wait": 80
  },
  {
-  "eval": "(()=>{const S=ARP.game.S,d=S.cand-window.__c;window.__c=S.cand;return (d===1?'ok':'FAIL')+' phone menu: ▶ moves the mark one ('+d+')'})()"
+  "eval": "(()=>{const S=ARP.game.S,d=(S.engine-window.__c+3)%3;window.__c=S.engine;return (d===1?'ok':'FAIL')+' phone menu: ▶ changes it at once ('+d+')'})()"
  },
  {
   "touch": "[data-k=left]"
@@ -107,7 +110,7 @@
   "wait": 80
  },
  {
-  "eval": "(()=>{const S=ARP.game.S,d=S.cand-window.__c;return (d===-1?'ok':'FAIL')+' phone menu: ◀ moves it back ('+d+')'})()"
+  "eval": "(()=>{const S=ARP.game.S,d=(S.engine-window.__c+3)%3;return (d===2?'ok':'FAIL')+' phone menu: ◀ changes it back ('+d+')'})()"
  },
  {
   "touch": "[data-k=b]"
@@ -116,13 +119,13 @@
   "touch": "[data-k=b]"
  },
  {
-  "touch": "[data-k=start]"
+  "wait": 20
  },
  {
   "wait": 100
  },
  {
-  "eval": "(()=>ARP.game.S.screen==='play'?'ok phone menu: B steps back, START returns to playing':'FAIL phone menu back ('+ARP.game.S.screen+')')()"
+  "eval": "(()=>ARP.game.S.screen==='play'?'ok phone menu: B back to the list, B again back to playing':'FAIL phone menu back ('+ARP.game.S.screen+')')()"
  },
  {
   "eval": "(async()=>{const G=ARP.game,S=G.S,au=G.au;G.enterPlay();if(!S.playing){G.press('select');G.release('select')}au.setWet('verb',30);await new Promise(r=>setTimeout(r,1500));const old=au.ac,frozenAt=old.currentTime;Object.defineProperty(old,'currentTime',{get:()=>frozenAt,configurable:true});await new Promise(r=>setTimeout(r,3500));const fresh=au.ac!==old,run=au.ready(),st0=S.bpm;const n0=G.S;await new Promise(r=>setTimeout(r,1500));const moving=au.ac.currentTime>1;const log=ARP.logText();return (fresh&&run&&moving&&au.wets.verb===30&&/SOUND REBUILT/.test(log)?'ok':'FAIL fresh '+fresh+' run '+run+' moving '+moving+' verb '+au.wets.verb)+' a frozen audio clock is caught within ~3 s and a fresh sound engine takes over, same effects, music carries on'})()"

@@ -2,7 +2,7 @@
 (function (A) {
 'use strict';
 const T = A.theory, R = A.arp, AU = A.audio, G = A.gfx, SC = A.scenes;
-const RAMP = G.RAMP, EMB = G.EMBER, W = G.W, H = G.H, VERSION = '2.35.0';   // keep in step with sw.js and the Android / iOS version
+const RAMP = G.RAMP, EMB = G.EMBER, W = G.W, H = G.H, VERSION = '2.36.0';   // keep in step with sw.js and the Android / iOS version
 /* THE GAME LOG (Zac 12-15: "are there game logs or anything?"). A short diary kept on the device itself — never sent anywhere: errors, the
    sound system stopping or starting, the audio clock falling behind, every roll, tempo change, effect setting and RESET, and a health line
    every 30 s while playing. The last 400 lines survive a reload. CONTROLS › GAME LOG shows it, with COPY, so it can be pasted to us. */
@@ -407,11 +407,15 @@ const CTL = {
   CHORDS: [pickOf('KEY', () => 12, () => S.key, i => { S.key = i }, () => [2, 2, PW / 2 - 3, 30], {done: old => { if (S.key === old) return;
               if (progActive()) applyProg(); else { const dk = ((S.key - old + 18) % 12) - 6; S.slots = S.slots.map(c => { let m = c.map(n => n + dk); while (Math.max(...m) > NOTE_HI) m = m.map(n => n - 12); while (Math.min(...m) < NOTE_LO) m = m.map(n => n + 12); return m }); S.orders = S.orders.map((o, k) => o.map(n => n + dk)) } }, then: 'open'}),   // a new key: the chords move with it; then the scale is waiting, then the progressions
            pickOf('MODE', () => 2, () => S.mode, i => { S.mode = i }, () => [PW / 2 + 1, 2, PW / 2 - 3, 30], {done: old => { if (S.mode !== old) S.progIdx = -1 }, then: 'open'}),
-           pickOf('PROGRESSION', () => T.progsFor(S.mode).length, () => Math.max(0, S.progIdx), i => { S.progIdx = i }, () => [2, 36, PW - 4, 50], {done: () => applyProg()}),
+           /* PROGRESSION (2.36): the first entry is YOUR OWN CHORDS. Turning onto a preset tucks your own chords away; turning back to the first
+              entry brings them back exactly — so browsing presets can never lose what you wrote */
+           pickOf('PROGRESSION', () => T.progsFor(S.mode).length + 1, () => progActive() ? S.progIdx + 1 : 0, i => {
+             if (i === 0) { if (S.ownChords) { S.slots = S.ownChords.slots.map(c => c.slice()); S.orders = S.ownChords.orders.map(o => o.slice()); S.slot = 0; S.ownChords = null } S.progIdx = -1 }
+             else { if (!progActive()) S.ownChords = {slots: S.slots.map(c => c.slice()), orders: S.orders.map(o => o.slice())}; S.progIdx = i - 1; applyProg() } }, () => [2, 36, PW - 4, 50]),
            {n: 'EDIT', k: 'act', act: () => { S.screen = 'chords'; S.cursor = S.slots[S.slot][0] || 60 }, box: () => [2, 90, PW - 4, Math.ceil(S.slots.length / 4) * 30 + 4]},
            pickOf('BARS PER CHORD', () => 5, () => S.auto ? [1, 2, 4, 8].indexOf(S.prog) + 1 : 0, i => { S.auto = i > 0; if (i) S.prog = [1, 2, 4, 8][i - 1] }, () => [2, PH - 18, PW - 4, 16], {hit: (x, y) => { const u = x - (PW - 101); return u < 0 ? -1 : u < 24 ? 0 : Math.max(1, Math.min(4, 1 + Math.floor((u - 26) / 18))) }})],   // BARS PER CHORD (Zac 12-15: "a BARS TO TRANSITION box"): OFF · 1 · 2 · 4 · 8
   SAVES: [{n: 'SLOT', k: 'saves', step: d => { S.saveSel = (S.saveSel + d + NSAVES) % NSAVES; S.replaceUntil = 0 }, box: () => [2, 86, PW - 4, 96], hit: (x, y) => Math.floor((y - 88.5) / 11.5)}],
-  EXPORT: [pickOf('BARS', () => EXPORT_BARS.length, () => S.exportBars, i => { S.exportBars = i }, () => [2, 74, PW - 4, 32]), {n: 'EXPORT', k: 'act', act: () => exportNow(), box: () => [PW / 2 - 28, 6, 56, 46]}],
+  EXPORT: [{n: 'EXPORT', k: 'act', act: () => exportNow(), box: () => [PW / 2 - 28, 6, 56, 46]}, pickOf('BARS', () => EXPORT_BARS.length, () => S.exportBars, i => { S.exportBars = i }, () => [2, 74, PW - 4, 32])],   // in reading order: ▼ goes down the page
   BUTTONS: [pickOf('LAYOUT', () => 2, () => S.layout === 'bottom' ? 1 : 0, i => { S.layout = i ? 'bottom' : 'right' }, () => [2, 6, PW - 4, 76])],
   QUIT: [{n: 'QUIT', k: 'act', act: () => quit(), box: () => [PW / 2 - 36, 18, 72, 70]}],
 };
@@ -419,13 +423,13 @@ const ctlsOf = it => CTL[it.k] || [];
 function openCtl(j) { const c = ctlsOf(MENU[S.menuIdx])[j]; if (!c) return; S.ctl = j;
   if (c.k === 'act') { S.mlv = 1; c.act(); return }
   S.mlv = 2; if (c.k === 'pick') S.cand = Math.max(0, c.get()) }
-function enterPage() { const cs = ctlsOf(MENU[S.menuIdx]); if (!cs.length) { const it = MENU[S.menuIdx]; if (it.open) it.open(); return } S.ctl = 0; S.mlv = 1; if (cs[0].k !== 'act') openCtl(0) }
+function enterPage() { const cs = ctlsOf(MENU[S.menuIdx]); if (!cs.length) { const it = MENU[S.menuIdx]; if (it.open) it.open(); return } S.ctl = 0; S.mlv = 1 }   // (2.36) a page opens with its first control in focus; nothing happens until you turn something or press A
 /* A on an open control: it is set, and the next one is waiting (opened at once when the page says so); after the last one, back to the list */
 function commitCtl() { const cs = ctlsOf(MENU[S.menuIdx]), c = cs[S.ctl];
   if (c.k === 'pick') { if (c.ok && !c.ok(S.cand)) { toast('ONE KEYBOARD STAYS ON'); return } const old = c.get(); c.put(S.cand); if (c.done) c.done(old) }
   if (S.ctl >= cs.length - 1) { S.mlv = 0; return }
   S.ctl++; S.mlv = 1; if (c.then === 'open') openCtl(S.ctl) }
-function menuBack() { if (S.mlv === 2) { S.mlv = ctlsOf(MENU[S.menuIdx]).length > 1 ? 1 : 0 } else if (S.mlv === 1) S.mlv = 0; else resume() }
+function menuBack() { if (S.mlv > 0) S.mlv = 0; else resume() }
 /* L / R (Zac 12-16): one chord at a time, and one step past the last chord is AUTO — the chords then step on by themselves */
 function chordStep(d, quiet) { const n = S.slots.length + 1, cur = S.auto ? n - 1 : S.slot, nx = (cur + d + n) % n;
   if (nx === n - 1) S.auto = true; else { S.auto = false; S.slot = nx }
@@ -474,15 +478,17 @@ const MENU = [
   {k: 'RESUME',    open: () => resume(), hint: 'A PLAY'},
   {k: 'QUIT',      open: () => quit(), hint: 'A QUIT'},
 ];
-const menuY = i => i < MENU.length - 1 ? 28 + i * 12.3 : 203;   // where each row of the menu sits (the last one, QUIT, stands apart below the rule)
+/* (2.36, Zac 12-15: "a clean line all the way down the side ... even length as this bar next to it") one even column, its first row level with the
+   top of the workstation's frame and its last with the bottom: left = the menu, right = the workstation */
+const menuY = i => (PY - 1.6) + i * ((PH + 8 - 11.6) / (MENU.length - 1));
 const fieldOf = it => it.fields ? it.fields[Math.min(S.field, it.fields.length - 1)] : it;
 const hintOf = it => { const cs = ctlsOf(it), c = cs[S.ctl];
   if (S.mlv === 0 || !c) return cs.length ? '▲▼ CHOOSE · A OPEN' : '▲▼ CHOOSE · A PLAY';
-  if (S.mlv === 1) return (cs.length > 1 ? '▲▼ MOVE · ' : '') + 'A ' + (c.k === 'act' ? c.n : 'OPEN ' + c.n) + ' · B BACK';
-  if (c.k === 'pick') return '◀▶ ' + c.n + (c.hear ? ' · Y HEAR' : '') + ' · A SET · B BACK';
   if (c.k === 'saves' && S.naming) return '▲▼ LETTER · ◀▶ MOVE · A DONE';
-  if (c.k === 'saves') return saves[S.saveSel] ? '▲▼ SLOT · A LOAD · Y SAVE' + (S.undo ? ' · X UNDO' : '') : '▲▼ SLOT · A SAVE · B BACK';
-  return '◀▶ ' + c.n + ' · Y HEAR · A DONE' };
+  if (c.k === 'saves') return '▲▼ SLOT · A ' + (saves[S.saveSel] ? 'LOAD · Y SAVE' : 'SAVE') + (S.undo ? ' · X UNDO' : '') + ' · B BACK';
+  const mv = cs.length > 1 ? '▲▼ MOVE · ' : '';
+  if (c.k === 'act') return mv + 'A ' + c.n + ' · B BACK';
+  return mv + '◀▶ CHANGE · A DONE' };   // the same words on every page
 /* RESET (Zac 12-15: "takes everything back to 0 baseline"): every effect and stick blend off, the drum knobs to 0, the drums OFF, complexity 1, the
    groove, direction, rate, gate and swing to default, every sound's dials home (5), RANGE to its default keyboards. What you WROTE stays: the
    chords, the key, the tempo and the sound you are on. */
@@ -536,18 +542,22 @@ function press(k, rep) {
     else if ((k === 'l2' || k === 'r2') && !rep) S.pattern = (S.pattern + (k === 'r2' ? 1 : R.PATTERNS.length - 1)) % R.PATTERNS.length;
     else if (k === 'start' && !rep) resume();
     else if (k === 'b' && !rep) menuBack();
-    else if (S.mlv === 0) {   // 1 · the list
+    /* THE MENU, TWO LEVELS, ONE MEANING PER BUTTON (2.36, Zac 12-15: "no switching meanings mid menu"). On the list and on every page alike:
+       ▲▼ = move between things (rows, or the controls on a page) · ◀▶ = change the thing you are on, at once (you hear it) · A = the page's
+       action (TAP, EXPORT, LOAD / SAVE, EDIT, RESET, QUIT) or, on a sound, hear it · Y = hear it · B = back. Nothing opens, nothing needs a second
+       press to be set, and nothing jumps you to another control. */
+    else if (S.mlv === 0) {   // the list
       if ((k === 'up' || k === 'down') && !rep) S.menuIdx = (S.menuIdx + d + MENU.length) % MENU.length;
       else if ((k === 'a' || k === 'right') && !rep) enterPage() }
-    else if (S.mlv === 1) {   // 2 · inside the box: move between its controls
-      if (arrow && !rep) S.ctl = clamp(S.ctl + d, 0, cs.length - 1);
-      else if (k === 'a' && !rep) openCtl(S.ctl) }
-    else if (c.k === 'pick') {   // 3 · a choice is open: the marker moves, nothing changes until A
-      if (arrow && (!rep || c.count() > 4)) { const dd = c.upIsMore && (k === 'up' || k === 'down') ? (k === 'up' ? 1 : -1) : d; S.cand = (S.cand + dd + c.count()) % c.count() }
-      else if (k === 'a' && !rep) commitCtl()
-      else if (k === 'y' && !rep && c.hear) { const real = c.get(); c.put(S.cand); previewHold(); c.put(real) } }   // Y: hear the sound the marker is on (Zac 12-16: nothing plays by itself)
-    else if (c.k === 'value') { if (arrow && (!rep || c.repeat)) c.step(k === 'right' || k === 'up' ? 1 : -1); else if (k === 'a' && !rep) commitCtl(); else if (k === 'y' && !rep) previewHold() }   // a level turns as you press (you hear it)
-    else if (c.k === 'saves') { if (arrow && !rep) c.step(d); else if (k === 'a' && !rep) saveAct('a'); else if ((k === 'y' || k === 'x') && !rep) saveAct(k) }
+    else if (c && c.k === 'saves') {   // SAVES: the slots are the rows
+      if ((k === 'up' || k === 'down') && !rep) c.step(d); else if (k === 'a' && !rep) saveAct('a'); else if ((k === 'y' || k === 'x') && !rep) saveAct(k) }
+    else if (c) {   // a page
+      const side = k === 'left' || k === 'right', dd = k === 'right' ? 1 : -1;
+      if ((k === 'up' || k === 'down') && !rep) { S.ctl = clamp(S.ctl + d, 0, cs.length - 1) }
+      else if (side && c.k === 'pick' && (!rep || c.count() > 4)) applyStep(c, dd)
+      else if (side && c.k === 'value' && (!rep || c.repeat)) c.step(dd)
+      else if (k === 'a' && !rep) { if (c.k === 'act') c.act(); else S.mlv = 0 }   // A: the action — or, on anything you turn, done (back to the list)
+      else if (k === 'y' && !rep) previewHold() }
     return;
   }
   if (s === 'chords') {
@@ -668,14 +678,16 @@ function screenClick(e) { const [x, y] = screenPoint(e), s = S.screen, now = now
     if (x < 120) { for (let i = 0; i < MENU.length; i++) { const ry = menuY(i); if (y >= ry - 2.5 && y < ry + 9.8) { S.menuIdx = i; S.mlv = 0; enterPage(); return } } return }   // one click opens a row
     if (y > 216) return;
     const cs = ctlsOf(it); if (!cs.length) return tapKey('a');
-    const fresh = S.mlv === 0; if (fresh) enterPage();
+    if (S.mlv === 0) enterPage();
     const px = x - PX, py = y - PY, j = cs.findIndex(c => { const [bx, by, bw, bh] = c.box(); return px >= bx && px <= bx + bw && py >= by && py <= by + bh }); if (j < 0) return;
-    const c = cs[j], [bx, , bw] = c.box(), u = (px - bx) / bw;
-    const side = c.k === 'pick' && !(c.hit && c.hit(px, py) >= 0) && (u < .3 || u > .7);   // the ◀ / ▶ sides of a choice: a click sets the next one at once
-    if (fresh || j !== S.ctl || S.mlv < 2) { if (j !== S.ctl || S.mlv < 2) openCtl(j); if (side) return applyStep(c, u < .3 ? -1 : 1); if (c.k === 'act' || !(c.hit || c.k === 'saves')) return }   // the first touch opens a control; a choice with its own targets (engine cards, sound rows, chord cards, save rows) is set by that same touch
-    if (c.k === 'pick') { const h = c.hit ? c.hit(px, py) : -1; if (h >= 0 && h < c.count()) { S.cand = h; return commitCtl() } if (side) return applyStep(c, u < .3 ? -1 : 1); return tapKey('a') }
+    /* (2.36) touch and mouse follow the same rules as the buttons: a touch puts a control in focus; its left or right side changes it at once;
+       a choice with its own targets (engine cards, sound rows, keys) is set by touching the target; an action box does its action */
+    const c = cs[j], [bx, , bw] = c.box(), u = (px - bx) / bw; S.ctl = j; S.mlv = 1;
+    if (c.k === 'act') return c.act();
+    if (c.k === 'pick') { const h = c.hit ? c.hit(px, py) : -1; if (h >= 0 && h < c.count()) { if (c.ok && !c.ok(h)) { toast('ONE KEYBOARD STAYS ON'); return } const old = c.get(); c.put(h); if (c.done) c.done(old); if (c.hear && !S.playing) preview(); return }
+      if (u < .35) return applyStep(c, -1); if (u > .65) return applyStep(c, 1); return }
     if (c.k === 'saves') { const r = c.hit(px, py); if (r >= 0 && r < NSAVES) { if (r === S.saveSel) saveAct('a'); else { S.saveSel = r; S.replaceUntil = 0 } } return }
-    if (c.k === 'value') return tapKey(u < .5 ? 'left' : 'right') }
+    if (c.k === 'value') return c.step(u < .5 ? -1 : 1) }
   if (s === 'lib') { const r = Math.floor((y - 36) / 14.5), F = T.FAMILIES, fi = Math.max(0, F.findIndex(f => f.q.includes(S.libQ))); if (y > 216 || r < 0) return;
     if (x < 82) { if (r < 12) { S.libCol = 0; S.libRoot = r; libApply() } }
     else if (x < 176) { if (r < F.length) { S.libCol = 1; if (r !== fi) S.libQ = F[r].q[0]; libApply() } }
@@ -834,7 +846,6 @@ function drawMenu(t) {
   MENU.forEach((m, i) => { const y = menuY(i), sel = i === it;
     if (sel) { hi.rect(8, y - 2.4, 108, 11.6, [24, 22, 21]); hi.rect(8, y - 2.4, .5, 11.6, EMB) }
     const c = sel ? (inPage ? LIGHT : WHITE) : (m.k === 'QUIT' || m.k === 'RESET' ? MID : inPage ? MID : LIGHT); menuIcon(m.k, 19, y + 3.5, sel ? EMB : c); hi.text(m.k, 30, y, {c}) });
-  hi.uline(12, 196, 112, 196, HD);
   // the drawing panel: a hairline frame with fine corner marks
   hi.frame(PX - 4, PY - 4, PW + 8, PH + 8, inPage ? EMB : HD);   // the box lights orange once it is opened
   for (const [x, y, dx, dy] of [[PX - 4, PY - 4, 1, 1], [PX + PW + 4, PY - 4, -1, 1], [PX - 4, PY + PH + 4, 1, -1], [PX + PW + 4, PY + PH + 4, -1, -1]]) { hi.uline(x, y, x + dx * 6, y, inPage ? EMB : HL); hi.uline(x, y, x, y + dy * 6, HL) }
@@ -842,11 +853,9 @@ function drawMenu(t) {
   const peek = S.mlv === 2 && cc && cc.k === 'pick', real = peek ? cc.get() : 0; if (peek) { peekFrom = real; cc.put(S.cand) }   // an open choice: the page shows the marked option (the music keeps what is set)
   ({RESET: pgReset, ENGINE: pgEngine, CHORDS: pgChords, SOUND: pgSound, PATTERN: pgPattern, DIRECTION: pgDirection, RANGE: pgRange, TEMPO: pgTempo, DRUMS: pgDrums, SAVES: pgSaves, EXPORT: pgExport, BUTTONS: pgButtons, RESUME: pgResume, QUIT: pgQuit})[MENU[it].k](L, t);
   if (peek) cc.put(real);
-  if (inPage && cc) { const [bx, by, bw, bh] = cc.box(), open = S.mlv === 2, col = open ? EMB : WHITE; hi.frame(PX + bx, PY + by, bw, bh, col);
-    if (open && cc.k !== 'act') { hi.text('◀', PX + bx - 1, PY + by + bh / 2 - 3.5, {c: EMB, align: 'r'}); hi.text('▶', PX + bx + bw + 1.5, PY + by + bh / 2 - 3.5, {c: EMB}) }   // arrows either side of what is open
-    if (peek && real !== S.cand && bw > 100) hi.text('A SETS IT', PX + bx + bw - 3, PY + by + 2.5, {c: EMB, sc: .5, align: 'r', track: 1}) }
+  /* the control you are on: a white frame (BOX GLOW) — no arrows anywhere; the hint below says what ◀▶ and A do */
+  if (inPage && cc) { const [bx, by, bw, bh] = cc.box(); hi.frame(PX + bx, PY + by, bw, bh, WHITE) }
   hint(hintOf(MENU[it]), PC, 226, {c: MID, align: 'c'});
-  hint('SELECT ' + (S.playing ? 'STOP' : 'PLAY'), 12, 226, {c: DIM});
 }
 /* a small line picture for every row of the menu: one weight of line, drawn in a 9 × 9 box around (x, y) */
 /* THE MENU ICONS (2.22, Zac 12-15: "make every icon TE level"). One system: every icon sits in the same 8 × 8 box, drawn with the same
@@ -887,7 +896,7 @@ function label(s, y, c) { hi.text(s, PC, y, {c: c || WHITE, align: 'c', track: 1
 /* the current choice between its two neighbours; `on` = this is what ◀▶ turns right now (it wears the orange mark) */
 function chips(names, sel, y, on) { const n = names.length, w = hi.textW(names[sel]) + names[sel].length - 1; label(names[sel], y, on === false ? LIGHT : WHITE);
   if (on !== false) { hi.uline(PC - w / 2, y + 9.5, PC + w / 2, y + 9.5, EMB) }
-  hi.text('◀ ' + names[(sel + n - 1) % n], PX + 2, y + 14, {c: DIM}); hi.text(names[(sel + 1) % n] + ' ▶', PX + PW - 2, y + 14, {c: DIM, align: 'r'}) }
+ }   // (2.36: no neighbours either side — just the choice)
 /* a dial: a 270° sweep, 5 straight up (the detent tick), the value in orange when it's the one being turned */
 // shown: what to print under it (the drum FILTER prints LO 4 / HI 3 / 0)
 function dial(x, y, r, v10, name, on, shown) { const a0 = Math.PI * .75, a1 = a0 + Math.PI * 1.5, av = a0 + (a1 - a0) * v10 / 10;
@@ -1058,13 +1067,13 @@ function pgTempo(L) {
 }
 /* CHORDS: the key on top (KEY and MAJOR / MINOR), the progressions that belong to it, the chords themselves as cards — each with its Roman
    numeral in the key — and AUTO at the foot. While a choice is open the cards show what it would give. */
-function pgChords(L) { const ps = T.progsFor(S.mode), cc = CTL.CHORDS[S.ctl], open = S.mlv === 2 && cc && ['KEY', 'MODE', 'PROGRESSION'].includes(cc.n), pv = S.progIdx >= 0 && ps[S.progIdx];
+function pgChords(L) { const ps = T.progsFor(S.mode), cc = CTL.CHORDS[S.ctl], open = false, pv = S.progIdx >= 0 && ps[S.progIdx];
   const dk = open && cc.n === 'KEY' ? ((S.key - peekFrom + 18) % 12) - 6 : 0;   // choosing a key: your own chords are shown moved into it
   const shown = open && pv && (cc.n === 'PROGRESSION' || progActive()) ? T.buildProgression(S.key, pv) : dk ? S.slots.map(c => c.map(n => n + dk)) : S.slots, playing = L.ev ? L.ev.slot : -1;
   hi.text('KEY', PX + 6, PY + 5, {c: DIM, sc: .5, track: 1}); hi.text(T.keyName(S.key, S.mode).split(' ')[0], PX + PW / 4, PY + 13, {c: WHITE, sc: 2, align: 'c'});
   hi.text('SCALE', PX + PW / 2 + 5, PY + 5, {c: DIM, sc: .5, track: 1}); hi.text(T.MODES[S.mode], PX + PW * 3 / 4, PY + 16, {c: WHITE, align: 'c'});
   hi.text('PROGRESSION', PX + 6, PY + 39, {c: DIM, sc: .5, track: 1});
-  if (pv && (open || progActive())) { label(pv.name, PY + 48, WHITE); hi.text(pv.roman.replace(/ /g, '  '), PC, PY + 61, {c: LIGHT, align: 'c'}); hi.text('◀ ' + ps[(S.progIdx + ps.length - 1) % ps.length].name, PX + 6, PY + 74, {c: DIM, sc: .5}); hi.text(ps[(S.progIdx + 1) % ps.length].name + ' ▶', PX + PW - 6, PY + 74, {c: DIM, sc: .5, align: 'r'}) }
+  if (pv && progActive()) { label(pv.name, PY + 48, WHITE); hi.text(pv.roman.replace(/ /g, '  '), PC, PY + 62, {c: LIGHT, align: 'c'}) }
   else label('YOUR OWN CHORDS', PY + 50, LIGHT)
   const tw = (PW - 20) / 4; shown.forEach((c, i) => { const x = PX + 4 + (i % 4) * (tw + 4), y = PY + 94 + Math.floor(i / 4) * 30, sel = i === S.slot && !open;
     hi.frame(x, y, tw, 26, sel ? HL : HD); if (i === playing && !open) hi.uline(x + 4, y + 26, x + tw - 4, y + 26, EMB);
