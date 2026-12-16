@@ -8,7 +8,7 @@
 const ENGINES = [
   {id:'bass', name:'BASS', sounds:[
     {name:'SUB ORBIT',  mono:true},
-    {name:'ACID RING',  mono:true},
+    {name:'COMET',      mono:true},      // (2.29, replaces ACID RING) the boogie square bass
     {name:'DARK MATTER',mono:true},
     {name:'BLACK HOLE',mono:true},       // the 808 (2.26, rebuilt): a sine that falls into its note, a long round boom, warm enough for a phone
     {name:'EVENT HORIZON',mono:true},    // the serious sub: a pure sine with just enough of its octave to be heard on a phone
@@ -20,7 +20,7 @@ const ENGINES = [
     {name:'TIDAL PAD'},
     {name:'SEA GLASS'},                  // (pads = nature) struck glass
     {name:'CHOIR HAZE'},
-    {name:'NORTHERN LIGHTS'},            // the supersaw wash: five saws fanned wide
+    {name:'NORTHERN LIGHTS'},            // (2.29) the string machine: in-tune saws made wide by the ensemble
     {name:'RAIN KEYS'},                  // the electric piano: a tine that barks when struck hard, then sings
     {name:'WIND ORGAN'},                 // the 90s house organ: drawbars and a percussive click
     {name:'MORNING FOG'},                // (2.26) a slow, breathy pad: soft saws under a layer of air, very wide
@@ -29,7 +29,7 @@ const ENGINES = [
   {id:'lead', name:'LEAD', sounds:[
     {name:'WINGBEAT'},
     {name:'STAR PLUCK'},
-    {name:'STARBURST'},
+    {name:'PRISM'},                      // (2.29, replaces STARBURST) a voice made of vowels, with an octave harmony
     {name:'SQUARE ROOT'},                // (leads = geometric, psychedelic, universal) the arcade's own voice: a pure square wave with a late vibrato
     {name:'CRYSTAL BELL'},               // a struck bell: bright metal at the strike, a pure ring after
     {name:'KALEIDOSCOPE'},               // the 90s house piano stab
@@ -379,7 +379,7 @@ Audio.prototype.enableLimiter = async function () { const ac = this.ac; if (!ac 
 /* THE SYNTH ENGINE (2.27, js/synth.js): loaded into the audio thread like the limiter. Until it is ready (or on a browser without worklets)
    the engine plays the 2.26 voices, so there is never silence. Live, every note is handed to it ahead of time with its exact start; in an offline
    render (EXPORT, the tests) the notes are collected and handed over in one go as the render starts, so nothing can arrive late. */
-const SYNTH_ENGINES = [0, 2];   // which engines it plays (LEAD, then BASS; BEDS follows)
+const SYNTH_ENGINES = [0, 1, 2];   // all three engines (LEAD 2.27, BASS 2.28, BEDS 2.29)
 Audio.prototype.enableSynth = async function () { const ac = this.ac; if (!ac || this.synthOn) return !!this.synthOn; if (!ac.audioWorklet || typeof AudioWorkletNode === 'undefined' || !A.SYNTH_SRC) return false;
   try { try { await ac.audioWorklet.addModule('data:application/javascript;charset=utf-8,' + encodeURIComponent(A.SYNTH_SRC)) }
     catch (e1) { const url = URL.createObjectURL(new Blob([A.SYNTH_SRC], {type: 'application/javascript'})); try { await ac.audioWorklet.addModule(url) } finally { URL.revokeObjectURL(url) } }
@@ -445,15 +445,15 @@ Audio.prototype.setWet = function (id, w) {
      MOVE   the life in it (width, drift, glide)     TAIL   how long it rings after the note ends                         */
 const MAX_VOICES = 24, MASTER = 1.2,  DEF_SHAPE = [5, 5, 5, 5];
 /* attack, decay, sustain, release of each sound at its designed setting (the SOUND page draws these) */
-const ENV = [[[.004, .18, .55, .12], [.003, .1, .4, .08], [.005, .2, .8, .09], [.002, 1.3, .32, .5], [.008, .3, .9, .14], [.003, .32, .35, .1], [.012, .5, .85, .12], [.004, .9, .45, .3], [.006, .4, .8, .1]],
-             [[.16, .5, .8, 1.4], [.006, .5, .35, 1.8], [.22, .6, .85, 1.5], [.28, .8, .8, 1.6], [.003, 1.1, .3, .6], [.006, .25, .92, .09], [.45, .8, .85, 2.2], [.18, .9, .8, 1.4], [.003, .85, 0, .7]],
-             [[.003, .15, .45, .16], [.002, .08, .12, .25], [.004, .22, .55, .28], [.003, .12, .7, .1], [.002, 1.3, .0, 1.1], [.002, .4, .22, .3], [.09, .5, .75, .5], [.11, .5, .8, .35], [.005, .4, .85, .2]]];
+const ENV = [[[.004, .18, .55, .12], [.003, .25, .35, .09], [.005, .2, .8, .09], [.002, 1.3, .32, .5], [.008, .3, .9, .14], [.003, .32, .35, .1], [.012, .5, .85, .12], [.004, .9, .45, .3], [.006, .4, .8, .1]],
+             [[.16, .5, .8, 1.4], [.006, .5, .35, 1.8], [.22, .6, .85, 1.5], [.25, .8, .85, 1.5], [.003, 1.1, .3, .6], [.006, .25, .92, .09], [.45, .8, .85, 2.2], [.18, .9, .8, 1.4], [.003, .85, 0, .7]],
+             [[.003, .15, .45, .16], [.002, .08, .12, .25], [.03, .3, .8, .3], [.003, .12, .7, .1], [.002, 1.3, .0, 1.1], [.002, .4, .22, .3], [.09, .5, .75, .5], [.11, .5, .8, .35], [.005, .4, .85, .2]]];
 const PEAK = [[.42, .34, .38, .5, .5, .4, .45, .4, .42], [.32, .36, .5, .3, .4, .26, .3, .34, .4], [.3, .32, .3, .2, .34, .3, .3, .3, .3]];
 /* WIDTH (2.26): how much of its engine's ensemble each sound gets (see wire) */
 /* the synth engine: GLIDE [within s, max s] per sound (null = none) and a level trim per sound (dB → gain), measured to match the 2.26 voices */
-const GLIDE = [[null, [.4, .042], null, [.3, .07], null, null, null, null, [.5, .06]], [], [null, null, null, null, null, null, null, [.35, .045], [.6, .08]]];
-const SYN_TRIM = [[14.1, 5.7, 7.5, 3.0, 3.6, 6.2, -.2, 2.9, 10.7].map(db => Math.pow(10, db / 20)), [1, 1, 1, 1, 1, 1, 1, 1, 1], [-8.3, 6.6, .7, -9.7, .3, 5.3, .1, 1.7, 5.9].map(db => Math.pow(10, db / 20))];
-const WIDTH = [[0, 0, .22, 0, 0, 0, .12, .45, 0], [.26, .26, .26, .36, .22, .18, .45, .34, .3], [0, .12, .3, 0, .2, .18, .32, .26, 0]];
+const GLIDE = [[null, null, null, [.3, .07], null, null, null, null, [.5, .06]], [], [null, null, [.3, .06], null, null, null, null, [.35, .045], [.6, .08]]];
+const SYN_TRIM = [[14.1, 5.7, 7.5, 3.0, 3.6, 6.2, -.2, 2.9, 10.7].map(db => Math.pow(10, db / 20)), [1.6, 0, -7.4, .5, 1.6, 0, 0, 0, 0].map(db => Math.pow(10, db / 20)), [-8.3, 6.6, -9.0, -9.7, .3, 5.3, .1, 1.7, 5.9].map(db => Math.pow(10, db / 20))];
+const WIDTH = [[0, .25, .22, 0, 0, 0, .12, .45, 0], [.26, .26, .26, .55, .22, .18, .45, .34, .3], [0, .12, .3, 0, .2, .18, .32, .26, 0]];   // (2.29: COMET's chorus, the string machine's ensemble, PRISM's width)
 /* what the four dials do to an envelope: shared by the voices and by the drawing of them */
 /* THE FOUR DIALS (2.25.1, Zac 12-15): TONE · PUNCH · ATTACK · TAIL. PUNCH = how hard the note bites (velocity on the pads, the pick or slap grit on
    COSMIC STRING) · ATTACK (in MOVE's old place) = 0 an instant start, 5 as designed, 10 a slow fade-in. MOVE is no longer a dial: each sound keeps
@@ -476,7 +476,7 @@ Audio.prototype.note = function (time, midi, vel, dur, eng, snd, o) {
     { const wd = this.wide && this.wide[eng]; if (wd && wd.at !== WIDTH[eng][snd]) { wd.at = WIDTH[eng][snd]; wd.gain.setTargetAtTime(wd.at, ac.currentTime, .08) } }
     const pv = this.last[eng], gap = pv ? time - pv.t : 0, G = GLIDE[eng][snd]; let gf = 0, gs = 0; if (G && pv && gap > .02 && gap < G[0] && pv.f !== f) { gf = pv.f; gs = Math.min(G[1], gap * .35) }
     this.last[eng] = {t: time, f};
-    const ev = {t: time, off: time + Math.max(dur, E.a), f, vel, lv: PEAK[eng][snd] * lv * SYN_TRIM[eng][snd], eng, snd, sh: sh.slice(), E: {a: E.a, d: E.d, s: E.s, r: E.r}, pan: eng ? [-.6, -.3, 0, .3, .6][Math.max(0, Math.min(4, Math.round((o.pan || 0) / .3) + 2))] : 0, gf, gs, rnd: Math.random()};
+    const ev = {t: time, off: time + Math.max(dur, E.a), f, vel, midi, lv: PEAK[eng][snd] * lv * SYN_TRIM[eng][snd], eng, snd, sh: sh.slice(), E: {a: E.a, d: E.d, s: E.s, r: E.r}, pan: eng ? [-.6, -.3, 0, .3, .6][Math.max(0, Math.min(4, Math.round((o.pan || 0) / .3) + 2))] : 0, gf, gs, rnd: Math.random()};
     const sn = this.synthNodes[eng]; if (sn) sn.port.postMessage(ev); else (this.synthPend[eng] = this.synthPend[eng] || []).push(ev);
     return }
   const cut = hz => Math.min(17000, Math.max(40, hz));

@@ -18,6 +18,7 @@ function dsp() {
   const blep = (t, dt) => { if (t < dt) { t /= dt; return t + t - t * t - 1 } if (t > 1 - dt) { t = (t - 1) / dt; return t * t + t + t + 1 } return 0 };
   let seed = 22222; const rnd = () => (seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296;
   const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+  const VOWEL = [[300, 870], [460, 850], [620, 1000], [730, 1250], [560, 1800]];   // oo → oh → ah → eh → ee: the vowel bands (CHOIR HAZE, PRISM)
 
   /* THE NINE LEADS. o = oscillators [type, level, detune cents, extra], f = filter, n = noise layers, v = vibrato, d = drive.
      The four dials arrive as tone / punch (-1..1). Values follow the 2.26 designs, so every sound keeps its identity — now with real circuits. */
@@ -26,7 +27,8 @@ function dsp() {
     switch (s) {
       case 0: return {o: [['pulse', .24, 0, PW[fr]], ['pulse', .16, 9, PW[Math.max(0, fr - 1)]]], f: ['svf', 9000 * bright * env, 4200 * bright, .05, .3]};   // WINGBEAT
       case 1: return {o: [['saw', .3, 0], ['saw', .1, 1205]], f: ['ladder', 7800 * bright * env, 700 * bright, .06, .55], n: [[4200, 1.1, .5 * env, .001, .011, 0, 1]]};   // STAR PLUCK
-      case 2: return {o: [['super', .17, 27, .85]], f: ['svf', 11000 * bright * env, 3800 * bright, .07, .22]};   // STARBURST
+      case 2: { const vq = clamp((tone + 1) * 2, 0, 3.999), vi = vq | 0, vu = vq - vi, F1 = VOWEL[vi][0] + (VOWEL[vi + 1][0] - VOWEL[vi][0]) * vu, F2 = VOWEL[vi][1] + (VOWEL[vi + 1][1] - VOWEL[vi][1]) * vu;   // PRISM (2.29, replaces STARBURST — Zac: no EDM)
+        return {o: [['saw', .26, -7], ['saw', .26, 7], ['pulse', .1, 0, .38], {t: 'saw', lv: .07, det: 1200}], f: ['formant', F1, F2, 4, 6, .8], n: [[3000, .7, .03, .05, 0, 1, 0]], v: [5.5, 10, .25]} }   // a voice: vowels that morph with TONE, an octave harmony above, breath
       case 3: return {o: [['pulse', .3, 0, PW[clamp(Math.round((tone + 1) * 1.2), 0, 4)]]], f: ['svf', 12000, 12000, 1, 0], v: [5.8, 12, .18]};   // SQUARE ROOT
       case 4: return {o: [['fm', .4, 0, 3.5, 2.4 * env * (1 + up), .2, .35], ['sine', .06, 1200]], f: ['svf', 9000 * bright, 9000 * bright, 1, 0]};   // CRYSTAL BELL
       case 5: return {o: [['saw', .16, -10.5], ['saw', .16, 10.5], ['pulse', .08, 1200, .38], ['fm', .1, 0, 4, .9 * env, 0, .06]], f: ['ladder', 9000 * bright * env, 1600 * bright, .12, .25]};   // KALEIDOSCOPE
@@ -43,7 +45,7 @@ function dsp() {
     const bright = Math.pow(2, tone * 1.5), env = 1 + punch * .5, up = Math.max(0, tone), pp = Math.max(0, punch);
     switch (s) {
       case 0: return {o: [['saw', .45, 0], ['sine', .45, 0]], f: ['ladder', (960 * vel + 300) * bright * env, 260 * bright, .09, .45]};   // SUB ORBIT
-      case 1: return {o: [['saw', .55, 0]], f: ['ladder', (3950 * vel + 400) * bright * env, 220 * bright, .07, .86 + .04 * punch], d: 1.3};   // ACID RING
+      case 1: return {o: [['sq', .4, 0], ['sine', .3, 0]], f: ['ladder', f * 14 * bright * env + 400, f * 2.5 * bright + 120, .09, .3], d: 1.2};   // COMET (2.29, replaces ACID RING — Zac: "no ACID noise"): the boogie square bass, a tight pluck
       case 2: { const c = (420 + 520 * vel) * bright; return {o: [['saw', .3, -18], ['saw', .3, 18], ['sine', .4, 0]], f: ['svf', c * (1.9 + 1.2 * pp), c, .05, .5 + .2 * pp]} }   // DARK MATTER
       case 3: return {o: [['sine', .78, 0]], pe: [1.55 + .45 * Math.max(0, punch + .5), .055], d: 1.2 + 2.2 * Math.max(0, tone + .4), b: .12,
                       f: ['svf', 900 * bright + 200, 900 * bright + 200, 1, 0], n: [[1100, .8, .12 * env, .002, .006, 1, 0]]};   // BLACK HOLE (the 808)
@@ -55,7 +57,29 @@ function dsp() {
       default: { const c = f * 3.4 * bright + 90; return {o: [['saw', .42, 0], ['sq', .22, 3]], f: ['ladder', c * 2.2 * env, c, .16, .25]} }   // QUASAR
     }
   }
-  const patchFor = (ev, tone, punch, tail) => ev.eng === 0 ? bassPatch(ev.snd, ev.f, tone, punch, tail, ev.vel || .8) : leadPatch(ev.snd, ev.f, tone, punch);
+  /* THE NINE BEDS (2.29). An oscillator can be an object with extras: ae = its own level envelope [start ×, end ×, seconds] (a ring settling, an
+     organ's percussion click, a mallet's tick). f 'formant' = two vowel bands in parallel (CHOIR HAZE). tr = tremolo [Hz, depth]. v may hold
+     several vibratos (FIREFLIES: tape wow + flutter). dust = vinyl crackle, made right here. Filters that OPEN (c0 < c1) rise to the note's tone. */
+  function bedsPatch(s, f, tone, punch, E, midi, sh0) {
+    const bright = Math.pow(2, tone * 1.5), env = 1 + punch * .5, up = Math.max(0, tone), fr = clamp(Math.round(sh0 / 10 * 4), 0, 4);
+    switch (s) {
+      case 0: { const c = 1900 * bright; return {o: [['saw', .13, -11], ['saw', .13, -4], ['saw', .13, 3], ['saw', .13, 10]], f: ['svf', c * .6, c, (.2 + E.a * 1.5) / 3, .1]} }   // TIDAL PAD
+      case 1: { const I = .8 + fr * .55; return {o: [{t: 'fm', lv: .3 * env, det: 3, ratio: 2, i0: I, i1: I, fall: 1, ae: [1, .035 / .3, .35]}, ['sine', .36, 0], {t: 'sine', lv: .07 * env, det: 0, mul: 4.07, ae: [1, .007, .05]}],
+                       f: ['svf', 6000 * bright, 6000 * bright, 1, 0]} }   // SEA GLASS
+      case 2: { const vq = clamp(sh0 / 10 * 4, 0, 3.999), vi = vq | 0, vu = vq - vi, F1 = VOWEL[vi][0] + (VOWEL[vi + 1][0] - VOWEL[vi][0]) * vu, F2 = VOWEL[vi][1] + (VOWEL[vi + 1][1] - VOWEL[vi][1]) * vu;
+        return {o: [['saw', .14, -9], ['saw', .14, 0], ['saw', .14, 9], {t: 'sine', lv: .13, det: 0, raw: 1}], f: ['formant', F1 + (midi % 12) * 12, F2 + (midi % 12) * 18, 3.2, 5, .7]} }   // CHOIR HAZE
+      case 3: return {o: [['saw', .16, 0], ['saw', .08, 1200], ['pulse', .05, 0, .38]], f: ['svf', 4500 * bright, 4500 * bright, 1, 0], v: [5.8, 3, .2]};   // NORTHERN LIGHTS (2.29, rebuilt — no more supersaw): the string machine, in tune, made wide by the ensemble
+      case 4: return {o: [['fm', .38, 0, 1, 1.6 * env * (1 + up), .15, .25], {t: 'fm', lv: .05, det: 0, ratio: 14, i0: 1.2 * env, i1: 0, fall: .02}], f: ['svf', 4200 * bright, 4200 * bright, 1, 0], tr: [4.5, .25]};   // RAIN KEYS
+      case 5: return {o: [['sine', .22, 0], {t: 'sine', lv: .16, det: 0, mul: 2}, {t: 'sine', lv: .08, det: 0, mul: 3}, {t: 'sine', lv: .07, det: 0, mul: 4}, {t: 'sine', lv: .03, det: 0, mul: 8},
+                       {t: 'sine', lv: .16 * env, det: 0, mul: 3, ae: [1, .0125, .045]}], f: ['svf', 5200 * bright, 5200 * bright, 1, 0], v: [[6.2, 8, 0]]};   // WIND ORGAN
+      case 6: { const c = 1800 * bright; return {o: [['tri', .2, -6], ['tri', .2, 6], ['sine', .1, 0]], f: ['svf', c * .5, c, (.6 + E.a * 2) / 3, 0],
+                       n: [[f, 3, .05, .4, 0, 0, 1], [5200, .6, .09 * (1 + up), .5, 0, 1, 0]]} }   // MORNING FOG
+      case 7: return {o: [['sine', .34, 0], {t: 'sine', lv: .012 + .02 * up, det: 0, mul: 2}, ['tri', .05, 0]], f: ['svf', 2800 * bright, 2800 * bright, 1, 0], v: [[.6, 7, 0], [6.5, 2.5, 0]], tr: [8.5 + rnd(), .06], dust: .045};   // FIREFLIES
+      default: return {o: [['sine', .4, 0], {t: 'sine', lv: .07, det: 0, mul: 2}, {t: 'sine', lv: .02, det: 0, mul: 3.01}, {t: 'sine', lv: .09 * env, det: 0, mul: 4.2, ae: [1, .0055, .012]}],
+                       pe: [Math.pow(2, 70 * env / 1200), .05], f: ['svf', 5200 * bright, 5200 * bright, 1, 0], n: [[260, 1.1, .5 * env, .002, .018, 1, 0]]};   // DRIFTWOOD
+    }
+  }
+  const patchFor = (ev, tone, punch, tail) => ev.eng === 0 ? bassPatch(ev.snd, ev.f, tone, punch, tail, ev.vel || .8) : ev.eng === 1 ? bedsPatch(ev.snd, ev.f, tone, punch, ev.E, ev.midi || 60, ev.sh[0]) : leadPatch(ev.snd, ev.f, tone, punch);
 
   class Voice {
     constructor(ev, sr) {
@@ -68,7 +92,8 @@ function dsp() {
         if (o[0] === 'super') { const n = 7, spread = o[2], width = o[3];   // seven saws fanned across the stereo field, the middle one loudest
           for (let i = 0; i < n; i++) { const u = i / (n - 1) * 2 - 1, pan = clamp(p + u * width, -1, 1);
             this.osc.push({type: 'saw', lv: o[1] * (i === 3 ? 1.25 : .9), det: u * spread + (rnd() - .5) * 2, ph: rnd(), pl: Math.cos((pan + 1) * Math.PI / 4), pr: Math.sin((pan + 1) * Math.PI / 4)}) } }
-        else this.osc.push({type: o[0], lv: o[1], det: o[2], w: o[3], hz: o[0] === 'fm' ? 0 : o[4] || 0, ratio: o[3], i0: o[4], i1: o[5], fall: o[6], ph: o[0] === 'sine' || o[0] === 'fm' ? 0 : rnd(), mph: 0, pl: this.pl, pr: this.pr});
+        else if (!Array.isArray(o)) this.osc.push({type: o.t, lv: o.lv, det: o.det || 0, w: o.w, hz: 0, mul: o.mul || 1, ratio: o.ratio, i0: o.i0, i1: o.i1, fall: o.fall, ae: o.ae, raw: o.raw, ph: 0, mph: 0, pl: this.pl, pr: this.pr});
+        else this.osc.push({type: o[0], lv: o[1], det: o[2], w: o[3], hz: o[0] === 'fm' ? 0 : o[4] || 0, mul: 1, ratio: o[3], i0: o[4], i1: o[5], fall: o[6], ph: o[0] === 'sine' || o[0] === 'fm' ? 0 : rnd(), mph: 0, pl: this.pl, pr: this.pr});
       }
       // filter state: SVF (ic1, ic2) or ladder (s1..s4)
       this.fs = [0, 0, 0, 0]; this.fsl = [0, 0, 0, 0]; this.fsr = [0, 0, 0, 0]; this.G = 0; this.k = 0; this.ft = P.f ? P.f[0] : '';
@@ -80,15 +105,16 @@ function dsp() {
     control() {   // every 16 samples: pitch (drift, vibrato, glide), filter coefficients
       const ev = this.ev, t = this.t, P = this.P, sr = this.sr;
       let cents = this.drift + (ev.eng === 0 ? 0 : Math.sin(TAU * .17 * t + this.wander) * 1.2);
-      if (P.v) { const [hz, c, after] = P.v; if (t > after) cents += Math.min(1, (t - after) / .25) * c * Math.sin(TAU * hz * (t - after)) }
+      if (P.v) for (const [hz, c, after] of (Array.isArray(P.v[0]) ? P.v : [P.v])) if (t > after) cents += Math.min(1, (t - after) / .25) * c * Math.sin(TAU * hz * (t - after));
       let g = 1; if (ev.gf && t < ev.gs) g = Math.pow(ev.gf / ev.f, 1 - t / ev.gs);
       else if (!ev.gf && P.pe && t < P.pe[1]) g = Math.pow(P.pe[0], 1 - t / P.pe[1]);   // the pitch envelope (an 808 falling into its note); a glide replaces it
-      for (let i = 0; i < this.osc.length; i++) { const o = this.osc[i]; o.inc = (ev.f * g * Math.pow(2, (cents + o.det) / 1200) + (o.hz || 0)) / sr; if (o.type === 'fm') o.minc = o.inc * o.ratio }
+      for (let i = 0; i < this.osc.length; i++) { const o = this.osc[i]; o.inc = (ev.f * o.mul * g * Math.pow(2, (cents + o.det) / 1200) + (o.hz || 0)) / sr; o.lvNow = o.ae ? o.lv * (o.ae[1] + (o.ae[0] - o.ae[1]) * Math.exp(-t / o.ae[2])) : o.lv; if (o.type === 'fm') o.minc = o.inc * o.ratio }
       this.fdt = this.osc.length ? this.osc[0].inc : ev.f / sr;
       /* the cutoff tops out at 16 kHz, and resonance eases off as it climbs past 8 kHz (as the circuit's does): no whine singing up near the top of
          hearing on bright, high notes */
       if (P.f) { const [type, c0, c1, tau, res] = P.f, fc = clamp(c1 * Math.pow(c0 / c1, Math.exp(-t / tau)), 20, Math.min(16000, sr * .45)), w = Math.tan(Math.PI * fc / sr), ease = 1 - .75 * clamp((fc - 8000) / 8000, 0, 1);
-        if (type === 'ladder') { this.G = w / (1 + w); this.k = res * 3.9 * ease } else { const k = 2 - 2 * res * .98 * ease; this.a1 = 1 / (1 + w * (w + k)); this.a2 = w * this.a1; this.a3 = w * this.a2; this.sk = k } }
+        if (type === 'formant') { const [, F1, F2, q1, q2] = P.f; this.fm1 = this.bp(F1, q1); this.fm2 = this.bp(F2, q2) }
+        else if (type === 'ladder') { this.G = w / (1 + w); this.k = res * 3.9 * ease } else { const k = 2 - 2 * res * .98 * ease; this.a1 = 1 / (1 + w * (w + k)); this.a2 = w * this.a1; this.a3 = w * this.a2; this.sk = k } }
       for (const n of this.noise) { const w = Math.tan(Math.PI * clamp(n.hz, 30, sr * .45) / sr), k = 1 / n.q; n.a1 = 1 / (1 + w * (w + k)); n.a2 = w * n.a1; n.a3 = w * n.a2; n.k = k }
     }
     /* one sample through the filter, with its own memory s. LADDER: four one-pole stages with the resonance fed back through a soft saturator,
@@ -97,8 +123,11 @@ function dsp() {
       if (this.ft === 'ladder') { const G = this.G, b1 = (1 - G) * s[0], b2 = (1 - G) * s[1], b3 = (1 - G) * s[2], b4 = (1 - G) * s[3], G2 = G * G, G4 = G2 * G2;
         const y4 = (G4 * x + G2 * G * b1 + G2 * b2 + G * b3 + b4) / (1 + this.k * G4), u = sat((x - this.k * y4) * (1 + this.k * .35));
         let v = G * (u - s[0]), y = v + s[0]; s[0] = y + v; v = G * (y - s[1]); y = v + s[1]; s[1] = y + v; v = G * (y - s[2]); y = v + s[2]; s[2] = y + v; v = G * (y - s[3]); y = v + s[3]; s[3] = y + v; return y }
+      if (this.ft === 'formant') { const a = this.svfStep(x, this.fm1, s, 0), b = this.svfStep(x, this.fm2, s, 2); return a + b * this.P.f[5] }
       if (this.ft === 'svf') { const v3 = x - s[1], v1 = this.a1 * s[0] + this.a2 * v3, v2 = s[1] + this.a2 * s[0] + this.a3 * v3; s[0] = 2 * v1 - s[0]; s[1] = 2 * v2 - s[1]; return v2 }
       return x }
+    bp(hz, q) { const w = Math.tan(Math.PI * clamp(hz, 30, this.sr * .45) / this.sr), k = 1 / q, a1 = 1 / (1 + w * (w + k)); return [a1, w * a1, w * w * a1] }
+    svfStep(x, c, s, o) { const v3 = x - s[o + 1], v1 = c[0] * s[o] + c[1] * v3, v2 = s[o + 1] + c[1] * s[o] + c[2] * v3; s[o] = 2 * v1 - s[o]; s[o + 1] = 2 * v2 - s[o + 1]; return v1 }
     render(L, R, from, to) {
       const P = this.P, sr = this.sr, svf = P.f && P.f[0] === 'svf', drive = P.d || 0;
       for (let i = from; i < to; i++) {
@@ -109,7 +138,7 @@ function dsp() {
         else if (this.stage === 1) this.env = this.E.s + (this.env - this.E.s) * this.dK;
         else if (this.stage === 3) { this.env *= this.rK; if (this.env < 1e-5) { this.done = true; return } }
         if (this.fading) { this.fade -= this.fading; if (this.fade <= 0) { this.done = true; return } }
-        let mono = 0, sl = 0, sr2 = 0, pre = 0;
+        let mono = 0, sl = 0, sr2 = 0, pre = 0, rawSum = 0;
         for (const o of this.osc) { let y; const dt = o.inc;
           if (o.type === 'saw') { y = 2 * o.ph - 1 - blep(o.ph, dt) }
           else if (o.type === 'pulse' || o.type === 'sq') { const w = o.type === 'sq' ? .5 : o.w; let q = o.ph - w; if (q < 0) q += 1; y = (o.ph < w ? 1 : -1) + blep(o.ph, dt) - blep(q, dt) - (2 * w - 1) }
@@ -117,7 +146,7 @@ function dsp() {
           else if (o.type === 'fm') { const I = o.i1 + (o.i0 - o.i1) * Math.exp(-this.t / Math.max(.001, o.fall)); y = Math.sin(TAU * o.ph + I * Math.sin(TAU * o.mph)); o.mph += o.minc; if (o.mph >= 1) o.mph -= 1 }
           else y = Math.sin(TAU * o.ph);
           o.ph += dt; if (o.ph >= 1) o.ph -= 1;
-          if (o.pl === this.pl) mono += y * o.lv; else { sl += y * o.lv * o.pl; sr2 += y * o.lv * o.pr } }
+          const ol = o.lvNow === undefined ? o.lv : o.lvNow; if (o.raw) rawSum += y * ol; else if (o.pl === this.pl) mono += y * ol; else { sl += y * ol * o.pl; sr2 += y * ol * o.pr } }
         // noise layers: white noise through a band-pass; some go into the filter, some (air, chiff) sit on top of it
         let post = 0;
         for (const n of this.noise) { const lvT = this.t < n.a ? this.t / n.a : n.d ? Math.exp(-(this.t - n.a) / n.d) : 1, w = (rnd() * 2 - 1) * n.lv * lvT;
@@ -126,7 +155,10 @@ function dsp() {
         let ym = this.flt(mono + pre, this.fs), yl = sl, yr = sr2;
         if ((sl || sr2) && svf) { yl = this.flt(sl, this.fsl); yr = this.flt(sr2, this.fsr) }
         if (drive) { const b = P.b || 0; ym = (sat(drive * (ym + b)) - sat(drive * b)) / sat(drive) }
-        const a = this.env * this.lv * this.fade;
+        ym += rawSum;
+        if (P.dust) { if (rnd() < 9 / sr) { this.dk = 0; this.da = (rnd() * .8 + .2) * (rnd() < .5 ? -1 : 1) } if (this.dk !== undefined && this.dk < 60) { post += P.dust * this.da * Math.exp(-this.dk / 12) * Math.sin(TAU * 2500 * this.dk / sr); this.dk++ } }   // vinyl dust: a soft, rounded tick around 2.5 kHz, like a real record (not a hard digital edge)
+        const trem = P.tr ? 1 - P.tr[1] * .5 * (1 - Math.sin(TAU * P.tr[0] * this.t)) : 1;
+        const a = this.env * this.lv * this.fade * trem;
         L[i] += ((ym + post) * this.pl + yl) * a; R[i] += ((ym + post) * this.pr + yr) * a;
         this.n++; this.t = this.n / sr;
       }

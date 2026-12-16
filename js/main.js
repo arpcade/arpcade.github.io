@@ -2,7 +2,7 @@
 (function (A) {
 'use strict';
 const T = A.theory, R = A.arp, AU = A.audio, G = A.gfx, SC = A.scenes;
-const RAMP = G.RAMP, EMB = G.EMBER, W = G.W, H = G.H, VERSION = '2.28.0';   // keep in step with sw.js and the Android / iOS version
+const RAMP = G.RAMP, EMB = G.EMBER, W = G.W, H = G.H, VERSION = '2.29.0';   // keep in step with sw.js and the Android / iOS version
 /* THE GAME LOG (Zac 12-15: "are there game logs or anything?"). A short diary kept on the device itself — never sent anywhere: errors, the
    sound system stopping or starting, the audio clock falling behind, every roll, tempo change, effect setting and RESET, and a health line
    every 30 s while playing. The last 400 lines survive a reload. CONTROLS › GAME LOG shows it, with COPY, so it can be pasted to us. */
@@ -179,14 +179,14 @@ const RECIPES = [
   {name: 'NIGHT DRIVE',   bpm: [128, 132], eng: 1, snd: [0, 3], cx: [2, 3], dir: ['updown', 'converge'], pat: ['straight'], maj: ['SENSITIVE', 'ANTHEM', 'POP'], min: ['EPIC', 'CADENCE', 'RISE'], fx: [['verb', 25, 35], ['delay', 15, 25]]},
   {name: 'HAZE',          bpm: [72, 84], eng: 1, snd: [6, 3, 0], cx: [2, 2], dir: ['updown', 'diverge'], pat: ['straight'], maj: ['LUSH', 'ROYAL ROAD'], min: ['DEEP', 'AEOLIAN'], fx: [['verb', 35, 40], ['djf', -20, -10]]},
   {name: 'GARAGE',        bpm: [130, 134], eng: 2, snd: [1, 5], cx: [3, 3], dir: ['up', 'pinky'], pat: ['swing'], maj: ['ROYAL ROAD', 'TWO FIVE ONE'], min: ['DORIAN', 'MINOR TWO FIVE'], fx: [['delay', 20, 30]]},
-  {name: 'TRANCE',        bpm: [136, 140], eng: 2, snd: [2], cx: [4, 5], dir: ['updown', 'up'], pat: ['straight'], maj: ['ANTHEM', 'POP'], min: ['EPIC', 'RISE'], fx: [['ping', 20, 30], ['verb', 15, 25]]},
+  {name: 'FUTURE GARAGE', bpm: [134, 140], eng: 2, snd: [2], cx: [2, 3], dir: ['updown', 'up'], pat: ['swing', 'sync'], maj: ['LUSH', 'SENSITIVE'], min: ['DEEP', 'AEOLIAN'], fx: [['verb', 25, 35], ['delay', 15, 20]]},   // (2.29: was TRANCE — Zac: no EDM)
   {name: 'CITY POP',      bpm: [100, 108], eng: 2, snd: [1, 4], cx: [3, 4], dir: ['up', 'thumb'], pat: ['straight', 'dotted'], maj: ['ROYAL ROAD', 'TURNAROUND', 'TWO FIVE ONE'], min: ['MINOR TWO FIVE', 'DORIAN'], fx: [['ping', 15, 25], ['phase', 10, 15]]},
   {name: 'HALF TIME',     bpm: [140, 140], eng: 0, snd: [2, 3], rate: 0, cx: [2, 3], dir: ['up', 'updown'], pat: ['dotted', 'straight'], maj: ['ROCK', 'SENSITIVE'], min: ['DRAMA', 'NATURAL'], fx: [['delay', 15, 20], ['djf', -25, -15]]},
   {name: 'LO FI',         bpm: [82, 90], eng: 1, snd: [7, 4, 1], cx: [2, 3], dir: ['up', 'updown'], pat: ['swing'], maj: ['TWO FIVE ONE', 'LUSH'], min: ['DORIAN', 'DEEP'], fx: [['djf', -30, -20], ['verb', 20, 25]]},
   {name: 'SYNTHWAVE',     bpm: [104, 112], eng: 2, snd: [0, 3], cx: [3, 4], dir: ['up', 'updown'], pat: ['straight'], maj: ['ANTHEM', 'POP'], min: ['EPIC', 'ANDALUSIAN'], fx: [['ping', 15, 20], ['verb', 15, 20]]},
   // 2.21: three more, built around the new sounds
   {name: 'DEEP HOUSE',    bpm: [118, 124], eng: 1, snd: [5], cx: [2, 3], dir: ['up', 'updown'], pat: ['straight', 'sync'], maj: ['LUSH', 'ROYAL ROAD'], min: ['DEEP', 'DORIAN'], fx: [['djf', -25, -15], ['delay', 15, 20]]},
-  {name: 'FUNK',          bpm: [98, 112], eng: 0, snd: [5], cx: [3, 4], dir: ['up', 'pinky'], pat: ['swing', 'sync'], maj: ['TWO FIVE ONE', 'TURNAROUND'], min: ['DORIAN', 'MINOR TWO FIVE'], fx: [['phase', 10, 15]]},
+  {name: 'FUNK',          bpm: [98, 112], eng: 0, snd: [5, 1], cx: [3, 4], dir: ['up', 'pinky'], pat: ['swing', 'sync'], maj: ['TWO FIVE ONE', 'TURNAROUND'], min: ['DORIAN', 'MINOR TWO FIVE'], fx: [['phase', 10, 15]]},
   {name: 'PIANO HOUSE',   bpm: [122, 128], eng: 2, snd: [5], cx: [2, 3], dir: ['up', 'updown'], pat: ['straight', 'sync'], maj: ['POP', 'ANTHEM', 'SENSITIVE'], min: ['EPIC', 'CADENCE'], fx: [['verb', 15, 25], ['delay', 10, 20]]},
   // 2.26: built around the nine-sound engines (Zac's loves: neo-soul, James Blake, Bon Iver, Dntel, The Postal Service, desert house)
   {name: 'NEO SOUL',      bpm: [84, 96], eng: 1, snd: [4], cx: [2, 3], dir: ['up', 'thumb'], pat: ['swing'], maj: ['TWO FIVE ONE', 'LUSH'], min: ['DORIAN', 'MINOR TWO FIVE'], fx: [['phase', 10, 15], ['verb', 15, 20]]},
