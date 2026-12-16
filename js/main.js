@@ -2,7 +2,7 @@
 (function (A) {
 'use strict';
 const T = A.theory, R = A.arp, AU = A.audio, G = A.gfx, SC = A.scenes;
-const RAMP = G.RAMP, EMB = G.EMBER, W = G.W, H = G.H, VERSION = '2.31.0';   // keep in step with sw.js and the Android / iOS version
+const RAMP = G.RAMP, EMB = G.EMBER, W = G.W, H = G.H, VERSION = '2.32.0';   // keep in step with sw.js and the Android / iOS version
 /* THE GAME LOG (Zac 12-15: "are there game logs or anything?"). A short diary kept on the device itself — never sent anywhere: errors, the
    sound system stopping or starting, the audio clock falling behind, every roll, tempo change, effect setting and RESET, and a health line
    every 30 s while playing. The last 400 lines survive a reload. CONTROLS › GAME LOG shows it, with COPY, so it can be pasted to us. */

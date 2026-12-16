@@ -203,7 +203,7 @@ Audio.prototype.wire = function (offline) {   // offline: an OfflineAudioContext
   /* LOUDNESS (2.5.0, measured): a +4 dB lift was tried two ways — 2 dB after the limiter and 2 dB into it. Both failed the checks below this file's
      tests keep: the room above the limiter is what lets an overload or a dense chord at full punch bend softly instead of flat-topping. Left as tuned.
      The clean way to more level is a look-ahead limiter of our own, not more gain. */
-  this.master = g(MASTER); node.connect(glue); glue.connect(this.master); this.master.connect(lim); lim.connect(post); post.connect(clip); clip.connect(ac.destination);
+  this.master = g(MASTER); this.glue = glue; node.connect(glue); glue.connect(this.master); this.master.connect(lim); lim.connect(post); post.connect(clip); clip.connect(ac.destination);
   this.analyser = ac.createAnalyser(); this.analyser.fftSize = 1024; clip.connect(this.analyser);
   this.tail = {lim};   // (enableLimiter swaps this stage for the look-ahead limiter)
   /* THE DRUM BUS (2.23, Zac 12-15: "4 knobs underneath to twist ... FILTER. DISTORTION ... the master compression I hear in the OP-XY for drums
@@ -251,7 +251,9 @@ Audio.prototype.repeat = function (w) { const s = this.fx.rpt, P = this.plan; if
 };
 /* TREMOLO, on the beat: full on each eighth note, dipping in its second half, with soft edges (no clicks). The depth follows the dial:
    10% = a gentle pulse, 100% = a hard chop. Planned bar by bar like REPEAT, so it can never drift off the beat. */
-Audio.prototype.trem = function (from) { const s = this.fx.trem; if (!this.ac || !s) return; const g = s.vca.gain, now = this.ac.currentTime + .01, P = this.plan, w = this.wets.trem;
+Audio.prototype.trem = function (from) { const s = this.fx.trem; if (!this.ac || !s) return; const P0 = this.plan;
+  if (s.node) { const pr = s.node.parameters, t0 = this.ac.currentTime; pr.get('depth').setValueAtTime((this.wets.trem || 0) / 100, t0); if (P0) { pr.get('anchor').setValueAtTime(P0.t0, t0); pr.get('rate').setValueAtTime(1 / P0.pulse, t0) } return }   // (2.32) the audio thread draws it, from the bar line
+  const g = s.vca.gain, now = this.ac.currentTime + .01, P = this.plan, w = this.wets.trem;
   const t = Math.max(now, from || now); g.cancelScheduledValues(t); g.setTargetAtTime(1, t, .01);
   if (!P || !(w > 0)) return; const lo = 1 - Math.min(.95, w / 100), end = P.t0 + P.len;
   for (let p = P.t0 + Math.max(0, Math.floor((t - P.t0) / P.pulse + 1e-6)) * P.pulse; p < end - .001; p += P.pulse) { if (p >= t) g.setTargetAtTime(1, p, .004); if (p + P.pulse * .5 >= t) g.setTargetAtTime(lo, p + P.pulse * .5, .01) } };   // a plan that arrives mid-pulse still dips that pulse
@@ -390,7 +392,7 @@ Audio.prototype.enableSynth = async function () { const ac = this.ac; if (!ac ||
   return this.synthOn };
 /* THE EFFECTS, upgraded (2.30, js/synth.js): once the audio thread is ready, REVERB, DELAY and PING PONG swap their inner workings for the new
    processors (the hall network, the tape echoes); the dials, the tails and the tempo lock work exactly as before. */
-const VERB_OUT = 1.4, ECHO_OUT = 1.0, CHORUS_OUT = 1.4, WAH_OUT = .5;   // the hall's return, matched to the old one's tail at the same dial
+const VERB_OUT = 1.4, ECHO_OUT = 1.0, CHORUS_OUT = 1.4, WAH_OUT = .5, PHASE_OUT = 1.0, GLUE = [-18, 2.5, 2.8];   // the hall's return, matched to the old one's tail at the same dial
 Audio.prototype.upgradeFx = function (ac) { const OAC = window.OfflineAudioContext || window.webkitOfflineAudioContext, endFrame = OAC && ac instanceof OAC ? ac.length : 0;
   const swap = (id, node, gain) => { const sl = this.fx[id]; if (!sl || !sl.hp) return; const og = ac.createGain(); og.gain.value = gain; sl.hp.disconnect(); sl.hp.connect(node); node.connect(og);
     try { sl.wetOut.disconnect(sl.wet) } catch (e) {} og.connect(sl.wet); sl.node = node };
@@ -400,6 +402,12 @@ Audio.prototype.upgradeFx = function (ac) { const OAC = window.OfflineAudioConte
     sl.f.disconnect(); sl.f.connect(node); node.connect(og); og.connect(sl.wet); sl.wahNode = node }
   // the ensembles: the analog chorus in place of the two drifting echoes (each engine its own speed)
   this.wide.forEach((w, e) => { const node = mk('arp-chorus', {rate: [.4, .5, .7][e], phase: e / 3}), og = ac.createGain(); og.gain.value = CHORUS_OUT; w.olds.forEach(p => { try { p.disconnect() } catch (x) {} }); w.src.connect(node); node.connect(og); og.connect(w) });
+  // TREMOLO → AUTO-PAN and the PHASER on the audio thread
+  { const sl = this.fx.trem, node = mk('arp-trem', {}); sl.vca.gain.cancelScheduledValues(0); sl.vca.gain.value = 1; sl.vca.disconnect(); sl.vca.connect(node); node.connect(sl.wet); sl.node = node }
+  { const sl = this.fx.phase, node = mk('arp-phaser', {}), og = ac.createGain(); og.gain.value = PHASE_OUT; sl.wetIn.disconnect(); sl.wetIn.connect(node); node.connect(og); og.connect(sl.wet); try { sl.wetOut.disconnect(sl.wet) } catch (x) {} sl.node = node }
+  // GLUE: the bus compressor takes over from the browser's (which stays in the chain, set to do nothing)
+  { const comp = mk('arp-glue', {threshold: GLUE[0], ratio: GLUE[1], makeup: GLUE[2]}); this.glue.threshold.value = 0; this.glue.ratio.value = 1; this.glue.knee.value = 0; this.glue.disconnect(); this.glue.connect(comp); comp.connect(this.master); this.glueNode = comp }
+  this.trem();
   swap('verb', mk('arp-verb', {}), VERB_OUT); swap('delay', mk('arp-delay', {}), ECHO_OUT); swap('ping', mk('arp-delay', {ping: true}), ECHO_OUT);
   this.fx.ping.node.parameters.get('fb').value = .62; this.fx.ping.node.parameters.get('tone').value = 4200;
   this.setTempo(this.bpm); if (this.wets.verb) this.setWet('verb', this.wets.verb) };
@@ -409,7 +417,7 @@ Audio.prototype.setTempo = function (bpm) {
   this.bpm = bpm; if (!this.ac || !this.fx.delay) return; const t = this.ac.currentTime, fx = this.fx;
   fx.delay.d.delayTime.setTargetAtTime(this.step() * 3, t, .05); if (fx.delay.node) fx.delay.node.parameters.get('time').setTargetAtTime(this.step() * 3, t, .05); if (fx.ping.node) fx.ping.node.parameters.get('time').setTargetAtTime(this.step() * 2, t, .05);
   fx.ping.dl.delayTime.setTargetAtTime(this.step() * 2, t, .05); fx.ping.dr.delayTime.setTargetAtTime(this.step() * 2, t, .05);
-  fx.wah.lfo.frequency.setTargetAtTime(bpm / 60 / 2, t, .05); if (fx.wah.wahNode) fx.wah.wahNode.parameters.get('rate').setTargetAtTime(bpm / 60 / 2, t, .05); fx.phase.lfo.frequency.setTargetAtTime(bpm / 60 / 8, t, .05);
+  fx.wah.lfo.frequency.setTargetAtTime(bpm / 60 / 2, t, .05); if (fx.wah.wahNode) fx.wah.wahNode.parameters.get('rate').setTargetAtTime(bpm / 60 / 2, t, .05); fx.phase.lfo.frequency.setTargetAtTime(bpm / 60 / 8, t, .05); if (fx.phase.node) fx.phase.node.parameters.get('rate').setTargetAtTime(bpm / 60 / 8, t, .05);
   this.plan = null; this.repeatOff(); this.drumRepeatOff(); this.trem();   // a new tempo: REPEAT and TREMOLO stop at once and come back on the next bar line, in time
 };
 /* wet 0..100. For distortion-type effects the amount also pushes the drive; filters move their cutoff. */

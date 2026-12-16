@@ -272,6 +272,62 @@ function dsp() {
       return !this.end || currentFrame + N < this.end }
   }
   registerProcessor('arp-chorus', ArpChorus);
+
+  /* TREMOLO → AUTO-PAN (2.32, Zac 12-15: "tremolo sounds bad" / "a panning effect for different notes in the arpeggiated sequence"). Locked to the
+     bar ('anchor' = the bar line, 'rate' = pulses a second). Up to half the dial it is a smooth tremolo, the level easing down and up once a pulse;
+     past half it hands over to an auto-pan that carries the notes from side to side once every four pulses, so each note of the arp lands somewhere
+     new across the stereo field. Never louder than the dry sound (equal-power panning, centre = unity). */
+  class ArpTrem extends AudioWorkletProcessor {
+    static get parameterDescriptors() { return [{name: 'rate', defaultValue: 4, minValue: .1, maxValue: 40, automationRate: 'k-rate'}, {name: 'anchor', defaultValue: 0, automationRate: 'k-rate'}, {name: 'depth', defaultValue: 0, minValue: 0, maxValue: 1, automationRate: 'k-rate'}] }
+    constructor(opt) { super(); const po = (opt && opt.processorOptions) || {}; this.end = po.endFrame || 0; this.d = 0 }
+    process(ins, outs, P) {
+      const inp = ins[0], out = outs[0], L = out[0], R = out[1] || out[0], N = L.length, iL = inp && inp[0], iR = inp && (inp[1] || inp[0]), sr = sampleRate;
+      const rate = P.rate[0], anc = P.anchor[0], target = P.depth[0];
+      for (let i = 0; i < N; i++) { this.d += (target - this.d) * .0008;   // the dial glides, so turning it never clicks
+        const t = (currentFrame + i) / sr - anc, ph = t * rate, d = this.d, trem = Math.min(1, d * 2), pan = Math.max(0, d * 2 - 1);
+        const amp = 1 - .75 * trem * (1 - pan * .7) * (.5 - .5 * Math.cos(TAU * ph)), pp = Math.sin(TAU * ph / 4) * pan;
+        const gl = Math.cos((pp + 1) * Math.PI / 4) * Math.SQRT2, gr = Math.sin((pp + 1) * Math.PI / 4) * Math.SQRT2;
+        L[i] = (iL ? iL[i] : 0) * amp * Math.min(1, gl); R[i] = (iL ? iR[i] : 0) * amp * Math.min(1, gr) }
+      return !this.end || currentFrame + N < this.end }
+  }
+  registerProcessor('arp-trem', ArpTrem);
+
+  /* PHASER (2.32): six first-order all-pass stages swept exponentially from 200 Hz to 3.5 kHz over two bars, with feedback for the classic swirl;
+     the right side runs a quarter-cycle behind the left, so it turns in stereo. */
+  class ArpPhaser extends AudioWorkletProcessor {
+    static get parameterDescriptors() { return [{name: 'rate', defaultValue: .25, minValue: .01, maxValue: 4, automationRate: 'k-rate'}] }
+    constructor(opt) { super(); const po = (opt && opt.processorOptions) || {}; this.end = po.endFrame || 0; this.zl = new Float32Array(6); this.zr = new Float32Array(6); this.fl = 0; this.fr = 0; this.ph = 0 }
+    process(ins, outs, P) {
+      const inp = ins[0], out = outs[0], L = out[0], R = out[1] || out[0], N = L.length, iL = inp && inp[0], iR = inp && (inp[1] || inp[0]), sr = sampleRate;
+      let al = 0, ar = 0;
+      for (let i = 0; i < N; i++) { this.ph += P.rate[0] / sr; if (this.ph >= 1) this.ph -= 1;
+        if ((i & 15) === 0) { const c = ph => { const fc = 200 * Math.pow(3500 / 200, .5 - .5 * Math.cos(TAU * ph)), w = Math.tan(Math.PI * fc / sr); return (w - 1) / (w + 1) }; al = c(this.ph); ar = c(this.ph + .25) }
+        let x = (iL ? iL[i] : 0) + this.fl * .55; for (let k = 0; k < 6; k++) { const y = al * x + this.zl[k]; this.zl[k] = x - al * y; x = y } this.fl = x; L[i] = x;
+        x = (iL ? iR[i] : 0) + this.fr * .55; for (let k = 0; k < 6; k++) { const y = ar * x + this.zr[k]; this.zr[k] = x - ar * y; x = y } this.fr = x; R[i] = x }
+      return !this.end || currentFrame + N < this.end }
+  }
+  registerProcessor('arp-phaser', ArpPhaser);
+
+  /* GLUE (2.32): the master bus compressor, built like a studio bus unit. It listens through a low cut (150 Hz), so the bass and kick no longer
+     pump everything else; a smooth RMS ear, stereo-linked, gentle 2.5 : 1 above the threshold with a soft knee, and a release that lengthens on
+     sustained material (program-dependent). Make-up gain keeps the instrument exactly as loud as before. */
+  class ArpGlue extends AudioWorkletProcessor {
+    constructor(opt) { super(); const po = (opt && opt.processorOptions) || {}; this.end = po.endFrame || 0; this.th = po.threshold ?? -18; this.ratio = po.ratio || 2.5; this.make = Math.pow(10, (po.makeup ?? 6.5) / 20);
+      this.hl = 0; this.hr = 0; this.rms = 0; this.gr = 0; this.slow = 0 }
+    process(ins, outs) {
+      const inp = ins[0], out = outs[0], L = out[0], R = out[1] || out[0], N = L.length, iL = inp && inp[0], iR = inp && (inp[1] || inp[0]), sr = sampleRate;
+      const hc = 1 - Math.exp(-TAU * 150 / sr), rc = 1 - Math.exp(-1 / (.01 * sr)), atk = 1 - Math.exp(-1 / (.012 * sr)), knee = 6;
+      for (let i = 0; i < N; i++) { const xl = iL ? iL[i] : 0, xr = iL ? iR[i] : 0;
+        this.hl += (xl - this.hl) * hc; this.hr += (xr - this.hr) * hc; const sl = xl - this.hl, sr2 = xr - this.hr;   // the sidechain's low cut
+        this.rms += ((sl * sl + sr2 * sr2) * .5 - this.rms) * rc; const lv = 10 * Math.log10(this.rms + 1e-12), over = lv - this.th;
+        const want = over <= -knee / 2 ? 0 : over >= knee / 2 ? over * (1 - 1 / this.ratio) : (1 - 1 / this.ratio) * (over + knee / 2) * (over + knee / 2) / (2 * knee);
+        this.slow += (this.gr - this.slow) * (1 - Math.exp(-1 / (.6 * sr)));
+        const rel = 1 - Math.exp(-1 / ((.08 + .3 * Math.min(1, this.slow / 6)) * sr));   // release: 80 ms on short hits, up to ~0.4 s when it has been working a while
+        this.gr += (want - this.gr) * (want > this.gr ? atk : rel);
+        const g = Math.pow(10, -this.gr / 20) * this.make; L[i] = xl * g; R[i] = xr * g }
+      return !this.end || currentFrame + N < this.end }
+  }
+  registerProcessor('arp-glue', ArpGlue);
 }
 A.SYNTH_SRC = '(' + dsp.toString() + ')()';
 })(typeof window !== 'undefined' ? (window.ARP = window.ARP || {}) : (globalThis.ARP = globalThis.ARP || {}));
