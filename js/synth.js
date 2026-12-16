@@ -37,18 +37,38 @@ function dsp() {
     }
   }
 
+  /* THE NINE BASSES (2.27). pe = pitch envelope [start ratio, seconds] · d / b = drive and its lopsidedness (warmth a phone can hear) ·
+     an oscillator's 5th value is a detune in Hz (PULSAR: two pulses 0.6 Hz apart, so the pulse seems to breathe). Mono, dead centre. */
+  function bassPatch(s, f, tone, punch, tail, vel) {
+    const bright = Math.pow(2, tone * 1.5), env = 1 + punch * .5, up = Math.max(0, tone), pp = Math.max(0, punch);
+    switch (s) {
+      case 0: return {o: [['saw', .45, 0], ['sine', .45, 0]], f: ['ladder', (960 * vel + 300) * bright * env, 260 * bright, .09, .45]};   // SUB ORBIT
+      case 1: return {o: [['saw', .55, 0]], f: ['ladder', (3950 * vel + 400) * bright * env, 220 * bright, .07, .86 + .04 * punch], d: 1.3};   // ACID RING
+      case 2: { const c = (420 + 520 * vel) * bright; return {o: [['saw', .3, -18], ['saw', .3, 18], ['sine', .4, 0]], f: ['svf', c * (1.9 + 1.2 * pp), c, .05, .5 + .2 * pp]} }   // DARK MATTER
+      case 3: return {o: [['sine', .78, 0]], pe: [1.55 + .45 * Math.max(0, punch + .5), .055], d: 1.2 + 2.2 * Math.max(0, tone + .4), b: .12,
+                      f: ['svf', 900 * bright + 200, 900 * bright + 200, 1, 0], n: [[1100, .8, .12 * env, .002, .006, 1, 0]]};   // BLACK HOLE (the 808)
+      case 4: return {o: [['sine', .85, 0], ['sine', .12 + .1 * up, 1200], ['tri', .06, 3]], f: ['svf', 520 * bright, 520 * bright, 1, 0]};   // EVENT HORIZON
+      case 5: return {o: [['tri', .5, 0], ['saw', .22, 4]], pe: [Math.pow(2, 18 / 1200), .06], f: ['svf', 2600 * bright * env * (1 + .9 * pp), 520 * bright, .09, .45],
+                      n: [[200, .7, .14 * env, .002, .008, 0, 1]]};   // COSMIC STRING
+      case 6: { const c = f * 6 * bright + 180; return {o: [['pulse', .3, 0, .38], ['pulse', .26, 0, .38, .6], ['sine', .16, 0]], f: ['svf', c * 1.8 * env, c, .12, .3]} }   // PULSAR
+      case 7: return {o: [['fm', .34, 0, 1, 3.2 * env * (1 + up), .35, .3 + .2 * Math.max(0, tail)], ['fm', .14, 12, 1, 1.2 * env, .1, .5], ['sine', .26, 0]], f: ['svf', f * 14 * bright + 800, f * 14 * bright + 800, 1, 0]};   // NEBULA
+      default: { const c = f * 3.4 * bright + 90; return {o: [['saw', .42, 0], ['sq', .22, 3]], f: ['ladder', c * 2.2 * env, c, .16, .25]} }   // QUASAR
+    }
+  }
+  const patchFor = (ev, tone, punch, tail) => ev.eng === 0 ? bassPatch(ev.snd, ev.f, tone, punch, tail, ev.vel || .8) : leadPatch(ev.snd, ev.f, tone, punch);
+
   class Voice {
     constructor(ev, sr) {
       this.ev = ev; this.sr = sr; this.t = 0; this.n = 0; this.lv = ev.lv; this.done = false; this.fade = 1; this.fading = 0;
-      const sh = ev.sh, tone = (sh[0] - 5) / 5, punch = (sh[1] - 5) / 5, P = leadPatch(ev.snd, ev.f, tone, punch);
-      this.P = P; this.drift = (ev.rnd - .5) * 6; this.wander = rnd() * 100;
+      const sh = ev.sh, tone = (sh[0] - 5) / 5, punch = (sh[1] - 5) / 5, tail = (sh[3] - 5) / 5, P = patchFor(ev, tone, punch, tail);
+      this.P = P; this.drift = ev.eng === 0 ? 0 : (ev.rnd - .5) * 6; this.wander = rnd() * 100;
       const p = clamp(ev.pan, -1, 1); this.pl = Math.cos((p + 1) * Math.PI / 4); this.pr = Math.sin((p + 1) * Math.PI / 4);
       this.osc = [];
       for (const o of P.o) {
         if (o[0] === 'super') { const n = 7, spread = o[2], width = o[3];   // seven saws fanned across the stereo field, the middle one loudest
           for (let i = 0; i < n; i++) { const u = i / (n - 1) * 2 - 1, pan = clamp(p + u * width, -1, 1);
             this.osc.push({type: 'saw', lv: o[1] * (i === 3 ? 1.25 : .9), det: u * spread + (rnd() - .5) * 2, ph: rnd(), pl: Math.cos((pan + 1) * Math.PI / 4), pr: Math.sin((pan + 1) * Math.PI / 4)}) } }
-        else this.osc.push({type: o[0], lv: o[1], det: o[2], w: o[3], ratio: o[3], i0: o[4], i1: o[5], fall: o[6], ph: o[0] === 'sine' || o[0] === 'fm' ? 0 : rnd(), mph: 0, pl: this.pl, pr: this.pr});
+        else this.osc.push({type: o[0], lv: o[1], det: o[2], w: o[3], hz: o[0] === 'fm' ? 0 : o[4] || 0, ratio: o[3], i0: o[4], i1: o[5], fall: o[6], ph: o[0] === 'sine' || o[0] === 'fm' ? 0 : rnd(), mph: 0, pl: this.pl, pr: this.pr});
       }
       // filter state: SVF (ic1, ic2) or ladder (s1..s4)
       this.fs = [0, 0, 0, 0]; this.fsl = [0, 0, 0, 0]; this.fsr = [0, 0, 0, 0]; this.G = 0; this.k = 0; this.ft = P.f ? P.f[0] : '';
@@ -59,10 +79,11 @@ function dsp() {
     }
     control() {   // every 16 samples: pitch (drift, vibrato, glide), filter coefficients
       const ev = this.ev, t = this.t, P = this.P, sr = this.sr;
-      let cents = this.drift + Math.sin(TAU * .17 * t + this.wander) * 1.2;
+      let cents = this.drift + (ev.eng === 0 ? 0 : Math.sin(TAU * .17 * t + this.wander) * 1.2);
       if (P.v) { const [hz, c, after] = P.v; if (t > after) cents += Math.min(1, (t - after) / .25) * c * Math.sin(TAU * hz * (t - after)) }
       let g = 1; if (ev.gf && t < ev.gs) g = Math.pow(ev.gf / ev.f, 1 - t / ev.gs);
-      for (let i = 0; i < this.osc.length; i++) { const o = this.osc[i]; this.osc[i].inc = ev.f * g * Math.pow(2, (cents + o.det) / 1200) / sr; if (o.type === 'fm') o.minc = o.inc * o.ratio }
+      else if (!ev.gf && P.pe && t < P.pe[1]) g = Math.pow(P.pe[0], 1 - t / P.pe[1]);   // the pitch envelope (an 808 falling into its note); a glide replaces it
+      for (let i = 0; i < this.osc.length; i++) { const o = this.osc[i]; o.inc = (ev.f * g * Math.pow(2, (cents + o.det) / 1200) + (o.hz || 0)) / sr; if (o.type === 'fm') o.minc = o.inc * o.ratio }
       this.fdt = this.osc.length ? this.osc[0].inc : ev.f / sr;
       /* the cutoff tops out at 16 kHz, and resonance eases off as it climbs past 8 kHz (as the circuit's does): no whine singing up near the top of
          hearing on bright, high notes */
@@ -104,7 +125,7 @@ function dsp() {
         // the filter runs on the middle signal; the fanned supersaw (already split left / right) runs through its own left and right copies of it
         let ym = this.flt(mono + pre, this.fs), yl = sl, yr = sr2;
         if ((sl || sr2) && svf) { yl = this.flt(sl, this.fsl); yr = this.flt(sr2, this.fsr) }
-        if (drive) { ym = sat(ym * drive) / sat(drive) }
+        if (drive) { const b = P.b || 0; ym = (sat(drive * (ym + b)) - sat(drive * b)) / sat(drive) }
         const a = this.env * this.lv * this.fade;
         L[i] += ((ym + post) * this.pl + yl) * a; R[i] += ((ym + post) * this.pr + yr) * a;
         this.n++; this.t = this.n / sr;
