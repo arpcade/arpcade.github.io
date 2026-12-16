@@ -239,6 +239,39 @@ function dsp() {
       return !this.end || currentFrame + N < this.end }
   }
   registerProcessor('arp-delay', ArpDelay);
+
+  /* WAH (2.31): a resonant state-variable filter swept like a pedal — exponentially between 300 Hz and 2.6 kHz, once every two beats ('rate'),
+     its band-pass voice blended with a little of its low-pass body, so it talks instead of honking. */
+  class ArpWah extends AudioWorkletProcessor {
+    static get parameterDescriptors() { return [{name: 'rate', defaultValue: 1, minValue: .05, maxValue: 8, automationRate: 'k-rate'}] }
+    constructor(opt) { super(); const po = (opt && opt.processorOptions) || {}; this.end = po.endFrame || 0; this.s = [0, 0, 0, 0]; this.ph = 0 }
+    process(ins, outs, P) {
+      const inp = ins[0], out = outs[0], L = out[0], R = out[1] || out[0], N = L.length, iL = inp && inp[0], iR = inp && (inp[1] || inp[0]), sr = sampleRate, s = this.s;
+      let a1 = 0, a2 = 0, a3 = 0; const k = 1 / 4.2;
+      for (let i = 0; i < N; i++) {
+        if ((i & 15) === 0) { const sw = .5 - .5 * Math.cos(TAU * this.ph), fc = 300 * Math.pow(2600 / 300, sw), w = Math.tan(Math.PI * fc / sr); a1 = 1 / (1 + w * (w + k)); a2 = w * a1; a3 = w * a2 }
+        this.ph += P.rate[0] / sr; if (this.ph >= 1) this.ph -= 1;
+        const xl = iL ? iL[i] : 0, xr = iL ? iR[i] : 0;
+        let v3 = xl - s[1], v1 = a1 * s[0] + a2 * v3, v2 = s[1] + a2 * s[0] + a3 * v3; s[0] = 2 * v1 - s[0]; s[1] = 2 * v2 - s[1]; L[i] = v1 * 1.6 + v2 * .35;
+        v3 = xr - s[3]; v1 = a1 * s[2] + a2 * v3; v2 = s[3] + a2 * s[2] + a3 * v3; s[2] = 2 * v1 - s[2]; s[3] = 2 * v2 - s[3]; R[i] = v1 * 1.6 + v2 * .35 }
+      return !this.end || currentFrame + N < this.end }
+  }
+  registerProcessor('arp-wah', ArpWah);
+
+  /* THE ENSEMBLE (2.31): the classic analog chorus of the 80s polysynths. One short delay (about 3.5 ms) swept by a triangle wave; the left side reads
+     it on the way up while the right reads it on the way down, so the sound spreads and shimmers without wobbling in pitch as a whole. The top is
+     rolled off gently, as the bucket-brigade chips did. Returns only the moving part; the dry sound stays in the middle. */
+  class ArpChorus extends AudioWorkletProcessor {
+    constructor(opt) { super(); const po = (opt && opt.processorOptions) || {}; this.end = po.endFrame || 0; this.rate = po.rate || .5; this.r = ring(Math.round(.03 * sampleRate)); this.ph = po.phase || 0; this.lL = 0; this.lR = 0 }
+    process(ins, outs) {
+      const inp = ins[0], out = outs[0], L = out[0], R = out[1] || out[0], N = L.length, iL = inp && inp[0], iR = inp && (inp[1] || inp[0]), sr = sampleRate;
+      const c0 = .0035 * sr, dep = .00185 * sr, lc = 1 - Math.exp(-TAU * 8000 / sr);
+      for (let i = 0; i < N; i++) { put(this.r, iL ? (iL[i] + iR[i]) * .5 : 0); this.ph += this.rate / sr; if (this.ph >= 1) this.ph -= 1;
+        const tri = this.ph < .5 ? this.ph * 4 - 1 : 3 - this.ph * 4, dl = tap(this.r, c0 + dep * tri), dr = tap(this.r, c0 - dep * tri);
+        this.lL += (dl - this.lL) * lc; this.lR += (dr - this.lR) * lc; L[i] = this.lL; R[i] = this.lR }
+      return !this.end || currentFrame + N < this.end }
+  }
+  registerProcessor('arp-chorus', ArpChorus);
 }
 A.SYNTH_SRC = '(' + dsp.toString() + ')()';
 })(typeof window !== 'undefined' ? (window.ARP = window.ARP || {}) : (globalThis.ARP = globalThis.ARP || {}));

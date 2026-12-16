@@ -122,9 +122,9 @@ Audio.prototype.wire = function (offline) {   // offline: an OfflineAudioContext
      of it each sound gets is set per sound (WIDTH). The bass's ensemble only hears above 240 Hz, so its low end stays solid in the middle. */
   const ensemble = (bus, hp, rate) => { const wide = g(0), lfo = ac.createOscillator(); lfo.frequency.value = rate; lfo.start(); let src = bus;
     if (hp) { const f = ac.createBiquadFilter(); f.type = 'highpass'; f.frequency.value = hp; f.Q.value = .6; bus.connect(f); src = f }
-    [[.011, -.85, .0016], [.017, .85, -.0016]].forEach(([t, pan, dep]) => { const d = ac.createDelay(.05), p = ac.createStereoPanner(), m = g(dep);
-      d.delayTime.value = t; p.pan.value = pan; lfo.connect(m); m.connect(d.delayTime); src.connect(d); d.connect(p); p.connect(wide) });
-    wide.connect(this.voiceBus); return wide };
+    const olds = []; [[.011, -.85, .0016], [.017, .85, -.0016]].forEach(([t, pan, dep]) => { const d = ac.createDelay(.05), p = ac.createStereoPanner(), m = g(dep);
+      d.delayTime.value = t; p.pan.value = pan; lfo.connect(m); m.connect(d.delayTime); src.connect(d); d.connect(p); p.connect(wide); olds.push(p) });
+    wide.connect(this.voiceBus); wide.src = src; wide.olds = olds; return wide };
   this.bassBus = g(1); this.bedsBus = g(1); this.leadBus = g(1); [this.bassBus, this.bedsBus, this.leadBus].forEach(b => b.connect(this.voiceBus));
   this.wide = [ensemble(this.bassBus, 240, .23), ensemble(this.bedsBus, 0, .31), ensemble(this.leadBus, 0, .43)]; this.wide[1].gain.value = .26;
   /* five fixed seats from left to right for each of the two stereo engines: a note just plugs into its seat, so placing it costs nothing */
@@ -390,11 +390,16 @@ Audio.prototype.enableSynth = async function () { const ac = this.ac; if (!ac ||
   return this.synthOn };
 /* THE EFFECTS, upgraded (2.30, js/synth.js): once the audio thread is ready, REVERB, DELAY and PING PONG swap their inner workings for the new
    processors (the hall network, the tape echoes); the dials, the tails and the tempo lock work exactly as before. */
-const VERB_OUT = 1.4, ECHO_OUT = 1.0;   // the hall's return, matched to the old one's tail at the same dial
+const VERB_OUT = 1.4, ECHO_OUT = 1.0, CHORUS_OUT = 1.4, WAH_OUT = .5;   // the hall's return, matched to the old one's tail at the same dial
 Audio.prototype.upgradeFx = function (ac) { const OAC = window.OfflineAudioContext || window.webkitOfflineAudioContext, endFrame = OAC && ac instanceof OAC ? ac.length : 0;
   const swap = (id, node, gain) => { const sl = this.fx[id]; if (!sl || !sl.hp) return; const og = ac.createGain(); og.gain.value = gain; sl.hp.disconnect(); sl.hp.connect(node); node.connect(og);
     try { sl.wetOut.disconnect(sl.wet) } catch (e) {} og.connect(sl.wet); sl.node = node };
   const mk = (name, po) => new AudioWorkletNode(ac, name, {numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [2], processorOptions: Object.assign({endFrame}, po)});
+  // WAH: the resonant pedal sweep, in time (once every two beats)
+  { const sl = this.fx.wah, node = mk('arp-wah', {}), og = ac.createGain(); og.gain.value = WAH_OUT; try { sl.lfo.disconnect() } catch (x) {} sl.f.type = 'lowpass'; sl.f.Q.value = .5; sl.f.frequency.value = 20000;   // the old band-pass, now wide open and still
+    sl.f.disconnect(); sl.f.connect(node); node.connect(og); og.connect(sl.wet); sl.wahNode = node }
+  // the ensembles: the analog chorus in place of the two drifting echoes (each engine its own speed)
+  this.wide.forEach((w, e) => { const node = mk('arp-chorus', {rate: [.4, .5, .7][e], phase: e / 3}), og = ac.createGain(); og.gain.value = CHORUS_OUT; w.olds.forEach(p => { try { p.disconnect() } catch (x) {} }); w.src.connect(node); node.connect(og); og.connect(w) });
   swap('verb', mk('arp-verb', {}), VERB_OUT); swap('delay', mk('arp-delay', {}), ECHO_OUT); swap('ping', mk('arp-delay', {ping: true}), ECHO_OUT);
   this.fx.ping.node.parameters.get('fb').value = .62; this.fx.ping.node.parameters.get('tone').value = 4200;
   this.setTempo(this.bpm); if (this.wets.verb) this.setWet('verb', this.wets.verb) };
@@ -404,7 +409,7 @@ Audio.prototype.setTempo = function (bpm) {
   this.bpm = bpm; if (!this.ac || !this.fx.delay) return; const t = this.ac.currentTime, fx = this.fx;
   fx.delay.d.delayTime.setTargetAtTime(this.step() * 3, t, .05); if (fx.delay.node) fx.delay.node.parameters.get('time').setTargetAtTime(this.step() * 3, t, .05); if (fx.ping.node) fx.ping.node.parameters.get('time').setTargetAtTime(this.step() * 2, t, .05);
   fx.ping.dl.delayTime.setTargetAtTime(this.step() * 2, t, .05); fx.ping.dr.delayTime.setTargetAtTime(this.step() * 2, t, .05);
-  fx.wah.lfo.frequency.setTargetAtTime(bpm / 60 / 2, t, .05); fx.phase.lfo.frequency.setTargetAtTime(bpm / 60 / 8, t, .05);
+  fx.wah.lfo.frequency.setTargetAtTime(bpm / 60 / 2, t, .05); if (fx.wah.wahNode) fx.wah.wahNode.parameters.get('rate').setTargetAtTime(bpm / 60 / 2, t, .05); fx.phase.lfo.frequency.setTargetAtTime(bpm / 60 / 8, t, .05);
   this.plan = null; this.repeatOff(); this.drumRepeatOff(); this.trem();   // a new tempo: REPEAT and TREMOLO stop at once and come back on the next bar line, in time
 };
 /* wet 0..100. For distortion-type effects the amount also pushes the drive; filters move their cutoff. */
@@ -464,7 +469,7 @@ const PEAK = [[.42, .34, .38, .5, .5, .4, .45, .4, .42], [.32, .36, .5, .3, .4, 
 /* the synth engine: GLIDE [within s, max s] per sound (null = none) and a level trim per sound (dB → gain), measured to match the 2.26 voices */
 const GLIDE = [[null, null, null, [.3, .07], null, null, null, null, [.5, .06]], [], [null, null, [.3, .06], null, null, null, null, [.35, .045], [.6, .08]]];
 const SYN_TRIM = [[14.1, 5.7, 7.5, 3.0, 3.6, 6.2, -.2, 2.9, 10.7].map(db => Math.pow(10, db / 20)), [1.6, 0, -7.4, .5, 1.6, 0, 0, 0, 0].map(db => Math.pow(10, db / 20)), [-8.3, 6.6, -9.0, -9.7, .3, 5.3, .1, 1.7, 5.9].map(db => Math.pow(10, db / 20))];
-const WIDTH = [[0, .25, .22, 0, 0, 0, .12, .45, 0], [.26, .26, .26, .55, .22, .18, .45, .34, .3], [0, .12, .3, 0, .2, .18, .32, .26, 0]];   // (2.29: COMET's chorus, the string machine's ensemble, PRISM's width)
+const WIDTH = [[0, .25, .22, 0, 0, 0, .12, .3, 0], [.26, .26, .26, .55, .22, .18, .45, .34, .3], [0, .12, .3, 0, .2, .18, .32, .26, 0]];   // (2.29: COMET's chorus, the string machine's ensemble, PRISM's width)
 /* what the four dials do to an envelope: shared by the voices and by the drawing of them */
 /* THE FOUR DIALS (2.25.1, Zac 12-15): TONE · PUNCH · ATTACK · TAIL. PUNCH = how hard the note bites (velocity on the pads, the pick or slap grit on
    COSMIC STRING) · ATTACK (in MOVE's old place) = 0 an instant start, 5 as designed, 10 a slow fade-in. MOVE is no longer a dial: each sound keeps
