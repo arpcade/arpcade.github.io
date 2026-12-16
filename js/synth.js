@@ -180,6 +180,65 @@ function dsp() {
     }
   }
   registerProcessor('arp-synth', ArpSynth);
+
+  /* ── THE EFFECTS (2.30) ── each one returns only its wet signal; the slot around it mixes it with the dry sound.
+     An offline render (EXPORT, the tests) passes its length, and the effect lets go of its memory once the render is past its end. */
+  const ring = n => ({b: new Float32Array(n), n, w: 0});
+  const put = (r, v) => { r.b[r.w] = v; r.w = r.w + 1 === r.n ? 0 : r.w + 1 };
+  const tap = (r, d) => { let p = r.w - 1 - d; while (p < 0) p += r.n; const i = p | 0, f = p - i, a = r.b[i], b = r.b[i + 1 === r.n ? 0 : i + 1]; return a + (b - a) * f };   // a fractional read, d samples back
+
+  /* REVERB: a feedback delay network — eight delay lines of unrelated lengths feeding each other through a lossless mixing matrix, the design inside
+     classic studio halls. Before it: a pre-delay, a few distinct early reflections and four all-pass diffusers that smear the attack into a smooth
+     wash. Inside it: every line drifts slowly (a lush, never-metallic tail) and a damping filter per line lets the highs die first, as in a real
+     room. 'size' is the decay time (RT60, seconds); 'damp' the frequency where the tail starts losing its top. */
+  class ArpVerb extends AudioWorkletProcessor {
+    static get parameterDescriptors() { return [{name: 'size', defaultValue: 2.6, minValue: .3, maxValue: 8, automationRate: 'k-rate'}, {name: 'damp', defaultValue: 5200, minValue: 800, maxValue: 16000, automationRate: 'k-rate'}] }
+    constructor(opt) { super(); const po = (opt && opt.processorOptions) || {}, k = sampleRate / 48000; this.end = po.endFrame || 0;
+      this.len = [1531, 1847, 2087, 2341, 2633, 2903, 3209, 3541].map(v => Math.round(v * k)); this.line = this.len.map(n => ring(n + 64)); this.lp = new Float32Array(8);
+      this.ph = this.len.map((_, i) => i * 1.7); this.rate = [.13, .21, .29, .37, .47, .61, .79, 1.03]; this.dep = 7 * k;
+      this.pre = ring(Math.round(.09 * sampleRate)); this.preT = Math.round(.021 * sampleRate);
+      this.ap = [142, 107, 379, 277].map(v => ({r: ring(Math.round(v * 1.6 * k)), g: v < 200 ? .75 : .625}));
+      this.er = [[.007, .5, -.6], [.0131, -.4, .7], [.0193, .35, -.3], [.0291, -.3, .5], [.0373, .25, -.7], [.0467, -.2, .3]].map(([t, gL, gR]) => [Math.round(t * sampleRate), gL, gR]) }
+    process(ins, outs, P) {
+      const inp = ins[0], out = outs[0], L = out[0], R = out[1] || out[0], N = L.length, iL = inp && inp[0], iR = inp && (inp[1] || inp[0]);
+      const rt = P.size[0], dc = 1 - Math.exp(-TAU * P.damp[0] / sampleRate), g = this.len.map(n => Math.pow(10, -3 * n / (rt * sampleRate))), sr = sampleRate;
+      for (let i = 0; i < N; i++) {
+        const x = iL ? (iL[i] + iR[i]) * .5 : 0; put(this.pre, x);
+        let d = tap(this.pre, this.preT);
+        for (const a of this.ap) { const b = tap(a.r, a.r.n - 2), y = b - a.g * d; put(a.r, d + a.g * y); d = y }   // the diffusers
+        let el = 0, er = 0; for (const [t, gl, gr] of this.er) { const v = tap(this.pre, t); el += v * gl; er += v * gr }   // early reflections
+        const v = this.v || (this.v = new Float32Array(8)); let sum = 0;
+        for (let j = 0; j < 8; j++) { const m = this.dep * Math.sin(this.ph[j]); this.ph[j] += TAU * this.rate[j] / sr; const r = tap(this.line[j], this.len[j] + m);
+          this.lp[j] += (r - this.lp[j]) * dc; v[j] = this.lp[j] * g[j]; sum += v[j] }
+        sum *= .25;   // Householder (2/N): energy-preserving, every line feeds every other
+        for (let j = 0; j < 8; j++) put(this.line[j], v[j] - sum + (j & 1 ? -d : d) * .35);
+        L[i] = (v[0] - v[2] + v[4] - v[6]) * .5 + el * .25; R[i] = (v[1] - v[3] + v[5] - v[7]) * .5 + er * .25 }
+      return !this.end || currentFrame + N < this.end }
+  }
+  registerProcessor('arp-verb', ArpVerb);
+
+  /* DELAY: a tape echo. The play head drifts (wow and flutter), each repeat goes through tape saturation and a filter that takes a little top and a
+     little bottom away, so the echoes darken and thin as they fade. 'time' glides when the tempo changes, bending the echoes like a real machine.
+     ping = the echoes cross from one side to the other. */
+  class ArpDelay extends AudioWorkletProcessor {
+    static get parameterDescriptors() { return [{name: 'time', defaultValue: .4, minValue: .01, maxValue: 3.5, automationRate: 'k-rate'}, {name: 'fb', defaultValue: .48, minValue: 0, maxValue: .95, automationRate: 'k-rate'}, {name: 'tone', defaultValue: 3200, minValue: 500, maxValue: 12000, automationRate: 'k-rate'}] }
+    constructor(opt) { super(); const po = (opt && opt.processorOptions) || {}; this.ping = !!po.ping; this.end = po.endFrame || 0;
+      this.L = ring(Math.round(3.8 * sampleRate)); this.R = ring(Math.round(3.8 * sampleRate)); this.t = 0; this.lpL = 0; this.lpR = 0; this.hpL = 0; this.hpR = 0; this.tm = -1 }
+    process(ins, outs, P) {
+      const inp = ins[0], out = outs[0], L = out[0], R = out[1] || out[0], N = L.length, iL = inp && inp[0], iR = inp && (inp[1] || inp[0]), sr = sampleRate;
+      const target = P.time[0] * sr, fb = P.fb[0], lc = 1 - Math.exp(-TAU * P.tone[0] / sr), hc = 1 - Math.exp(-TAU * 110 / sr);
+      if (this.tm < 0) this.tm = target;
+      for (let i = 0; i < N; i++) {
+        this.tm += (target - this.tm) * .00012;   // the tape speed glides to a new tempo over about a fifth of a second
+        this.t += 1 / sr; const wob = 1 + .0016 * Math.sin(TAU * .5 * this.t) + .0005 * Math.sin(TAU * 6.1 * this.t), dt = this.tm * wob;
+        const dl = tap(this.L, dt), dr = tap(this.R, this.ping ? dt : dt + .006 * sr);
+        this.lpL += (dl - this.lpL) * lc; this.lpR += (dr - this.lpR) * lc; this.hpL += (this.lpL - this.hpL) * hc; this.hpR += (this.lpR - this.hpR) * hc;
+        const fL = sat((this.lpL - this.hpL) * 1.2) / 1.2 * fb, fR = sat((this.lpR - this.hpR) * 1.2) / 1.2 * fb, xl = iL ? iL[i] : 0, xr = iL ? iR[i] : 0;
+        if (this.ping) { put(this.L, (xl + xr) * .5 + fR); put(this.R, fL) } else { put(this.L, xl + fL); put(this.R, xr + fR) }
+        L[i] = dl; R[i] = dr }
+      return !this.end || currentFrame + N < this.end }
+  }
+  registerProcessor('arp-delay', ArpDelay);
 }
 A.SYNTH_SRC = '(' + dsp.toString() + ')()';
 })(typeof window !== 'undefined' ? (window.ARP = window.ARP || {}) : (globalThis.ARP = globalThis.ARP || {}));

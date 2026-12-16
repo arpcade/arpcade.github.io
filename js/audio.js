@@ -134,7 +134,7 @@ Audio.prototype.wire = function (offline) {   // offline: an OfflineAudioContext
   const slot = (wetIn, wetOut, opts) => {
     const inp = g(1), out = g(1), dry = g(1), wet = g(0);
     inp.connect(dry); dry.connect(out); wetOut.connect(wet); wet.connect(out);   // the wet branch is only fed while the effect is on (see route)
-    return Object.assign({inp, out, dry, wet, wetIn, on: false, off: 0}, opts || {});
+    return Object.assign({inp, out, dry, wet, wetIn, wetOut, on: false, off: 0}, opts || {});
   };
   const fx = this.fx;
   // DRIVE
@@ -186,12 +186,12 @@ Audio.prototype.wire = function (offline) {   // offline: an OfflineAudioContext
       for (const [ms, a] of c ? [[19, .5], [31, -.38], [47, .3], [71, -.2]] : [[17, .5], [29, -.4], [43, .3], [67, -.22]]) dd[Math.floor(sr * ms / 1000)] += a }
     conv.buffer = ir; const out = g(1.4); conv.connect(out); fx.verb = slot(conv, out); }
   // a clean low end: delay, ping-pong and reverb hear nothing below ~150 Hz, so the bass never turns to mud
-  for (const id of ['delay', 'ping', 'verb']) { const sl = fx[id], hp = ac.createBiquadFilter(), send = g(1); hp.type = 'highpass'; hp.frequency.value = 150; hp.Q.value = .6; hp.connect(sl.wetIn); send.connect(hp); sl.wetIn = send; sl.send = send }
+  for (const id of ['delay', 'ping', 'verb']) { const sl = fx[id], hp = ac.createBiquadFilter(), send = g(1); hp.type = 'highpass'; hp.frequency.value = 150; hp.Q.value = .6; hp.connect(sl.wetIn); send.connect(hp); sl.wetIn = send; sl.send = send; sl.hp = hp }
   /* THE TAILS (Zac 12-16 "sound effects tail could be better"): switching an echo or the reverb off shuts only the door INTO it; what is already
      in it rings out at the level it had, then the return closes. How long each one rings (to about -60 dB): */
   fx.delay.tail = () => Math.min(8, fx.delay.d.delayTime.value * 10);
   fx.ping.tail = () => Math.min(8, fx.ping.dl.delayTime.value * 12);
-  fx.verb.tail = () => 2.5;
+  fx.verb.tail = () => fx.verb.node ? Math.min(8, fx.verb.node.parameters.get('size').value * 1.1) : 2.5;   // (2.30) the hall rings as long as its size (RT60)
   // chain the racks in order; inside a rack its three effects run in series
   let node = this.voiceBus;
   CHAIN.forEach(r => RACKS[r].wire.forEach(id => { node.connect(fx[id].inp); node = fx[id].out }));
@@ -384,14 +384,25 @@ Audio.prototype.enableSynth = async function () { const ac = this.ac; if (!ac ||
   try { try { await ac.audioWorklet.addModule('data:application/javascript;charset=utf-8,' + encodeURIComponent(A.SYNTH_SRC)) }
     catch (e1) { const url = URL.createObjectURL(new Blob([A.SYNTH_SRC], {type: 'application/javascript'})); try { await ac.audioWorklet.addModule(url) } finally { URL.revokeObjectURL(url) } }
     if (ac !== this.ac) return false;
+    try { this.upgradeFx(ac) } catch (e) { this.fxError = String(e && e.message || e) }
     this.synthPend = {}; this.synthNodes = {}; if (!(ac instanceof (window.OfflineAudioContext || window.webkitOfflineAudioContext || Object))) SYNTH_ENGINES.forEach(e => { this.synthNodes[e] = this.synthNodeFor(ac, [], false, e) })
     this.synthOn = true } catch (e) { this.synthOn = false; this.synthError = String(e && e.message || e) }
   return this.synthOn };
+/* THE EFFECTS, upgraded (2.30, js/synth.js): once the audio thread is ready, REVERB, DELAY and PING PONG swap their inner workings for the new
+   processors (the hall network, the tape echoes); the dials, the tails and the tempo lock work exactly as before. */
+const VERB_OUT = 1.4, ECHO_OUT = 1.0;   // the hall's return, matched to the old one's tail at the same dial
+Audio.prototype.upgradeFx = function (ac) { const OAC = window.OfflineAudioContext || window.webkitOfflineAudioContext, endFrame = OAC && ac instanceof OAC ? ac.length : 0;
+  const swap = (id, node, gain) => { const sl = this.fx[id]; if (!sl || !sl.hp) return; const og = ac.createGain(); og.gain.value = gain; sl.hp.disconnect(); sl.hp.connect(node); node.connect(og);
+    try { sl.wetOut.disconnect(sl.wet) } catch (e) {} og.connect(sl.wet); sl.node = node };
+  const mk = (name, po) => new AudioWorkletNode(ac, name, {numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [2], processorOptions: Object.assign({endFrame}, po)});
+  swap('verb', mk('arp-verb', {}), VERB_OUT); swap('delay', mk('arp-delay', {}), ECHO_OUT); swap('ping', mk('arp-delay', {ping: true}), ECHO_OUT);
+  this.fx.ping.node.parameters.get('fb').value = .62; this.fx.ping.node.parameters.get('tone').value = 4200;
+  this.setTempo(this.bpm); if (this.wets.verb) this.setWet('verb', this.wets.verb) };
 Audio.prototype.synthNodeFor = function (ac, events, offline, eng) { const n = new AudioWorkletNode(ac, 'arp-synth', {numberOfInputs: 0, numberOfOutputs: 1, outputChannelCount: [2], processorOptions: {events, offline: !!offline}}); n.connect([this.bassBus, this.bedsBus, this.leadBus][eng]); return n };
 Audio.prototype.flushSynth = function () { if (!this.synthOn) return; for (const e in this.synthPend) if (!this.synthNodes[e] && this.synthPend[e].length) { this.synthNodes[e] = this.synthNodeFor(this.ac, this.synthPend[e], true, +e) } this.synthPend = {} };
 Audio.prototype.setTempo = function (bpm) {
   this.bpm = bpm; if (!this.ac || !this.fx.delay) return; const t = this.ac.currentTime, fx = this.fx;
-  fx.delay.d.delayTime.setTargetAtTime(this.step() * 3, t, .05);
+  fx.delay.d.delayTime.setTargetAtTime(this.step() * 3, t, .05); if (fx.delay.node) fx.delay.node.parameters.get('time').setTargetAtTime(this.step() * 3, t, .05); if (fx.ping.node) fx.ping.node.parameters.get('time').setTargetAtTime(this.step() * 2, t, .05);
   fx.ping.dl.delayTime.setTargetAtTime(this.step() * 2, t, .05); fx.ping.dr.delayTime.setTargetAtTime(this.step() * 2, t, .05);
   fx.wah.lfo.frequency.setTargetAtTime(bpm / 60 / 2, t, .05); fx.phase.lfo.frequency.setTargetAtTime(bpm / 60 / 8, t, .05);
   this.plan = null; this.repeatOff(); this.drumRepeatOff(); this.trem();   // a new tempo: REPEAT and TREMOLO stop at once and come back on the next bar line, in time
@@ -435,7 +446,7 @@ Audio.prototype.setWet = function (id, w) {
     case 'rpt': this.repeatOff(); if (w > 0) this.repeat(w); break;   // re-planned for the bar that is playing (from the next grid step), so the dial answers at once
     case 'trem': mix(w ? 1 : 0, w ? 0 : 1); this.trem(); break;   // 10% = a gentle pulse, 100% = a full chop, never louder than dry
     case 'delay': case 'ping': mix(x * .75, 1); break;
-    case 'verb': mix(x * .9, 1 - x * .25); break;
+    case 'verb': mix(x * .9, 1 - x * .25); if (s.node) s.node.parameters.get('size').setTargetAtTime(2.4 + 2 * x, t, .1); break;   // (2.30) more reverb = a bigger room, 2.4 s → 4.4 s
   }
 };
 
