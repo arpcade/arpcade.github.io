@@ -2,7 +2,7 @@
 (function (A) {
 'use strict';
 const T = A.theory, R = A.arp, AU = A.audio, G = A.gfx, SC = A.scenes;
-const RAMP = G.RAMP, EMB = G.EMBER, W = G.W, H = G.H, VERSION = '2.38.0';   // keep in step with sw.js and the Android / iOS version
+const RAMP = G.RAMP, EMB = G.EMBER, W = G.W, H = G.H, VERSION = '2.38.1';   // keep in step with sw.js and the Android / iOS version
 /* THE GAME LOG (Zac 12-15: "are there game logs or anything?"). A short diary kept on the device itself — never sent anywhere: errors, the
    sound system stopping or starting, the audio clock falling behind, every roll, tempo change, effect setting and RESET, and a health line
    every 30 s while playing. The last 400 lines survive a reload. CONTROLS › GAME LOG shows it, with COPY, so it can be pasted to us. */
@@ -542,10 +542,12 @@ function press(k, rep) {
     /* THE MENU, TWO LEVELS, ONE MEANING PER BUTTON (2.36, Zac 12-15: "no switching meanings mid menu"). On the list and on every page alike:
        ▲▼ = move between things (rows, or the controls on a page) · ◀▶ = change the thing you are on, at once (you hear it) · A = the page's
        action (TAP, EXPORT, LOAD / SAVE, EDIT, RESET, QUIT) or, on a sound, hear it · Y = hear it · B = back. Nothing opens, nothing needs a second
-       press to be set, and nothing jumps you to another control. */
+       press to be set, and nothing jumps you to another control.
+       ONLY A OPENS A PAGE (2.38.1, Zac 12-16: "you should have to press A to open the SUBMENU"): on the list ◀▶ do nothing — they change
+       things, and the list has nothing to change. */
     else if (S.mlv === 0) {   // the list
       if ((k === 'up' || k === 'down') && !rep) S.menuIdx = (S.menuIdx + d + MENU.length) % MENU.length;
-      else if ((k === 'a' || k === 'right') && !rep) enterPage() }
+      else if (k === 'a' && !rep) enterPage() }
     else if (c && c.k === 'saves') {   // SAVES: the slots are the rows
       if ((k === 'up' || k === 'down') && !rep) c.step(d); else if (k === 'a' && !rep) saveAct('a'); else if ((k === 'y' || k === 'x') && !rep) saveAct(k) }
     else if (c) {   // a page
