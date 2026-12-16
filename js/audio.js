@@ -339,7 +339,10 @@ Audio.prototype.drum = function (time, kind, vel, len, soft) { const ac = this.a
   else if (kind === 4) { metal(1.7, 7600, 5200, v * 1.3, .42, .6); [3320, 5140].forEach((f, i) => tone('sine', f, f * .995, .4, v * (i ? .012 : .018), .22)) }   // ride: brighter metal that washes, with its bell on top
   else if (kind === 5) { if (soft) tone('sine', 1700 + (time * 613 % 1) * 1300, 1600, .03, v * .22, .03);   // soft: a round little blip
     else { hiss('bandpass', 3000 + (time * 997 % 1) * 2500, 7, v * .45, .005); tone('sine', 1500 + (time * 613 % 1) * 2200, 1400, .02, v * .12, .012) } }   // TICK: a glitch click with a little metallic ping, never the same twice
-  else if (kind >= 8 && kind <= 10) { const f0 = [82, 110, 147][kind - 8]; tone('sine', f0 * 1.55, f0, .14, v * .55, .2); tone('triangle', f0 * 1.55, f0, .09, v * .13, .09); hiss('lowpass', 1400, .7, v * .07, .025) }   // TOMS: a round tuned drum that drops a little into its note, a soft stick on top
+  /* TOMS (2.26, rebuilt as a kit's toms — Zac 12-15: "DRUM KIT"): a skin, not a tone. The head's main mode bends down hard as the stick lands, a second,
+     unrelated mode (×1.59, as a real membrane has) rings under it and dies fast, the shell's knock is low noise, and the stick is a short dull tap */
+  else if (kind >= 8 && kind <= 10) { const f0 = [72, 98, 132][kind - 8] * pf; tone('sine', f0 * 1.9, f0, .06, v * .5, .22); tone('sine', f0 * 1.59 * 1.5, f0 * 1.59, .04, v * .12, .06);
+    hiss('lowpass', 650, .7, v * .22, .07); hiss('bandpass', soft ? 1800 : 2600, .9, v * .1, .012) }
   else if (kind === 11) { const L = len || .25, nz = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(), o = ac.createOscillator(), og = ac.createGain();   // REVERSE: the hit backwards — rising out of nothing, opening up, cut on the beat
     nz.buffer = noise; nz.loop = true; f.type = 'bandpass'; f.Q.value = .8; f.frequency.setValueAtTime(700, time); f.frequency.exponentialRampToValueAtTime(3800, time + L);
     g.gain.setValueAtTime(.0001, time); g.gain.exponentialRampToValueAtTime(v * .45, time + L * .96); g.gain.linearRampToValueAtTime(0, time + L);
@@ -472,7 +475,7 @@ Audio.prototype.note = function (time, midi, vel, dur, eng, snd, o) {
     const breath = (type, hz, q, lv, a, d, dest) => { const nz = ac.createBufferSource(), nf = ac.createBiquadFilter(), ng = ac.createGain(); nz.buffer = this.noise; nz.loop = true;
       nf.type = type; nf.frequency.value = cut(hz); nf.Q.value = q; ng.gain.value = 0; ng.gain.setValueAtTime(0, time); ng.gain.linearRampToValueAtTime(lv, time + a); if (d) ng.gain.setTargetAtTime(0, time + a, d);
       nz.connect(nf); nf.connect(ng); ng.connect(dest || flt); nz.start(time, Math.random() * .8); nz.stop(off + E.r * 2.5 + .05) };
-    const glideFrom = (xs, within, secs) => { const pv = this.last[eng]; if (pv && time - pv.t < within && pv.f !== f) xs.forEach(x => { x.frequency.setValueAtTime(pv.f * (x.frequency.value / f), time); x.frequency.exponentialRampToValueAtTime(x.frequency.value, time + secs) }) };
+    const glideFrom = (xs, within, secs) => { const pv = this.last[eng], gap = pv ? time - pv.t : 0; secs = Math.min(secs, gap * .35); if (pv && gap > .02 && gap < within && pv.f !== f) xs.forEach(x => { x.frequency.setValueAtTime(pv.f * (x.frequency.value / f), time); x.frequency.exponentialRampToValueAtTime(x.frequency.value, time + secs) }) };
     if (eng === 0 && snd === 6) {   // PULSAR: two square pulses 0.6 Hz apart — the pulse seems to breathe (the sound of pulse-width movement, with no extra cost)
       osc(W.pulse[1], 0, .3); const b2 = osc(W.pulse[1], 0, .26, f + .6); osc('sine', 0, .16);
       flt.type = 'lowpass'; flt.Q.value = 1.4; const c = cut(f * 6 * bright + 180); flt.frequency.setValueAtTime(cut(c * 1.8 * envAmt), time); flt.frequency.setTargetAtTime(c, time + .004, .12) }
@@ -516,7 +519,7 @@ Audio.prototype.note = function (time, midi, vel, dur, eng, snd, o) {
       // pushes it), a gentle knock of the beater on the front instead of a beep, a long round boom, and a slide when one note runs into the next.
       const sat = ac.createWaveShaper(), k = 1.2 + 2.2 * Math.max(0, tone + .4), off0 = Math.tanh(k * .12); sat.curve = curve(v => (Math.tanh(k * (v + .12)) - off0) / Math.tanh(k), 1024); sat.oversample = '2x';
       into = sat; sat.connect(flt); const x = osc('sine', 0, .78), drop = 1.55 + .45 * Math.max(0, punch + .5);
-      const pv = this.last[0]; if (pv && time - pv.t < .3 && pv.f !== f) { x.frequency.setValueAtTime(pv.f, time); x.frequency.exponentialRampToValueAtTime(f, time + .07) }   // 808 slide
+      const pv = this.last[0], gap = pv ? time - pv.t : 0; if (pv && gap > .02 && gap < .3 && pv.f !== f) { x.frequency.setValueAtTime(pv.f, time); x.frequency.exponentialRampToValueAtTime(f, time + Math.min(.07, gap * .35)) }   // 808 slide (never between notes struck together)
       else { x.frequency.setValueAtTime(f * drop, time); x.frequency.exponentialRampToValueAtTime(f, time + .055) }
       into = flt; const kn = ac.createBufferSource(), kb = ac.createBiquadFilter(), kg = ac.createGain(); kn.buffer = this.noise; kb.type = 'bandpass'; kb.frequency.value = 1100; kb.Q.value = .8;
       kg.gain.value = 0; kg.gain.setValueAtTime(0, time); kg.gain.linearRampToValueAtTime(.12 * envAmt, time + .002); kg.gain.setTargetAtTime(0, time + .002, .006); kn.connect(kb); kb.connect(kg); kg.connect(flt); kn.start(time, Math.random() * .8); kn.stop(time + .06);
@@ -525,9 +528,11 @@ Audio.prototype.note = function (time, midi, vel, dur, eng, snd, o) {
       flt.type = 'lowpass'; flt.Q.value = .5; flt.frequency.value = cut(520 * bright) }
     else { const t1 = osc('triangle', 0, .5), s1 = osc(W.saw[Math.max(0, fr - 1)], 4 * move, .22);   // FINGER BASS: a plucked string, settling into tune
       [t1, s1].forEach(x => { x.detune.setValueAtTime(18, time); x.detune.setTargetAtTime(x.detune.value, time + .004, .025) });
-      flt.type = 'lowpass'; flt.Q.value = 2.2; flt.frequency.setValueAtTime(cut(2600 * bright * envAmt), time); flt.frequency.setTargetAtTime(cut(520 * bright), time + .004, .09);
-      const nz = ac.createBufferSource(), nb = ac.createBiquadFilter(), ng = ac.createGain(); nz.buffer = this.noise; nb.type = 'bandpass'; nb.frequency.value = 650; nb.Q.value = 1.2;   // the thumb on the string
-      ng.gain.setValueAtTime(.4 * envAmt * (1 + 2.2 * Math.max(0, punch)), time); ng.gain.setTargetAtTime(0, time, .012 + .01 * Math.max(0, punch)); nb.frequency.value = 650 + 1400 * Math.max(0, punch); nz.connect(nb); nb.connect(ng); ng.connect(flt); nz.start(time, Math.random() * .8); nz.stop(time + .1) }
+      flt.type = 'lowpass'; flt.Q.value = 2.2; flt.frequency.setValueAtTime(cut(2600 * bright * envAmt * (1 + .9 * Math.max(0, punch))), time); flt.frequency.setTargetAtTime(cut(520 * bright), time + .004, .09);
+      /* the thumb on the string (2.26, Zac 12-15: "like a snare layered on cosmic string"): a soft, low thud under the note — no bright noise. PUNCH
+         now bites with the string itself: its filter opens further at the strike */
+      const nz = ac.createBufferSource(), nb = ac.createBiquadFilter(), ng = ac.createGain(); nz.buffer = this.noise; nb.type = 'lowpass'; nb.frequency.value = 320; nb.Q.value = .7;
+      ng.gain.value = 0; ng.gain.setValueAtTime(0, time); ng.gain.linearRampToValueAtTime(.14 * envAmt, time + .002); ng.gain.setTargetAtTime(0, time + .002, .008); nz.connect(nb); nb.connect(ng); ng.connect(flt); nz.start(time, Math.random() * .8); nz.stop(time + .06) }
     this.last[0] = {t: time, f};
   } else if (eng === 1 && snd >= 3) { // ── BEDS, the new three ──
     if (snd === 3) { [-30, -14, 0, 14, 30].forEach((d, k) => osc(W.saw[fr], d * (.4 + .6 * move), k === 2 ? .12 : .09)); flt.type = 'lowpass'; flt.Q.value = .7;   // NORTHERN LIGHTS: five saws fanned wide, opening slowly
@@ -551,7 +556,7 @@ Audio.prototype.note = function (time, midi, vel, dur, eng, snd, o) {
       flt.frequency.setValueAtTime(cut(180 * bright), time); flt.frequency.linearRampToValueAtTime(cut((960 * vel + 300) * bright * envAmt), time + .008); flt.frequency.setTargetAtTime(cut(260 * bright), time + .01, .09) }
     else if (snd === 1) { const x = osc(W.saw[Math.min(4, fr + 1)], 0, .55); flt.type = 'lowpass'; flt.Q.value = 17 + punch * 3;   // ACID RING: one saw, a squelching filter, and a slide between notes
       flt.frequency.setValueAtTime(cut(200 * bright), time); flt.frequency.linearRampToValueAtTime(cut((3950 * vel + 400) * bright * envAmt), time + .006); flt.frequency.setTargetAtTime(cut(220 * bright), time + .008, .07);
-      const pv = this.last[0]; if (move > 0 && pv && time - pv.t < .4 && pv.f !== f) { x.frequency.setValueAtTime(pv.f, time); x.frequency.exponentialRampToValueAtTime(f, time + .012 + .03 * move) } }
+      const pv = this.last[0], gap = pv ? time - pv.t : 0; if (move > 0 && pv && gap > .02 && gap < .4 && pv.f !== f) { x.frequency.setValueAtTime(pv.f, time); x.frequency.exponentialRampToValueAtTime(f, time + Math.min(.012 + .03 * move, gap * .35)) } }
     else { [-1, 1].forEach(k => osc(W.saw[fr], k * (7 + 11 * move), .3)); osc('sine', 0, .4); flt.type = 'lowpass'; flt.Q.value = 3 + Math.max(0, punch) * 3;   // DARK MATTER (2.5.1, replaces SQUARE MOON): two saws pulled apart so they grind against each other, over a pure sub — the dark, moving bass of jungle and drum and bass. MOVE pulls them further apart.
       const c = cut((420 + 520 * vel) * bright); flt.frequency.setValueAtTime(cut(c * (1.9 + 1.2 * Math.max(0, punch))), time); flt.frequency.exponentialRampToValueAtTime(c, time + .14) }
     this.last[0] = {t: time, f};

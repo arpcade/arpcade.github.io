@@ -6,7 +6,7 @@
   const MAP = {'’': "'", '‘': "'", '›': '>', '–': '-', '—': '-', '←': '◀', '→': '▶', '↑': '▲', '↓': '▼', '✕': 'X', '…': '...'};
   const NS = 'http://www.w3.org/2000/svg', f = n => +n.toFixed(2);
   function word(w, u, tr) {
-    const S = A.gfx.strokesOf, n = w.length, adv = 6 + tr, W = n * adv - 1 - tr, sw = Math.max(.64, 1 / u);   // a stroke at least one real pixel wide
+    const S = A.gfx.strokesOf, n = w.length, adv = 6 + tr, W = n * adv - 1 - tr, sw = Math.max(.92, 1.3 / u);   // (2.26, Zac 12-15 "wispy and hard to read") the in-game MENU weight: never thinner than 1.3 CSS pixels
     let d = '', fill = '';
     for (let k = 0; k < n; k++) { const st = S(w[k]), ox = k * adv + .5, oy = .5;
       for (let q = 0; q < st.s.length; q += 4) { const x0 = ox + st.s[q], y0 = oy + st.s[q + 1], x1 = ox + st.s[q + 2], y1 = oy + st.s[q + 3]; d += `M${f(x0)} ${f(y0)}L${f(x1 + (x0 === x1 && y0 === y1 ? .01 : 0))} ${f(y1)}` }
