@@ -11,7 +11,8 @@ const kill = () => { try { ch.kill('SIGKILL') } catch {} }; process.on('exit', k
 for (const sig of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(sig, () => { kill(); process.exit(130) });
 process.on('uncaughtException', e => { console.log('EXC driver ' + (e && e.stack || e)); kill(); process.exit(3) }); process.on('unhandledRejection', e => { console.log('EXC driver ' + (e && e.stack || e)); kill(); process.exit(3) });
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-let tabs; for (let i = 0; i < 50; i++) { try { tabs = await (await fetch(`http://127.0.0.1:${port}/json`)).json(); if (tabs.length) break } catch {} await sleep(200) }
+let tabs; for (let i = 0; i < 150; i++) { try { tabs = await (await fetch(`http://127.0.0.1:${port}/json`)).json(); if (tabs && tabs.some(t => t.type === 'page')) break } catch {} await sleep(200) }   // (up to 30 s: a busy Mac can take more than 10 to start the hidden browser)
+if (!tabs || !tabs.some(t => t.type === 'page')) { console.log('EXC driver: the hidden browser did not start'); kill(); process.exit(3) }
 const ws = new WebSocket(tabs.find(t => t.type === 'page').webSocketDebuggerUrl); await new Promise(r => ws.onopen = r);
 let id = 0; const pend = new Map(), errs = [];
 ws.onmessage = e => { const m = JSON.parse(e.data); if (m.id && pend.has(m.id)) { pend.get(m.id)(m); pend.delete(m.id) }
