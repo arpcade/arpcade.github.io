@@ -2,7 +2,7 @@
 (function (A) {
 'use strict';
 const T = A.theory, R = A.arp, AU = A.audio, G = A.gfx, SC = A.scenes;
-const RAMP = G.RAMP, EMB = G.EMBER, W = G.W, H = G.H, VERSION = '2.42.0';   // keep in step with sw.js and the Android / iOS version
+const RAMP = G.RAMP, EMB = G.EMBER, W = G.W, H = G.H, VERSION = '2.42.1';   // keep in step with sw.js and the Android / iOS version
 /* THE GAME LOG (Zac 12-15: "are there game logs or anything?"). A short diary kept on the device itself — never sent anywhere: errors, the
    sound system stopping or starting, the audio clock falling behind, every roll, tempo change, effect setting and RESET, and a health line
    every 30 s while playing. The last 400 lines survive a reload. CONTROLS › GAME LOG shows it, with COPY, so it can be pasted to us. */
@@ -227,9 +227,12 @@ function roll(rnd, force) { rnd = rnd || Math.random; S.src = 0;   // a roll dea
   const dirId = pick(rc.dir), patId = pick(rc.pat); S.dir = Math.max(0, R.DIRECTIONS.findIndex(d => d.id === dirId)); S.pattern = Math.max(0, R.PATTERNS.findIndex(p => p.id === patId));
   for (const r in AU.RACKS) { S.swirl[r] = false; AU.RACKS[r].fx.forEach(f => { if (au.wets[f.id] !== 0) au.setWet(f.id, 0) }) }   // what was on rings out
   const on = rc.fx.map(([id, lo, hi]) => { au.setWet(id, fives(lo, hi)); const r = Object.keys(AU.RACKS).find(k => AU.RACKS[k].fx.some(f => f.id === id)); S.rackSel[r] = AU.RACKS[r].fx.findIndex(f => f.id === id); return id });
-  A.log && A.log('roll', {recipe: rc.name, bpm: S.bpm, engine: S.engine, sound: S.sound[S.engine], cx: S.cx, prog: ps[S.progIdx].name, fx: on.map(id => id + ' ' + au.wets[id])});
-  // the style's name is shown nowhere else; the sound is already in the corner
-  glitch(.7); toast(rc.name); if (!S.playing) preview(); saveSettings();
+  /* AUTO is in the dice too (Zac 12-16: "all my random clicks are on AUTO chord cycle, I want that random too. sometimes a single chord on arp mode
+     is cool to hear"): about one roll in three holds ONE chord of the progression and lets the arp live on it (AUTO off) — the rest cycle the
+     progression. (Rolled last, so a seeded roll still deals the same style, sound and effects.) */
+  if (rnd() < .35) { S.auto = false; S.slot = Math.floor(rnd() * S.slots.length) }
+  A.log && A.log('roll', {recipe: rc.name, bpm: S.bpm, engine: S.engine, sound: S.sound[S.engine], cx: S.cx, prog: ps[S.progIdx].name, auto: S.auto, fx: on.map(id => id + ' ' + au.wets[id])});
+  if (!S.playing) preview(); saveSettings();   // (no glitch and no name on a roll — Zac 12-16: "i dont like the glitches on random clicks" · "when i click random i dont want a title or name to show up"; the new world simply arrives)
   return {recipe: rc.name, engine: S.engine, sound: S.sound[S.engine], cx: S.cx, bpm: S.bpm, prog: S.progIdx, fx: on.map(id => [id, au.wets[id]])} }
 function enterPlay() { stopTitleSound(.6); au.unlock(); au.playSfx('click'); au.playSfx('ko_chime'); S.screen = 'play'; glitch(.9) }
 function toast(s) { S.toast = s; S.toastUntil = nowS() + 1.4 }
