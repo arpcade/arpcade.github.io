@@ -29,13 +29,13 @@ const ENGINES = [
   {id:'lead', name:'LEAD', sounds:[
     {name:'WINGBEAT'},
     {name:'STAR PLUCK'},
-    {name:'PRISM'},                      // (2.29, replaces STARBURST) a voice made of vowels, with an octave harmony
+    {name:'PRISM',mono:true},                      // (2.29, replaces STARBURST) a voice made of vowels, with an octave harmony
     {name:'SQUARE ROOT'},                // (leads = geometric, psychedelic, universal) the arcade's own voice: a pure square wave with a late vibrato
     {name:'CRYSTAL BELL'},               // a struck bell: bright metal at the strike, a pure ring after
     {name:'KALEIDOSCOPE'},               // the 90s house piano stab
     {name:'CIRCLE'},                     // (2.26) a pure sine that eases in and sways: the whistle lead
-    {name:'SPIRAL'},                     // the breath lead: a soft, flute-like tone, its chiff, air, a slow vibrato, sliding between notes
-    {name:'MOBIUS'}]},                   // the soul lead: a round saw that always glides into the next note
+    {name:'SPIRAL',mono:true},                     // the breath lead: a soft, flute-like tone, its chiff, air, a slow vibrato, sliding between notes
+    {name:'MOBIUS',mono:true}]},                   // the soul lead: a round saw that always glides into the next note
 ];
 
 /* rack letter → its three effects, in the order the panel shows them: the MIDDLE one is the rack's main effect, the one the panel opens on
