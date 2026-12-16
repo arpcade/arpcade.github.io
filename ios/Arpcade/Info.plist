@@ -13,6 +13,7 @@
 	<key>CFBundleVersion</key><string>$(CURRENT_PROJECT_VERSION)</string>
 	<key>LSRequiresIPhoneOS</key><true/>
 	<key>ITSAppUsesNonExemptEncryption</key><false/>
+	<key>ArpLiveUpdate</key><string>$(ARP_LIVE_UPDATE)</string>
 	<key>UILaunchScreen</key><dict><key>UIColorName</key><string>LaunchBlack</string></dict>
 	<key>UIRequiresFullScreen</key><true/>
 	<key>UIStatusBarHidden</key><true/>

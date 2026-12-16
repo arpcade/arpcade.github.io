@@ -5,11 +5,14 @@ import WebKit
 import AVFoundation
 import GameController
 
-/* LIVE UPDATES (Zac 12-15: "as long as you can keep updating the app as we keep working without it plugged in"). Every launch the app
+/* DEVELOPMENT BUILDS ONLY (Zac 12-16: the finished app is like Cosmic Creatures — it sends and receives nothing; fixes come as new builds through
+   the store). A store build is made with ARP_LIVE_UPDATE=NO: then `enabled` is false, nothing below ever runs, and the app never opens a connection.
+   LIVE UPDATES (Zac 12-15: "as long as you can keep updating the app as we keep working without it plugged in"). Every launch the app
    quietly asks the website for its release list (sw.js: VERSION + FILES). If it is a newer version, every file is downloaded into a fresh
    folder; only when ALL of them arrived is that folder swapped in, and the next launch plays it. No internet, a slow line or a half
    download: nothing changes, the app keeps playing what it has (and the copy built into the app is always there underneath). */
 enum LiveUpdate {
+    static let enabled = (Bundle.main.infoDictionary?["ArpLiveUpdate"] as? String) == "YES"
     static let site = URL(string: "https://arpcade.github.io/")!
     static var docs: URL { FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("arpcade", isDirectory: true) }
     static var live: URL { docs.appendingPathComponent("www", isDirectory: true) }
@@ -17,6 +20,7 @@ enum LiveUpdate {
     /// "arpcade-2.24.5" / "2.24.5" → [2, 24, 5], so two versions can be compared
     static func parts(_ v: String) -> [Int] { v.replacingOccurrences(of: "arpcade-", with: "").split(separator: ".").map { Int($0) ?? 0 } }
     static var root: URL {
+        if !enabled { return Bundle.main.resourceURL!.appendingPathComponent("www").standardizedFileURL }   // a store build plays only what is inside it
         let fm = FileManager.default, have = UserDefaults.standard.string(forKey: "liveVersion") ?? "", built = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0"
         // the downloaded copy is used only if it is at least as new as the one built into the app (a fresh install never loses to an old download)
         if fm.fileExists(atPath: live.appendingPathComponent("index.html").path) && fm.fileExists(atPath: live.appendingPathComponent("js/main.js").path)
@@ -26,7 +30,7 @@ enum LiveUpdate {
     static var busy = false
     /// fetch a newer release if there is one; `ready` runs (on the main thread) once a complete new release is in place
     static func check(ready: (() -> Void)? = nil) {
-        if busy { return }; busy = true
+        if !enabled || busy { return }; busy = true
         var req = URLRequest(url: site.appendingPathComponent("sw.js")); req.cachePolicy = .reloadIgnoringLocalCacheData; req.timeoutInterval = 15
         URLSession.shared.dataTask(with: req) { data, resp, _ in
             guard let data, (resp as? HTTPURLResponse)?.statusCode == 200, let text = String(data: data, encoding: .utf8),

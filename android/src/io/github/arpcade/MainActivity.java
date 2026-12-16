@@ -34,11 +34,33 @@ import java.util.regex.Pattern;
    The handheld's buttons and sticks are passed straight to the game, so it never depends on the browser's gamepad support. */
 public class MainActivity extends Activity {
     private WebView web;
+    /* A PHONE IS THE HANDHELD (Zac 12-16: "I want the app to look exactly like my GitHub page, so it is a Game Boy"). A device with its own buttons
+       (the Nova, a Retroid, a KONKR) shows the game's screen alone, as before. A device without them — a phone — shows the drawn handheld, upright,
+       its buttons under your thumbs, exactly as the website does on a phone; connect a controller and it turns into the screen alone, like a console. */
+    private boolean phone = false, padNow = false;
+    private boolean hasPad() {
+        for (int id : InputDevice.getDeviceIds()) { InputDevice d = InputDevice.getDevice(id); if (d == null || d.isVirtual()) continue; int s = d.getSources();
+            boolean pad = (s & InputDevice.SOURCE_GAMEPAD) == InputDevice.SOURCE_GAMEPAD, stick = (s & InputDevice.SOURCE_JOYSTICK) == InputDevice.SOURCE_JOYSTICK;
+            if ((pad || stick) && d.hasKeys(KeyEvent.KEYCODE_BUTTON_A)[0]) return true; }   // (it must really have face buttons: some phones list a sensor as a "joystick")
+        return false;
+    }
+    private void applyPad() {   // a controller came or went (phones only): the screen alone and on its side with one, the handheld upright without
+        boolean pad = hasPad(); if (!phone || pad == padNow || web == null) return; padNow = pad;
+        setRequestedOrientation(pad ? android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE : android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT);
+        web.evaluateJavascript("document.body.classList.toggle('full'," + pad + ")", null); if (!pad) js("ARP.native.reset()");
+    }
+    /* A STORE BUILD NEEDS NO CONNECTION (Zac 12-16: like Cosmic Creatures — nothing sent, nothing received; fixes come as new builds through the store).
+       ./build.sh store leaves the internet permission out of the app altogether, so the system itself guarantees it; LIVE UPDATES below then never run. */
+    private boolean live() { return getPackageManager().checkPermission(android.Manifest.permission.INTERNET, getPackageName()) == android.content.pm.PackageManager.PERMISSION_GRANTED; }
     private float hatX = 0, hatY = 0;
     private boolean trigL = false, trigR = false;
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
+        // (a test build can be started as a phone on any device, to check that layout: adb shell am start -n io.github.arpcade/.MainActivity --ez phone true)
+        final boolean testPhone = (getApplicationInfo().flags & android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0 && getIntent() != null && getIntent().getBooleanExtra("phone", false);
+        padNow = hasPad() && !testPhone; phone = !padNow;
+        setRequestedOrientation(phone ? android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT : android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         // test builds (./build.sh) let the Mac inspect and time the game on the device; store builds (./build.sh store) switch that off by themselves
         WebView.setWebContentsDebuggingEnabled((getApplicationInfo().flags & android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0);
@@ -57,14 +79,14 @@ public class MainActivity extends Activity {
         });
         /* the game's files: the newest complete release downloaded from the website if there is one, else the copy inside the app. The address
            stays file:///android_asset/www/ either way, so saved settings and saves always belong to the same place. */
-        final File live = new File(getFilesDir(), "www"), liveMain = new File(live, "js/main.js");
+        final File live = new File(getFilesDir(), "www"), liveMain = new File(live, "js/main.js"); final boolean liveOn = live();
         // (looked up on every request: a release that lands while the app is open is served at once)
         web.setWebViewClient(new WebViewClient() {
             // the game never leaves its own files: any other address is simply not opened (the bridge to this app is for our pages alone)
             @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) { return !r.getUrl().toString().startsWith("file:///android_asset/www/"); }
             @Override public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest r) {
                 String u = r.getUrl().toString(), pre = "file:///android_asset/www/";
-                if (!liveMain.exists() || !u.startsWith(pre) || !liveIsNewer()) return null;   // the downloaded copy only if it is at least as new as the one built in
+                if (!liveOn || !liveMain.exists() || !u.startsWith(pre) || !liveIsNewer()) return null;   // the downloaded copy only if it is at least as new as the one built in
                 String rel = u.substring(pre.length()); int q = rel.indexOf('?'); if (q >= 0) rel = rel.substring(0, q); int h = rel.indexOf('#'); if (h >= 0) rel = rel.substring(0, h);
                 File f = new File(live, rel);
                 try { if (!f.getCanonicalPath().startsWith(live.getCanonicalPath()) || !f.isFile()) return null; return new WebResourceResponse(mime(rel), "utf-8", new FileInputStream(f)); } catch (Exception e) { return null; }
@@ -74,7 +96,13 @@ public class MainActivity extends Activity {
         web.setFocusable(false);                         // keys come to the activity, which forwards them
         setContentView(web);
         hideBars();
-        web.loadUrl("file:///android_asset/www/index.html?nova&native");
+        // a handheld: the screen alone (?nova). a phone: the drawn handheld fitted to the screen (the same page mode the iPhone app uses, ?ios)
+        web.loadUrl("file:///android_asset/www/index.html?" + (phone ? "native&ios" : "nova&native"));
+        ((android.hardware.input.InputManager) getSystemService(INPUT_SERVICE)).registerInputDeviceListener(new android.hardware.input.InputManager.InputDeviceListener() {
+            @Override public void onInputDeviceAdded(int id) { applyPad(); }
+            @Override public void onInputDeviceRemoved(int id) { applyPad(); }
+            @Override public void onInputDeviceChanged(int id) { applyPad(); }
+        }, null);
     }
 
     /* LIVE UPDATES (Zac 12-15: update the Nova "without it plugged in"). Each launch, in the background: read the website's release list
@@ -95,6 +123,7 @@ public class MainActivity extends Activity {
     private static void wipe(File f) { if (f == null || !f.exists()) return; File[] k = f.listFiles(); if (k != null) for (File x : k) wipe(x); f.delete(); }
     private final java.util.concurrent.atomic.AtomicBoolean checking = new java.util.concurrent.atomic.AtomicBoolean(false); private volatile long lastCheck = 0;
     private void liveUpdate() {
+        if (!live()) return;   // a store build: no connection, ever
         if (System.currentTimeMillis() - lastCheck < 30000 || !checking.compareAndSet(false, true)) return; lastCheck = System.currentTimeMillis();   // one check at a time (the launch and the return to the foreground both ask)
         try {
             String site = "https://arpcade.github.io/", sw = new String(fetch(site + "sw.js?t=" + System.currentTimeMillis()), "UTF-8");
