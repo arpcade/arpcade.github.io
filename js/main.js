@@ -500,7 +500,7 @@ function press(k, rep) {
       S.heldWasOn = S.swirl[k] || AU.RACKS[k].fx.some(f => au.wets[f.id] !== 0); S.centerUntil = Infinity; return }
     if (S.held && ['up', 'down', 'left', 'right'].includes(k)) { const r = S.held, f = fxOf(r);   // only the d-pad belongs to a held rack
       if (S.swirl[r] && ['up', 'down', 'left', 'right'].includes(k)) { S.swirl[r] = false; toast(AU.RACKS[r].name + ' · BUTTONS') }   // the d-pad takes the rack back from the stick
-      if (k === 'up' || k === 'down') { const st = rep ? 1 : 5; au.setWet(f.id, Math.max(f.bi ? -100 : 0, Math.min(100, au.wets[f.id] + (k === 'up' ? st : -st)))); S.heldUsed = true }   // a press = 5%; held, it glides 1% at a time (Zac 12-15: "much slower than huge jumps in 10")   // the FILTER runs through 0: down = low pass, up = high pass
+      if (k === 'up' || k === 'down') { const w0 = au.wets[f.id], up = k === 'up', nx = rep ? w0 + (up ? 1 : -1) : (up ? Math.floor(w0 / 10) * 10 + 10 : Math.ceil(w0 / 10) * 10 - 10); au.setWet(f.id, Math.max(f.bi ? -100 : 0, Math.min(100, nx))); S.heldUsed = true }   // a press snaps to the next 10; held, it glides 1% at a time   // a press = 5%; held, it glides 1% at a time (Zac 12-15: "much slower than huge jumps in 10")   // the FILTER runs through 0: down = low pass, up = high pass
       if ((k === 'left' || k === 'right') && !rep) { S.rackSel[r] = (S.rackSel[r] + (k === 'right' ? 1 : 2)) % 3; S.heldUsed = true }
       return }
     if (k === 'up' || k === 'down') { if (rep) return; const was = tierOf(S.cx); S.cx = Math.max(1, Math.min(8, S.cx + (k === 'up' ? 1 : -1))); if (tierOf(S.cx) !== was) glitch(.45); toast('COMPLEXITY ' + S.cx + ' · ' + R.LEVEL_NAMES[S.cx - 1]) }
@@ -634,7 +634,7 @@ const tapKey = k => { press(k); release(k) }, screenPoint = e => { const r = hiC
 function sliderAt(x, y, isDown) { const r = S.held, cx = W / 2; if (!r) return;
   if (x < cx - 90 || x > cx + 90 || y < 36 || y > 202) { if (isDown) { if (latched) unlatch(); else if (y < 20 && x > 110 && x < 210) latchRack(RACKKEYS[Math.max(0, Math.min(3, Math.round((x - (W / 2 - 14.5)) / 10)))]) } return }
   const i = Math.round((x - cx) / 44) + 1; if (i < 0 || i > 2 || Math.abs(x - (cx + (i - 1) * 44)) > 16 || y < 52 || y > 152) return;
-  const fi = AU.RACKS[r].fx[i]; S.swirl[r] = false; S.rackSel[r] = i; S.heldUsed = true; au.setWet(fi.id, fi.bi ? clamp(Math.round((102 - y) / 4) * 10, -100, 100) : clamp(Math.round((142 - y) / 8) * 10, 0, 100)) }   // the FILTER's slider is centre-zero
+  const fi = AU.RACKS[r].fx[i]; S.swirl[r] = false; S.rackSel[r] = i; S.heldUsed = true; au.setWet(fi.id, fi.bi ? clamp(Math.round((102 - y) / .4), -100, 100) : clamp(Math.round((142 - y) / .8), 0, 100)) }   // a mouse or finger on a slider moves it smoothly, 1% at a time (Zac 12-15)   // the FILTER's slider is centre-zero
 /* a rack opened from the screen stays open until it is tapped again or the screen is tapped outside its panel */
 function latchRack(k) { const was = latched; if (was) unlatch(); else if (S.held) release(S.held); if (was === k) return; latched = k; const el = document.querySelector('[data-k="' + k + '"]'); if (el) el.classList.add('down'); press(k) }
 function screenClick(e) { const [x, y] = screenPoint(e), s = S.screen, now = nowS();
