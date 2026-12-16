@@ -2,7 +2,7 @@
 (function (A) {
 'use strict';
 const T = A.theory, R = A.arp, AU = A.audio, G = A.gfx, SC = A.scenes;
-const RAMP = G.RAMP, EMB = G.EMBER, W = G.W, H = G.H, VERSION = '2.41.0';   // keep in step with sw.js and the Android / iOS version
+const RAMP = G.RAMP, EMB = G.EMBER, W = G.W, H = G.H, VERSION = '2.42.0';   // keep in step with sw.js and the Android / iOS version
 /* THE GAME LOG (Zac 12-15: "are there game logs or anything?"). A short diary kept on the device itself — never sent anywhere: errors, the
    sound system stopping or starting, the audio clock falling behind, every roll, tempo change, effect setting and RESET, and a health line
    every 30 s while playing. The last 400 lines survive a reload. CONTROLS › GAME LOG shows it, with COPY, so it can be pasted to us. */
@@ -19,7 +19,7 @@ const WHITE = RAMP[9], LIGHT = RAMP[7], MID = RAMP[5], DIM = RAMP[3], INK = RAMP
 const hiCv = document.getElementById('hi');
 const hi = new G.Hi(hiCv), vec = new G.Vec(document.getElementById('world')), au = new AU.Audio();
 /* every effect's level as the picture sees it (0..1): present() bends the worlds with these, and the worlds read them too */
-const fxPost = {crush: 0, fold: 0, drive: 0, lp: 0, hp: 0, wah: 0, tape: 0, phase: 0, chor: 0, trem: 0, delay: 0, ping: 0, verb: 0, t: 0, beat: 0};
+const fxPost = {crush: 0, fold: 0, drive: 0, lp: 0, hp: 0, wah: 0, flang: 0, phase: 0, chor: 0, trem: 0, delay: 0, ping: 0, verb: 0, t: 0, beat: 0};
 addEventListener('resize', () => { vec.fit(); hi.fit() });
 const worlds = [new SC.Saturn(), new SC.Ocean(), new SC.Sculpture()], boot = new SC.Boot();
 
@@ -32,7 +32,7 @@ const S = {
   engine: 0, sound: [0, 0, 0], pattern: 0, dir: 0, cx: 1, range: 2, bpm: 112, playing: false,
   slots: [[57, 60, 64], [53, 57, 60, 64], [48, 52, 55, 59], [55, 59, 62]], orders: [[], [], [], []], slot: 0,
   octs: [0, 1, null], octSel: 0,
-  rack: 'a', rackSel: {a: 0, b: 0, x: 0, y: 0}, swirl: {a: false, b: false, x: false, y: false}, held: null, heldUsed: false, heldWasOn: false, centerUntil: 0,
+  rack: 'a', rackSel: {a: 0, b: 0, x: 0, y: 0}, swirl: {a: false, b: false, x: false, y: false}, tapT: {}, pressT: 0, held: null, heldUsed: false, heldWasOn: false, centerUntil: 0,
   toast: '', toastUntil: 0, mlv: 0, ctl: 0, key: 9, mode: 1, progIdx: -1, progSig: '', ownChords: null, auto: false, prog: 1, drums: 0, drumLv: 1, dfx: [0, 0, 0, 0], exportBars: 2, exporting: false, exportMsg: '', exportMsgUntil: 0, lockT: 0, saveSel: 0, saveMsg: '', saveMsgUntil: 0, replaceUntil: 0, undo: null, menuIdx: 1, cursor: 60, libRoot: 9, libQ: 1, libCol: 0, layout: 'right',
   glitchT0: -9, glitchLen: 0, I: 0,
   shape: [0, 1, 2].map(() => NSOUND.map(() => [5, 5, 5, 5])),   // per sound: TONE, PUNCH, ATTACK, TAIL (2.25.1) (0..10, 5 = as designed)
@@ -100,7 +100,7 @@ setInterval(saveSettings, 2000); addEventListener('pagehide', saveSettings);
 /* SAVES (Zac 12-15): eight slots that each keep a whole sound exactly as it was when it was saved — engine, sound and its four dials, groove, rate,
    gate, swing, direction, level, range, tempo, every chord and every effect level. They live in their own store, apart from the settings, and every
    value is checked again on the way back in, so a damaged slot can never break the instrument. */
-const SAVES_KEY = 'arpcade.saves.v1', NSAVES = 8, PATCH = ['rackSel', 'dfx', 'engine', 'sound', 'pattern', 'dir', 'cx', 'octs', 'bpm', 'slots', 'orders', 'slot', 'shape', 'rate', 'gate', 'swing', 'prog', 'drums', 'drumLv', 'key', 'mode', 'progIdx', 'progSig', 'auto'];
+const SAVES_KEY = 'arpcade.saves.v1', NSAVES = 99, SAVE_ROWS = 9, SAVE_Y = 89, SAVE_ROW = 10.4, PATCH = ['rackSel', 'dfx', 'engine', 'sound', 'pattern', 'dir', 'cx', 'octs', 'bpm', 'slots', 'orders', 'slot', 'shape', 'rate', 'gate', 'swing', 'prog', 'drums', 'drumLv', 'key', 'mode', 'progIdx', 'progSig', 'auto'];
 function capture() { const o = {}; PATCH.forEach(k => o[k] = S[k]); o.dirId = R.DIRECTIONS[S.dir].id; o.patId = R.PATTERNS[S.pattern].id; o.wets = au.wets; o.swirl = S.swirl; return JSON.parse(JSON.stringify(o)) }
 /* what a slot's card and row show, worked out once when the slot is read or written */
 function patchInfo(p) { try { const e = int(p.engine, 0, 2, 0), sn = int((p.sound || [])[e], 0, 8, 0), pat = R.PATTERNS.find(d => d.id === p.patId), dir = R.DIRECTIONS.find(d => d.id === p.dirId), cx = int(p.cx, 1, 8, 1);
@@ -115,6 +115,7 @@ function storeSaves() { try { localStorage.setItem(SAVES_KEY, JSON.stringify(sav
 function loadPatch(p) { try { applySettings(p, true) } catch (e) {} S.field = 0; S.octSel = 0; while (S.octSel < 2 && S.octs[S.octSel] === null) S.octSel++; if (!S.playing) preview() }
 /* A on a kept slot loads it — and what you had is held for one step back (X), so a slip can never cost a sound. A on an empty slot, or Y on any
    slot, saves what is playing now; replacing a kept slot asks for Y twice. */
+function saveView() { S.saveTop = clamp(clamp(S.saveTop || 0, S.saveSel - SAVE_ROWS + 1, S.saveSel), 0, NSAVES - SAVE_ROWS) }   // the selected slot always in the nine rows shown
 function saveAct(k) { const i = S.saveSel, has = !!saves[i], t = nowS(), say = text => { S.saveMsg = text; S.saveMsgUntil = t + 1.8 };
   if (k === 'x') { if (S.undo) { const back = S.undo; S.undo = null; loadPatch(back); S.replaceUntil = 0; say('UNDONE') } return }
   if (k === 'a' && has) { S.undo = capture(); loadPatch(saves[i].patch); S.replaceUntil = 0; say('LOADED'); return }
@@ -451,7 +452,11 @@ const CTL = {
            toggle: i => { const m = NOTES_LO + i, j = S.notes.indexOf(m); if (j >= 0) S.notes.splice(j, 1); else if (S.notes.length < MAX_LIT) { S.notes.push(m); S.src = 1 } else return toast('TWELVE NOTES AT MOST');
              S.ncur = i; if (!S.notes.length) S.src = 0; au.note(au.now() + .02, fold(m + SHIFT[S.engine]), .7, .35, S.engine, S.sound[S.engine], {shape: shapeNow(), pan: 0}) }},
           {n: 'CLEAR', k: 'act', act: () => { S.notes = []; S.src = 0 }, box: () => [PW / 2 - 28, 162, 56, 18]}],
-  SAVES: [{n: 'SLOT', k: 'saves', step: d => { S.saveSel = (S.saveSel + d + NSAVES) % NSAVES; S.replaceUntil = 0 }, box: () => [2, 86, PW - 4, 96], hit: (x, y) => Math.floor((y - 88.5) / 11.5)}],
+  /* 99 SLOTS (2.42, Zac 12-16: "9 save slots but you should be able to … do up to 99 … it just keeps scrolling down, if you hold the button or [the]
+     joystick down it should go very fast"): nine rows on the page, the list scrolling under them; a held ▲▼ (or the stick) runs faster and faster,
+     and stops at either end (a single press still wraps round) */
+  SAVES: [{n: 'SLOT', k: 'saves', step: (d, rep) => { const n = S.saveSel + d; S.saveSel = rep ? clamp(n, 0, NSAVES - 1) : (n + NSAVES) % NSAVES; S.replaceUntil = 0; saveView() },
+           box: () => [2, 86, PW - 4, 96], hit: (x, y) => { const r = Math.floor((y - SAVE_Y + 2.5) / SAVE_ROW); return r < 0 || r >= SAVE_ROWS ? -1 : S.saveTop + r }}],
   EXPORT: [{n: 'EXPORT', k: 'act', act: () => exportNow(), box: () => [PW / 2 - 28, 18, 56, 46]}, pickOf('BARS', () => EXPORT_BARS.length, () => S.exportBars, i => { S.exportBars = i }, () => [2, 87, PW - 4, 18])],   // in reading order: ▼ goes down the page
   BUTTONS: [pickOf('LAYOUT', () => 2, () => S.layout === 'bottom' ? 1 : 0, i => { S.layout = i ? 'bottom' : 'right' }, () => [2, 6, PW - 4, 76])],
   QUIT: [{n: 'QUIT', k: 'act', act: () => quit(), box: () => [PW / 2 - 36, 15, 72, 70]}],
@@ -549,7 +554,7 @@ function press(k, rep) {
   if (s === 'play') {
     /* holding a rack (Zac 12-15): it always opens on the MIDDLE slider, the rack's main effect, and nothing switches on by itself — every level
        starts at zero and only moves when you move it. A plain tap on a rack that has anything on switches that whole rack off. */
-    if (RACKKEYS.includes(k)) { if (rep) return; S.held = k; S.rack = k; S.heldUsed = false; S.rackSel[k] = 1;
+    if (RACKKEYS.includes(k)) { if (rep) return; S.held = k; S.rack = k; S.heldUsed = false; S.rackSel[k] = 1; S.pressT = nowS();
       S.heldWasOn = S.swirl[k] || AU.RACKS[k].fx.some(f => au.wets[f.id] !== 0); S.centerUntil = Infinity; return }
     if (S.held && ['up', 'down', 'left', 'right'].includes(k)) { const r = S.held, f = fxOf(r);   // only the d-pad belongs to a held rack
       if (S.swirl[r]) S.swirl[r] = false;   // the d-pad takes the rack back from the stick
@@ -584,7 +589,7 @@ function press(k, rep) {
       if ((k === 'up' || k === 'down') && !rep) S.menuIdx = (S.menuIdx + d + MENU.length) % MENU.length;
       else if (k === 'a' && !rep) enterPage() }
     else if (c && c.k === 'saves') {   // SAVES: the slots are the rows
-      if ((k === 'up' || k === 'down') && !rep) c.step(d); else if (k === 'a' && !rep) saveAct('a'); else if ((k === 'y' || k === 'x') && !rep) saveAct(k) }
+      if (k === 'up' || k === 'down') c.step(d, rep); else if (k === 'a' && !rep) saveAct('a'); else if ((k === 'y' || k === 'x') && !rep) saveAct(k) }
     else if (c) {   // a page
       const side = k === 'left' || k === 'right', dd = k === 'right' ? 1 : -1;
       if ((k === 'up' || k === 'down') && !rep) { S.ctl = clamp(S.ctl + d, 0, cs.length - 1) }
@@ -637,7 +642,11 @@ function release(k) {
   if (k === 'y') { previewLetGo(); if (S.screen === 'chords' && S.yDeleted === false && S.slots.length < 8) { S.slots.splice(S.slot + 1, 0, S.slots[S.slot].slice()); S.orders.splice(S.slot + 1, 0, S.orders[S.slot].slice()); S.slot++ }
     S.yDeleted = true }   // every release of Y closes the question, on any screen
   if (S.screen === 'play' && S.held === k) {
-    if (!S.heldUsed && S.heldWasOn) { S.swirl[k] = false; AU.RACKS[k].fx.forEach(f => au.setWet(f.id, 0)) }   // pressed and let go with nothing touched: the rack goes off, whatever in it was on (a latched stick blend too)
+    /* CLEARING A RACK (2.41.1, Zac 12-16: "my FX get wiped too often on accident. only a quick double click should clear an effects channel"): a
+       single tap only opens and closes the rack — nothing changes. A QUICK DOUBLE TAP of the same rack button (the second press within 0.4 s of
+       the first, nothing touched in between) clears it: all three of its effects to zero, a stick blend too. */
+    if (!S.heldUsed) { const t = nowS(), dbl = S.latchRel ? t - S.pressT < .4 : S.tapT[k] && t - S.tapT[k] < .45;   // (a mouse latches a rack: there the second click of a quick double click is the let-go itself)
+      if (dbl && S.heldWasOn) { clearRack(k); S.tapT[k] = 0 } else S.tapT[k] = S.pressT }
     if (S.heldUsed) A.log('rack ' + AU.RACKS[k].name, AU.RACKS[k].fx.map(f => f.id + ' ' + au.wets[f.id]).join(', ') + (S.swirl[k] ? ' (stick)' : ''));
     S.held = null; S.centerUntil = nowS() + 1.2;
   }
@@ -678,13 +687,14 @@ document.querySelectorAll('[data-k]').forEach(b => {
   const k = b.dataset.k;
   b.addEventListener('pointerdown', e => { e.preventDefault(); try { b.setPointerCapture(e.pointerId) } catch (x) {} au.unlock();
     if (RACKKEYS.includes(k) && S.screen === 'play' && e.pointerType === 'mouse') {   // a mouse can't hold a rack and press the arrows at once, so with a mouse a rack button latches — click = held down, click again = let go. A FINGER holds it, like the real button (Zac 12-16: "HOLD A or HOLD B and do sound effects, not toggle them")
-      const was = latched; if (was) unlatch(); if (was === k) return;
+      const was = latched; if (was) unlatch(was === k); if (was === k) return;
       latched = k; b.classList.add('down'); press(k); return }
     b.classList.add('down'); down.set(k, {t: nowS(), last: nowS()}); press(k) });
   const up = () => { if (latched === k || !down.has(k)) return; b.classList.remove('down'); down.delete(k); release(k) };
   b.addEventListener('pointerup', up); b.addEventListener('pointercancel', up); b.addEventListener('lostpointercapture', up);
 });
-function unlatch() { if (!latched) return; const k = latched; latched = null; const el = document.querySelector('[data-k="' + k + '"]'); if (el) el.classList.remove('down'); release(k) }
+function clearRack(k) { S.swirl[k] = false; AU.RACKS[k].fx.forEach(f => au.setWet(f.id, 0)); toast(AU.RACKS[k].name + ' CLEARED'); A.log('rack ' + AU.RACKS[k].name + ' cleared (double tap)') }
+function unlatch(same) { if (!latched) return; const k = latched; latched = null; const el = document.querySelector('[data-k="' + k + '"]'); if (el) el.classList.remove('down'); S.latchRel = !!same; release(k); S.latchRel = false }   // same = the same rack clicked again (a double click can clear it); a click anywhere else only closes it
 const hear = document.getElementById('hear');
 if (hear) hear.addEventListener('click', () => { au.unlock(); hear.classList.add('on'); hear.querySelector('span').textContent = 'Sound on';
   if (S.screen === 'boot') { if (S.boot.phase === 'wait') startIntro() } else if (!S.playing) play(true) });
@@ -698,7 +708,7 @@ function sliderAt(x, y, isDown) { const r = S.held, cx = W / 2; if (!r) return;
   const i = Math.round((x - cx) / 44) + 1; if (i < 0 || i > 2 || Math.abs(x - (cx + (i - 1) * 44)) > 16 || y < 52 || y > 152) return;
   const fi = AU.RACKS[r].fx[i]; S.swirl[r] = false; S.rackSel[r] = i; S.heldUsed = true; au.setWet(fi.id, fi.bi ? clamp(Math.round((102 - y) / .4), -100, 100) : clamp(Math.round((142 - y) / .8), 0, 100)) }   // a mouse or finger on a slider moves it smoothly, 1% at a time (Zac 12-15)   // the FILTER's slider is centre-zero
 /* a rack opened from the screen stays open until it is tapped again or the screen is tapped outside its panel */
-function latchRack(k) { const was = latched; if (was) unlatch(); else if (S.held) release(S.held); if (was === k) return; latched = k; const el = document.querySelector('[data-k="' + k + '"]'); if (el) el.classList.add('down'); press(k) }
+function latchRack(k) { const was = latched; if (was) unlatch(was === k); else if (S.held) release(S.held); if (was === k) return; latched = k; const el = document.querySelector('[data-k="' + k + '"]'); if (el) el.classList.add('down'); press(k) }
 /* a click or tap on the BPM opens the TEMPO page (Zac 12-15: "if I click on the BPM ... it should just open the TEMPO") */
 function openTempo() { if (S.screen === 'play') tapKey('start'); if (S.screen !== 'menu') return; S.menuIdx = MENU.findIndex(m => m.k === 'TEMPO'); S.mlv = 0; enterPage() }
 function screenClick(e) { const [x, y] = screenPoint(e), s = S.screen, now = nowS();
@@ -812,7 +822,9 @@ function holds() { // hold Y for 0.6 s in the chord editor = delete this chord
     if (S.slots.length > 1) { S.slots.splice(S.slot, 1); S.orders.splice(S.slot, 1); S.slot = Math.min(S.slot, S.slots.length - 1); preview() } } }
 /* a held arrow repeats after a third of a second — precise at first, then (held past 1.4 s) more than twice as fast, the way a controller's d-pad
    should feel on long runs (BPM 40 → 240, an effect from 0 to 100) */
-function repeats() { holds(); const t = nowS(); for (const [k, d] of down) { if (!['up', 'down', 'left', 'right'].includes(k)) continue; if (t - d.t > .33 && t - d.last > (t - d.t > 1.4 ? .035 : .08)) { d.last = t; press(k, true) } } }
+function repeats() { holds(); const t = nowS(), slots = S.screen === 'menu' && S.mlv === 1 && MENU[S.menuIdx].k === 'SAVES' && !S.naming;
+  for (const [k, d] of down) { if (!['up', 'down', 'left', 'right'].includes(k)) continue; const held = t - d.t, gap = slots ? (held > 1.6 ? .014 : held > .8 ? .03 : .07) : (held > 1.4 ? .035 : .08);   // (on the 99 slots: about 70 a second after a second and a half)
+    if (held > .33 && t - d.last > gap) { d.last = t; press(k, true) } } }
 
 /* piano hit-testing for touch / mouse in the chord editor */
 const PIANO = {x: 20, y: 140, ww: 280 / 15, wh: 56, bw: 11.2, bh: 34, lo: 48};   // two octaves and the closing C: 15 white keys across 280 units
@@ -1243,8 +1255,12 @@ function pgSaves(L, t) {
   else if (!S.naming) { hi.frame(PX + 12, PY + 20, 40, 40, HD); hi.dash(PX + 18, PY + 40, PX + 46, PY + 40, HD, 255, 2, 3);
     hi.text('EMPTY', tx, PY + 20, {c: LIGHT}) }
   hi.uline(PX + 8, PY + 84, PX + PW - 8, PY + 84, HD);
-  for (let r = 0; r < NSAVES; r++) { const y = PY + 91 + r * 11.5, s = saves[r], sel = r === i;
-    if (sel) { hi.rect(PX + 4, y - 2.5, PW - 8, 11, [24, 22, 21]); hi.rect(PX + 4, y - 2.5, .5, 11, EMB) }
+  saveView();
+  /* where the nine rows sit in the 99: a hairline track on the right and its thumb */
+  { const ty = PY + SAVE_Y - 2.5, th = SAVE_ROWS * SAVE_ROW, bh = Math.max(6, th * SAVE_ROWS / NSAVES), by = ty + (th - bh) * S.saveTop / (NSAVES - SAVE_ROWS);
+    hi.uline(PX + PW - 2.5, ty, PX + PW - 2.5, ty + th, HD); hi.rect(PX + PW - 3.25, by, 1.5, bh, HL) }
+  for (let q = 0; q < SAVE_ROWS; q++) { const r = S.saveTop + q, y = PY + SAVE_Y + q * SAVE_ROW, s = saves[r], sel = r === i;
+    if (sel) { hi.rect(PX + 4, y - 2.5, PW - 9, 10.4, [24, 22, 21]); hi.rect(PX + 4, y - 2.5, .5, 10.4, EMB) }
     hi.text(String(r + 1), PX + 10, y, {c: sel ? EMB : DIM});
     if (!s) { hi.dash(PX + 24, y + 4, PX + PW - 10, y + 4, HD, 255, 1, 3); continue }
     const right = (s.info.key || '') + ' · ' + s.info.bpm, rw = hi.textW(right), nm = fit(S.naming && S.naming.slot === r ? cleanName(S.naming.ch.join('')) || '-' : s.name || s.info.sound, PW - 44 - rw), nw = hi.textW(nm);   // its name on the left, its key and tempo on the right (Zac 12-15)
@@ -1375,7 +1391,7 @@ function drawFrame() {
   const wet = id => au.wets[id] / 100;
   const live = S.screen === 'play' || S.screen === 'menu' || S.screen === 'chords' || S.screen === 'lib';
   P.drive = live ? wet('dist') : 0; P.crush = live ? wet('crush') : 0; P.fold = live ? wet('fold') : 0;
-  P.lp = live ? Math.max(0, -wet('djf')) : 0; P.hp = live ? Math.max(0, wet('djf')) : 0; P.wah = live ? wet('wah') : 0; P.tape = live ? wet('tape') : 0;
+  P.lp = live ? Math.max(0, -wet('djf')) : 0; P.hp = live ? Math.max(0, wet('djf')) : 0; P.wah = live ? wet('wah') : 0; P.flang = live ? wet('flang') : 0;
   P.phase = live ? wet('phase') : 0; P.chor = 0; P.trem = live ? wet('trem') : 0;
   P.delay = live ? wet('delay') : 0; P.ping = live ? wet('ping') : 0; P.verb = live ? wet('verb') : 0;
   const gl = t - S.glitchT0 < S.glitchLen ? Math.sin((t - S.glitchT0) / S.glitchLen * Math.PI) : 0;

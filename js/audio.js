@@ -45,8 +45,9 @@ const RACKS = {
   b: {name:'SPACE',  fx:[{id:'ping',  name:'PING PONG',short:'PNG'}, {id:'delay',name:'DELAY',   short:'DLY'}, {id:'verb', name:'REVERB',   short:'VRB'}], wire:['delay', 'ping', 'verb']},
   x: {name:'MOTION', fx:[{id:'phase',name:'PHASER',  short:'PHS'}, {id:'rpt',   name:'REPEAT',   short:'RPT'}, {id:'trem', name:'TREMOLO',  short:'TRM'}], wire:['phase', 'rpt', 'trem']},
   // 2.22 (Zac 12-15): LOW PASS + HIGH PASS became ONE centre-zero FILTER in the middle (0 = off, down = low pass, up = high pass; its level runs
-  // -100..100, bi:true), and the freed left slot is TAPE
-  y: {name:'FILTER', fx:[{id:'tape', name:'TAPE',    short:'TAP'}, {id:'djf',   name:'FILTER',   short:'FLT', bi:true}, {id:'wah',  name:'WAH',      short:'WAH'}], wire:['tape', 'djf', 'wah']},
+  // -100..100, bi:true), and the freed left slot was TAPE — since 2.41.1 (Zac 12-16: "the tape effect isnt working, add another there instead that
+  // works well with the SWIRL on that rack") the FLANGER: a sweeping comb filter, so the whole rack is filters and any stick blend of it sings
+  y: {name:'FILTER', fx:[{id:'flang', name:'FLANGER', short:'FLG'}, {id:'djf',   name:'FILTER',   short:'FLT', bi:true}, {id:'wah',  name:'WAH',      short:'WAH'}], wire:['flang', 'djf', 'wah']},
 };
 const CHAIN = ['a', 'y', 'x', 'b'];
 
@@ -150,15 +151,12 @@ Audio.prototype.wire = function (offline) {   // offline: an OfflineAudioContext
   // FILTER: one centre-zero DJ filter — a low pass and a high pass in series, only one of them ever closing (wet < 0 = low pass, > 0 = high pass)
   { const lp = ac.createBiquadFilter(), hp = ac.createBiquadFilter(); lp.type = 'lowpass'; hp.type = 'highpass'; lp.Q.value = 3; hp.Q.value = 3; lp.frequency.value = 20000; hp.frequency.value = 20;
     lp.connect(hp); fx.djf = slot(lp, hp, {lp, hp}); }
-  /* TAPE: a worn cassette. The sound runs through a short delay line whose time drifts slowly (wow, 0.55 Hz) and flickers fast (flutter, 6.3 Hz) —
-     the pitch wavers — after a soft tape saturation, and its top end rolls off. Everything deepens as the dial climbs. */
-  { const pre = g(1), sat = ac.createWaveShaper(), dl = ac.createDelay(.05), tone = ac.createBiquadFilter(), bump = ac.createBiquadFilter(), post = g(1);
-    // the saturation: unity gain for quiet signals (the audit caught +5–8 dB with the old curve); it only rounds off the peaks
-    sat.curve = curve(v => Math.tanh(v * 1.6) / 1.6); dl.delayTime.value = .009;
-    const wow = ac.createOscillator(), wd = g(0), flut = ac.createOscillator(), fd = g(0); wow.frequency.value = .55; flut.frequency.value = 6.3;
-    wow.connect(wd); wd.connect(dl.delayTime); flut.connect(fd); fd.connect(dl.delayTime); wow.start(); flut.start();
-    tone.type = 'lowpass'; tone.Q.value = .5; tone.frequency.value = 16000; bump.type = 'peaking'; bump.frequency.value = 110; bump.Q.value = .9; bump.gain.value = 0;
-    pre.connect(sat); sat.connect(dl); dl.connect(bump); bump.connect(tone); tone.connect(post); fx.tape = slot(pre, post, {pre, wd, fd, tone, bump, post}); }
+  /* FLANGER (2.41.1): the sound plus a copy of itself a few milliseconds late, the delay sweeping up and back once a bar (in time, a triangle) — the
+     two combine into a comb of notches that glide through the sound, the classic jet. Turned up: a deeper sweep and more of the copy fed back
+     into itself, so the notches sharpen and the jet sings. It sits beside the FILTER and the WAH, so a SWIRL can blend all three. */
+  { const inp = g(1), dl = ac.createDelay(.03), fb = g(0), lfo = ac.createOscillator(), dep = g(0);
+    lfo.type = 'triangle'; lfo.frequency.value = this.bpm / 240; dl.delayTime.value = .0042; lfo.connect(dep); dep.connect(dl.delayTime); lfo.start();
+    inp.connect(dl); dl.connect(fb); fx.flang = slot(inp, dl, {dl, fb, dep, lfo, loop: fb, loopTo: dl}); fx.flang.tail = () => .12 }   // (its feedback loop is closed only while it is on, see route)
   { const f = ac.createBiquadFilter(); f.type = 'bandpass'; f.Q.value = 7; f.frequency.value = 900;
     const lfo = ac.createOscillator(), dep = g(700); lfo.frequency.value = this.bpm / 60 / 2; lfo.connect(dep); dep.connect(f.frequency); lfo.start();
     const up = g(2.2); f.connect(up); fx.wah = slot(f, up, {f, lfo}); }
@@ -276,7 +274,7 @@ Audio.prototype.trem = function (from) { const s = this.fx.trem; if (!this.ac ||
 /* TAPE STOP (2.25.1, Zac 12-15: "just make it wobbly? I want it like an analog manual stop kinda vibe, an expressive effect"). Up to 35% the TAPE
    dial is wobble — wow, flutter, warmth. Past it the tape slows: the tempo and every new note's pitch drop together, down to about a seventh of
    speed at 100%, the way a hand dragging the reel would; bring it back and it speeds up again. This is the speed everything is played at. */
-Audio.prototype.tapeSpeed = function () { const x = (this.wets.tape || 0) / 100; return x <= .35 ? 1 : 1 - .86 * Math.pow((x - .35) / .65, 1.15) };
+Audio.prototype.tapeSpeed = function () { return 1 };   // (TAPE and its tape stop left in 2.41.1 — everything plays at full speed; the calls stay, harmless)
 Audio.prototype.setDrumFx = function (i, v) { this.dfx[i] = v; const D = this.dk; if (!this.ac || !D) return; const t = this.ac.currentTime, x = Math.abs(v) / 10;
   if (i === 0) { D.lp.frequency.setTargetAtTime(v < 0 ? 20000 * Math.pow(420 / 20000, x) : 20000, t, .03); D.hp.frequency.setTargetAtTime(v > 0 ? 20 * Math.pow(2200 / 20, x) : 20, t, .03) }
   /* (2.25.1, Zac 12-15: "turned them up a bit and it's clipping like crazy"): both are LEVEL-MATCHED — turning them changes the character, not
@@ -436,8 +434,10 @@ Audio.prototype.upgradeFx = function (ac) { const OAC = window.OfflineAudioConte
   for (const [id, fold] of [['dist', false], ['fold', true]]) { const sl = this.fx[id], node = mk('arp-drive', {fold}), og = ac.createGain(); og.gain.value = fold ? FOLD_OUT : DIST_OUT;
     sl.pre.disconnect(); sl.pre.gain.cancelScheduledValues(0); sl.pre.gain.value = 1; sl.pre.connect(node); node.connect(og); try { sl.wetOut.disconnect(sl.wet) } catch (x) {} og.connect(sl.wet); sl.node = node;
     if (this.wets[id]) this.setWet(id, this.wets[id]) }
-  swap('verb', mk('arp-verb', {}), VERB_OUT); swap('delay', mk('arp-delay', {}), ECHO_OUT); swap('ping', mk('arp-delay', {ping: true}), ECHO_OUT);
-  this.fx.ping.node.parameters.get('fb').value = .62; this.fx.ping.node.parameters.get('tone').value = 4200;
+  swap('verb', mk('arp-verb', {}), VERB_OUT);
+  /* DELAY and PING PONG stay the ORIGINAL echoes (Zac 12-16: "PNG and DLY were better before our latest rework, i loved the very original versions.
+     thats the pattern/vibe i liked"): clean digital repeats — DELAY a dotted eighth, each repeat a little darker; PING PONG a straight eighth, hard left
+     and right. The tape-echo processor (arp-delay, 2.30) is no longer swapped in; it stays in js/synth.js, unused. */
   this.setTempo(this.bpm); if (this.wets.verb) this.setWet('verb', this.wets.verb) };
 Audio.prototype.synthNodeFor = function (ac, events, offline, eng) { const n = new AudioWorkletNode(ac, 'arp-synth', {numberOfInputs: 0, numberOfOutputs: 1, outputChannelCount: [2], processorOptions: {events, offline: !!offline}}); n.connect([this.bassBus, this.bedsBus, this.leadBus][eng]); return n };
 /* let go of the notes that were started with o.hold = id (Y TO HEAR, held): they end now, as a key lifted would end them */
@@ -448,16 +448,17 @@ Audio.prototype.flushSynth = function () { if (!this.synthOn) return; for (const
    sixteenths — three for DELAY, two for PING PONG — which is right on a straight groove and wrong on the others: on TRIPLET the echoes fell between
    the notes, and on a swung groove (SWING, BROKEN, or the SWING dial) DELAY's echo landed just ahead of every late off-beat, a flam on each one.
    Now they are counted in the groove's OWN steps: PING PONG two steps a bounce; DELAY three steps, or four on a swung groove (swing repeats every
-   two steps, so only an even count puts each echo back on a note's own place). The game tells the engine the groove (groove()) as it plays. */
+   two steps, so only an even count puts each echo back on a note's own place). The game tells the engine the groove (groove()) as it plays.
+   ⭐ 2.41.1 (Zac 12-16, the very original pattern and vibe): back to straight sixteenths on every groove — the groove is still reported, the echoes no longer follow it. */
 Audio.prototype.groove = function (div, swung) { div = div === 3 ? 3 : 4; swung = !!swung; if (div === this.eDiv && swung === this.eSw) return; this.eDiv = div; this.eSw = swung; this.setTempo(this.bpm) };
-Audio.prototype.echoTimes = function () { const e = 60 / this.bpm / (this.eDiv || 4); return [e * (this.eSw ? 4 : 3), e * 2] };
+Audio.prototype.echoTimes = function () { const e = 60 / this.bpm / 4; return [e * 3, e * 2] };   // the original pattern (2.41.1): a dotted eighth and an eighth, whatever the groove
 Audio.prototype.setTempo = function (bpm) {
   this.bpm = bpm; if (!this.ac || !this.fx.delay) return; const t = this.ac.currentTime, fx = this.fx, [dT, pT] = this.echoTimes();
   // (a new time is glided to, like a tape echo changing speed — except at the very start of a render, where it is simply set)
   const to = (p, v) => { if (t < .05) { p.cancelScheduledValues(0); p.value = v } else p.setTargetAtTime(v, t, .05) };
   to(fx.delay.d.delayTime, dT); if (fx.delay.node) to(fx.delay.node.parameters.get('time'), dT); if (fx.ping.node) to(fx.ping.node.parameters.get('time'), pT);
   to(fx.ping.dl.delayTime, pT); to(fx.ping.dr.delayTime, pT);
-  fx.wah.lfo.frequency.setTargetAtTime(bpm / 60 / 2, t, .05); if (fx.wah.wahNode) fx.wah.wahNode.parameters.get('rate').setTargetAtTime(bpm / 60 / 2, t, .05); fx.phase.lfo.frequency.setTargetAtTime(bpm / 60 / 8, t, .05); if (fx.phase.node) fx.phase.node.parameters.get('rate').setTargetAtTime(bpm / 60 / 8, t, .05);
+  fx.wah.lfo.frequency.setTargetAtTime(bpm / 60 / 2, t, .05); fx.flang.lfo.frequency.setTargetAtTime(bpm / 240, t, .05); if (fx.wah.wahNode) fx.wah.wahNode.parameters.get('rate').setTargetAtTime(bpm / 60 / 2, t, .05); fx.phase.lfo.frequency.setTargetAtTime(bpm / 60 / 8, t, .05); if (fx.phase.node) fx.phase.node.parameters.get('rate').setTargetAtTime(bpm / 60 / 8, t, .05);
   this.plan = null; this.repeatOff(); this.drumRepeatOff(); this.trem();   // a new tempo: REPEAT and TREMOLO stop at once and come back on the next bar line, in time
 };
 /* wet 0..100. For distortion-type effects the amount also pushes the drive; filters move their cutoff. */
@@ -491,10 +492,8 @@ Audio.prototype.setWet = function (id, w) {
     case 'djf': {   // centre-zero: below 0 the low pass closes toward 340 Hz, above 0 the high pass opens toward 1.8 kHz
       const lo = Math.max(0, -x), hi = Math.max(0, x);
       s.lp.frequency.setTargetAtTime(20000 * Math.pow(340 / 20000, lo), t, .03); s.hp.frequency.setTargetAtTime(20 * Math.pow(1800 / 20, hi), t, .03); mix(w ? 1 : 0, w ? 0 : 1); break }
-    case 'tape': {   // wow + flutter depth, saturation, the top rolling off and a little low-end bump; the tape replaces the clean sound
-      const wb = Math.min(1, x / .35); if (!was && w) { s.pre.gain.cancelScheduledValues(t); s.pre.gain.setValueAtTime(0, t) }   // switched on: its (empty) delay line fills from silence, under the crossfade — no cut-in
-      s.wd.gain.setTargetAtTime(.0024 * wb, t, .05); s.fd.gain.setTargetAtTime(.00035 * wb, t, .05); s.pre.gain.setTargetAtTime(.8 + 1.2 * x, t, .03); s.post.gain.setTargetAtTime(Math.pow(this.tapeSpeed(), .42) / (.8 + .9 * x), t, .03);   // slowed down = deeper = louder; trimmed back to match
-      s.tone.frequency.setTargetAtTime(16000 * Math.pow(5200 / 16000, x), t, .05); s.bump.gain.setTargetAtTime(3 * x, t, .05); mix(w ? 1 : 0, w ? 0 : 1); break }
+    case 'flang': {   // deeper sweep and more feedback as it climbs; the copy and the dry sound kept near equal (that is what carves the notches), level held
+      s.dep.gain.setTargetAtTime(.0012 + .0026 * x, t, .05); s.fb.gain.setTargetAtTime(w ? .2 + .55 * x : 0, t, .05); mix(w ? .55 + .3 * x : 0, w ? .8 - .1 * x : 1); break }
     case 'wah': mix(x, 1 - x * .7); break;
     case 'phase': mix(x, 1 - x * .35); break;
     case 'rpt': this.repeatOff(); if (w > 0) this.repeat(w); break;   // re-planned for the bar that is playing (from the next grid step), so the dial answers at once

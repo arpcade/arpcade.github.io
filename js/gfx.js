@@ -129,7 +129,7 @@ Vec.prototype.fit = function () { const r = this.out.getBoundingClientRect(), d 
    ghost smear · wavefold folds it onto its own mirror. FILTER: low pass blurs and darkens · high pass hollows the middle, the edges carry it ·
    wah breathes it in and out. MOTION: phaser swings it slowly · tremolo gates it on the same eighth notes as the sound · repeat freezes it. */
 Vec.prototype.present = function (P, m, t, beat, freeze) {
-  P = Object.assign({crush: 0, drive: 0, fold: 0, lp: 0, hp: 0, wah: 0, phase: 0, trem: 0, tape: 0}, P); t = t || 0; beat = beat || 1;   // every effect defaults to 0 (2.24.3: the title passed none, the maths went NaN and the picture landed off-centre)
+  P = Object.assign({crush: 0, drive: 0, fold: 0, lp: 0, hp: 0, wah: 0, phase: 0, trem: 0, flang: 0}, P); t = t || 0; beat = beat || 1;   // every effect defaults to 0 (2.24.3: the title passed none, the maths went NaN and the picture landed off-centre)
   const o = this.octx, src = this.cv, w = src.width, h = src.height, tm = this.tmp, tx = this.tctx, k = this.k; m = m || {rms: 0};
   if (tm.width !== w || tm.height !== h) { tm.width = w; tm.height = h }
   o.setTransform(1, 0, 0, 1, 0, 0); o.globalAlpha = 1; o.globalCompositeOperation = 'source-over'; o.filter = 'none';
@@ -145,9 +145,8 @@ Vec.prototype.present = function (P, m, t, beat, freeze) {
   o.fillStyle = '#000'; o.fillRect(0, 0, w, h); o.save();
   // whole-picture motion: wah breathes (zoom on its own sweep), phaser swings, distort shakes
   const wz = 1, ang = 0;   // (2.25.1: no whole-picture zoom for WAH or swing for PHASER — cheesy; WAH moves elements inside the worlds instead)
-  const tp = P.tape || 0, tsx = tp ? (Math.sin(t * Math.PI * 2 * .55) * 7 + Math.sin(t * Math.PI * 2 * 6.3) * 1.2) * tp * k * .5 : 0, tsy = tp ? Math.sin(t * Math.PI * 2 * 6.3 + 1) * .8 * tp * k * .5 : 0;   // TAPE: the picture wavers with the wow and flutter
   // (2.24.2: no whole-picture shake — Zac: "the whole screen is shaking a ton. that's wrong")
-  o.translate(w / 2 + tsx, h / 2 + tsy); o.rotate(ang); o.scale(wz, wz); o.translate(-w / 2, -h / 2);
+  o.translate(w / 2, h / 2); o.rotate(ang); o.scale(wz, wz); o.translate(-w / 2, -h / 2);
   /* DISTORT = AN OVERDRIVEN ANALOG PICTURE (Zac 12-16: "we need analog glitching ... more intentional and artistic"). Nothing random, nothing torn:
      the picture BENDS like a screen fed too hot a signal — every line leans a little on two slow waves, harder on loud notes; a narrow tracking band
      rolls down the glass once every two bars and the lines inside it shiver; a soft orange halo blooms off everything bright (the glow of a driven
@@ -170,12 +169,15 @@ Vec.prototype.present = function (P, m, t, beat, freeze) {
     const sp = Math.max(3, Math.round(2 * k)); if (!this.scan || this.scan.sp !== sp) { const pc = document.createElement('canvas'); pc.width = 2; pc.height = sp; const px = pc.getContext('2d'); px.fillStyle = '#000'; px.fillRect(0, sp - Math.max(1, Math.round(sp * .34)), 2, Math.max(1, Math.round(sp * .34))); this.scan = {sp, pat: o.createPattern(pc, 'repeat')} }
     o.globalAlpha = .42 * d; o.fillStyle = this.scan.pat; o.fillRect(0, 0, w, h); o.globalAlpha = 1 }
   else o.drawImage(img, 0, 0);
+  /* FLANGER: the jet you can see — two faint copies of the world slide apart and back together, mirrored left and right, once a bar, in time with
+     the sweep (a triangle, as the sound's); further apart and brighter as the dial climbs */
+  if (P.flang > .02) { const f = P.flang, ph = (t * beat / 4) % 1, tri = 1 - Math.abs(2 * ph - 1), dx = (1.5 + 9 * f) * tri * k;
+    o.globalCompositeOperation = 'lighter'; o.globalAlpha = .32 * f; o.drawImage(img, dx, 0); o.drawImage(img, -dx, 0); o.globalAlpha = 1; o.globalCompositeOperation = 'source-over' }
   if (P.fold > .02) { o.globalAlpha = .55 * P.fold; o.globalCompositeOperation = 'lighter'; o.translate(w, 0); o.scale(-1, 1); o.drawImage(img, 0, 0); o.globalAlpha = 1; o.globalCompositeOperation = 'source-over' }   // WAVEFOLD: the world folded onto its mirror
   o.restore();
   // HIGH PASS: the middle hollows out
   if (P.hp > .02) { const g = o.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w * .55); g.addColorStop(0, 'rgba(0,0,0,' + (.75 * P.hp) + ')'); g.addColorStop(1, 'rgba(0,0,0,0)'); o.fillStyle = g; o.fillRect(0, 0, w, h) }
   if (P.lp > .02) { o.fillStyle = 'rgba(0,0,0,' + (.35 * P.lp) + ')'; o.fillRect(0, 0, w, h) }   // and low pass darkens a little as it closes
-  if (tp > .02) { const g = o.createRadialGradient(w / 2, h / 2, w * .25, w / 2, h / 2, w * .72); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,' + (.65 * tp) + ')'); o.fillStyle = g; o.fillRect(0, 0, w, h) }   // and its edges darken like an old screen
   // TREMOLO: the same eighth-note gate as the sound (loud on the beat, dipped in the second half)
   if (P.trem > .02) { const q = (t * beat * 2) % 1; if (q > .5) { o.fillStyle = 'rgba(0,0,0,' + (.7 * P.trem) + ')'; o.fillRect(0, 0, w, h) } }
 };
@@ -189,7 +191,10 @@ Vec.prototype.present = function (P, m, t, beat, freeze) {
      · higher on the dial the rings light the EMPTY squares too, so the whole glass pulses, not only where the world is drawn
      · every sixteenth note each pixel settles on a slightly new level (a shimmer in time) and SPARKS are thrown into the dark — more of them the
        louder the music plays
-   Low on the dial the picture keeps its own colours and the movement is a gentle ripple; at the top it is a furnace. Warm colours only. */
+   Low on the dial the picture keeps its own colours and the movement is a gentle ripple. (2.41.1, Zac 12-16: "i dont think colors on the full BIT should
+   be all red. mostly B&W with some colors") — turned up, the display goes BLACK AND WHITE: every square shows its brightness in grey, and only the
+   crest of each ring carries a colour — a new one every beat (ember, sky, magenta, gold) — and the sparks thrown into the dark wear it too. */
+const RINGPAL = [[255, 96, 16], [40, 196, 255], [255, 64, 170], [255, 212, 48]];
 const HEATLUT = (() => { const st = [[0, 0, 0, 0], [.14, 58, 6, 10], [.34, 168, 22, 14], [.55, 251, 87, 1], [.78, 255, 176, 56], [1, 255, 246, 220]], o = new Uint8Array(256 * 3);
   for (let i = 0; i < 256; i++) { const u = i / 255; let q = 1; while (q < st.length - 1 && u > st[q][0]) q++; const a = st[q - 1], b = st[q], f = (u - a[0]) / (b[0] - a[0]); for (let c = 0; c < 3; c++) o[i * 3 + c] = Math.round(a[c + 1] + (b[c + 1] - a[c + 1]) * Math.max(0, Math.min(1, f))) } return o })();
 Vec.prototype.mosaic = function (src, c, P, m, t, beat) { const w = src.width, h = src.height, k = this.k, tm = this.tmp, tx = this.tctx;
@@ -217,9 +222,11 @@ Vec.prototype.mosaic = function (src, c, P, m, t, beat) { const w = src.width, h
       v = Math.min(1, Math.max(1 / lv, Math.round(v * lv) / lv));
       if (!own && ay > hudA) v = Math.min(v, 1 / lv, .34);   // (behind the lettering, top and bottom, an empty square never rises above its dimmest: every word still reads)
       /* its heat colour (the ring and the slow tide decide how hot) · mixed with its own colour at the new brightness */
-      const hi = Math.min(255, Math.round(255 * v * Math.min(1.25, .5 + .5 * pulse + .28 * fsin((ax * 2.2 - ay * 1.3) * 6.283 + tide)))) * 3, hr = HEATLUT[hi], hg = HEATLUT[hi + 1], hb2 = HEATLUT[hi + 2];
-      if (own) { const s0 = v * 255 / mx, kh = heat, ko = 1 - heat; d[i] = Math.min(255, r * s0) * ko + hr * kh; d[i + 1] = Math.min(255, g2 * s0) * ko + hg * kh; d[i + 2] = Math.min(255, b * s0) * ko + hb2 * kh }
-      else { d[i] = hr; d[i + 1] = hg; d[i + 2] = hb2 } } }
+      /* black and white, with colour on the rings: the grey of its brightness (the slow tide still moves it), and on a ring's crest that ring's colour */
+      const gy = Math.min(255, Math.round(255 * v * Math.min(1.15, .62 + .38 * pulse + .18 * fsin((ax * 2.2 - ay * 1.3) * 6.283 + tide)))), pc = RINGPAL[((Math.floor(ph) % 4) + 4) % 4], crest = pulse > .55 ? Math.pow((pulse - .55) / .45, 1.4) : 0;
+      if (own) { const s0 = v * 255 / mx, ko = 1 - heat, kc = heat * crest * .85, kg = heat - kc;
+        d[i] = Math.min(255, r * s0) * ko + gy * kg + pc[0] * v * kc; d[i + 1] = Math.min(255, g2 * s0) * ko + gy * kg + pc[1] * v * kc; d[i + 2] = Math.min(255, b * s0) * ko + gy * kg + pc[2] * v * kc }
+      else { const kc = h1 < spark ? 1 : crest * .7; d[i] = gy * (1 - kc) + pc[0] * v * kc; d[i + 1] = gy * (1 - kc) + pc[1] * v * kc; d[i + 2] = gy * (1 - kc) + pc[2] * v * kc } } }
     sx.putImageData(id, 0, 0) }
   if (tm.width !== w || tm.height !== h) { tm.width = w; tm.height = h }
   tx.setTransform(1, 0, 0, 1, 0, 0); tx.globalAlpha = 1; tx.globalCompositeOperation = 'source-over'; tx.imageSmoothingEnabled = false; tx.fillStyle = '#000'; tx.fillRect(0, 0, w, h); tx.drawImage(sm, 0, 0, gw, gh, ox, oy, gw * cell, gh * cell); tx.imageSmoothingEnabled = true;
