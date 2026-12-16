@@ -34,7 +34,10 @@ android/build.sh >/dev/null && cp android/out/ARPCADE-$V.apk "$R/" && cp android
   echo "WHAT CHANGED${PREV:+ since $PREV}:"; git log --format='- %s' ${PREV:+$PREV..}HEAD | head -60; } > "$R/WHAT CHANGED.txt"
 echo "  ok  snapshot → Releases/$(date +%-m:%-d:%y)/$V ($(du -sh "$R" | cut -f1))"
 # 5: the Nova
-if $ADB devices 2>/dev/null | grep -q "^${NOVA}[[:space:]]*device"; then $ADB -s $NOVA install -r "$R/ARPCADE-$V.apk" >/dev/null && echo "  ok  Nova: $V installed"
+# (12-16: an install force-stops the game — Zac was playing when 2.42.1 landed and it closed on him) never while ARPCADE is on the Nova's screen:
+# then the APK waits and the game takes the release from the website the next time it opens
+if $ADB devices 2>/dev/null | grep -q "^${NOVA}[[:space:]]*device" && $ADB -s $NOVA shell dumpsys activity activities 2>/dev/null | grep -E "mResumedActivity|topResumedActivity" | grep -q io.github.arpcade; then echo "  --  Nova: ARPCADE is open on it — not installing (it would close the game); it takes $V from the website the next time it opens"
+elif $ADB devices 2>/dev/null | grep -q "^${NOVA}[[:space:]]*device"; then $ADB -s $NOVA install -r "$R/ARPCADE-$V.apk" >/dev/null && echo "  ok  Nova: $V installed"
 else echo "  --  Nova not plugged in: the APK waits in Nova build/ (its web part updates itself online)"; fi
 # 6: the iPhone
 if xcrun devicectl list devices 2>/dev/null | grep "$IPHONE" | grep -q "available"; then

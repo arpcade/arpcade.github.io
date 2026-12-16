@@ -533,7 +533,10 @@ const SYN_TRIM = [[14.5, 4.7, 5.6, 3.3, 3.0, 7.3, -.3, 4.7, 10.6].map(db => Math
    climbs (full up to A2, half at A3, none from E4 up, where a bass already speaks on a small speaker). The amount per bass sound (0 = none), tuned by measurement — the PHONE
    quality gate holds it. */
 const PHONE_BASS = [.8, 2, 2, 3.2, 3.2, 1.2, .8, .8, .8];   // the pure sines (BLACK HOLE, EVENT HORIZON) need the most; SUB ORBIT only on its lowest notes
-const phoneBassAt = (eng, snd, f) => eng === 0 ? PHONE_BASS[snd] * Math.max(0, Math.min(1, (330 - f) / 220)) : 0;
+/* (2.42.2, Zac 12-16: his METAL — COSMIC STRING through BITCRUSH 100 + WAVEFOLD 100 — "popping like crazy"; measured: 62 clicks in two bars
+   without the overtones, 356 with them) the DRIVE rack makes overtones of its own: as BITCRUSH, DISTORT or WAVEFOLD turn up, these step back, and at
+   100 they are gone — a driven bass speaks on a phone by itself, and the crush never shreds them into crackle */
+const phoneBassAt = (eng, snd, f, wets) => eng === 0 ? PHONE_BASS[snd] * Math.max(0, Math.min(1, (330 - f) / 220)) * (1 - Math.max(wets.crush || 0, wets.dist || 0, wets.fold || 0) / 100) : 0;
 const WIDTH = [[0, .25, .22, 0, 0, 0, .12, .3, 0], [.26, .26, .26, .55, .22, .18, .45, .34, .3], [0, .12, .3, 0, .2, .18, .32, .26, 0]];   // (2.29: COMET's chorus, the string machine's ensemble, PRISM's width)
 /* what the four dials do to an envelope: shared by the voices and by the drawing of them */
 /* THE FOUR DIALS (2.25.1, Zac 12-15): TONE · PUNCH · ATTACK · TAIL. PUNCH = how hard the note bites (velocity on the pads, the pick or slap grit on
@@ -563,7 +566,7 @@ Audio.prototype.note = function (time, midi, vel, dur, eng, snd, o) {
     { const wd = this.wide && this.wide[eng]; if (wd && wd.at !== WIDTH[eng][snd]) { wd.at = WIDTH[eng][snd]; wd.gain.setTargetAtTime(wd.at, ac.currentTime, .08) } }
     const pv = this.last[eng], gap = pv ? time - pv.t : 0, G = GLIDE[eng][snd]; let gf = 0, gs = 0; if (G && pv && gap > .02 && gap < G[0] && pv.f !== f) { gf = pv.f; gs = Math.min(G[1], gap * .35) }
     this.last[eng] = {t: time, f};
-    const ev = {t: time, off: time + hold, f, vel, midi, lv: PEAK[eng][snd] * lv * SYN_TRIM[eng][snd] * lcurve(eng, snd, midi), eng, snd, sh: sh.slice(), E: {a: E.a, d: E.d, s: E.s, r: E.r}, pan: eng ? [-.6, -.3, 0, .3, .6][Math.max(0, Math.min(4, Math.round((o.pan || 0) / .3) + 2))] : 0, gf, gs, rnd: Math.random(), hold: o.hold, mono: !!o.mono, pb: phoneBassAt(eng, snd, f)};
+    const ev = {t: time, off: time + hold, f, vel, midi, lv: PEAK[eng][snd] * lv * SYN_TRIM[eng][snd] * lcurve(eng, snd, midi), eng, snd, sh: sh.slice(), E: {a: E.a, d: E.d, s: E.s, r: E.r}, pan: eng ? [-.6, -.3, 0, .3, .6][Math.max(0, Math.min(4, Math.round((o.pan || 0) / .3) + 2))] : 0, gf, gs, rnd: Math.random(), hold: o.hold, mono: !!o.mono, pb: phoneBassAt(eng, snd, f, this.wets)};
     const sn = this.synthNodes[eng]; if (sn) sn.port.postMessage(ev); else (this.synthPend[eng] = this.synthPend[eng] || []).push(ev);
     return }
   const cut = hz => Math.min(17000, Math.max(40, hz));

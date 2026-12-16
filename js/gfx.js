@@ -193,8 +193,8 @@ Vec.prototype.present = function (P, m, t, beat, freeze) {
        louder the music plays
    Low on the dial the picture keeps its own colours and the movement is a gentle ripple. (2.41.1, Zac 12-16: "i dont think colors on the full BIT should
    be all red. mostly B&W with some colors") — turned up, the display goes BLACK AND WHITE: every square shows its brightness in grey, and only the
-   crest of each ring carries a colour — a new one every beat (ember, sky, magenta, gold) — and the sparks thrown into the dark wear it too. */
-const RINGPAL = [[255, 96, 16], [40, 196, 255], [255, 64, 170], [255, 212, 48]];
+   crest of each ring carries a heat colour — a new one every beat (deep red, orange, yellow, red) — and the sparks thrown into the dark wear it too. */
+const RINGPAL = [[168, 22, 14], [251, 87, 1], [255, 176, 56], [214, 40, 18]];   // HEAT COLOURS ONLY (Zac 12-16: "no blues. its all yellows, oranges, reds, deep reds — those are the only colors we ever see in this app"): deep red, orange, yellow, red
 const HEATLUT = (() => { const st = [[0, 0, 0, 0], [.14, 58, 6, 10], [.34, 168, 22, 14], [.55, 251, 87, 1], [.78, 255, 176, 56], [1, 255, 246, 220]], o = new Uint8Array(256 * 3);
   for (let i = 0; i < 256; i++) { const u = i / 255; let q = 1; while (q < st.length - 1 && u > st[q][0]) q++; const a = st[q - 1], b = st[q], f = (u - a[0]) / (b[0] - a[0]); for (let c = 0; c < 3; c++) o[i * 3 + c] = Math.round(a[c + 1] + (b[c + 1] - a[c + 1]) * Math.max(0, Math.min(1, f))) } return o })();
 Vec.prototype.mosaic = function (src, c, P, m, t, beat) { const w = src.width, h = src.height, k = this.k, tm = this.tmp, tx = this.tctx;
