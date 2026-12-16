@@ -97,6 +97,7 @@ function dsp() {
       this.fs = [0, 0, 0, 0]; this.G = 0; this.k = 0; this.ft = P.f ? P.f[0] : '';
       this.noise = (P.n || []).map(n => ({hz: n[0], q: n[1], lv: n[2], a: n[3], d: n[4], post: n[5], pre: n[6], ic1: 0, ic2: 0, dv: 1, dk: n[4] ? Math.exp(-1 / (n[4] * sr)) : 1}));
       this.bv = 1; this.bk = Math.exp(-1 / (.012 * sr)); this.dcz = 0; this.dcc = 1 - Math.exp(-TAU * 10 / sr);   // the bite's decay · a 10 Hz DC blocker for a lopsided drive
+      this.pb = (ev.pb || 0) * .12; this.hph = 0; this.f0inc = ev.f / sr; this.hk = Math.max(2, Math.ceil(260 / ev.f));   // the four overtones start at the first one a small speaker plays (~260 Hz): 2–5 for an A2, 7–10 for an E1
       this.env = 0; this.stage = 0; this.E = ev.E; this.off = Math.max(1, Math.round((ev.off - ev.t) * sr)); this.hold = ev.hold;
       this.aInc = 1 / Math.max(1, ev.E.a * sr); this.dK = Math.exp(-1 / Math.max(1, ev.E.d * sr)); this.rK = Math.exp(-1 / Math.max(1, ev.E.r / 3 * sr));
       this.mul = new Float32Array(this.osc.length).fill(1); this.ctl = 0; this.flr = .75 + rnd() * .5; this.flp = rnd() * TAU;
@@ -121,6 +122,7 @@ function dsp() {
       else if (!ev.gf && P.pe && t < P.pe[1]) g = Math.pow(P.pe[0], 1 - t / P.pe[1]);   // the pitch envelope (an 808 falling into its note); a glide replaces it
       for (let i = 0; i < this.osc.length; i++) { const o = this.osc[i]; o.inc = (ev.f * o.mul * g * Math.pow(2, (cents + o.det) / 1200) + (o.hz || 0)) / sr; o.lvNow = o.ae ? o.lv * (o.ae[1] + (o.ae[0] - o.ae[1]) * Math.exp(-t / o.ae[2])) : o.lv; if (o.type === 'fm') o.minc = o.inc * o.ratio }
       this.fdt = this.osc.length ? this.osc[0].inc : ev.f / sr;
+      this.f0inc = ev.f * g * Math.pow(2, cents / 1200) / sr;   // the note's own fundamental, for the phone-bass overtones (osc 0 may sit an octave off)
       /* the cutoff tops out at 16 kHz, and resonance eases off as it climbs past 8 kHz (as the circuit's does): no whine singing up near the top of
          hearing on bright, high notes */
       /* LIFE (2.36): a pad's filter (or a voice's vowels) drifts very slowly — each voice at its own speed and from its own point, so a held chord keeps
@@ -179,6 +181,8 @@ function dsp() {
         const trem = P.tr ? 1 - P.tr[1] * .5 * (1 - Math.sin(TAU * P.tr[0] * this.t)) : 1;
         if (this.warm > 1) ym = sat(ym * this.warm) / sat(this.warm * .35) * .35;   // unity at the voice's working level (about 0.35), so warmth adds harmonics, not loss
         if (P.tilt) { const x = ym + post; this.tl += (x - this.tl) * this.tc; ym = (this.tl + (x - this.tl) * this.tk) * this.tn; post = 0 }
+        if (this.pb) { this.hph += this.f0inc; if (this.hph >= 1) this.hph -= 1; const q = TAU * this.hph;   // PHONE BASS (2.41): four quiet overtones of the note (see js/audio.js)
+          const k = this.hk; ym += this.pb * (Math.sin(k * q) + .8 * Math.sin((k + 1) * q) + .55 * Math.sin((k + 2) * q) + .35 * Math.sin((k + 3) * q)) }
         const a = this.env * this.lv * this.fade * trem * (this.bite ? 1 + this.bite * this.bv : 1); this.bv *= this.bk;
         L[i] += (ym + post) * this.pl * a; R[i] += (ym + post) * this.pr * a;
         this.n++; this.t = this.n / sr;

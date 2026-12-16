@@ -2,7 +2,7 @@
 (function (A) {
 'use strict';
 const T = A.theory, R = A.arp, AU = A.audio, G = A.gfx, SC = A.scenes;
-const RAMP = G.RAMP, EMB = G.EMBER, W = G.W, H = G.H, VERSION = '2.40.2';   // keep in step with sw.js and the Android / iOS version
+const RAMP = G.RAMP, EMB = G.EMBER, W = G.W, H = G.H, VERSION = '2.41.0';   // keep in step with sw.js and the Android / iOS version
 /* THE GAME LOG (Zac 12-15: "are there game logs or anything?"). A short diary kept on the device itself — never sent anywhere: errors, the
    sound system stopping or starting, the audio clock falling behind, every roll, tempo change, effect setting and RESET, and a health line
    every 30 s while playing. The last 400 lines survive a reload. CONTROLS › GAME LOG shows it, with COPY, so it can be pasted to us. */
@@ -434,16 +434,16 @@ const CTL = {
           ...DRUM_KNOBS.map((n, k) => ({n, k: 'value', repeat: true, step: d => { const v = clamp(S.dfx[k] + d, k ? 0 : -10, 10); if (v !== S.dfx[k]) { S.dfx[k] = v; au.setDrumFx(k, v) } }, box: () => [3 + k * 46, 137, 40, 46]}))],
   /* a new key: everything moves with it — a progression is built again in the new key, your own chords shift by the same distance (and so do the
      ones tucked away). A new scale: a progression becomes the one in the same place of the other list (POP ↔ EPIC); your own chords stay as written. */
-  CHORDS: [pickOf('KEY', () => 12, () => S.key, i => { S.key = i }, () => [2, 2, PW / 2 - 3, 30], {done: old => { if (S.key === old) return; const dk = ((S.key - old + 18) % 12) - 6;
+  CHORDS: [pickOf('KEY', () => 12, () => S.key, i => { S.key = i }, () => [2, 24, PW / 2 - 3, 28], {done: old => { if (S.key === old) return; const dk = ((S.key - old + 18) % 12) - 6;
               if (S.ownChords) S.ownChords = moveChords(S.ownChords.slots, S.ownChords.orders, dk);
               if (progActive()) applyProg(true); else { const mv = moveChords(S.slots, S.orders, dk); S.slots = mv.slots; S.orders = mv.orders } }}),
-           pickOf('MODE', () => 2, () => S.mode, i => { S.mode = i }, () => [PW / 2 + 1, 2, PW / 2 - 3, 30], {done: old => { if (S.mode === old) return;
+           pickOf('MODE', () => 2, () => S.mode, i => { S.mode = i }, () => [PW / 2 + 1, 24, PW / 2 - 3, 28], {done: old => { if (S.mode === old) return;
               if (progActive()) { const au0 = S.auto; S.progIdx = Math.min(S.progIdx, T.progsFor(S.mode).length - 1); applyProg(); S.auto = au0 } else S.progIdx = -1 }}),
            /* PROGRESSION (2.36): the first entry is YOUR OWN CHORDS. Turning onto a preset tucks your own chords away; turning back to the first
               entry brings them back exactly — so browsing presets can never lose what you wrote */
            pickOf('PROGRESSION', () => T.progsFor(S.mode).length + 1, () => progActive() ? S.progIdx + 1 : 0, i => {
              if (i === 0) { if (S.ownChords) { S.slots = S.ownChords.slots.map(c => c.slice()); S.orders = S.ownChords.orders.map(o => o.slice()); S.slot = 0; S.ownChords = null } S.progIdx = -1 }
-             else { stashOwn(); S.progIdx = i - 1; applyProg() } }, () => [2, 36, PW - 4, 50]),
+             else { stashOwn(); S.progIdx = i - 1; applyProg() } }, () => [2, 56, PW - 4, 36]),
            {n: 'EDIT', k: 'act', act: () => { S.screen = 'chords'; S.cursor = S.slots[S.slot][0] || 60 }, box: () => [2, chordsY(), PW - 4, Math.ceil(S.slots.length / 4) * 30 + 4]},
            pickOf('BARS PER CHORD', () => 5, () => S.auto ? [1, 2, 4, 8].indexOf(S.prog) + 1 : 0, i => { S.auto = i > 0; if (i) S.prog = [1, 2, 4, 8][i - 1] }, () => [2, PH - 18, PW - 4, 16], {hit: (x, y) => { const u = x - (PW - 101); return u < 0 ? -1 : u < 24 ? 0 : Math.max(1, Math.min(4, 1 + Math.floor((u - 26) / 18))) }})],   // BARS PER CHORD (Zac 12-15: "a BARS TO TRANSITION box"): OFF · 1 · 2 · 4 · 8
   NOTES: [pickOf('ARP PLAYS', () => 2, () => S.src, i => { S.src = i; if (i && !S.notes.length) toast('LIGHT SOME NOTES') }, () => [2, 2, PW - 4, 18]),
@@ -458,6 +458,7 @@ const CTL = {
 };
 /* a change on the CHORDS page means you want to hear the chords: the source turns back to CHORDS (your notes are kept) */
 CTL.CHORDS.forEach(c => { for (const f of ['put', 'act']) if (c[f]) { const g = c[f]; c[f] = (...a) => { S.src = 0; return g(...a) } } });
+CTL.CHORDS.unshift(CTL.NOTES[0]);   // ARP PLAYS — CHORDS | NOTES — on top of CHORDS too, the very same switch as on NOTES (Zac 12-16)
 const ctlsOf = it => CTL[it.k] || [];
 /* which control of the open page lies under a point of the screen (-1 = none) */
 const ctlAt = (x, y) => { const px = x - PX, py = y - PY; return ctlsOf(MENU[S.menuIdx]).findIndex(c => { const [bx, by, bw, bh] = c.box(); return px >= bx && px <= bx + bw && py >= by && py <= by + bh }) };
@@ -1168,17 +1169,17 @@ function pgTempo(L) {
 }
 /* CHORDS: the key on top (KEY and MAJOR / MINOR), the progressions that belong to it, the chords themselves as cards — each with its Roman
    numeral in the key — and AUTO at the foot. While a choice is open the cards show what it would give. */
-const chordsY = () => S.slots.length > 4 ? 90 : 109;   // the chord cards' box: one row sits centred between PROGRESSION and BARS PER CHORD, two rows fill it
+const chordsY = () => S.slots.length > 4 ? 96 : 112;   // the chord cards' box: one row sits centred between PROGRESSION and BARS PER CHORD, two rows fill it
 function pgChords(L) { const ps = T.progsFor(S.mode), pv = S.progIdx >= 0 && ps[S.progIdx], playing = L.ev ? L.ev.slot : -1;
-  hi.text('KEY', PX + 6, PY + 5, {c: DIM, sc: .5, track: 1}); hi.text(T.keyName(S.key, S.mode).split(' ')[0], PX + PW / 4, PY + 13, {c: WHITE, sc: 2, align: 'c'});
-  hi.text('SCALE', PX + PW / 2 + 5, PY + 5, {c: DIM, sc: .5, track: 1}); hi.text(T.MODES[S.mode], PX + PW * 3 / 4, PY + 16, {c: WHITE, align: 'c'});
-  hi.text('PROGRESSION', PX + 6, PY + 39, {c: DIM, sc: .5, track: 1});
-  label(pv && progActive() ? pv.name : 'YOUR OWN CHORDS', PY + 57.5, pv && progActive() ? WHITE : LIGHT);   // (its numerals are on the cards below, each under its own chord)
+  chips(['CHORDS', 'NOTES'], S.src, PY + 6, S.field === 0);   // ARP PLAYS, the same switch as on NOTES
+  hi.text('KEY', PX + 6, PY + 27, {c: DIM, sc: .5, track: 1}); hi.text(T.keyName(S.key, S.mode).split(' ')[0], PX + PW / 4, PY + 33, {c: WHITE, sc: 2, align: 'c'});
+  hi.text('SCALE', PX + PW / 2 + 5, PY + 27, {c: DIM, sc: .5, track: 1}); hi.text(T.MODES[S.mode], PX + PW * 3 / 4, PY + 36, {c: WHITE, align: 'c'});
+  hi.text('PROGRESSION', PX + 6, PY + 59, {c: DIM, sc: .5, track: 1});
+  label(pv && progActive() ? pv.name : 'YOUR OWN CHORDS', PY + 71, pv && progActive() ? WHITE : LIGHT);   // (its numerals are on the cards below, each under its own chord)
   const tw = (PW - 20) / 4; S.slots.forEach((c, i) => { const x = PX + 4 + (i % 4) * (tw + 4), y = PY + chordsY() + 4 + Math.floor(i / 4) * 30, sel = i === S.slot;
     hi.frame(x, y, tw, 26, sel ? HG : HD); if (i === playing) hi.uline(x + 4, y + 25.5, x + tw - 4, y + 25.5, EMB);
     const nm = T.nameChord(c).name.split('/')[0].split(' +')[0], k = Math.min(1, (tw - 4) / hi.textW(nm)), rn = T.romanOf(c, S.key, S.mode), cs = hi.css && hi.css < 1.4 ? .74 : .5;   // (the root chord: a bass note or an added note is shown in the editor)
     hi.text(nm, x + tw / 2, y + 5 + 3.5 * (1 - k), {c: sel ? WHITE : LIGHT, sc: k, align: 'c'}); if (rn !== '—' && hi.textW(rn, cs) <= tw - 3) hi.text(rn, x + tw / 2, y + 17, {c: MID, sc: .5, align: 'c'}) });
-  if (notesOn()) hi.text('NOTES MENU IS PLAYING · CHANGE A CHORD TO HEAR THEM', PC, PY + PH - 30, {c: EMB, sc: .55, align: 'c'});
   /* BARS PER CHORD: how many bars each chord lasts before the next (AUTO); OFF = the chords stay until L / R */
   { const cur = S.auto ? [1, 2, 4, 8].indexOf(S.prog) + 1 : 0, y = PY + PH - 14;
     hi.text('BARS PER CHORD', PX + 6, y + 1, {c: LIGHT, sc: .85});

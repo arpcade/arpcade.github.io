@@ -221,7 +221,12 @@ Audio.prototype.wire = function (offline) {   // offline: an OfflineAudioContext
     D.gate = g(1); D.dl = ac.createDelay(2); D.fbk = g(0); D.rWet = g(0); D.rDry = g(1); D.out = g(1);
     this.drumBus.connect(D.sub); D.sub.connect(D.deep); D.deep.connect(D.silk); D.silk.connect(D.lp); D.lp.connect(D.hp); D.hp.connect(D.dry); D.hp.connect(D.pre); D.pre.connect(D.ws); D.ws.connect(D.wTone); D.wTone.connect(D.wet); D.dry.connect(D.sum); D.wet.connect(D.sum);
     D.sum.connect(D.cDry); D.sum.connect(D.comp); D.comp.connect(D.cMake); D.cMake.connect(D.cWet); D.cDry.connect(D.cSum); D.cWet.connect(D.cSum);
-    D.cSum.connect(D.rDry); D.cSum.connect(D.gate); D.gate.connect(D.dl); D.dl.connect(D.fbk); D.fbk.connect(D.dl); D.dl.connect(D.rWet); D.rDry.connect(D.out); D.rWet.connect(D.out); D.out.connect(glue); }
+    D.cSum.connect(D.rDry); D.cSum.connect(D.gate); D.gate.connect(D.dl); D.dl.connect(D.fbk); D.fbk.connect(D.dl); D.dl.connect(D.rWet); D.rDry.connect(D.out); D.rWet.connect(D.out);
+    /* THE DRUMS' LOW CUT (Zac 12-16: "make sure drums have like a 50hz lop off AFTER the effects racks, i dont want sub tones building up on them
+       with FX"): the very last thing on the drums, after FILTER, DRIVE, SMASH and the REPEAT echoes, a steep 50 Hz high-pass (48 dB / octave,
+       Butterworth: the kick's own 36 Hz tail goes too, ~25 dB down) — whatever the effects stir up below 50 Hz never reaches the mix; the kick's body (50–105 Hz) stays */
+    D.cut = [.5098, .6013, .9, 2.5629].map(q => { const f = ac.createBiquadFilter(); f.type = 'highpass'; f.frequency.value = 50; f.Q.value = q; return f });
+    D.out.connect(D.cut[0]); for (let k = 1; k < D.cut.length; k++) D.cut[k - 1].connect(D.cut[k]); D.end = D.cut[D.cut.length - 1]; D.end.connect(glue); }
   /* Zac's sound effects get Cosmic Creatures' own chain, not the synth's: the -3 dB master trim, then a hard limiter at -0.5 dB
      (Godot's AudioEffectHardLimiter, release 0.12 s). A knee-less, instant compressor with the browser's look-ahead is the
      closest match — it catches the +13.7 dB sub boom cleanly instead of letting it slam the synth's soft-clipper. */
@@ -425,7 +430,7 @@ Audio.prototype.upgradeFx = function (ac) { const OAC = window.OfflineAudioConte
   /* GLUE: the bus compressor takes over from the browser's, which leaves the path altogether — even set to do nothing it held the whole instrument
      back 6 ms (its look-ahead). The racks' output and the drums now run straight into the new one. */
   { const comp = mk('arp-glue', {threshold: GLUE[0], ratio: GLUE[1], makeup: GLUE[2]}), last = this.fx[RACKS[CHAIN[CHAIN.length - 1]].wire[2]].out;
-    last.disconnect(this.glue); this.dk.out.disconnect(this.glue); this.glue.disconnect(); last.connect(comp); this.dk.out.connect(comp); comp.connect(this.master); this.glueNode = comp }
+    last.disconnect(this.glue); this.dk.end.disconnect(this.glue); this.glue.disconnect(); last.connect(comp); this.dk.end.connect(comp); comp.connect(this.master); this.glueNode = comp }
   this.trem();
   // DISTORT and WAVEFOLD, alias-free
   for (const [id, fold] of [['dist', false], ['fold', true]]) { const sl = this.fx[id], node = mk('arp-drive', {fold}), og = ac.createGain(); og.gain.value = fold ? FOLD_OUT : DIST_OUT;
@@ -521,6 +526,15 @@ const lcurve = (eng, snd, m) => { const N = LNOTES[eng], C = LCURVE[eng][snd]; i
 /* the synth engine: GLIDE [within s, max s] per sound (null = none) and a level trim per sound (dB → gain), measured to match the 2.26 voices */
 const GLIDE = [[null, null, null, [.3, .07], null, null, null, null, [.5, .06]], [], [null, null, [.3, .06], null, null, null, null, [.35, .045], [.6, .08]]];
 const SYN_TRIM = [[14.5, 4.7, 5.6, 3.3, 3.0, 7.3, -.3, 4.7, 10.6].map(db => Math.pow(10, db / 20)), [-.9, -.8, -1.0, 1.3, 2.5, 1.3, .4, .9, -1.6].map(db => Math.pow(10, db / 20)), [-8.5, 5.6, 2.8, -8.4, -1.1, 4.8, 2.4, 5.0, 3.5].map(db => Math.pow(10, db / 20))];   // (2.37) re-measured: every sound within 2 dB of its engine's others — the quality gate holds it there
+/* PHONE BASS (2.41, Zac 12-16 "do whatever is an amazing idea for this type of tech"): a phone's or the Nova's speaker plays almost nothing below
+   ~300 Hz, so a deep bass (a pure sine most of all) vanishes on it. Each bass voice carries four quiet overtones of its own note, the first four a small speaker
+   plays (from ~260 Hz up: 2×–5× for an A2, 220–550 Hz; 7×–10× for an E1) — so the ear hears the low note from them (the "missing fundamental") and
+   the bass line comes back on a phone; on headphones it reads as a little warmth. They are made in the voice itself (js/synth.js): locked to the
+   note's exact pitch through glides and the 808's fall, shaped by its envelope and velocity, never touching the sub, and fading away as the note
+   climbs (full up to A2, half at A3, none from E4 up, where a bass already speaks on a small speaker). The amount per bass sound (0 = none), tuned by measurement — the PHONE
+   quality gate holds it. */
+const PHONE_BASS = [.8, 2, 2, 3.2, 3.2, 1.2, .8, .8, .8];   // the pure sines (BLACK HOLE, EVENT HORIZON) need the most; SUB ORBIT only on its lowest notes
+const phoneBassAt = (eng, snd, f) => eng === 0 ? PHONE_BASS[snd] * Math.max(0, Math.min(1, (330 - f) / 220)) : 0;
 const WIDTH = [[0, .25, .22, 0, 0, 0, .12, .3, 0], [.26, .26, .26, .55, .22, .18, .45, .34, .3], [0, .12, .3, 0, .2, .18, .32, .26, 0]];   // (2.29: COMET's chorus, the string machine's ensemble, PRISM's width)
 /* what the four dials do to an envelope: shared by the voices and by the drawing of them */
 /* THE FOUR DIALS (2.25.1, Zac 12-15): TONE · PUNCH · ATTACK · TAIL. PUNCH = how hard the note bites (velocity on the pads, the pick or slap grit on
@@ -550,7 +564,7 @@ Audio.prototype.note = function (time, midi, vel, dur, eng, snd, o) {
     { const wd = this.wide && this.wide[eng]; if (wd && wd.at !== WIDTH[eng][snd]) { wd.at = WIDTH[eng][snd]; wd.gain.setTargetAtTime(wd.at, ac.currentTime, .08) } }
     const pv = this.last[eng], gap = pv ? time - pv.t : 0, G = GLIDE[eng][snd]; let gf = 0, gs = 0; if (G && pv && gap > .02 && gap < G[0] && pv.f !== f) { gf = pv.f; gs = Math.min(G[1], gap * .35) }
     this.last[eng] = {t: time, f};
-    const ev = {t: time, off: time + hold, f, vel, midi, lv: PEAK[eng][snd] * lv * SYN_TRIM[eng][snd] * lcurve(eng, snd, midi), eng, snd, sh: sh.slice(), E: {a: E.a, d: E.d, s: E.s, r: E.r}, pan: eng ? [-.6, -.3, 0, .3, .6][Math.max(0, Math.min(4, Math.round((o.pan || 0) / .3) + 2))] : 0, gf, gs, rnd: Math.random(), hold: o.hold, mono: !!o.mono};
+    const ev = {t: time, off: time + hold, f, vel, midi, lv: PEAK[eng][snd] * lv * SYN_TRIM[eng][snd] * lcurve(eng, snd, midi), eng, snd, sh: sh.slice(), E: {a: E.a, d: E.d, s: E.s, r: E.r}, pan: eng ? [-.6, -.3, 0, .3, .6][Math.max(0, Math.min(4, Math.round((o.pan || 0) / .3) + 2))] : 0, gf, gs, rnd: Math.random(), hold: o.hold, mono: !!o.mono, pb: phoneBassAt(eng, snd, f)};
     const sn = this.synthNodes[eng]; if (sn) sn.port.postMessage(ev); else (this.synthPend[eng] = this.synthPend[eng] || []).push(ev);
     return }
   const cut = hz => Math.min(17000, Math.max(40, hz));
@@ -762,5 +776,5 @@ Audio.prototype.meter = function () {
   return {rms: Math.min(1, Math.sqrt(s / this.abuf.length) * 3.2), low: band(1, 8), mid: band(8, 60), high: band(60, 260)};
 };
 
-A.audio = { ENGINES, RACKS, CHAIN, Audio, ENV, shaped, holdFor, DEF_SHAPE, TRIM, loopExtra: () => LOOP_EXTRA };
+A.audio = { ENGINES, RACKS, CHAIN, Audio, ENV, shaped, holdFor, DEF_SHAPE, TRIM, PHONE_BASS, loopExtra: () => LOOP_EXTRA };
 })(typeof window !== 'undefined' ? (window.ARP = window.ARP || {}) : (globalThis.ARP = globalThis.ARP || {}));

@@ -43,7 +43,7 @@ for E in 0 1 2; do sed "s/for(let e=0;e<3;e++)for(let s=0;s<9;s++)/for(let e=$E;
   grep -q "for(let e=$E;e<$E+1;e++)" $T/fx$E.json || { echo "the sound audit plan no longer has the per-engine loop to split"; exit 1; }
   DRIVE_TIMEOUT=600000 node tests/drive.mjs "file://$PWD/index.html?skipintro" $T/fx 600 1000 $T/fx$E.json > $T/fx$E.log 2>&1 || true
   if grep -q '"ok every sound' $T/fx$E.log && ! grep -q 'FAIL\|EXC\|TIMEOUT' $T/fx$E.log; then echo "  ok  sound audit, engine $E: $(grep -o '"ok every sound[^·"]*' $T/fx$E.log | cut -c5-)"; else head -20 $T/fx$E.log | cut -c1-600; echo "sound audit failed (engine $E)"; exit 1; fi; done
-# the quality gate (2.36): SPEED (worst case ≥ 8x real time), RANGE (every sound even within 3.5 dB across its range), DIALS (TONE never moves the level more than 4 dB)
+# the quality gate (2.36): SPEED (worst case ≥ 8x real time), RANGE (every sound even within 3.5 dB across its range), DIALS (TONE never moves the level more than 4 dB), EVEN, PHONE (2.41: every bass speaks on a small speaker), DRUMLOW (2.41: no sub build-up on the drums)
 gate quality "file://$PWD/index.html?skipintro" 600 1000 tests/quality_gate.json 600000
 grep -o '"ok [A-Z]*:[^"]*' $T/quality.log | cut -c2- | sed 's/^/      /'
 [ $CHECK = 1 ] && { echo "Every gate passed. Nothing was pushed (--check)."; exit 0; }
