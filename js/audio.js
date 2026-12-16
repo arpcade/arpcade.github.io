@@ -387,8 +387,8 @@ Audio.prototype.enableSynth = async function () { const ac = this.ac; if (!ac ||
     this.synthPend = []; if (!(ac instanceof (window.OfflineAudioContext || window.webkitOfflineAudioContext || Object))) { this.synthNode = this.synthNodeFor(ac, []) }
     this.synthOn = true } catch (e) { this.synthOn = false; this.synthError = String(e && e.message || e) }
   return this.synthOn };
-Audio.prototype.synthNodeFor = function (ac, events) { const n = new AudioWorkletNode(ac, 'arp-synth', {numberOfInputs: 0, numberOfOutputs: 1, outputChannelCount: [2], processorOptions: {events}}); n.connect(this.leadBus); return n };
-Audio.prototype.flushSynth = function () { if (this.synthOn && !this.synthNode && this.synthPend.length) { this.synthNode = this.synthNodeFor(this.ac, this.synthPend); this.synthPend = [] } };
+Audio.prototype.synthNodeFor = function (ac, events, offline) { const n = new AudioWorkletNode(ac, 'arp-synth', {numberOfInputs: 0, numberOfOutputs: 1, outputChannelCount: [2], processorOptions: {events, offline: !!offline}}); n.connect(this.leadBus); return n };
+Audio.prototype.flushSynth = function () { if (this.synthOn && !this.synthNode && this.synthPend.length) { this.synthNode = this.synthNodeFor(this.ac, this.synthPend, true); this.synthPend = [] } };
 Audio.prototype.setTempo = function (bpm) {
   this.bpm = bpm; if (!this.ac || !this.fx.delay) return; const t = this.ac.currentTime, fx = this.fx;
   fx.delay.d.delayTime.setTargetAtTime(this.step() * 3, t, .05);
@@ -419,7 +419,9 @@ Audio.prototype.setWet = function (id, w) {
          6-step crush: it sets HOW crushed — about 12 bits at 10% (a faint grain), 9 at 30%, 7 at 50%, 3 at 100% — and the crushed sound replaces
          the clean one. Its tone filter opens wide at the bottom of the dial and closes as it climbs. */
       const bits = Math.round((16 - 13 * Math.pow(x, .55)) * 2) / 2;
-      if (w > 0 && bits !== s.bits) { const q = Math.pow(2, bits - 1); s.ws.curve = curve(v => Math.round(v * q) / q, 16384); s.bits = bits }
+      /* (2.27) quantized on a μ-law curve, the way classic samplers companded: the grit is the same, but a quiet or steady sound (a pure square)
+         keeps its levels instead of rounding away to silence at the bottom of the dial — and silence stays silence (no offset) */
+      if (w > 0 && bits !== s.bits) { const q = Math.pow(2, bits - 1), MU = 255, L = Math.log(1 + MU); s.ws.curve = curve(v => { const c = Math.sign(v) * Math.log(1 + MU * Math.min(1, Math.abs(v))) / L, r = Math.round(c * q) / q; return Math.sign(r) * (Math.pow(1 + MU, Math.abs(r)) - 1) / MU }, 16384); s.bits = bits }
       s.lp.frequency.setTargetAtTime(Math.max(2600, 18000 - 15400 * Math.pow(x, .8)), t, .02); mix(w ? 1 : 0, w ? 0 : 1); break }
     case 'fold': s.pre.gain.setTargetAtTime(.6 + x * 2.4, t, .02); mix(x * .28 * (1 - .55 * x), 1 - x * .8); break;   // (the same level trim as DISTORT)
     case 'djf': {   // centre-zero: below 0 the low pass closes toward 340 Hz, above 0 the high pass opens toward 1.8 kHz

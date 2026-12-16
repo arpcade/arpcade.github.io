@@ -113,7 +113,7 @@ function dsp() {
   }
 
   class ArpSynth extends AudioWorkletProcessor {
-    constructor(opt) { super(); this.q = ((opt && opt.processorOptions && opt.processorOptions.events) || []).slice().sort((a, b) => a.t - b.t); this.v = [];
+    constructor(opt) { super(); const po = (opt && opt.processorOptions) || {}; this.q = (po.events || []).slice().sort((a, b) => a.t - b.t); this.v = []; this.offline = !!po.offline;
       this.port.onmessage = e => { const ev = e.data; if (ev.cmd === 'stop') { this.v.forEach(x => { x.fading = 1 / (sampleRate * .03) }); this.q.length = 0; return } let i = this.q.length; while (i > 0 && this.q[i - 1].t > ev.t) i--; this.q.splice(i, 0, ev) } }
     process(ins, outs) {
       const out = outs[0], L = out[0], R = out[1] || out[0], N = L.length, f0 = currentFrame;
@@ -122,7 +122,8 @@ function dsp() {
         const live = this.v.filter(x => !x.fading); if (live.length > 24) live[0].fading = 1 / (sampleRate * .01) }
       for (const v of this.v) { v.render(L, R, v.at || 0, N); v.at = 0 }
       this.v = this.v.filter(x => !x.done);
-      return true;
+      // live, the engine stays on for good; an offline render (EXPORT, the tests) lets it go once its last note has rung out, so its memory is freed
+      return !this.offline || this.q.length > 0 || this.v.length > 0;
     }
   }
   registerProcessor('arp-synth', ArpSynth);

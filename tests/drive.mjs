@@ -5,7 +5,7 @@ const [,, url, outDir, w = '600', h = '1000', planFile] = process.argv;
 fs.mkdirSync(outDir, {recursive: true});
 const prof = path.join(outDir, '.prof'); const port = 9300 + Math.floor(Math.random() * 500);
 const ch = spawn(CH, ['--headless=new', '--mute-audio', '--autoplay-policy=no-user-gesture-required', `--remote-debugging-port=${port}`, `--user-data-dir=${prof}`, `--window-size=${w},${h}`, '--hide-scrollbars', 'about:blank'], {stdio: 'ignore'});
-const kill = () => { try { ch.kill('SIGKILL') } catch {} }; process.on('exit', kill); setTimeout(() => { console.log('TIMEOUT'); process.exit(2) }, 120000);
+const kill = () => { try { ch.kill('SIGKILL') } catch {} }; process.on('exit', kill); setTimeout(() => { console.log('TIMEOUT'); process.exit(2) }, +(process.env.DRIVE_TIMEOUT || 120000));
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 let tabs; for (let i = 0; i < 50; i++) { try { tabs = await (await fetch(`http://127.0.0.1:${port}/json`)).json(); if (tabs.length) break } catch {} await sleep(200) }
 const ws = new WebSocket(tabs.find(t => t.type === 'page').webSocketDebuggerUrl); await new Promise(r => ws.onopen = r);
