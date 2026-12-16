@@ -117,6 +117,9 @@
   "reload": true
  },
  {
+  "eval": "(async()=>{const G=ARP.game,S=G.S,w=ms=>new Promise(r=>setTimeout(r,ms));G.enterPlay();S.pattern=0;S.swing=0;S.rate=1;S.drums=0;if(!S.playing){G.press('select');G.release('select')}await w(300);const c0=G.clock(),ds=60/S.bpm/4,origin=c0.drumT-c0.drumNo*ds;for(const r of [0,2,1,0]){await w(600+Math.random()*300);S.rate=r}await w(800);const c=G.clock();const off=c.steps.map(x=>{const v=(x.t-origin)/ds*2;return Math.abs(v-Math.round(v))*ds/2*1000}),worst=Math.max(...off);G.press('select');G.release('select');return (worst>.5?'FAIL ':'ok ')+'RATE changed mid-bar (HALF, DOUBLE, NORMAL) keeps every arp step on the drums\\' grid (worst '+worst.toFixed(3)+' ms)'})()"
+ },
+ {
   "eval": "(()=>{const S=ARP.game.S,au=ARP.game.au,on=Object.keys(au.wets).filter(k=>au.wets[k]);const ok=S.engine===0&&S.cx===1&&!on.length&&S.drums===0&&S.dfx.every(v=>!v)&&S.bpm===131&&S.key===4&&S.slots[0][0]===52;localStorage.clear();return (ok?'ok':'FAIL engine '+S.engine+' cx '+S.cx+' fx '+on+' drums '+S.drums+' bpm '+S.bpm)+' every open is a fresh start: BASS, level 1, no effects, no drums — the chords, key and tempo stay'})()"
  }
 ]

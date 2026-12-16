@@ -348,9 +348,29 @@ const DIGITS = {0: [[0, 0, 4, 0, 4, 6, 0, 6, 0, 0]], 1: [[2, 0, 2, 6]], 2: [[0, 
 Vec.prototype.num = function (s, x0, y0, h, c, align) { const x = this.pen(c, 1), u = h / 6, adv = u * 6.5, w = s.length * adv - u * 2.5; let ox = align === 'c' ? x0 - w / 2 : align === 'r' ? x0 - w : x0; x.beginPath();
   for (const ch of s) { for (const st of DIGITS[ch] || []) for (let i = 0; i < st.length; i += 2) { if (i) x.lineTo(ox + st[i] * u, y0 + st[i + 1] * u); else x.moveTo(ox + st[i] * u, y0 + st[i + 1] * u) } ox += adv } x.stroke() };
 /* a chippy tear for the moments between screens: a few bands of the picture slip sideways */
-Vec.prototype.glitch = function (amt, t) { const x = this.ctx, w = this.cv.width, h = this.cv.height, seed = (t * 30) | 0; x.setTransform(1, 0, 0, 1, 0, 0);
-  for (let q = 0; q < 10; q++) { const y = (hash(q, seed) * h) | 0, bh = (4 + hash(q, seed + 3) * 22 * this.k / 4) | 0, sh = ((hash(q, seed + 7) - .5) * 160 * amt * this.k / 4) | 0; if (sh) x.drawImage(this.cv, 0, y, w, bh, sh, y, w, bh) }
-  x.setTransform(this.k, 0, 0, this.k, 0, 0) };
+/* THE VHS GLITCH (2.26.1, Zac 12-15: "all the glitches look cheesy ... REALLLLLLLY replicate a VHS glitch"). Modelled on how a tape deck fails, at
+   tape's 30 frames a second:
+     TRACKING   a band rolls down the picture; inside it the lines tear sideways, and above and below it the picture wobbles a little
+     DROPOUTS   thin white streaks in the band, where the tape's oxide has flaked
+     HEAD SWITCH the bottom few lines jitter, as on every VHS frame
+     GHOST      a faint echo of the picture a few pixels to the right
+     FLICKER    the level dips slightly
+     ROLL       on a hard hit, the frame slips up for an instant over the black blanking bar
+   The text layer (a see-through canvas over the art) gets the tearing and the streaks but never the black fills, so it never blacks out the art. */
+Vec.prototype.glitch = function (amt, t) { if (!(amt > 0)) return;
+  const x = this.ctx, w = this.cv.width, h = this.cv.height, K = this.k, fr = Math.floor(t * 30), R = n => hash(n, fr), opaque = !(this instanceof Hi);
+  x.save(); x.setTransform(1, 0, 0, 1, 0, 0); x.globalCompositeOperation = 'source-over'; x.globalAlpha = 1;
+  if (opaque && amt > .55 && R(1) < .3) { const dy = Math.round((.03 + .1 * R(2)) * h * (amt - .45)); x.drawImage(this.cv, 0, dy, w, h - dy, 0, 0, w, h - dy); x.fillStyle = '#000'; x.fillRect(0, h - dy, w, dy) }   // ROLL
+  const yc = (((t * .8) % 1.3) - .15) * h, bw = h * (.06 + .09 * amt), row = Math.max(1, Math.round(K));
+  for (let y = 0; y < h; y += row) { const d = (y - yc) / bw, band = Math.exp(-d * d), head = y > h * .965 ? 1 : 0;   // TRACKING + HEAD SWITCH
+    const sh = Math.round(K * (Math.sin(y / K * .05 + t * 6) * (.4 + 1.1 * amt) + band * (hash(y, fr) - .5) * 18 * amt + head * (hash(y, fr + 7) - .25) * 10 * amt));
+    if (!sh) continue; x.drawImage(this.cv, 0, y, w, row, sh, y, w, row); if (opaque) { x.fillStyle = '#000'; x.fillRect(sh > 0 ? 0 : w + sh, y, Math.abs(sh), row) } }
+  x.globalCompositeOperation = 'lighter';
+  for (let i = 0, n = Math.round(34 * amt); i < n; i++) { const yy = yc + (R(10 + i) - .5) * bw * 2.2, xx = R(60 + i) * w, len = (3 + R(110 + i) * 46) * K;   // DROPOUTS
+    x.fillStyle = 'rgba(255,255,255,' + ((.12 + .45 * R(160 + i)) * amt).toFixed(3) + ')'; x.fillRect(xx, yy, len, Math.max(1, K * .45)) }
+  x.globalAlpha = .16 * amt; x.drawImage(this.cv, Math.round(3.5 * K), 0);   // GHOST
+  if (opaque) { x.globalCompositeOperation = 'source-over'; x.globalAlpha = (.05 + .09 * R(5)) * amt; x.fillStyle = '#000'; x.fillRect(0, 0, w, h) }   // FLICKER
+  x.restore() };
 Hi.prototype.glitch = Vec.prototype.glitch;
 // the same glitch on the picture as it is shown (REPEAT's stutter, 2.25.1)
 Vec.prototype.glitchOut = function (amt, t) { const keep = [this.ctx, this.cv]; this.ctx = this.octx; this.cv = this.out; try { this.glitch(amt, t) } finally { this.ctx = keep[0]; this.cv = keep[1] } };

@@ -2,7 +2,7 @@
 (function (A) {
 'use strict';
 const T = A.theory, R = A.arp, AU = A.audio, G = A.gfx, SC = A.scenes;
-const RAMP = G.RAMP, EMB = G.EMBER, W = G.W, H = G.H, VERSION = '2.26.1';   // keep in step with sw.js and the Android / iOS version
+const RAMP = G.RAMP, EMB = G.EMBER, W = G.W, H = G.H, VERSION = '2.26.2';   // keep in step with sw.js and the Android / iOS version
 /* THE GAME LOG (Zac 12-15: "are there game logs or anything?"). A short diary kept on the device itself — never sent anywhere: errors, the
    sound system stopping or starting, the audio clock falling behind, every roll, tempo change, effect setting and RESET, and a health line
    every 30 s while playing. The last 400 lines survive a reload. CONTROLS › GAME LOG shows it, with COPY, so it can be pasted to us. */
@@ -248,7 +248,7 @@ const BEATS = [{name: 'OFF', lv: []},
   beat('DRIFT',     'soft', {f: [0, 9], h: [4, 12]},           {s: [8], h: [2, 6, 10, 14]}, {g: [5, 14], o: [14], v: [11]})];
 const LEVELS = ['SIMPLE', 'LAYERED', 'FULL'];
 let drumT = 0, drumNo = 0, barNo = 0;
-let stepNo = 0, nextT = 0; const picker = new R.Picker(); const events = []; const barTimes = []; const stepLog = [];
+let stepNo = 0, nextT = 0, clockKey = ''; const picker = new R.Picker(); const events = []; const barTimes = []; const stepLog = [];
 const SHIFT = [-12, 0, 12];   // bass sits an octave down, lead an octave up
 function pool() { return octPool(S.slots[S.slot], SHIFT[S.engine]) }
 const shapeNow = () => S.shape[S.engine][S.sound[S.engine]];
@@ -320,6 +320,11 @@ function schedule() {
   diag.calls++; const gap = performance.now() - diag.lastCall; if (diag.lastCall) diag.maxGap = Math.max(diag.maxGap, gap); diag.lastCall = performance.now();
   // a stall (device busy) must never be "caught up" by firing every missed note at once — skip ahead cleanly instead
   if (nextT < now - .03) { const missed = Math.ceil((now - nextT) / step); diag.skipped += missed; stepNo += missed; nextT += missed * step }
+  /* ONE CLOCK (2.26.1, Zac 12-15: "I switch RATE to HALF mid beat, and now the beat sounds off BPM"): the drums' sixteenths are the master clock
+     (it runs even with the drums off). When RATE, the groove's grid or the tempo changes, the arp's next step is moved onto that clock: the
+     first step of the new length that falls on the master grid counted from the current bar line — so the two can never drift apart. */
+  { const key = S.rate + '/' + grid + '/' + S.bpm; if (clockKey && key !== clockKey && drumT > 0) { const ds = 60 / S.bpm / 4 / au.tapeSpeed(); let bar = drumT - (drumNo % 16) * ds; while (bar > nextT + 1e-6) bar -= 16 * ds;
+      const n = Math.ceil((nextT - bar) / step - 1e-6); nextT = bar + n * step; stepNo = n } clockKey = key }
   let P = pool(), order = drawnOrder(); const shape = shapeNow();
   while (nextT < horizon) {
     const sw = (stepNo % 2 === 1 && swing > .5) ? (swing - .5) * 2 * step : 0, t0 = nextT + sw;
@@ -329,10 +334,10 @@ function schedule() {
     emitStep(stepNo, t0, step, L, P, order, shape, picker, (t, m, v, d, o) => au.note(t, m, v, d, S.engine, S.sound[S.engine], o), e => events.push(e));
     nextT += step; stepNo++;
   }
-  if (S.drums) { const ds = 60 / S.bpm / 4 / au.tapeSpeed(), B = BEATS[S.drums].lv[S.drumLv], dsw = S.swing ? (R.SWINGS[S.swing] - .5) * 2 * ds : 0;   // the drums keep the tempo's own sixteenths, whatever RATE the arp is at
+  { const ds = 60 / S.bpm / 4 / au.tapeSpeed(), B = S.drums ? BEATS[S.drums].lv[S.drumLv] : null, dsw = S.swing ? (R.SWINGS[S.swing] - .5) * 2 * ds : 0;   // the drums keep the tempo's own sixteenths, whatever RATE the arp is at (and with the drums off this clock still runs, silently)
     if (drumT < now - .03) { const b0 = barTimes.length ? barTimes[barTimes.length - 1] : now; drumNo = Math.max(0, Math.ceil((now - b0) / ds)); drumT = b0 + drumNo * ds }   // (re)joined on the bar line
-    const sk = !!BEATS[S.drums].soft;   // the soft kit
-    while (drumT < horizon) { const q = drumNo % 16, t = drumT + (q % 2 ? dsw : 0); if (B.k.includes(q)) au.drum(t, 0, 1, 0, sk); if (B.s.includes(q)) au.drum(t, 1, 1, 0, sk); if (B.g.includes(q)) au.drum(t, 1, .28, 0, sk); if (B.h.includes(q)) au.drum(t, 2, q % 4 === 2 ? 1 : q % 2 === 0 ? .7 : .4, 0, sk);
+    const sk = !!(S.drums && BEATS[S.drums].soft);   // the soft kit
+    while (drumT < horizon) { const q = drumNo % 16, t = drumT + (q % 2 ? dsw : 0); if (!B) { drumT += ds; drumNo++; continue } if (B.k.includes(q)) au.drum(t, 0, 1, 0, sk); if (B.s.includes(q)) au.drum(t, 1, 1, 0, sk); if (B.g.includes(q)) au.drum(t, 1, .28, 0, sk); if (B.h.includes(q)) au.drum(t, 2, q % 4 === 2 ? 1 : q % 2 === 0 ? .7 : .4, 0, sk);
       if (B.o.includes(q)) au.drum(t, 3, .8, 0, sk); if (B.y.includes(q)) au.drum(t, 4, q % 4 === 0 ? .9 : .65, 0, sk);
       if (B.t.includes(q)) au.drum(t, 5, .55 + .45 * ((drumNo * 7919) % 13) / 13, 0, sk); if (B.w.includes(q)) au.drum(t, 6, 1, ds * 4, sk); if (B.f.includes(q)) au.drum(t, 7, 1, 0, sk);
       if (B.u.includes(q)) au.drum(t, 8, .9, 0, sk); if (B.v.includes(q)) au.drum(t, 9, .85, 0, sk); if (B.j.includes(q)) au.drum(t, 10, .8, 0, sk); if (B.r.includes((q + 2) % 16)) au.drum(t, 11, 1, ds * 2, sk);   // a reverse written on step q starts two steps before it and is cut right on q
@@ -432,7 +437,7 @@ function play(on) {
   if (on && !au.ready()) { try { au.unlock() } catch (e) {} }
   if (S.playing !== on) A.log(on ? 'play' : 'stop', on ? {bpm: S.bpm, eng: S.engine, snd: S.sound[S.engine], cx: S.cx, fx: Object.keys(au.wets).filter(k => au.wets[k] !== 0).map(k => k + ' ' + au.wets[k])} : null);
   S.playing = on; if (!on) { au.plan = null; au.repeatOff(); au.drumRepeatOff(); au.trem() }
-  if (on) { nextT = Math.max(nextT, au.now() + .06); picker.i = 0; barNo = 0; drumT = nextT; drumNo = 0 }   // notes already handed to the sound engine are not scheduled a second time
+  if (on) { nextT = Math.max(nextT, au.now() + .06); picker.i = 0; barNo = 0; stepNo = 0; clockKey = ''; drumT = nextT; drumNo = 0 }   // (stepNo from 0: the arp's bar lines start on the drums' bar line)   // notes already handed to the sound engine are not scheduled a second time
   if (on && !au.ready()) toast('TAP THE SCREEN FOR SOUND');   // ▶ / ❚❚ in the corner already says play or stop
 }
 /* Y TO HEAR, held (Zac 12-15: "a press and hold should also work, when I release the hold it would untrigger"): Y starts the sound and it
@@ -648,14 +653,17 @@ function sliderAt(x, y, isDown) { const r = S.held, cx = W / 2; if (!r) return;
   const fi = AU.RACKS[r].fx[i]; S.swirl[r] = false; S.rackSel[r] = i; S.heldUsed = true; au.setWet(fi.id, fi.bi ? clamp(Math.round((102 - y) / .4), -100, 100) : clamp(Math.round((142 - y) / .8), 0, 100)) }   // a mouse or finger on a slider moves it smoothly, 1% at a time (Zac 12-15)   // the FILTER's slider is centre-zero
 /* a rack opened from the screen stays open until it is tapped again or the screen is tapped outside its panel */
 function latchRack(k) { const was = latched; if (was) unlatch(); else if (S.held) release(S.held); if (was === k) return; latched = k; const el = document.querySelector('[data-k="' + k + '"]'); if (el) el.classList.add('down'); press(k) }
+/* a click or tap on the BPM opens the TEMPO page (Zac 12-15: "if I click on the BPM ... it should just open the TEMPO") */
+function openTempo() { if (S.screen === 'play') tapKey('start'); if (S.screen !== 'menu') return; S.menuIdx = MENU.findIndex(m => m.k === 'TEMPO'); S.mlv = 0; enterPage() }
 function screenClick(e) { const [x, y] = screenPoint(e), s = S.screen, now = nowS();
   if (s === 'boot') return tapKey('a');
   if (s !== 'play' && hintTap(x, y)) return;
   if (s === 'chords') return pianoClick(e);
   if (s === 'play') { if (S.held) return sliderAt(x, y, true);
-    if (y < 20) { if (x < 112) return nextEngine(); if (x > 232) return tapKey('start'); const i = Math.round((x - (W / 2 - 14.5)) / 10); if (i >= 0 && i < 4) latchRack(RACKKEYS[i]); return }   // top bar: the engine's name = next engine · A B X Y = that rack · the tempo = the menu
+    if (y < 20) { if (x < 112) return nextEngine(); if (x > 232) return openTempo(); const i = Math.round((x - (W / 2 - 14.5)) / 10); if (i >= 0 && i < 4) latchRack(RACKKEYS[i]); return }   // top bar: the engine's name = next engine · A B X Y = that rack · the tempo = the menu
     if (y > 208) { if (x < 110) return tapKey('r'); if (x > 190) { if (y < 226) S.cx = S.cx % 8 + 1; else tapKey('right') } return }   // bottom strip: the chord = next chord · the level = one more (round again after 8) · the direction = next
     return tapKey('select') }
+  if (s === 'menu' && y < 18 && x > W - 70) return openTempo();   // the BPM in the corner opens TEMPO, wherever you are
   if (s === 'menu') { const it = MENU[S.menuIdx];
     if (x < 120) { for (let i = 0; i < MENU.length; i++) { const ry = menuY(i); if (y >= ry - 2.5 && y < ry + 9.8) { S.menuIdx = i; S.mlv = 0; enterPage(); return } } return }   // one click opens a row
     if (y > 216) return;
@@ -928,10 +936,13 @@ function pgEngine(L, t) { const pick = S.field === 1;
 }
 /* DRUMS: the beat as four rows of sixteen steps, its name between its neighbours, and its level: simple, layered, full */
 function pgDrums(L) { const B = S.drums ? BEATS[S.drums].lv[S.drumLv] : null, x0 = PX + 30, cw = (PW - 40) / 16, has = (a, i) => !!B && a.includes(i);
+  /* the playhead (Zac 12-15: "you gotta have them light up as the pattern moves across L to R"): the step you are hearing — the master clock, read at
+     the moment the sound leaves the speaker — lights its column; its hits flash orange */
+  const ds = 60 / S.bpm / 4 / au.tapeSpeed(), qn = S.playing && B ? drumNo - Math.ceil((drumT - au.heard()) / ds - 1e-6) : -1, q = qn < 0 ? -1 : qn % 16;
   ['KICK', 'SNARE', 'HAT', 'PERC'].forEach((nm, r) => { const y = PY + 8 + r * 17; hi.text(nm, PX + 6, y + 2.5, {c: B ? LIGHT : DIM, sc: .5});
     for (let i = 0; i < 16; i++) { const x = x0 + i * cw, w = cw - 1.5, beatC = i % 4 === 0 ? WHITE : LIGHT;
       const full = B && (has([B.k, B.s, B.h, B.y][r], i) || (r === 0 && has(B.f, i)) || (r === 3 && (has(B.u, i) || has(B.v, i) || has(B.j, i)))), small = B && ((r === 1 && has(B.g, i)) || (r === 2 && has(B.t, i))), open = r === 2 && B && has(B.o, i), swell = r === 3 && B && has(B.w, i), rev = r === 1 && B && has(B.r, i);
-      if (full) hi.rect(x, y, w, 9, beatC); else if (small) hi.rect(x, y + 5.5, w, 3.5, MID); else hi.frame(x, y, w, 9, i % 4 === 0 ? HL : HD);
+      const on = i === q; if (full) hi.rect(x, y, w, 9, on ? EMB : beatC); else if (small) hi.rect(x, y + 5.5, w, 3.5, on ? EMB : MID); else hi.frame(x, y, w, 9, on ? LIGHT : i % 4 === 0 ? HL : HD);
       if (open) hi.rect(x, y - 2.5, w, 1.5, EMB); if (swell) hi.rect(x, y + 3.5, cw * 4 - 1.5, 2, EMB); if (rev) hi.rect(x - cw * 2, y + 3.5, cw * 2 - 1.5, 2, EMB) } });   // a reverse: an orange bar over the two steps it rises through · the PERC row holds the ride and the toms   // a swell: an orange bar across the beat it rises over · ticks show as small blocks on the hat row, felt kicks as kicks   // an open hat wears a mark above its step; small blocks are ghost snares
   chips(BEATS.map(b => b.name), S.drums, PY + 82, S.field === 0);
   chips(LEVELS, S.drumLv, PY + 114, S.field === 1);
@@ -1268,5 +1279,5 @@ try { if (navigator.audioSession) navigator.audioSession.type = 'playback' } cat
 try { au.build(); prepIntro().catch(() => {}); const ac = au.ac; A.log('load', {ua: navigator.userAgent.replace(/^Mozilla\/5\.0 /, '').slice(0, 140), sr: ac && ac.sampleRate, screen: innerWidth + 'x' + innerHeight + '@' + (devicePixelRatio || 1)});
   // sound back after the phone took it away (a call, the lock screen): no stutter or chop is left half-way; both rejoin on the next bar line
   watchAc(au.ac) } catch (e) {}   // the launch waits for a press on every device (Zac 12-15: "it needs to launch right on PRESS ANY BUTTON"); it never starts by itself because the browser happens to allow sound
-A.game = {S, press, release, au, enterPlay, roll, recipes: RECIPES, bars: () => barsAcc, menu: MENU, menuY, beats: BEATS, bootT: () => bootTime(), saves: () => saves, exportLoop, exportName};
+A.game = {S, press, release, au, enterPlay, roll, clock: () => ({steps: stepLog.slice(), drumT, drumNo}), recipes: RECIPES, bars: () => barsAcc, menu: MENU, menuY, beats: BEATS, bootT: () => bootTime(), saves: () => saves, exportLoop, exportName};
 })(window.ARP = window.ARP || {});
