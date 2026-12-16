@@ -126,7 +126,7 @@ Audio.prototype.wire = function (offline) {   // offline: an OfflineAudioContext
       d.delayTime.value = t; p.pan.value = pan; lfo.connect(m); m.connect(d.delayTime); src.connect(d); d.connect(p); p.connect(wide); olds.push(p) });
     wide.connect(this.voiceBus); wide.src = src; wide.olds = olds; return wide };
   this.bassBus = g(1); this.bedsBus = g(1); this.leadBus = g(1); [this.bassBus, this.bedsBus, this.leadBus].forEach(b => b.connect(this.voiceBus));
-  this.wide = [ensemble(this.bassBus, 240, .23), ensemble(this.bedsBus, 0, .31), ensemble(this.leadBus, 0, .43)]; this.wide[1].gain.value = .26;
+  this.wide = [ensemble(this.bassBus, 240, .23), ensemble(this.bedsBus, 180, .31), ensemble(this.leadBus, 180, .43)]; this.wide[1].gain.value = .26;
   /* five fixed seats from left to right for each of the two stereo engines: a note just plugs into its seat, so placing it costs nothing */
   const seats = dest => [-.6, -.3, 0, .3, .6].map(p => { const n = ac.createStereoPanner(); n.pan.value = p; n.connect(dest); return n });
   this.seats = [null, seats(this.bedsBus), seats(this.leadBus)];
@@ -478,6 +478,14 @@ const ENV = [[[.004, .18, .55, .12], [.003, .25, .35, .09], [.005, .2, .8, .09],
              [[.003, .15, .45, .16], [.002, .08, .12, .25], [.03, .3, .8, .3], [.003, .12, .7, .1], [.002, 1.3, .0, 1.1], [.002, .4, .22, .3], [.09, .5, .75, .5], [.11, .5, .8, .35], [.005, .4, .85, .2]]];
 const PEAK = [[.42, .34, .38, .5, .5, .4, .45, .4, .42], [.32, .36, .5, .3, .4, .26, .3, .34, .4], [.3, .32, .3, .2, .34, .3, .3, .3, .3]];
 /* WIDTH (2.26): how much of its engine's ensemble each sound gets (see wire) */
+/* EVEN ACROSS THE KEYBOARD (2.34): each sound was measured (K-weighted loudness, ITU BS.1770) at five notes across its engine's whole range, and
+   this curve (dB, per sound, at LNOTES) evens it out — every note sits as loud as the middle of the range. Capped at ±6 dB; the deepest bass notes
+   take 70% of their lift (no pushing a phone speaker with what it cannot play). Re-measure with tests when a sound changes. */
+const LNOTES = [[24, 36, 48, 60, 72], [36, 48, 60, 72, 84], [48, 60, 72, 84, 96]];
+const LCURVE = [[[3.3, 1.6, 0.0, -0.5, -1.3], [3.6, 2.0, 0.0, -0.1, -0.8], [4.3, 2.2, 0.0, 1.4, 0.9], [3.7, 2.3, 0.0, 0.7, -0.7], [4.1, 1.6, 0.0, 1.2, 4.6], [4.1, 1.7, 0.0, -0.4, -0.3], [3.0, 1.5, 0.0, -0.2, -0.9], [1.8, 0.1, 0.0, 0.6, -0.1], [2.8, 1.4, 0.0, -0.2, -0.6]],
+  [[2.4, -0.6, 0.0, -0.2, -0.6], [1.7, -0.7, 0.0, 0.3, 0.5], [4.5, 1.8, 0.0, -1.0, -3.2], [2.4, 0.0, 0.0, 0.2, 0.4], [2.2, 0.0, 0.0, -0.1, -0.5], [1.4, 0.1, 0.0, -0.5, -1.0], [5.6, 3.0, 0.0, 1.4, 1.9], [2.8, -0.1, 0.0, 0.1, 0.2], [2.4, -0.2, 0.0, -0.2, -0.9]],
+  [[1.4, 0.9, 0.0, -0.7, -1.4], [2.4, 1.2, 0.0, -0.6, -1.6], [5.3, 1.9, 0.0, 5.5, 3.7], [0.9, 0.3, 0.0, -0.6, -2.1], [1.6, 1.4, 0.0, -0.3, -0.4], [2.0, 1.7, 0.0, -0.9, -2.9], [0.0, 1.1, 0.0, -1.4, -3.6], [-1.2, 0.3, 0.0, -0.9, -2.5], [1.5, 0.5, 0.0, -0.4, -3.4]]];
+const lcurve = (eng, snd, m) => { const N = LNOTES[eng], C = LCURVE[eng][snd]; if (m <= N[0]) return Math.pow(10, C[0] / 20); if (m >= N[4]) return Math.pow(10, C[4] / 20); let i = 0; while (m > N[i + 1]) i++; const u = (m - N[i]) / (N[i + 1] - N[i]); return Math.pow(10, (C[i] + (C[i + 1] - C[i]) * u) / 20) };
 /* the synth engine: GLIDE [within s, max s] per sound (null = none) and a level trim per sound (dB → gain), measured to match the 2.26 voices */
 const GLIDE = [[null, null, null, [.3, .07], null, null, null, null, [.5, .06]], [], [null, null, [.3, .06], null, null, null, null, [.35, .045], [.6, .08]]];
 const SYN_TRIM = [[14.1, 5.7, 7.5, 3.0, 3.6, 6.2, -.2, 2.9, 10.7].map(db => Math.pow(10, db / 20)), [1.6, 0, -7.4, .5, 1.6, 0, 0, 0, 0].map(db => Math.pow(10, db / 20)), [-8.3, 6.6, -9.0, -9.7, .3, 5.3, .1, 1.7, 5.9].map(db => Math.pow(10, db / 20))];
@@ -504,7 +512,7 @@ Audio.prototype.note = function (time, midi, vel, dur, eng, snd, o) {
     { const wd = this.wide && this.wide[eng]; if (wd && wd.at !== WIDTH[eng][snd]) { wd.at = WIDTH[eng][snd]; wd.gain.setTargetAtTime(wd.at, ac.currentTime, .08) } }
     const pv = this.last[eng], gap = pv ? time - pv.t : 0, G = GLIDE[eng][snd]; let gf = 0, gs = 0; if (G && pv && gap > .02 && gap < G[0] && pv.f !== f) { gf = pv.f; gs = Math.min(G[1], gap * .35) }
     this.last[eng] = {t: time, f};
-    const ev = {t: time, off: time + Math.max(dur, E.a), f, vel, midi, lv: PEAK[eng][snd] * lv * SYN_TRIM[eng][snd], eng, snd, sh: sh.slice(), E: {a: E.a, d: E.d, s: E.s, r: E.r}, pan: eng ? [-.6, -.3, 0, .3, .6][Math.max(0, Math.min(4, Math.round((o.pan || 0) / .3) + 2))] : 0, gf, gs, rnd: Math.random()};
+    const ev = {t: time, off: time + Math.max(dur, E.a), f, vel, midi, lv: PEAK[eng][snd] * lv * SYN_TRIM[eng][snd] * lcurve(eng, snd, midi), eng, snd, sh: sh.slice(), E: {a: E.a, d: E.d, s: E.s, r: E.r}, pan: eng ? [-.6, -.3, 0, .3, .6][Math.max(0, Math.min(4, Math.round((o.pan || 0) / .3) + 2))] : 0, gf, gs, rnd: Math.random()};
     const sn = this.synthNodes[eng]; if (sn) sn.port.postMessage(ev); else (this.synthPend[eng] = this.synthPend[eng] || []).push(ev);
     return }
   const cut = hz => Math.min(17000, Math.max(40, hz));
