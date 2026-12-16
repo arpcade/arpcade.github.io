@@ -139,6 +139,8 @@ public class MainActivity extends Activity {
             case KeyEvent.KEYCODE_DPAD_LEFT: return 14;
             case KeyEvent.KEYCODE_DPAD_RIGHT: return 15;
             case KeyEvent.KEYCODE_BUTTON_MODE: return 16;
+            // the Nova's M1 / M2 back buttons (Zac 12-15: "make those the randomizers") — back buttons on handhelds send one of these
+            case KeyEvent.KEYCODE_BUTTON_C: case KeyEvent.KEYCODE_BUTTON_Z: case KeyEvent.KEYCODE_BUTTON_1: case KeyEvent.KEYCODE_BUTTON_2: return 16;
             default: return -1;
         }
     }
