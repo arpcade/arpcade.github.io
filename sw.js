@@ -1,7 +1,7 @@
 /* ARPCADE offline: everything the game needs is cached on first visit, so it plays with no internet.
    Bump VERSION on every release so players get the new files. */
-const VERSION = 'arpcade-2.44.0';
-const FILES = ['./', 'index.html', 'privacy.html', 'manifest.webmanifest', 'js/sfx.js', 'js/theory.js', 'js/arp.js', 'js/synth.js', 'js/audio.js', 'js/gfx.js', 'js/retro.js', 'js/scenes.js', 'js/main.js',
+const VERSION = 'arpcade-2.45.0';
+const FILES = ['./', 'index.html', 'privacy.html', 'manifest.webmanifest', 'js/sfx.js', 'js/theory.js', 'js/arp.js', 'js/synth.js', 'js/audio.js', 'js/gfx.js', 'js/retro.js', 'js/scenes.js', 'js/lab.js', 'js/main.js',
   'img/device.jpg', 'img/icon-192.png', 'img/icon-512.png', 'img/apple-touch-icon.png', 'img/favicon-32.png', 'img/icon-maskable-512.png', 'img/logo-mark.svg'];
 // (fetched past the browser's own short-term copy: a new release must never be stored from ten-minute-old files)
 self.addEventListener('install', e => { e.waitUntil(caches.open(VERSION).then(c => c.addAll(FILES.map(f => new Request(f, {cache: 'reload'})))).then(() => self.skipWaiting())) });

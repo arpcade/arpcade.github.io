@@ -79,7 +79,15 @@ function dsp() {
                        pe: [Math.pow(2, 70 * env / 1200), .05], f: ['svf', 5200 * bright, 5200 * bright, 1, 0], n: [[260, 1.1, .5 * env, .002, .018, 1, 0]]};   // DRIFTWOOD
     }
   }
-  const patchFor = (ev, tone, punch, tail) => ev.eng === 0 ? bassPatch(ev.snd, ev.f, tone, punch, tail, ev.vel || .8) : ev.eng === 1 ? bedsPatch(ev.snd, ev.f, tone, punch, ev.E, ev.midi || 60, ev.sh[0]) : leadPatch(ev.snd, ev.f, tone, punch);
+  /* THE SOUND LAB (2.45): a patch handed over whole (js/lab.js), shaped by the dials the same way the engines' own are — TONE moves its filter,
+     PUNCH its filter's bite, its short noise strikes and its FM attack */
+  function labPatch(L, tone, punch, f) { const bright = Math.pow(2, tone * 1.5), env = 1 + punch * .5, P = JSON.parse(JSON.stringify(L));
+    if (P.n) for (const n of P.n) if (n[0] < 0) n[0] = -n[0] * f;   // a noise band given as -k sits at k × the note (breath and air that follow the pitch)
+    if (P.f && P.f[0] !== 'formant') { P.f[1] *= bright * env; P.f[2] *= bright }
+    if (P.n) for (const n of P.n) if (n[4] > 0 && n[4] < .06) n[2] *= env;
+    for (const o of P.o) { if (Array.isArray(o) && o[0] === 'fm') o[4] *= env; else if (!Array.isArray(o) && o.t === 'fm') o.i0 *= env }
+    return P }
+  const patchFor = (ev, tone, punch, tail) => ev.lab ? labPatch(ev.lab, tone, punch, ev.f) : ev.eng === 0 ? bassPatch(ev.snd, ev.f, tone, punch, tail, ev.vel || .8) : ev.eng === 1 ? bedsPatch(ev.snd, ev.f, tone, punch, ev.E, ev.midi || 60, ev.sh[0]) : leadPatch(ev.snd, ev.f, tone, punch);
 
   class Voice {
     constructor(ev, sr) {
@@ -98,6 +106,7 @@ function dsp() {
       this.noise = (P.n || []).map(n => ({hz: n[0], q: n[1], lv: n[2], a: n[3], d: n[4], post: n[5], pre: n[6], ic1: 0, ic2: 0, dv: 1, dk: n[4] ? Math.exp(-1 / (n[4] * sr)) : 1}));
       this.bv = 1; this.bk = Math.exp(-1 / (.012 * sr)); this.dcz = 0; this.dcc = 1 - Math.exp(-TAU * 10 / sr);   // the bite's decay · a 10 Hz DC blocker for a lopsided drive
       this.pb = (ev.pb || 0) * .12; this.hph = 0; this.f0inc = ev.f / sr; this.hk = Math.max(2, Math.ceil(260 / ev.f));   // the four overtones start at the first one a small speaker plays (~260 Hz): 2–5 for an A2, 7–10 for an E1
+      this.ch = ev.ch; this.gv = 1; this.gk = 1 - Math.exp(-1 / (sr * .004));   // CHOP (LAB): a gate in time with the tempo, its edges softened (4 ms)
       this.env = 0; this.stage = 0; this.E = ev.E; this.off = Math.max(1, Math.round((ev.off - ev.t) * sr)); this.hold = ev.hold;
       this.aInc = 1 / Math.max(1, ev.E.a * sr); this.dK = Math.exp(-1 / Math.max(1, ev.E.d * sr)); this.rK = Math.exp(-1 / Math.max(1, ev.E.r / 3 * sr));
       this.mul = new Float32Array(this.osc.length).fill(1); this.ctl = 0; this.flr = .75 + rnd() * .5; this.flp = rnd() * TAU;
@@ -183,7 +192,8 @@ function dsp() {
         if (P.tilt) { const x = ym + post; this.tl += (x - this.tl) * this.tc; ym = (this.tl + (x - this.tl) * this.tk) * this.tn; post = 0 }
         if (this.pb) { this.hph += this.f0inc; if (this.hph >= 1) this.hph -= 1; const q = TAU * this.hph;   // PHONE BASS (2.41): four quiet overtones of the note (see js/audio.js)
           const k = this.hk; ym += this.pb * (Math.sin(k * q) + .8 * Math.sin((k + 1) * q) + .55 * Math.sin((k + 2) * q) + .35 * Math.sin((k + 3) * q)) }
-        const a = this.env * this.lv * this.fade * trem * (this.bite ? 1 + this.bite * this.bv : 1); this.bv *= this.bk;
+        if (this.ch) { const x = this.t * this.ch[0], ph = x % 1, pat = this.ch[2], on = pat ? pat[Math.floor(x) % pat.length] && ph < this.ch[1] : ph < this.ch[1]; this.gv += ((on ? 1 : 0) - this.gv) * this.gk }   // a chop pattern: which sixteenths sound, each re-struck
+        const a = this.env * this.lv * this.fade * trem * (this.ch ? this.gv : 1) * (this.bite ? 1 + this.bite * this.bv : 1); this.bv *= this.bk;
         L[i] += (ym + post) * this.pl * a; R[i] += (ym + post) * this.pr * a;
         this.n++; this.t = this.n / sr;
       }

@@ -536,13 +536,18 @@ const PHONE_BASS = [.8, 2, 2, 3.2, 3.2, 1.2, .8, .8, .8];   // the pure sines (B
 /* (2.42.2, Zac 12-16: his METAL — COSMIC STRING through BITCRUSH 100 + WAVEFOLD 100 — "popping like crazy"; measured: 62 clicks in two bars
    without the overtones, 356 with them) the DRIVE rack makes overtones of its own: as BITCRUSH, DISTORT or WAVEFOLD turn up, these step back, and at
    100 they are gone — a driven bass speaks on a phone by itself, and the crush never shreds them into crackle */
+/* SOUND LAB helpers (2.45): a tempo-locked wobble (wob = [beats per sweep, depth in octaves] → the filter's life in Hz at this tempo), and each
+   patch's own level curve (lc = dB at the bottom and the top of its engine's range, measured so it sits even everywhere) */
+const labP = (L, bpm) => { if (!L.wob) return L.p; const p = Object.assign({}, L.p); p.fl = [bpm / 60 / L.wob[0], L.wob[1]]; return p };
+const LAB_REF = [[33, 45, 57], [48, 60, 72], [60, 72, 84]];
+const labLevel = (L, eng, m) => { if (!L.lc) return 1; const [a, b, c] = LAB_REF[eng], db = m <= b ? L.lc[0] * Math.min(1, (b - m) / (b - a)) : L.lc[1] * Math.min(1, (m - b) / (c - b)); return Math.pow(10, db / 20) };
 const phoneBassAt = (eng, snd, f, wets) => eng === 0 ? PHONE_BASS[snd] * Math.max(0, Math.min(1, (330 - f) / 220)) * (1 - Math.max(wets.crush || 0, wets.dist || 0, wets.fold || 0) / 100) : 0;
 const WIDTH = [[0, .25, .22, 0, 0, 0, .12, .3, 0], [.26, .26, .26, .55, .22, .18, .45, .34, .3], [0, .12, .3, 0, .2, .18, .32, .26, 0]];   // (2.29: COMET's chorus, the string machine's ensemble, PRISM's width)
 /* what the four dials do to an envelope: shared by the voices and by the drawing of them */
 /* THE FOUR DIALS (2.25.1, Zac 12-15): TONE · PUNCH · ATTACK · TAIL. PUNCH = how hard the note bites (velocity on the pads, the pick or slap grit on
    COSMIC STRING) · ATTACK (in MOVE's old place) = 0 an instant start, 5 as designed, 10 a slow fade-in. MOVE is no longer a dial: each sound keeps
    the movement it was designed with. */
-function shaped(eng, snd, sh) { sh = sh || DEF_SHAPE; const e = ENV[eng][snd], att = (sh[2] - 5) / 5, tail = (sh[3] - 5) / 5;
+function shaped(eng, snd, sh, e0) { sh = sh || DEF_SHAPE; const e = e0 || ENV[eng][snd], att = (sh[2] - 5) / 5, tail = (sh[3] - 5) / 5;
   /* TAIL (Zac 12-15: "tail barely changed from 0-10 on Glass Bed, should be a SUPER TIGHT cutoff on 0"): below 5 the release shrinks
      exponentially to a hard 15 ms stop at 0 on every sound (it used to bottom out at 30% of the designed tail); 5 = as designed; 10 = long */
   const r = tail < 0 ? e[3] * Math.pow(.015 / e[3], -tail) : e[3] * Math.pow(2, tail * 1.8);
@@ -560,13 +565,14 @@ Audio.prototype.note = function (time, midi, vel, dur, eng, snd, o) {
   o = o || {}; const sh = o.shape || DEF_SHAPE, W = this.W;
   const tone = (sh[0] - 5) / 5, punch = (sh[1] - 5) / 5, move = 1, tail = (sh[3] - 5) / 5;   // -1..1, -1..1, (movement as designed), -1..1
   const bright = Math.pow(2, tone * 1.5), envAmt = 1 + punch * .5, fr = Math.max(0, Math.min(4, Math.round(sh[0] / 10 * 4)));
-  const E = shaped(eng, snd, sh), lv = vel * TRIM[eng][snd], f = 440 * Math.pow(2, (midi - 69) / 12) * (o.speed || this.tapeSpeed());
+  const LB = this.synthOn && o.lab ? o.lab : null;   // a SOUND LAB patch (2.45): its own envelope, level, width, glide
+  const E = shaped(eng, snd, sh, LB && LB.env), lv = vel * (LB ? Math.pow(10, (LB.trim || 0) / 20) : TRIM[eng][snd]), f = 440 * Math.pow(2, (midi - 69) / 12) * (o.speed || this.tapeSpeed());
   const hold = o.hold ? dur : holdFor(dur, sh, f);   // (a key that is being held down sounds for as long as it is held)
   if (this.synthOn && SYNTH_ENGINES.includes(eng)) {   // ── the synth engine plays it ──
-    { const wd = this.wide && this.wide[eng]; if (wd && wd.at !== WIDTH[eng][snd]) { wd.at = WIDTH[eng][snd]; wd.gain.setTargetAtTime(wd.at, ac.currentTime, .08) } }
-    const pv = this.last[eng], gap = pv ? time - pv.t : 0, G = GLIDE[eng][snd]; let gf = 0, gs = 0; if (G && pv && gap > .02 && gap < G[0] && pv.f !== f) { gf = pv.f; gs = Math.min(G[1], gap * .35) }
+    { const wd = this.wide && this.wide[eng], wv = LB ? LB.width || 0 : WIDTH[eng][snd]; if (wd && wd.at !== wv) { wd.at = wv; wd.gain.setTargetAtTime(wd.at, ac.currentTime, .08) } }
+    const pv = this.last[eng], gap = pv ? time - pv.t : 0, G = LB ? LB.glide : GLIDE[eng][snd]; let gf = 0, gs = 0; if (G && pv && gap > .02 && gap < G[0] && pv.f !== f) { gf = pv.f; gs = Math.min(G[1], gap * .35) }
     this.last[eng] = {t: time, f};
-    const ev = {t: time, off: time + hold, f, vel, midi, lv: PEAK[eng][snd] * lv * SYN_TRIM[eng][snd] * lcurve(eng, snd, midi), eng, snd, sh: sh.slice(), E: {a: E.a, d: E.d, s: E.s, r: E.r}, pan: eng ? [-.6, -.3, 0, .3, .6][Math.max(0, Math.min(4, Math.round((o.pan || 0) / .3) + 2))] : 0, gf, gs, rnd: Math.random(), hold: o.hold, mono: !!o.mono, mf: .008 + .072 * Math.max(0, tail), pb: phoneBassAt(eng, snd, f, this.wets)};
+    const ev = {t: time, off: time + hold, f, vel, midi, lv: LB ? .34 * lv * labLevel(LB, eng, midi) : PEAK[eng][snd] * lv * SYN_TRIM[eng][snd] * lcurve(eng, snd, midi), eng, snd, sh: sh.slice(), E: {a: E.a, d: E.d, s: E.s, r: E.r}, pan: eng ? [-.6, -.3, 0, .3, .6][Math.max(0, Math.min(4, Math.round((o.pan || 0) / .3) + 2))] : 0, gf, gs, rnd: Math.random(), hold: o.hold, mono: !!o.mono, mf: .008 + .072 * Math.max(0, tail), pb: LB ? (eng === 0 ? (LB.pb || 0) * Math.max(0, Math.min(1, (330 - f) / 220)) * (1 - Math.max(this.wets.crush || 0, this.wets.dist || 0, this.wets.fold || 0) / 100) : 0) : phoneBassAt(eng, snd, f, this.wets), lab: LB ? labP(LB, this.bpm) : undefined, ch: LB && LB.chop ? (Array.isArray(LB.chop) ? [this.bpm / 60 * LB.chop[0], .82, LB.chop[1]] : [this.bpm / 60 * LB.chop, .6]) : undefined};
     const sn = this.synthNodes[eng]; if (sn) sn.port.postMessage(ev); else (this.synthPend[eng] = this.synthPend[eng] || []).push(ev);
     return }
   const cut = hz => Math.min(17000, Math.max(40, hz));
