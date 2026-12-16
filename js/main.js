@@ -2,7 +2,7 @@
 (function (A) {
 'use strict';
 const T = A.theory, R = A.arp, AU = A.audio, G = A.gfx, SC = A.scenes;
-const RAMP = G.RAMP, EMB = G.EMBER, W = G.W, H = G.H, VERSION = '2.24.9';   // keep in step with sw.js and the Android / iOS version
+const RAMP = G.RAMP, EMB = G.EMBER, W = G.W, H = G.H, VERSION = '2.25.0';   // keep in step with sw.js and the Android / iOS version
 /* THE GAME LOG (Zac 12-15: "are there game logs or anything?"). A short diary kept on the device itself — never sent anywhere: errors, the
    sound system stopping or starting, the audio clock falling behind, every roll, tempo change, effect setting and RESET, and a health line
    every 30 s while playing. The last 400 lines survive a reload. CONTROLS › GAME LOG shows it, with COPY, so it can be pasted to us. */
@@ -30,7 +30,7 @@ const S = {
   rack: 'a', rackSel: {a: 0, b: 0, x: 0, y: 0}, swirl: {a: false, b: false, x: false, y: false}, held: null, heldUsed: false, heldWasOn: false, centerUntil: 0,
   toast: '', toastUntil: 0, mlv: 0, ctl: 0, cand: 0, key: 9, mode: 1, progIdx: -1, progSig: '', auto: false, prog: 1, drums: 0, drumLv: 1, dfx: [0, 0, 0, 0], exportBars: 2, exporting: false, exportMsg: '', exportMsgUntil: 0, lockT: 0, saveSel: 0, saveMsg: '', saveMsgUntil: 0, replaceUntil: 0, undo: null, menuIdx: 1, cursor: 60, libRoot: 9, libQ: 1, libCol: 0, layout: 'right',
   glitchT0: -9, glitchLen: 0, I: 0,
-  shape: [0, 1, 2].map(() => [0, 1, 2, 3, 4, 5].map(() => [5, 5, 5, 5])),   // per sound: TONE, PUNCH, MOVE, TAIL (0..10, 5 = as designed)
+  shape: [0, 1, 2].map(() => [0, 1, 2, 3, 4, 5].map(() => [5, 5, 5, 5])),   // per sound: TONE, ATTACK, MOVE, TAIL (0..10, 5 = as designed)
   rate: 1, gate: 5, swing: 0, field: 0,
 };
 const RACKKEYS = ['a', 'b', 'x', 'y'], NOTE_LO = 36, NOTE_HI = 84, MAX_NOTES = 8;   // chords live on the editor's four octaves; RANGE moves them anywhere
@@ -218,8 +218,8 @@ const tierOf = cx => cx <= 3 ? 0 : cx <= 6 ? 1 : 2;
 /* DRUMS (Zac 12-16): eleven beats to play against (ABSTRACT + CINEMATIC added 12-15), each at three levels — SIMPLE, LAYERED, FULL — where every level keeps what the one before it
    plays and adds to it. Plain sixteenth-note grids of well-worn rhythms, played by five drum voices made in the sound engine (no samples):
    k kick · s snare · g ghost snare (quiet) · h closed hat · o open hat · y ride */
-const E8 = [0, 2, 4, 6, 8, 10, 12, 14], OFFS = [2, 6, 10, 14], FLOOR = [0, 4, 8, 12];
-const beat = (name, ...parts) => { const lv = []; let acc = {}; for (const part of parts) { const cur = {}; for (const key of 'ksghoytwf') cur[key] = [...new Set([...(acc[key] || []), ...(part[key] || [])])].sort((a, b) => a - b); lv.push(cur); acc = cur } return {name, lv} };
+const DRUM_KEYS = 'ksghoytwfuvjr', E8 = [0, 2, 4, 6, 8, 10, 12, 14], OFFS = [2, 6, 10, 14], FLOOR = [0, 4, 8, 12];
+const beat = (name, ...parts) => { const soft = typeof parts[0] === 'string' ? parts.shift() === 'soft' : false; const lv = []; let acc = {}; for (const part of parts) { const cur = {}; for (const key of DRUM_KEYS) cur[key] = [...new Set([...(acc[key] || []), ...(part[key] || [])])].sort((a, b) => a - b); lv.push(cur); acc = cur } return {name, lv, soft} };
 const BEATS = [{name: 'OFF', lv: []},
   beat('HOUSE',     {k: FLOOR, s: [4, 12]},            {h: OFFS},                     {y: E8, g: [15]}),
   beat('GARAGE',    {k: [0, 9], s: [4, 12]},          {h: E8, g: [7]},               {k: [6], o: [14], g: [15]}),
@@ -231,8 +231,10 @@ const BEATS = [{name: 'OFF', lv: []},
   beat('BOOM BAP',  {k: [0, 7, 8], s: [4, 12]},        {h: E8, g: [15]},              {k: [10], o: [14], g: [9]}),
   beat('HIP HOP',   {k: [0, 6, 10], s: [4, 12]},       {h: E8},                       {h: [13, 15], k: [3], g: [11], o: [14]}),
   /* 2.23 (Zac 12-15: "an abstract and ambient drum ... cinematic, kinda DNTEL inspired"): t TICK · w SWELL (rises over a beat) · f FELT KICK */
-  beat('ABSTRACT',  {f: [0, 10], t: [3, 7, 11, 14]},   {g: [6, 13], h: [2, 9], t: [15]}, {t: [5, 12, 13], w: [12], o: [6]}),
-  beat('CINEMATIC', {f: [0], w: [12]},                 {s: [8], y: [0, 8]},           {k: [6], t: [3, 11, 15], g: [14], y: [4, 12]})];
+  /* the SOFT KIT beats (2.25): every hit eased in, rounded and darker. u v j = low, mid, high TOM · r = REVERSE (rises over the two steps before it) */
+  beat('ABSTRACT',  'soft', {f: [0, 10], t: [3, 7, 11, 14]},   {g: [6, 13], h: [2, 9], t: [15]}, {t: [5, 12, 13], w: [12], o: [6]}),
+  beat('CINEMATIC', 'soft', {f: [0], w: [12]},                 {s: [8], u: [14], v: [15], r: [6]}, {k: [6], t: [3, 11], h: [4, 12], j: [13], g: [14]}),   // (Zac 12-15: the ride is gone)
+  beat('DRIFT',     'soft', {f: [0, 9], h: [2, 6, 11, 14]},    {v: [10], u: [13], r: [6], g: [8]}, {j: [7, 15], t: [3, 12], w: [12], o: [2], g: [5]})];
 const LEVELS = ['SIMPLE', 'LAYERED', 'FULL'];
 let drumT = 0, drumNo = 0, barNo = 0;
 let stepNo = 0, nextT = 0; const picker = new R.Picker(); const events = []; const barTimes = []; const stepLog = [];
@@ -318,9 +320,12 @@ function schedule() {
   }
   if (S.drums) { const ds = 60 / S.bpm / 4, B = BEATS[S.drums].lv[S.drumLv], dsw = S.swing ? (R.SWINGS[S.swing] - .5) * 2 * ds : 0;   // the drums keep the tempo's own sixteenths, whatever RATE the arp is at
     if (drumT < now - .03) { const b0 = barTimes.length ? barTimes[barTimes.length - 1] : now; drumNo = Math.max(0, Math.ceil((now - b0) / ds)); drumT = b0 + drumNo * ds }   // (re)joined on the bar line
-    while (drumT < horizon) { const q = drumNo % 16, t = drumT + (q % 2 ? dsw : 0); if (B.k.includes(q)) au.drum(t, 0, 1); if (B.s.includes(q)) au.drum(t, 1, 1); if (B.g.includes(q)) au.drum(t, 1, .28); if (B.h.includes(q)) au.drum(t, 2, q % 4 === 2 ? 1 : q % 2 === 0 ? .7 : .4);
-      if (B.o.includes(q)) au.drum(t, 3, .8); if (B.y.includes(q)) au.drum(t, 4, q % 4 === 0 ? .9 : .65);
-      if (B.t.includes(q)) au.drum(t, 5, .55 + .45 * ((drumNo * 7919) % 13) / 13); if (B.w.includes(q)) au.drum(t, 6, 1, ds * 4); if (B.f.includes(q)) au.drum(t, 7, 1); drumT += ds; drumNo++ } }
+    const sk = !!BEATS[S.drums].soft;   // the soft kit
+    while (drumT < horizon) { const q = drumNo % 16, t = drumT + (q % 2 ? dsw : 0); if (B.k.includes(q)) au.drum(t, 0, 1, 0, sk); if (B.s.includes(q)) au.drum(t, 1, 1, 0, sk); if (B.g.includes(q)) au.drum(t, 1, .28, 0, sk); if (B.h.includes(q)) au.drum(t, 2, q % 4 === 2 ? 1 : q % 2 === 0 ? .7 : .4, 0, sk);
+      if (B.o.includes(q)) au.drum(t, 3, .8, 0, sk); if (B.y.includes(q)) au.drum(t, 4, q % 4 === 0 ? .9 : .65, 0, sk);
+      if (B.t.includes(q)) au.drum(t, 5, .55 + .45 * ((drumNo * 7919) % 13) / 13, 0, sk); if (B.w.includes(q)) au.drum(t, 6, 1, ds * 4, sk); if (B.f.includes(q)) au.drum(t, 7, 1, 0, sk);
+      if (B.u.includes(q)) au.drum(t, 8, .9, 0, sk); if (B.v.includes(q)) au.drum(t, 9, .85, 0, sk); if (B.j.includes(q)) au.drum(t, 10, .8, 0, sk); if (B.r.includes((q + 2) % 16)) au.drum(t, 11, 1, ds * 2, sk);   // a reverse written on step q starts two steps before it and is cut right on q
+      drumT += ds; drumNo++ } }
   while (events.length && events[0].t < au.now() - 2) events.shift();
   while (barTimes.length > 8) barTimes.shift();
   while (stepLog.length && stepLog[0].t < au.now() - 2) stepLog.shift();
@@ -374,7 +379,7 @@ const CTL = {
   ENGINE: [pickOf('ENGINE', () => 3, () => S.engine, i => { S.engine = i }, () => [2, 2, PW - 4, 78], {done: () => glitch(.7), hear: true, then: 'open', hit: (x, y) => y < 80 ? Math.floor((x - 4) / 61) : -1}),
            pickOf('SOUND', () => 6, () => S.sound[S.engine], i => { S.sound[S.engine] = i }, () => [2, 89, PW - 4, 85], {hear: true, hit: (x, y) => Math.floor((y - 104.5) / 11.3)})],
   SOUND: [pickOf('SOUND', () => 6, () => S.sound[S.engine], i => { S.sound[S.engine] = i }, () => [2, 89, PW - 4, 33], {hear: true}),
-          ...['TONE', 'PUNCH', 'MOVE', 'TAIL'].map((n, k) => Object.assign(macro(n, k), {k: 'value', box: () => [3 + k * 46, 124, 40, 52]}))],
+          ...['TONE', 'ATTACK', 'MOVE', 'TAIL'].map((n, k) => Object.assign(macro(n, k), {k: 'value', box: () => [3 + k * 46, 124, 40, 52]}))],
   PATTERN: [pickOf('GROOVE', () => R.PATTERNS.length, () => S.pattern, i => { S.pattern = i }, () => [2, 72, PW - 4, 30]),
             ...[['RATE', 3, 'rate'], ['GATE', 11, 'gate'], ['SWING', 8, 'swing']].map(([n, c, key], i) => pickOf(n, () => c, () => S[key], v => { S[key] = v }, () => [2.5 + i * 59.5, 102, 59, 40]))],
   DIRECTION: [pickOf('DIRECTION', () => R.DIRECTIONS.length, () => S.dir, i => { S.dir = i }, () => [2, 118, PW - 4, 32])],
@@ -440,7 +445,7 @@ const MENU = [
   {k: 'ENGINE',    fields: [{n: 'ENGINE', hint: '◀▶ ENGINE · A CHOOSE', step: d => { S.engine = (S.engine + d + 3) % 3; glitch(.7); if (!S.playing) preview() }},
                              {n: 'SOUND', hint: '◀▶ SOUND · A DONE', step: d => { S.sound[S.engine] = (S.sound[S.engine] + d + 6) % 6; preview() }}]},
   {k: 'CHORDS',    step: d => { S.slot = (S.slot + d + S.slots.length) % S.slots.length; if (!S.playing) preview() }, open: () => { S.screen = 'chords'; S.cursor = S.slots[S.slot][0] || 60 }, hint: '◀▶ CHORD · A EDIT · Y AUTO'},
-  {k: 'SOUND',     fields: [{n: 'SOUND', step: d => { S.sound[S.engine] = (S.sound[S.engine] + d + 6) % 6; preview() }}, macro('TONE', 0), macro('PUNCH', 1), macro('MOVE', 2), macro('TAIL', 3)]},
+  {k: 'SOUND',     fields: [{n: 'SOUND', step: d => { S.sound[S.engine] = (S.sound[S.engine] + d + 6) % 6; preview() }}, macro('TONE', 0), macro('ATTACK', 1), macro('MOVE', 2), macro('TAIL', 3)]},
   {k: 'PATTERN',   fields: [{n: 'GROOVE', step: d => { S.pattern = (S.pattern + d + R.PATTERNS.length) % R.PATTERNS.length }},
                              {n: 'RATE', step: d => { S.rate = clamp(S.rate + d, 0, 2) }}, {n: 'GATE', step: d => { S.gate = clamp(S.gate + d, 0, 10) }, repeat: true}, {n: 'SWING', step: d => { S.swing = clamp(S.swing + d, 0, 7) }}]},
   {k: 'DIRECTION', step: d => { S.dir = (S.dir + d + R.DIRECTIONS.length) % R.DIRECTIONS.length }, hint: '◀▶ DIRECTION'},
@@ -885,11 +890,11 @@ function pgEngine(L, t) { const pick = S.field === 1;
 }
 /* DRUMS: the beat as four rows of sixteen steps, its name between its neighbours, and its level: simple, layered, full */
 function pgDrums(L) { const B = S.drums ? BEATS[S.drums].lv[S.drumLv] : null, x0 = PX + 30, cw = (PW - 40) / 16, has = (a, i) => !!B && a.includes(i);
-  ['KICK', 'SNARE', 'HAT', 'RIDE'].forEach((nm, r) => { const y = PY + 8 + r * 17; hi.text(nm, PX + 6, y + 2.5, {c: B ? LIGHT : DIM, sc: .5});
+  ['KICK', 'SNARE', 'HAT', 'PERC'].forEach((nm, r) => { const y = PY + 8 + r * 17; hi.text(nm, PX + 6, y + 2.5, {c: B ? LIGHT : DIM, sc: .5});
     for (let i = 0; i < 16; i++) { const x = x0 + i * cw, w = cw - 1.5, beatC = i % 4 === 0 ? WHITE : LIGHT;
-      const full = B && (has([B.k, B.s, B.h, B.y][r], i) || (r === 0 && has(B.f, i))), small = B && ((r === 1 && has(B.g, i)) || (r === 2 && has(B.t, i))), open = r === 2 && B && has(B.o, i), swell = r === 3 && B && has(B.w, i);
+      const full = B && (has([B.k, B.s, B.h, B.y][r], i) || (r === 0 && has(B.f, i)) || (r === 3 && (has(B.u, i) || has(B.v, i) || has(B.j, i)))), small = B && ((r === 1 && has(B.g, i)) || (r === 2 && has(B.t, i))), open = r === 2 && B && has(B.o, i), swell = r === 3 && B && has(B.w, i), rev = r === 1 && B && has(B.r, i);
       if (full) hi.rect(x, y, w, 9, beatC); else if (small) hi.rect(x, y + 5.5, w, 3.5, MID); else hi.frame(x, y, w, 9, i % 4 === 0 ? HL : HD);
-      if (open) hi.rect(x, y - 2.5, w, 1.5, EMB); if (swell) hi.rect(x, y + 3.5, cw * 4 - 1.5, 2, EMB) } });   // a swell: an orange bar across the beat it rises over · ticks show as small blocks on the hat row, felt kicks as kicks   // an open hat wears a mark above its step; small blocks are ghost snares
+      if (open) hi.rect(x, y - 2.5, w, 1.5, EMB); if (swell) hi.rect(x, y + 3.5, cw * 4 - 1.5, 2, EMB); if (rev) hi.rect(x - cw * 2, y + 3.5, cw * 2 - 1.5, 2, EMB) } });   // a reverse: an orange bar over the two steps it rises through · the PERC row holds the ride and the toms   // a swell: an orange bar across the beat it rises over · ticks show as small blocks on the hat row, felt kicks as kicks   // an open hat wears a mark above its step; small blocks are ghost snares
   chips(BEATS.map(b => b.name), S.drums, PY + 82, S.field === 0);
   chips(LEVELS, S.drumLv, PY + 114, S.field === 1);
   /* the four drum knobs (Zac 12-15): FILTER is centre-zero (− low pass, + high pass), the others 0..10 */
@@ -914,7 +919,7 @@ function pgSound(L) {
     let px = null; for (let x = 0; x <= bw; x += .5) { const v = scopeBuf[(z + Math.round(x * 3)) % scopeBuf.length], y = by + bh / 2 - Math.max(-1, Math.min(1, v * 2.2)) * (bh / 2 - 4);
       if (px != null) hi.uline(bx + x - .5, px, bx + x, y, tc); px = y } }
   hi.text('SCOPE', bx + 4, by + 4, {c: DIM});
-  // the envelope, as PUNCH and TAIL have shaped it
+  // the envelope, as ATTACK and TAIL have shaped it
   const E = AU.shaped(e, sd, sh), ey = PY + 54, eh = 36, hold = (E.a + E.d + E.r) * .2, tot = E.a + E.d + hold + E.r, sc = (bw - 12) / tot;
   hi.frame(bx, ey, bw, eh, HD);
   const P = [[0, 0], [E.a, 1], [E.a + E.d, E.s], [E.a + E.d + hold, E.s], [tot, 0]].map(([x, y]) => [bx + 6 + x * sc, ey + eh - 5 - y * (eh - 15)]);
@@ -922,7 +927,7 @@ function pgSound(L) {
   P.slice(1, 4).forEach(p => hi.frame(p[0] - 1, p[1] - 1, 2, 2, HG));
   hi.text('ENVELOPE', bx + bw - 4, ey + 4, {c: DIM, align: 'r'});
   chips(AU.ENGINES[e].sounds.map(x => x.name), sd, PY + 96, fd === 0);
-  ['TONE', 'PUNCH', 'MOVE', 'TAIL'].forEach((nm, k) => dial(PX + 23 + k * 46, PY + 140, 10, sh[k], nm, fd === k + 1));
+  ['TONE', 'ATTACK', 'MOVE', 'TAIL'].forEach((nm, k) => dial(PX + 23 + k * 46, PY + 140, 10, sh[k], nm, fd === k + 1));
 }
 function pgPattern(L) {
   const LF = R.lanesFor(S.pattern, S.cx), swing = S.swing ? R.SWINGS[S.swing] : (LF.swing || .5), fd = S.field;

@@ -265,21 +265,38 @@ const DRUM_LEVEL = .5;
    METAL — six square waves at clashing, unrelated pitches, which together ring like a cymbal — shaped by filters and an envelope.
    kind: 0 kick · 1 snare · 2 closed hat · 3 open hat · 4 ride · 5 TICK (a glitch click) · 6 SWELL (a rising wash, cinematic) · 7 FELT KICK (soft, round) */
 const METAL = [205.3, 304.4, 369.6, 522.7, 540, 800];   // the classic six: no two of them agree, so together they shimmer
-Audio.prototype.drum = function (time, kind, vel, len) { const ac = this.ac; if (!ac || !this.drumBus) return; const v = (vel == null ? 1 : vel) * DRUM_LEVEL, out = this.drumBus, noise = this.noise;
-  const env = (node, lv, a, dec, t) => { const p = node.gain; t = t == null ? time : t; p.setValueAtTime(0, t); p.linearRampToValueAtTime(lv, t + a); p.setTargetAtTime(0, t + a, dec) };
+/* soft: the SOFT KIT (2.25, Zac 12-15: ABSTRACT "super sharp and spikey, they should be smooth and cool"): every hit eases in over a few
+   thousandths of a second instead of cracking, the metal is rounded off, a tick becomes a soft blip, the snare is darker.
+   kinds added 2.25: 8 low tom · 9 mid tom · 10 high tom · 11 REVERSE (a hit played backwards: it rises out of nothing and is cut on the beat) */
+Audio.prototype.drum = function (time, kind, vel, len, soft) { const ac = this.ac; if (!ac || !this.drumBus) return; let v = (vel == null ? 1 : vel) * DRUM_LEVEL; const noise = this.noise;
+  let out = this.drumBus; if (soft) { const lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 5200; lp.Q.value = .5; lp.connect(this.drumBus); out = lp }
+  /* ORGANIC (2.25, Zac 12-15: "way cooler more organic sounds on all the drums ... DNTEL and THE KOUNT inspired"): no two hits are the same — each
+     one is a little louder or softer, a hair higher or lower, a few thousandths early or late (the kick stays on the grid), and every hit eases
+     in rather than starting with a digital edge */
+  const hz = k => { const q = Math.sin((time * 1000 + kind * 17.3 + k * 91.7) * 12.9898) * 43758.5453; return q - Math.floor(q) };
+  const v0 = v * (.88 + .24 * hz(1)), pf = 1 + (hz(2) - .5) * .035; if (kind !== 0 && kind !== 7) time = Math.max(ac.currentTime, time + (hz(3) - .5) * .005);
+  v = v0; const A0 = soft ? .005 : .0015;
+  const env = (node, lv, a, dec, t) => { const p = node.gain; t = t == null ? time : t; p.setValueAtTime(0, t); p.linearRampToValueAtTime(lv, t + Math.max(a, A0)); p.setTargetAtTime(0, t + Math.max(a, A0), dec) };
   const tone = (type, f0, f1, dur, lv, dec) => { const o = ac.createOscillator(), og = ac.createGain(); o.type = type; o.frequency.setValueAtTime(f0, time); o.frequency.exponentialRampToValueAtTime(f1, time + dur);
     env(og, lv, .002, dec, time + .001); o.connect(og); og.connect(out); o.start(time); o.stop(time + .004 + dur + dec * 7) };
   const hiss = (type, hz, q, lv, dec, at) => { const nz = ac.createBufferSource(), f = ac.createBiquadFilter(), ng = ac.createGain(), t = time + (at || 0); nz.buffer = noise; f.type = type; f.frequency.value = hz; f.Q.value = q;
     env(ng, lv, .001, dec, t); nz.connect(f); f.connect(ng); ng.connect(out); nz.start(t, (t * 7.3) % .7); nz.stop(t + .002 + dec * 7 + .03) };
   const metal = (mul, bp, hp, lv, dec, q) => { const sum = ac.createGain(), b = ac.createBiquadFilter(), h = ac.createBiquadFilter(), g = ac.createGain(); sum.gain.value = 1 / 6;
     METAL.forEach(f => { const o = ac.createOscillator(); o.type = 'square'; o.frequency.value = f * mul; o.connect(sum); o.start(time); o.stop(time + .003 + dec * 7 + .02) });
-    b.type = 'bandpass'; b.frequency.value = bp; b.Q.value = q || .9; h.type = 'highpass'; h.frequency.value = hp; env(g, lv, .0015, dec); sum.connect(b); b.connect(h); h.connect(g); g.connect(out) };
-  if (kind === 0) { tone('sine', 160, 46, .085, v * 1.2, .14); hiss('highpass', 3200, .7, v * .2, .0035) }                                           // kick: a deep sine that drops, a sharp click on the front
-  else if (kind === 1) { tone('triangle', 210, 170, .03, v * .42, .045); tone('sine', 335, 300, .02, v * .22, .03); hiss('bandpass', 2100, .9, v * .85, .07); hiss('highpass', 6500, .7, v * .32, .035) }   // snare: a two-tone body under a bright crack
-  else if (kind === 2) metal(1, 10200, 7400, v * 4.4, .016, 1.1)                                                                                     // closed hat: the metal, tight
-  else if (kind === 3) metal(1, 9600, 6800, v * 3.1, .12, .9)                                                                                         // open hat: the metal, ringing
+    b.type = 'bandpass'; b.frequency.value = soft ? bp * .55 : bp; b.Q.value = q || .9; h.type = 'highpass'; h.frequency.value = soft ? hp * .45 : hp; env(g, lv, .0015, dec); sum.connect(b); b.connect(h); h.connect(g); g.connect(out) };   // (the soft kit's metal sits lower, under its rounding filter)
+  if (kind === 0) { tone('sine', 150 * pf, 46 * pf, .09, v * 1.15, .15); tone('sine', 62 * pf, 55 * pf, .2, v * .35, .22); hiss('lowpass', 900, .7, v * .3, .012); hiss('highpass', 3000, .7, v * .06, .003) }                                           // kick: a round drop, a warm body under it, a felt beater's thud (was: a sharp click on the front
+  else if (kind === 1) { tone('triangle', 195 * pf, 168 * pf, .04, v * .45, .07); tone('sine', 290 * pf, 268 * pf, .03, v * .25, .055); hiss('bandpass', soft ? 1500 : 1900, .8, v * .7, soft ? .09 : .075); hiss('bandpass', soft ? 3400 : 4600, .6, v * .32, soft ? .14 : .12); if (!soft) hiss('highpass', 7000, .7, v * .1, .02) }   // snare: a two-tone body under a bright crack
+  else if (kind === 2) { metal(pf, 10200, 7400, v * 3.1, .016, 1.1); hiss('highpass', 7600 * (.9 + .2 * hz(4)), .7, v * .32, .014) }                                                                                     // closed hat: metal and breath, a little brighter or darker each time
+  else if (kind === 3) { metal(pf, 9600, 6800, v * 2.2, .12, .9); hiss('highpass', 7000 * (.9 + .2 * hz(4)), .7, v * .22, .1) }                                                                                         // open hat: the metal, ringing
   else if (kind === 4) { metal(1.7, 7600, 5200, v * 1.3, .42, .6); [3320, 5140].forEach((f, i) => tone('sine', f, f * .995, .4, v * (i ? .012 : .018), .22)) }   // ride: brighter metal that washes, with its bell on top
-  else if (kind === 5) { hiss('bandpass', 3000 + (time * 997 % 1) * 2500, 7, v * .45, .005); tone('sine', 1500 + (time * 613 % 1) * 2200, 1400, .02, v * .12, .012) }   // TICK: a glitch click with a little metallic ping, never the same twice
+  else if (kind === 5) { if (soft) tone('sine', 1700 + (time * 613 % 1) * 1300, 1600, .03, v * .22, .03);   // soft: a round little blip
+    else { hiss('bandpass', 3000 + (time * 997 % 1) * 2500, 7, v * .45, .005); tone('sine', 1500 + (time * 613 % 1) * 2200, 1400, .02, v * .12, .012) } }   // TICK: a glitch click with a little metallic ping, never the same twice
+  else if (kind >= 8 && kind <= 10) { const f0 = [82, 110, 147][kind - 8]; tone('sine', f0 * 1.55, f0, .14, v * .55, .2); tone('triangle', f0 * 1.55, f0, .09, v * .13, .09); hiss('lowpass', 1400, .7, v * .07, .025) }   // TOMS: a round tuned drum that drops a little into its note, a soft stick on top
+  else if (kind === 11) { const L = len || .25, nz = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(), o = ac.createOscillator(), og = ac.createGain();   // REVERSE: the hit backwards — rising out of nothing, opening up, cut on the beat
+    nz.buffer = noise; nz.loop = true; f.type = 'bandpass'; f.Q.value = .8; f.frequency.setValueAtTime(700, time); f.frequency.exponentialRampToValueAtTime(3800, time + L);
+    g.gain.setValueAtTime(.0001, time); g.gain.exponentialRampToValueAtTime(v * .45, time + L * .96); g.gain.linearRampToValueAtTime(0, time + L);
+    o.type = 'sine'; o.frequency.setValueAtTime(150, time); o.frequency.exponentialRampToValueAtTime(210, time + L); og.gain.setValueAtTime(.0001, time); og.gain.exponentialRampToValueAtTime(v * .35, time + L * .96); og.gain.linearRampToValueAtTime(0, time + L);
+    nz.connect(f); f.connect(g); g.connect(out); o.connect(og); og.connect(out); nz.start(time); nz.stop(time + L + .02); o.start(time); o.stop(time + L + .02) }
   else if (kind === 6) { const L = len || .5, nz = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(); nz.buffer = noise; nz.loop = true; f.type = 'bandpass'; f.Q.value = .7;   // SWELL: a wash that rises and opens, then is cut — like a cymbal played backwards
     f.frequency.setValueAtTime(400, time); f.frequency.exponentialRampToValueAtTime(7000, time + L); g.gain.setValueAtTime(0, time); g.gain.linearRampToValueAtTime(v * .35, time + L * .97); g.gain.linearRampToValueAtTime(0, time + L);
     nz.connect(f); f.connect(g); g.connect(out); nz.start(time); nz.stop(time + L + .02) }
@@ -367,18 +384,19 @@ const ENV = [[[.004, .18, .55, .12], [.003, .1, .4, .08], [.005, .2, .8, .09], [
              [[.003, .15, .45, .16], [.002, .08, .12, .25], [.004, .22, .55, .28], [.003, .12, .7, .1], [.002, 1.3, .0, 1.1], [.002, .4, .22, .3]]];
 const PEAK = [[.42, .34, .38, .5, .5, .4], [.32, .36, .5, .3, .4, .26], [.3, .32, .3, .2, .34, .3]];
 /* what the four dials do to an envelope: shared by the voices and by the drawing of them */
-function shaped(eng, snd, sh) { sh = sh || DEF_SHAPE; const e = ENV[eng][snd], punch = (sh[1] - 5) / 5, tail = (sh[3] - 5) / 5;
+// ATTACK (2.25, was PUNCH — Zac 12-15 "instead of PUNCH maybe attack?"): 0 = an instant, snappy start · 5 = as designed · 10 = a slow fade-in
+function shaped(eng, snd, sh) { sh = sh || DEF_SHAPE; const e = ENV[eng][snd], att = (sh[1] - 5) / 5, tail = (sh[3] - 5) / 5;
   /* TAIL (Zac 12-15: "tail barely changed from 0-10 on Glass Bed, should be a SUPER TIGHT cutoff on 0"): below 5 the release shrinks
      exponentially to a hard 15 ms stop at 0 on every sound (it used to bottom out at 30% of the designed tail); 5 = as designed; 10 = long */
   const r = tail < 0 ? e[3] * Math.pow(.015 / e[3], -tail) : e[3] * Math.pow(2, tail * 1.8);
-  return {a: Math.max(.002, e[0] * Math.pow(2, -punch * 2.4)), d: e[1] * (1 + Math.max(0, tail) * .8), s: e[2], r} }
+  return {a: Math.max(.002, att < 0 ? e[0] * Math.pow(.002 / Math.max(.002, e[0]), -att) : e[0] + att * att * (.9 - e[0]) + att * .25), d: e[1] * (1 + Math.max(0, tail) * .8), s: e[2], r} }
 /* per-sound loudness trim (dB), measured so every sound sits at the same level */
 const TRIM = [[-4.72, -0.67, -3.5, -9.3, -7.4, -2.4], [5.0, -0.76, 4.66, 3.0, -3.6, 1.4], [14, 9.02, 6.9, 16.0, -0.1, 7.8]].map(r => r.map(db => Math.pow(10, db / 20)));   // 2.21: the new three of each engine measured (offline render, RMS) to sit level with the originals; the two subs 2 dB over, as low sine reads quieter than it measures
 const VOWEL = [[300, 870], [460, 850], [620, 1000], [730, 1250], [560, 1800]];   // CHOIR HAZE: oo → oh → ah → eh as TONE turns up
 Audio.prototype.note = function (time, midi, vel, dur, eng, snd, o) {
   const ac = this.ac; if (!ac || !this.voiceBus) return;
   o = o || {}; const sh = o.shape || DEF_SHAPE, W = this.W;
-  const tone = (sh[0] - 5) / 5, punch = (sh[1] - 5) / 5, move = sh[2] / 5, tail = (sh[3] - 5) / 5;   // -1..1, -1..1, 0..2, -1..1
+  const tone = (sh[0] - 5) / 5, punch = -(sh[1] - 5) / 5, move = sh[2] / 5, tail = (sh[3] - 5) / 5;   // -1..1, -1..1, 0..2, -1..1 (punch = the opposite of ATTACK: a snappy start also bites harder)
   const bright = Math.pow(2, tone * 1.5), envAmt = 1 + punch * .5, fr = Math.max(0, Math.min(4, Math.round(sh[0] / 10 * 4)));
   const E = shaped(eng, snd, sh), lv = vel * TRIM[eng][snd], f = 440 * Math.pow(2, (midi - 69) / 12);
   const cut = hz => Math.min(17000, Math.max(40, hz));
