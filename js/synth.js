@@ -27,8 +27,8 @@ function dsp() {
     switch (s) {
       case 0: return {o: [['pulse', .24, 0, PW[fr]], ['pulse', .16, 9, PW[Math.max(0, fr - 1)]]], f: ['svf', 9000 * bright * env, 4200 * bright, .05, .3]};   // WINGBEAT
       case 1: return {o: [['saw', .3, 0], ['saw', .1, 1205]], f: ['ladder', 7800 * bright * env, 700 * bright, .06, .55], kt: [523, .7], n: [[4200, 1.1, .5 * env, .001, .011, 0, 1]]};   // STAR PLUCK
-      case 2: { const vq = clamp((tone + 1) * 2, 0, 3.999), vi = vq | 0, vu = vq - vi, F1 = VOWEL[vi][0] + (VOWEL[vi + 1][0] - VOWEL[vi][0]) * vu, F2 = VOWEL[vi][1] + (VOWEL[vi + 1][1] - VOWEL[vi][1]) * vu;   // PRISM (2.29, replaces STARBURST — Zac: no EDM)
-        return {o: [['saw', .26, -7], ['saw', .26, 7], ['pulse', .1, 0, .38], {t: 'saw', lv: .07, det: 1200}], f: ['formant', F1, F2, 4, 6, .8], kt: [523, .3], n: [[3000, .7, .03, .05, 0, 1, 0]], v: [5.5, 10, .25]} }   // a voice: vowels that morph with TONE, an octave harmony above, breath
+      case 2: { const vq = clamp(.6 + (tone + 1) * 1.3, 0, 3.999), vi = vq | 0, vu = vq - vi, F1 = VOWEL[vi][0] + (VOWEL[vi + 1][0] - VOWEL[vi][0]) * vu, F2 = VOWEL[vi][1] + (VOWEL[vi + 1][1] - VOWEL[vi][1]) * vu;   // PRISM (2.29, replaces STARBURST — Zac: no EDM)
+        return {o: [['saw', .26, -7], ['saw', .26, 7], ['pulse', .1, 0, .38], {t: 'saw', lv: .07, det: 1200}, {t: 'sine', lv: .12, det: 0, raw: 1}], f: ['formant', F1, F2, 4, 6, .8], kt: [523, .7], fl: [.2, .1], n: [[3000, .7, .03, .05, 0, 1, 0]], v: [5.5, 10, .25]} }   // a voice: vowels that morph with TONE, an octave harmony above, breath
       case 3: return {o: [['pulse', .3, 0, PW[clamp(Math.round((tone + 1) * 1.2), 0, 4)]]], f: ['svf', 12000, 12000, 1, 0], v: [5.8, 12, .18]};   // SQUARE ROOT
       case 4: return {o: [['fm', .4 / (1 + .45 * up), 0, 3.5, 2.4 * env * (1 + up), .2, .35], ['sine', .06, 1200]], f: ['svf', 9000 * bright, 9000 * bright, 1, 0]};   // CRYSTAL BELL (level held as TONE brightens it)
       case 5: return {o: [['saw', .16, -10.5], ['saw', .16, 10.5], ['pulse', .08, 1200, .38], ['fm', .1, 0, 4, .9 * env, 0, .06]], f: ['ladder', 9000 * bright * env, 1600 * bright, .12, .25], kt: [523, .6]};   // KALEIDOSCOPE
@@ -63,16 +63,16 @@ function dsp() {
   function bedsPatch(s, f, tone, punch, E, midi, sh0) {
     const bright = Math.pow(2, tone * 1.5), env = 1 + punch * .5, up = Math.max(0, tone), fr = clamp(Math.round(sh0 / 10 * 4), 0, 4);
     switch (s) {
-      case 0: { const c = 1900 * bright; return {o: [['saw', .13, -11], ['saw', .13, -4], ['saw', .13, 3], ['saw', .13, 10]], f: ['svf', c * .6, c, (.2 + E.a * 1.5) / 3, .1], kt: [220, .5]} }   // TIDAL PAD
+      case 0: { const c = 1900 * bright; return {o: [['saw', .13, -11], ['saw', .13, -4], ['saw', .13, 3], ['saw', .13, 10]], f: ['svf', c * .6, c, (.2 + E.a * 1.5) / 3, .1], kt: [220, .5], fl: [.13, .25]} }   // TIDAL PAD
       case 1: { const I = .8 + fr * .55; return {o: [{t: 'fm', lv: .3 * env, det: 3, ratio: 2, i0: I, i1: I, fall: 1, ae: [1, .035 / .3, .35]}, ['sine', .36, 0], {t: 'sine', lv: .07 * env, det: 0, mul: 4.07, ae: [1, .007, .05]}],
                        f: ['svf', 6000 * bright, 6000 * bright, 1, 0]} }   // SEA GLASS
       case 2: { const vq = clamp(sh0 / 10 * 4, 0, 3.999), vi = vq | 0, vu = vq - vi, F1 = VOWEL[vi][0] + (VOWEL[vi + 1][0] - VOWEL[vi][0]) * vu, F2 = VOWEL[vi][1] + (VOWEL[vi + 1][1] - VOWEL[vi][1]) * vu;
-        return {o: [['saw', .14, -9], ['saw', .14, 0], ['saw', .14, 9], {t: 'sine', lv: .13, det: 0, raw: 1}], f: ['formant', F1 + (midi % 12) * 12, F2 + (midi % 12) * 18, 3.2, 5, .7], kt: [220, .25]} }   // CHOIR HAZE
-      case 3: return {o: [['saw', .16, 0], ['saw', .08, 1200], ['pulse', .05, 0, .38]], f: ['svf', 4500 * bright, 4500 * bright, 1, 0], v: [5.8, 3, .2]};   // NORTHERN LIGHTS (2.29, rebuilt — no more supersaw): the string machine, in tune, made wide by the ensemble
+        return {o: [['saw', .14, -9], ['saw', .14, 0], ['saw', .14, 9], {t: 'sine', lv: .13, det: 0, raw: 1}], f: ['formant', F1 + (midi % 12) * 12, F2 + (midi % 12) * 18, 3.2, 5, .7], kt: [220, .25], fl: [.11, .08]} }   // CHOIR HAZE
+      case 3: return {o: [['saw', .16, 0], ['saw', .08, 1200], ['pulse', .05, 0, .38]], f: ['svf', 4500 * bright, 4500 * bright, 1, 0], fl: [.09, .2], v: [5.8, 3, .2]};   // NORTHERN LIGHTS (2.29, rebuilt — no more supersaw): the string machine, in tune, made wide by the ensemble
       case 4: return {o: [['fm', .38, 0, 1, 1.6 * env * (1 + up), .15, .25], {t: 'fm', lv: .05, det: 0, ratio: 14, i0: 1.2 * env, i1: 0, fall: .02}], f: ['svf', 4200 * bright, 4200 * bright, 1, 0], tr: [4.5, .25]};   // RAIN KEYS
       case 5: return {tilt: 1, o: [['sine', .22, 0], {t: 'sine', lv: .16, det: 0, mul: 2}, {t: 'sine', lv: .08, det: 0, mul: 3}, {t: 'sine', lv: .07, det: 0, mul: 4}, {t: 'sine', lv: .03, det: 0, mul: 8},
                        {t: 'sine', lv: .16 * env, det: 0, mul: 3, ae: [1, .0125, .045]}], f: ['svf', 5200 * bright, 5200 * bright, 1, 0], v: [[6.2, 8, 0]]};   // WIND ORGAN
-      case 6: { const c = 1800 * bright; return {tilt: .7, o: [['tri', .2, -6], ['tri', .2, 6], ['sine', .1, 0]], f: ['svf', c * .5, c, (.6 + E.a * 2) / 3, 0], kt: [220, .4],
+      case 6: { const c = 1800 * bright; return {tilt: .7, o: [['tri', .2, -6], ['tri', .2, 6], ['sine', .1, 0]], f: ['svf', c * .5, c, (.6 + E.a * 2) / 3, 0], kt: [220, .4], fl: [.07, .3],
                        n: [[f, 3, .05, .4, 0, 0, 1], [5200, .6, .09 * (1 + up), .5, 0, 1, 0]]} }   // MORNING FOG
       case 7: return {tilt: .6, warm: 1, o: [['sine', .34, 0], {t: 'sine', lv: .012 + .02 * up, det: 0, mul: 2}, ['tri', .05, 0]], f: ['svf', 2800 * bright, 2800 * bright, 1, 0], v: [[.6, 7, 0], [6.5, 2.5, 0]], tr: [8.5 + rnd(), .06], dust: .045};   // FIREFLIES
       default: return {tilt: .6, warm: 1, o: [['sine', .4, 0], {t: 'sine', lv: .07, det: 0, mul: 2}, {t: 'sine', lv: .02, det: 0, mul: 3.01}, {t: 'sine', lv: .09 * env, det: 0, mul: 4.2, ae: [1, .0055, .012]}],
@@ -100,7 +100,7 @@ function dsp() {
       this.noise = (P.n || []).map(n => ({hz: n[0], q: n[1], lv: n[2], a: n[3], d: n[4], post: n[5], pre: n[6], ic1: 0, ic2: 0}));
       this.env = 0; this.stage = 0; this.E = ev.E; this.off = Math.max(1, Math.round((ev.off - ev.t) * sr));
       this.aInc = 1 / Math.max(1, ev.E.a * sr); this.dK = Math.exp(-1 / Math.max(1, ev.E.d * sr)); this.rK = Math.exp(-1 / Math.max(1, ev.E.r / 3 * sr));
-      this.mul = new Float32Array(this.osc.length).fill(1); this.ctl = 0;
+      this.mul = new Float32Array(this.osc.length).fill(1); this.ctl = 0; this.flr = .75 + rnd() * .5; this.flp = rnd() * TAU;
       /* PUNCH, the same gesture on every sound (2.34): above 5 a short, tight transient at the start of the note (the bite); below 5 the start is
          softened. TONE's TILT (sounds marked tilt): the console-style bright/dark control — the top is lifted or lowered around 1.2 kHz, and the
          level is held (it changes the colour, not the volume). */
@@ -119,9 +119,16 @@ function dsp() {
       this.fdt = this.osc.length ? this.osc[0].inc : ev.f / sr;
       /* the cutoff tops out at 16 kHz, and resonance eases off as it climbs past 8 kHz (as the circuit's does): no whine singing up near the top of
          hearing on bright, high notes */
-      const kt = P.kt ? Math.pow(ev.f / P.kt[0], P.kt[1]) : 1;   // KEY TRACKING (2.34): the filter follows the note, so a sound keeps its character from the bottom of the range to the top
+      /* LIFE (2.36): a pad's filter (or a voice's vowels) drifts very slowly — each voice at its own speed and from its own point, so a held chord keeps
+         breathing. fl = [Hz, depth in octaves]. */
+      const kt = (P.kt ? Math.pow(ev.f / P.kt[0], P.kt[1]) : 1) * (P.fl ? Math.pow(2, P.fl[1] * Math.sin(TAU * P.fl[0] * this.flr * t + this.flp)) : 1);   // KEY TRACKING (2.34): the filter follows the note, so a sound keeps its character from the bottom of the range to the top
       if (P.f) { const [type, c0, c1, tau, res] = P.f, fc = clamp(c1 * Math.pow(c0 / c1, Math.exp(-t / tau)) * kt, 20, Math.min(16000, sr * .45)), w = Math.tan(Math.PI * fc / sr), ease = 1 - .75 * clamp((fc - 8000) / 8000, 0, 1);
-        if (type === 'formant') { const [, F1, F2, q1, q2] = P.f; this.fm1 = this.bp(F1 * kt, q1); this.fm2 = this.bp(F2 * kt, q2) }
+        // (vowels follow high notes up, never down onto a low note's fundamental)
+        if (type === 'formant') { const kv = Math.max(kt, P.fl ? .85 : 1), [, F1, F2, q1, q2, g2] = P.f, f1 = F1 * kv, f2 = F2 * kv; this.fm1 = this.bp(f1, q1); this.fm2 = this.bp(f2, q2);
+          /* VOICE NORMALIZATION (2.36): how much of the note's harmonic energy (a saw: 1/n) the two vowel bands let through, worked out from their
+             response — and evened out, so the voice is equally loud on every vowel and every note */
+          let E = 0; for (let n = 1; n <= 16; n++) { const fq = ev.f * n; if (fq > sr * .45) break; const h = this.bpMag(fq / f1, 1 / q1) + g2 * this.bpMag(fq / f2, 1 / q2); E += h * h / (n * n) * (1 + 1.5 * fq * fq / (fq * fq + 2.25e6)) }   // (weighted the way the ear hears: 1.5–5 kHz counts louder)
+          this.fnorm = clamp(Math.sqrt(.6 / (E + 1e-6)), .06, 4) }
         else if (type === 'ladder') { this.G = w / (1 + w); this.k = res * 3.9 * ease } else { const k = 2 - 2 * res * .98 * ease; this.a1 = 1 / (1 + w * (w + k)); this.a2 = w * this.a1; this.a3 = w * this.a2; this.sk = k } }
       for (const n of this.noise) { const w = Math.tan(Math.PI * clamp(n.hz, 30, sr * .45) / sr), k = 1 / n.q; n.a1 = 1 / (1 + w * (w + k)); n.a2 = w * n.a1; n.a3 = w * n.a2; n.k = k }
     }
@@ -131,9 +138,10 @@ function dsp() {
       if (this.ft === 'ladder') { const G = this.G, b1 = (1 - G) * s[0], b2 = (1 - G) * s[1], b3 = (1 - G) * s[2], b4 = (1 - G) * s[3], G2 = G * G, G4 = G2 * G2;
         const y4 = (G4 * x + G2 * G * b1 + G2 * b2 + G * b3 + b4) / (1 + this.k * G4), u = sat((x - this.k * y4) * (1 + this.k * .35));
         let v = G * (u - s[0]), y = v + s[0]; s[0] = y + v; v = G * (y - s[1]); y = v + s[1]; s[1] = y + v; v = G * (y - s[2]); y = v + s[2]; s[2] = y + v; v = G * (y - s[3]); y = v + s[3]; s[3] = y + v; return y }
-      if (this.ft === 'formant') { const a = this.svfStep(x, this.fm1, s, 0), b = this.svfStep(x, this.fm2, s, 2); return a + b * this.P.f[5] }
+      if (this.ft === 'formant') { const a = this.svfStep(x, this.fm1, s, 0), b = this.svfStep(x, this.fm2, s, 2); return (a + b * this.P.f[5]) * this.fnorm }
       if (this.ft === 'svf') { const v3 = x - s[1], v1 = this.a1 * s[0] + this.a2 * v3, v2 = s[1] + this.a2 * s[0] + this.a3 * v3; s[0] = 2 * v1 - s[0]; s[1] = 2 * v2 - s[1]; return v2 }
       return x }
+    bpMag(x, k) { return x / Math.sqrt((1 - x * x) * (1 - x * x) + k * k * x * x) }   // a band-pass's gain at x = frequency ÷ its centre
     bp(hz, q) { const w = Math.tan(Math.PI * clamp(hz, 30, this.sr * .45) / this.sr), k = 1 / q, a1 = 1 / (1 + w * (w + k)); return [a1, w * a1, w * w * a1] }
     svfStep(x, c, s, o) { const v3 = x - s[o + 1], v1 = c[0] * s[o] + c[1] * v3, v2 = s[o + 1] + c[1] * s[o] + c[2] * v3; s[o] = 2 * v1 - s[o]; s[o + 1] = 2 * v2 - s[o + 1]; return v1 }
     render(L, R, from, to) {

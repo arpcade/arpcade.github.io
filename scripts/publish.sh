@@ -17,6 +17,9 @@ grep -q '^no console errors' /tmp/arpcade-phone.log && [ "$(grep -c '"ok ' /tmp/
 # (2.29) one fresh browser per engine: ~460 renders each, every one of them loading the synth engine into its own audio thread
 for E in 0 1 2; do sed "s/for(let e=0;e<3;e++)for(let s=0;s<9;s++)/for(let e=$E;e<$E+1;e++)for(let s=0;s<9;s++)/" tests/fx_audit.json > /tmp/arpcade-fx$E.json
   DRIVE_TIMEOUT=600000 node tests/drive.mjs "file://$PWD/index.html?skipintro" /tmp/arpcade-fx 600 1000 /tmp/arpcade-fx$E.json > /tmp/arpcade-fx$E.log 2>&1 || true; grep -o '"ok every sound[^·"]*' /tmp/arpcade-fx$E.log || { cat /tmp/arpcade-fx$E.log | head -20; echo "sound audit failed (engine $E)"; exit 1; }; done
+# the quality gate (2.36): SPEED (worst case ≥ 8x real time), RANGE (every sound even within 3.5 dB across its range), DIALS (TONE never moves the level more than 4 dB)
+DRIVE_TIMEOUT=600000 node tests/drive.mjs "file://$PWD/index.html?skipintro" /tmp/arpcade-q 600 1000 tests/quality_gate.json > /tmp/arpcade-q.log 2>&1 || true
+grep -o '"ok [A-Z]*:[^"]*' /tmp/arpcade-q.log; [ "$(grep -c '"ok ' /tmp/arpcade-q.log)" = "3" ] && ! grep -q 'FAIL\|EXC\|TIMEOUT' /tmp/arpcade-q.log || { grep -o '"FAIL[^"]*' /tmp/arpcade-q.log; echo "quality gate failed"; exit 1; }
 gh repo view arpcade/arpcade.github.io >/dev/null 2>&1 || gh repo create arpcade/arpcade.github.io --public --description "ARPCADE — an arcade inspired synthesizer" 
 git remote get-url origin >/dev/null 2>&1 || git remote add origin https://github.com/arpcade/arpcade.github.io.git
 git branch -M main && git push -u origin main
