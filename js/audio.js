@@ -101,7 +101,7 @@ Audio.prototype.rebuild = function () { const wets = Object.assign({}, this.wets
   try { if (old && old.close) old.close().catch(() => {}) } catch (e) {}
   this.ac = null; this.limOn = false; this.synthOn = false; this.synthNodes = {}; this.synthPend = {}; this.plan = null; this.gap = undefined; this.dead = false;
   for (const id in this.wets) this.wets[id] = 0;
-  this.build(); this.sfx = sfx; this.sfxLoading = sfxL; this.introBuf = intro; this.setTempo(bpm); for (const id in wets) if (wets[id] > 0) this.setWet(id, wets[id]);
+  this.build(); this.sfx = sfx; this.sfxLoading = sfxL; this.introBuf = intro; this.setTempo(bpm); for (const id in wets) if (wets[id]) this.setWet(id, wets[id]);   // (every level that is not zero: the FILTER's low-pass half is below zero, and used to be dropped here)
   return this.ac };
 Audio.prototype.wire = function (offline) {   // offline: an OfflineAudioContext, for measuring in tests
   try { if (navigator.audioSession) navigator.audioSession.type = 'playback' } catch (e) {}   // iPhone: play even with the silent switch on
@@ -416,6 +416,9 @@ Audio.prototype.upgradeFx = function (ac) { const OAC = window.OfflineAudioConte
   this.fx.ping.node.parameters.get('fb').value = .62; this.fx.ping.node.parameters.get('tone').value = 4200;
   this.setTempo(this.bpm); if (this.wets.verb) this.setWet('verb', this.wets.verb) };
 Audio.prototype.synthNodeFor = function (ac, events, offline, eng) { const n = new AudioWorkletNode(ac, 'arp-synth', {numberOfInputs: 0, numberOfOutputs: 1, outputChannelCount: [2], processorOptions: {events, offline: !!offline}}); n.connect([this.bassBus, this.bedsBus, this.leadBus][eng]); return n };
+/* let go of the notes that were started with o.hold = id (Y TO HEAR, held): they end now, as a key lifted would end them */
+Audio.prototype.releaseHeld = function (eng, id) { const sn = this.synthNodes && this.synthNodes[eng]; if (sn) sn.port.postMessage({cmd: 'release', hold: id});
+  const pend = this.synthPend && this.synthPend[eng]; if (pend) for (const q of pend) if (q.hold === id) q.off = Math.min(q.off, q.t + .25) };
 Audio.prototype.flushSynth = function () { if (!this.synthOn) return; for (const e in this.synthPend) if (!this.synthNodes[e] && this.synthPend[e].length) { this.synthNodes[e] = this.synthNodeFor(this.ac, this.synthPend[e], true, +e) } this.synthPend = {} };
 Audio.prototype.setTempo = function (bpm) {
   this.bpm = bpm; if (!this.ac || !this.fx.delay) return; const t = this.ac.currentTime, fx = this.fx;
@@ -512,7 +515,7 @@ Audio.prototype.note = function (time, midi, vel, dur, eng, snd, o) {
     { const wd = this.wide && this.wide[eng]; if (wd && wd.at !== WIDTH[eng][snd]) { wd.at = WIDTH[eng][snd]; wd.gain.setTargetAtTime(wd.at, ac.currentTime, .08) } }
     const pv = this.last[eng], gap = pv ? time - pv.t : 0, G = GLIDE[eng][snd]; let gf = 0, gs = 0; if (G && pv && gap > .02 && gap < G[0] && pv.f !== f) { gf = pv.f; gs = Math.min(G[1], gap * .35) }
     this.last[eng] = {t: time, f};
-    const ev = {t: time, off: time + Math.max(dur, E.a), f, vel, midi, lv: PEAK[eng][snd] * lv * SYN_TRIM[eng][snd] * lcurve(eng, snd, midi), eng, snd, sh: sh.slice(), E: {a: E.a, d: E.d, s: E.s, r: E.r}, pan: eng ? [-.6, -.3, 0, .3, .6][Math.max(0, Math.min(4, Math.round((o.pan || 0) / .3) + 2))] : 0, gf, gs, rnd: Math.random()};
+    const ev = {t: time, off: time + Math.max(dur, E.a), f, vel, midi, lv: PEAK[eng][snd] * lv * SYN_TRIM[eng][snd] * lcurve(eng, snd, midi), eng, snd, sh: sh.slice(), E: {a: E.a, d: E.d, s: E.s, r: E.r}, pan: eng ? [-.6, -.3, 0, .3, .6][Math.max(0, Math.min(4, Math.round((o.pan || 0) / .3) + 2))] : 0, gf, gs, rnd: Math.random(), hold: o.hold};
     const sn = this.synthNodes[eng]; if (sn) sn.port.postMessage(ev); else (this.synthPend[eng] = this.synthPend[eng] || []).push(ev);
     return }
   const cut = hz => Math.min(17000, Math.max(40, hz));

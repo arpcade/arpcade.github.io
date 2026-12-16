@@ -98,7 +98,7 @@ function dsp() {
       // filter state: SVF (ic1, ic2) or ladder (s1..s4)
       this.fs = [0, 0, 0, 0]; this.fsl = [0, 0, 0, 0]; this.fsr = [0, 0, 0, 0]; this.G = 0; this.k = 0; this.ft = P.f ? P.f[0] : '';
       this.noise = (P.n || []).map(n => ({hz: n[0], q: n[1], lv: n[2], a: n[3], d: n[4], post: n[5], pre: n[6], ic1: 0, ic2: 0}));
-      this.env = 0; this.stage = 0; this.E = ev.E; this.off = Math.max(1, Math.round((ev.off - ev.t) * sr));
+      this.env = 0; this.stage = 0; this.E = ev.E; this.off = Math.max(1, Math.round((ev.off - ev.t) * sr)); this.hold = ev.hold;
       this.aInc = 1 / Math.max(1, ev.E.a * sr); this.dK = Math.exp(-1 / Math.max(1, ev.E.d * sr)); this.rK = Math.exp(-1 / Math.max(1, ev.E.r / 3 * sr));
       this.mul = new Float32Array(this.osc.length).fill(1); this.ctl = 0; this.flr = .75 + rnd() * .5; this.flp = rnd() * TAU;
       /* PUNCH, the same gesture on every sound (2.34): above 5 a short, tight transient at the start of the note (the bite); below 5 the start is
@@ -185,7 +185,11 @@ function dsp() {
 
   class ArpSynth extends AudioWorkletProcessor {
     constructor(opt) { super(); const po = (opt && opt.processorOptions) || {}; this.q = (po.events || []).slice().sort((a, b) => a.t - b.t); this.v = []; this.offline = !!po.offline;
-      this.port.onmessage = e => { const ev = e.data; if (ev.cmd === 'stop') { this.v.forEach(x => { x.fading = 1 / (sampleRate * .03) }); this.q.length = 0; return } let i = this.q.length; while (i > 0 && this.q[i - 1].t > ev.t) i--; this.q.splice(i, 0, ev) } }
+      this.port.onmessage = e => { const ev = e.data; if (ev.cmd === 'stop') { this.v.forEach(x => { x.fading = 1 / (sampleRate * .03) }); this.q.length = 0; return }
+        /* a HELD note let go (Y TO HEAR): the notes that carry this hold end now — or a quarter of a second after they began, so a quick tap is still heard */
+        if (ev.cmd === 'release') { const min = Math.round(.25 * sampleRate); for (const x of this.v) if (x.hold === ev.hold && x.stage !== 3 && x.off > Math.max(x.n, min)) x.off = Math.max(x.n, min);
+          for (const q of this.q) if (q.hold === ev.hold) q.off = Math.min(q.off, q.t + .25); return }
+        let i = this.q.length; while (i > 0 && this.q[i - 1].t > ev.t) i--; this.q.splice(i, 0, ev) } }
     process(ins, outs) {
       const out = outs[0], L = out[0], R = out[1] || out[0], N = L.length, f0 = currentFrame;
       while (this.q.length && Math.round(this.q[0].t * sampleRate) < f0 + N) { const ev = this.q.shift(), at = Math.max(0, Math.round(ev.t * sampleRate) - f0), v = new Voice(ev, sampleRate); v.at = at; this.v.push(v);

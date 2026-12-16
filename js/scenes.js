@@ -686,7 +686,7 @@ function hudMini(hi, c) { const ln = (c.lanes || [])[0] || {n: 16}, grid = ln.n,
   for (let i = 0; i < 20; i++) hi.rect(10 + i * 2, 28, 1.5, 2, i < lit ? (i < 16 ? BP.g1 : BP.or) : BP.g4);
   hi.text('LEVEL', 10, 32, {c: BP.g3, sc: .5});
   hi.text(c.note || '--', W - 10, 27, {c: c.note ? BP.ink : BP.g3, align: 'r'}); hi.text('NOTE', W - 10, 36.5, {c: BP.g3, sc: .5, align: 'r'});
-  const st = 'STEP ' + String(on ? c.stepNow % grid + 1 : 0).padStart(2, '0') + '/' + grid, br = 'BAR ' + String(on ? Math.floor(c.stepNow / grid) + 1 : 0).padStart(3, '0');
+  const st = 'STEP ' + String(on ? c.stepNow % grid + 1 : 0).padStart(2, '0') + '/' + grid, br = 'BAR ' + String(on ? (c.barN || Math.floor(c.stepNow / grid) + 1) % 1000 : 0).padStart(3, '0');
   hi.rect(8, 198, hi.textW(st, .5) + 4, 7.5, [0, 0, 0]); hi.rect(W - 12 - hi.textW(br, .5), 198, hi.textW(br, .5) + 4, 7.5, [0, 0, 0]);   // a clear patch behind each, so a line of the world never runs through a reading
   hi.text(st, 10, 200, {c: on ? BP.g1 : BP.g3, sc: .5}); hi.text(br, W - 10, 200, {c: on ? BP.g1 : BP.g3, sc: .5, align: 'r'}) }
 

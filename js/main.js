@@ -250,7 +250,7 @@ const BEATS = [{name: 'OFF', lv: []},
   beat('CINEMATIC', 'soft', {f: [0, 3], s: [8]},               {u: [10], v: [14], h: [4, 12]}, {u: [11], g: [7, 15], o: [4]}),
   beat('DRIFT',     'soft', {f: [0, 9], h: [4, 12]},           {s: [8], h: [2, 6, 10, 14]}, {g: [5, 14], o: [14], v: [11]})];
 const LEVELS = ['SIMPLE', 'LAYERED', 'FULL'];
-let drumT = 0, drumNo = 0, barNo = 0;
+let drumT = 0, drumNo = 0, barNo = 0, heardBars = 0, seenBar = 0;   // heardBars: the bar lines heard since SELECT (the corner's BAR reading)
 let stepNo = 0, nextT = 0, clockKey = ''; const picker = new R.Picker(); const events = []; const barTimes = []; const stepLog = [];
 const SHIFT = [-12, 0, 12];   // bass sits an octave down, lead an octave up
 function pool() { return octPool(S.slots[S.slot], SHIFT[S.engine]) }
@@ -449,18 +449,19 @@ function play(on) {
   if (on && !au.ready()) { try { au.unlock() } catch (e) {} }
   if (S.playing !== on) A.log(on ? 'play' : 'stop', on ? {bpm: S.bpm, eng: S.engine, snd: S.sound[S.engine], cx: S.cx, fx: Object.keys(au.wets).filter(k => au.wets[k] !== 0).map(k => k + ' ' + au.wets[k])} : null);
   S.playing = on; if (!on) { au.plan = null; au.repeatOff(); au.drumRepeatOff(); au.trem() }
-  if (on) { nextT = Math.max(nextT, au.now() + .06); picker.i = 0; barNo = 0; stepNo = 0; clockKey = ''; drumT = nextT; drumNo = 0 }   // (stepNo from 0: the arp's bar lines start on the drums' bar line)   // notes already handed to the sound engine are not scheduled a second time
+  if (on) { nextT = Math.max(nextT, au.now() + .06); picker.i = 0; barNo = 0; stepNo = 0; clockKey = ''; drumT = nextT; drumNo = 0; barTimes.length = 0; heardBars = 0; seenBar = 0 }   // (stepNo from 0: the arp's bar lines start on the drums' bar line)   // notes already handed to the sound engine are not scheduled a second time
   if (on && !au.ready()) toast('TAP THE SCREEN FOR SOUND');   // ▶ / ❚❚ in the corner already says play or stop
 }
 /* Y TO HEAR, held (Zac 12-15: "a press and hold should also work, when I release the hold it would untrigger"): Y starts the sound and it
    keeps sounding while Y is down; letting go fades it out. A quick tap still gives a short stab. */
-let heldVoices = null;
-function previewHold() { previewLetGo(); const before = new Set(au.voices || []); preview(12); heldVoices = (au.voices || []).filter(v => !before.has(v)) }
-function previewLetGo() { if (!heldVoices) return; const now = au.now(); heldVoices.forEach(v => { const p = v.amp.gain; if (p.cancelAndHoldAtTime) p.cancelAndHoldAtTime(now); else p.cancelScheduledValues(now);
+let heldVoices = null, heldSynth = null, holdId = 0;
+function previewHold() { previewLetGo(); const before = new Set(au.voices || []); heldSynth = {eng: S.engine, id: ++holdId}; preview(12, heldSynth.id); heldVoices = (au.voices || []).filter(v => !before.has(v)) }
+function previewLetGo() { if (heldSynth) { au.releaseHeld(heldSynth.eng, heldSynth.id); heldSynth = null }   // the synth engine's notes (they carry the hold); below, the older voices of a device without it
+  if (!heldVoices) return; const now = au.now(); heldVoices.forEach(v => { const p = v.amp.gain; if (p.cancelAndHoldAtTime) p.cancelAndHoldAtTime(now); else p.cancelScheduledValues(now);
   p.setTargetAtTime(0, now, .05); v.oscs.forEach(x => { try { x.stop(now + .5) } catch (e) {} }) }); heldVoices = null }
-function preview(dur) { // a short stab of the current chord, even while paused (dur: how long it holds; Y held asks for a long one)
+function preview(dur, hold) { // a short stab of the current chord, even while paused (dur: how long it holds; Y held asks for a long one, and tags it so it can be let go)
   if (!au.ready()) return; const t = au.now() + .02;
-  const c = S.slots[S.slot]; c.forEach((n, i) => au.note(t, fold(n + SHIFT[S.engine]), .7, dur || .45, S.engine, S.sound[S.engine], {shape: shapeNow(), pan: panFor(0, i, c.length)}));
+  const c = S.slots[S.slot]; c.forEach((n, i) => au.note(t, fold(n + SHIFT[S.engine]), .7, dur || .45, S.engine, S.sound[S.engine], {shape: shapeNow(), pan: panFor(0, i, c.length), hold}));
 }
 
 /* ───────── controls ───────── */
@@ -1207,6 +1208,7 @@ function drawFrame() {
   for (const e of events) if (e.t > seen && e.t <= at) { const m = stepMem[e.lane]; if (m) m[e.pos] = {idx: e.idx, t}; poolN = e.n }   // what each step last played: the gulls fly it
   for (let i = events.length - 1; i >= 0; i--) { const e = events[i]; if (e.t > at) continue; const o = hits[e.lane]; if (o && o.h === 0) { o.h = Math.max(.0001, 1 - (at - e.t) / .25); o.idx = e.idx; o.vel = e.vel; o.fresh = e.t > seenArt } }
   let barFresh = false; for (const b of barTimes) if (b <= at && b > seenArt) barFresh = true;
+  for (const b of barTimes) if (b <= at && b > seenBar) { heardBars++; seenBar = b }   // the bars heard since SELECT: the corner's BAR reading (it used to start again at 001 whenever the tempo or RATE changed)
   seen = at;
   const m = au.meter(), beat = S.bpm / 60, ph = (at * beat) % 1, LN = R.lanesFor(S.pattern, S.cx), barLen = LN.grid * stepSeconds(LN.grid), bar = barTimes.length ? Math.max(0, (at - barTimes.filter(b => b <= at).slice(-1)[0] || 0) / barLen) : (at / barLen) % 1;
   let stepNow = -1, stepF = -1;   // the step being heard, and the same thing as a smooth number (step + how far through it): one source, so nothing that rides the steps can jump
@@ -1221,7 +1223,7 @@ function drawFrame() {
   if (stepF >= 0) { const frac = (stepF % LN.grid) / LN.grid, est = barsAcc + (lastStepF >= 0 && stepF > lastStepF && stepF - lastStepF < 8 ? (stepF - lastStepF) / LN.grid : 0), base = Math.floor(est);
     let best = base + frac; for (const cand of [base - 1 + frac, base + 1 + frac]) if (Math.abs(cand - est) < Math.abs(best - est)) best = cand; barsAcc = Math.max(0, est + (best - est) * .2); lastStepF = stepF }   // (a change of groove length glides, it never jumps)
   else { lastStepF = -1; barsAcc += (Math.round(barsAcc) - barsAcc) * .06 }   // stopped: everything glides to rest on the nearest bar line, where the figures are symmetric
-  const ctx = {hi, vx: vec, bars: barsAcc, hud: S.screen === 'play', stepMem, poolN, stepNow, stepF, stepDur: stepSeconds(LN.grid), slot: S.slot, dir: S.dir, pcs, note: S.playing ? noteNow : '', bpm: S.bpm, t, beat, phase: ph, bar: bar % 1, cx: S.cx, I: S.I, tier: tierOf(S.cx), hits, m, barFresh, lanes: LN.lanes};
+  const ctx = {hi, vx: vec, bars: barsAcc, barN: heardBars, hud: S.screen === 'play', stepMem, poolN, stepNow, stepF, stepDur: stepSeconds(LN.grid), slot: S.slot, dir: S.dir, pcs, note: S.playing ? noteNow : '', bpm: S.bpm, t, beat, phase: ph, bar: bar % 1, cx: S.cx, I: S.I, tier: tierOf(S.cx), hits, m, barFresh, lanes: LN.lanes};
   const P = gfx.post; P.t = t; P.beat = beat; ctx.fx = P;   // the worlds see the effects too (WAH breathes elements inside them)
   const wet = id => au.wets[id] / 100;
   const live = S.screen === 'play' || S.screen === 'menu' || S.screen === 'chords' || S.screen === 'lib';

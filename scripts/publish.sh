@@ -12,7 +12,7 @@ T=${TMPDIR:-/tmp}/arpcade-gate; mkdir -p $T
 checks() { node -e "const p=JSON.parse(require('fs').readFileSync('$1','utf8'));console.log(p.filter(s=>s.eval&&/FAIL/.test(s.eval)&&/\bok\b/.test(s.eval)).length)" }
 # a browser gate passes when: the browser reported no errors, every check said ok, and nothing said FAIL / threw / timed out — anything else
 # (a crash, an empty log, a caught frame error) stops the release
-gate() { local name=$1 url=$2 w=$3 h=$4 plan=$5 log=$T/$name.log want; want=$(checks $plan)
+gate() { local name=$1 url=$2 w=$3 h=$4 plan=$5; local log=$T/$name.log want; want=$(checks $plan)
   DRIVE_TIMEOUT=${6:-120000} node tests/drive.mjs "$url" $T/$name $w $h $plan > $log 2>&1 || true
   if grep -q '^no console errors' $log && [ "$(grep -c '"ok ' $log)" = "$want" ] && ! grep -q 'FAIL\|EXC\|TIMEOUT\|Uncaught' $log; then echo "  ok  $name ($want checks)"
   else grep -o '"FAIL[^"]*' $log | cut -c1-600; grep 'EXC\|TIMEOUT\|Uncaught\|^error\|^warning' $log | cut -c1-600; echo "$name gate failed ($(grep -c '"ok ' $log) of $want ok) — log: $log"; exit 1; fi }
