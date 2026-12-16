@@ -428,7 +428,7 @@ Audio.prototype.setWet = function (id, w) {
 const MAX_VOICES = 24, MASTER = 1.2,  DEF_SHAPE = [5, 5, 5, 5];
 /* attack, decay, sustain, release of each sound at its designed setting (the SOUND page draws these) */
 const ENV = [[[.004, .18, .55, .12], [.003, .1, .4, .08], [.005, .2, .8, .09], [.002, .9, .45, .35], [.008, .3, .9, .14], [.003, .32, .35, .1], [.012, .5, .85, .12], [.004, .9, .45, .3], [.006, .4, .8, .1]],
-             [[.16, .5, .8, 1.4], [.006, .5, .35, 1.8], [.22, .6, .85, 1.5], [.28, .8, .8, 1.6], [.003, 1.1, .3, .6], [.006, .25, .92, .09], [.32, .8, .85, 2.2], [.18, .9, .8, 1.4], [.003, .85, 0, .7]],
+             [[.16, .5, .8, 1.4], [.006, .5, .35, 1.8], [.22, .6, .85, 1.5], [.28, .8, .8, 1.6], [.003, 1.1, .3, .6], [.006, .25, .92, .09], [.45, .8, .85, 2.2], [.18, .9, .8, 1.4], [.003, .85, 0, .7]],
              [[.003, .15, .45, .16], [.002, .08, .12, .25], [.004, .22, .55, .28], [.003, .12, .7, .1], [.002, 1.3, .0, 1.1], [.002, .4, .22, .3], [.09, .5, .75, .5], [.11, .5, .8, .35], [.005, .4, .85, .2]]];
 const PEAK = [[.42, .34, .38, .5, .5, .4, .45, .4, .42], [.32, .36, .5, .3, .4, .26, .3, .34, .4], [.3, .32, .3, .2, .34, .3, .3, .3, .3]];
 /* WIDTH (2.26): how much of its engine's ensemble each sound gets (see wire) */
@@ -443,7 +443,7 @@ function shaped(eng, snd, sh) { sh = sh || DEF_SHAPE; const e = ENV[eng][snd], a
   const r = tail < 0 ? e[3] * Math.pow(.015 / e[3], -tail) : e[3] * Math.pow(2, tail * 1.8);
   return {a: Math.max(.002, att < 0 ? e[0] * Math.pow(.002 / Math.max(.002, e[0]), -att) : e[0] + att * att * (.9 - e[0]) + att * .25), d: e[1] * (1 + Math.max(0, tail) * .8), s: e[2], r} }
 /* per-sound loudness trim (dB), measured so every sound sits at the same level */
-const TRIM = [[-4.72, -0.67, -3.5, -9.3, -7.4, -2.4, 0, -5.5, -4.1], [5.0, -0.76, 4.66, 3.0, -3.6, 1.4, .8, -2.6, .8], [14, 9.02, 6.9, 16.0, -0.1, 7.8, .8, 3.8, 2.9]].map(r => r.map(db => Math.pow(10, db / 20)));   // 2.21 + 2.26: each new sound measured (offline render, RMS of the middle) to sit level with the engine's originals; the two subs 2 dB over, as low sine reads quieter than it measures
+const TRIM = [[-4.72, -0.67, -3.5, -9.3, -7.4, -2.4, 0, -0.8, -4.1], [5.0, -0.76, 4.66, 3.0, -3.6, 1.4, .8, -2.6, .8], [14, 9.02, 6.9, 16.0, -0.1, 7.8, .8, 3.8, 2.9]].map(r => r.map(db => Math.pow(10, db / 20)));   // 2.21 + 2.26: each new sound measured (offline render, RMS of the middle) to sit level with the engine's originals; the two subs 2 dB over, as low sine reads quieter than it measures
 const VOWEL = [[300, 870], [460, 850], [620, 1000], [730, 1250], [560, 1800]];   // CHOIR HAZE: oo → oh → ah → eh as TONE turns up
 Audio.prototype.note = function (time, midi, vel, dur, eng, snd, o) {
   const ac = this.ac; if (!ac || !this.voiceBus) return;
@@ -476,18 +476,18 @@ Audio.prototype.note = function (time, midi, vel, dur, eng, snd, o) {
     if (eng === 0 && snd === 6) {   // PULSAR: two square pulses 0.6 Hz apart — the pulse seems to breathe (the sound of pulse-width movement, with no extra cost)
       osc(W.pulse[1], 0, .3); const b2 = osc(W.pulse[1], 0, .26, f + .6); osc('sine', 0, .16);
       flt.type = 'lowpass'; flt.Q.value = 1.4; const c = cut(f * 6 * bright + 180); flt.frequency.setValueAtTime(cut(c * 1.8 * envAmt), time); flt.frequency.setTargetAtTime(c, time + .004, .12) }
-    else if (eng === 0 && snd === 7) {   // NEBULA: two saws pulled apart + a square, through a singing filter that closes over a second — the references' slow pluck
-      [-11, 11].forEach(d => osc(W.saw[Math.min(4, fr + 1)], d, .22)); osc(W.sq[2], 0, .12); osc('sine', 0, .3);
-      flt.type = 'lowpass'; flt.Q.value = 4.5 + 2 * Math.max(0, punch); flt.frequency.setValueAtTime(cut(f * 16 * bright * envAmt + 600), time); flt.frequency.setTargetAtTime(cut(f * 2.6 * bright + 120), time + .006, .35 + .25 * Math.max(0, tail)) }
+    else if (eng === 0 && snd === 7) {   // NEBULA: an FM pluck — the bark of the 90s deep-house bass, its brightness falling away over a third of a second (the references' slow pluck), wide
+      fm(1, 3.2 * envAmt * (1 + Math.max(0, tone)), .35, .3 + .2 * Math.max(0, tail), .34); const c2 = fm(1, 1.2 * envAmt, .1, .5, .14); c2.detune.value += 12; osc('sine', 0, .26);
+      flt.type = 'lowpass'; flt.Q.value = .7; flt.frequency.value = cut(f * 14 * bright + 800) }
     else if (eng === 0) {   // QUASAR: a steep (24 dB) filter over a saw and a square, gliding from note to note
       const f2 = ac.createBiquadFilter(); f2.type = 'lowpass'; f2.Q.value = .6; f2.connect(flt); into = f2;
       const x1 = osc(W.saw[Math.min(4, fr + 1)], 0, .42), x2 = osc(W.sq[1], 3, .22);
       flt.type = 'lowpass'; flt.Q.value = 1.1; const c = cut(f * 3.4 * bright + 90); flt.frequency.setValueAtTime(cut(c * 2.2 * envAmt), time); flt.frequency.setTargetAtTime(c, time + .004, .16); f2.frequency.value = cut(c * 1.6);
       glideFrom([x1, x2], .5, .06) }
-    else if (eng === 1 && snd === 6) {   // MORNING FOG: soft saws opening slowly, a layer of air over the top (it skips the filter, so the air stays airy)
-      [-9, 0, 9].forEach((d, k) => osc(W.saw[Math.max(0, fr - 1)], d, k === 1 ? .13 : .1)); osc('sine', 0, .1);
-      flt.type = 'lowpass'; flt.Q.value = .6; const c = cut(2600 * bright); flt.frequency.setValueAtTime(cut(c * .4), time); flt.frequency.linearRampToValueAtTime(c, time + .5 + E.a * 2);
-      breath('bandpass', 7200, .7, .06 * (1 + Math.max(0, tone)), .4, 0, amp) }
+    else if (eng === 1 && snd === 6) {   // MORNING FOG: a hushed pad with no saws — soft triangles, a whispered tone at the note's own pitch, and air over the top (the air skips the filter, so it stays airy)
+      osc('triangle', -6, .2); osc('triangle', 6, .2); osc('sine', 1200, .05);
+      flt.type = 'lowpass'; flt.Q.value = .5; const c = cut(1800 * bright); flt.frequency.setValueAtTime(cut(c * .5), time); flt.frequency.linearRampToValueAtTime(c, time + .6 + E.a * 2);
+      breath('bandpass', f * 2, 3, .05, .4, 0); breath('bandpass', 5200, .6, .09 * (1 + Math.max(0, tone)), .5, 0, amp) }
     else if (eng === 1 && snd === 7) {   // FIREFLIES: near-pure tones on old tape — slow wow, quick flutter, a wavering level, a faint crackle
       osc('sine', 0, .34); osc('sine', 0, .012 + .02 * Math.max(0, tone), f * 2); osc('triangle', 0, .05);
       flt.type = 'lowpass'; flt.Q.value = .5; flt.frequency.value = cut(2800 * bright); vibrato(.6, 7, 0); vibrato(6.5, 2.5, 0);

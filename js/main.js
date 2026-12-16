@@ -31,12 +31,12 @@ const S = {
   rack: 'a', rackSel: {a: 0, b: 0, x: 0, y: 0}, swirl: {a: false, b: false, x: false, y: false}, held: null, heldUsed: false, heldWasOn: false, centerUntil: 0,
   toast: '', toastUntil: 0, mlv: 0, ctl: 0, cand: 0, key: 9, mode: 1, progIdx: -1, progSig: '', auto: false, prog: 1, drums: 0, drumLv: 1, dfx: [0, 0, 0, 0], exportBars: 2, exporting: false, exportMsg: '', exportMsgUntil: 0, lockT: 0, saveSel: 0, saveMsg: '', saveMsgUntil: 0, replaceUntil: 0, undo: null, menuIdx: 1, cursor: 60, libRoot: 9, libQ: 1, libCol: 0, layout: 'right',
   glitchT0: -9, glitchLen: 0, I: 0,
-  shape: [0, 1, 2].map(() => NSOUND.map(() => [5, 5, 5, 5])),   // per sound: TONE, PUNCH, ATTACK, TAIL (2.26.0) (0..10, 5 = as designed)
+  shape: [0, 1, 2].map(() => NSOUND.map(() => [5, 5, 5, 5])),   // per sound: TONE, PUNCH, ATTACK, TAIL (2.25.1) (0..10, 5 = as designed)
   rate: 1, gate: 5, swing: 0, field: 0,
 };
 const RACKKEYS = ['a', 'b', 'x', 'y'], NOTE_LO = 36, NOTE_HI = 84, MAX_NOTES = 8;   // chords live on the editor's four octaves; RANGE moves them anywhere
 /* settings survive between visits (this browser only); a blocked or empty store just means defaults */
-const DRUM_KNOBS = ['FILTER', 'DRIVE', 'SMASH', 'RANDOM'];   // (2.26.0: REPEAT → RANDOM, a chance per bar of a musical variation)   // the DRUMS page's four knobs (2.23)
+const DRUM_KNOBS = ['FILTER', 'DRIVE', 'SMASH', 'RANDOM'];   // (2.25.1: REPEAT → RANDOM, a chance per bar of a musical variation)   // the DRUMS page's four knobs (2.23)
 const SAVE_KEY = 'arpcade.v1', SAVED = ['dfx', 'engine', 'sound', 'pattern', 'dir', 'cx', 'octs', 'bpm', 'slots', 'orders', 'slot', 'layout', 'rackSel', 'rack', 'shape', 'rate', 'gate', 'swing', 'prog', 'drums', 'drumLv', 'key', 'mode', 'progIdx', 'progSig', 'auto'];
 /* every saved value is checked on the way in: a damaged or older save can change a setting back to its default, never break the game */
 const int = (v, lo, hi, d) => { if (typeof v !== 'number' && (typeof v !== 'string' || v.trim() === '')) return d; v = Math.round(+v); return Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : d };
@@ -191,7 +191,7 @@ const RECIPES = [
   // 2.26: built around the nine-sound engines (Zac's loves: neo-soul, James Blake, Bon Iver, Dntel, The Postal Service, desert house)
   {name: 'NEO SOUL',      bpm: [84, 96], eng: 1, snd: [4], cx: [2, 3], dir: ['up', 'thumb'], pat: ['swing'], maj: ['TWO FIVE ONE', 'LUSH'], min: ['DORIAN', 'MINOR TWO FIVE'], fx: [['phase', 10, 15], ['verb', 15, 20]]},
   {name: 'SOUL LEAD',     bpm: [86, 100], eng: 2, snd: [8], cx: [2, 3], dir: ['up', 'updown'], pat: ['swing', 'dotted'], maj: ['TWO FIVE ONE', 'TURNAROUND'], min: ['DORIAN', 'MINOR TWO FIVE'], fx: [['verb', 20, 25], ['delay', 10, 15]]},
-  {name: 'SOUL BASS',     bpm: [88, 100], eng: 0, snd: [8], cx: [2, 3], dir: ['up', 'pinky'], pat: ['swing'], maj: ['TWO FIVE ONE'], min: ['DORIAN', 'MINOR TWO FIVE'], fx: [['tape', 10, 15]]},
+  {name: 'SOUL BASS',     bpm: [88, 100], eng: 0, snd: [8], cx: [2, 3], dir: ['up', 'pinky'], pat: ['swing'], maj: ['TWO FIVE ONE'], min: ['DORIAN', 'MINOR TWO FIVE'], fx: [['phase', 8, 12], ['verb', 10, 15]]},
   {name: 'PLAYA',         bpm: [118, 124], eng: 0, snd: [7, 6], cx: [2, 3], dir: ['up', 'updown'], pat: ['straight', 'sync'], maj: ['LUSH', 'SENSITIVE'], min: ['DEEP', 'AEOLIAN', 'RISE'], fx: [['delay', 15, 20], ['verb', 10, 15]]},
   {name: 'FOLKTRONICA',   bpm: [100, 112], eng: 1, snd: [8, 7], cx: [3, 4], dir: ['up', 'updown'], pat: ['straight'], maj: ['SENSITIVE', 'POP'], min: ['AEOLIAN', 'NATURAL'], fx: [['ping', 15, 20], ['verb', 15, 20]]},
   {name: 'FALSETTO',      bpm: [70, 84], eng: 2, snd: [6, 7], cx: [2, 2], dir: ['updown', 'diverge'], pat: ['straight'], maj: ['LUSH', 'SENSITIVE'], min: ['DEEP', 'AEOLIAN'], fx: [['verb', 30, 40], ['delay', 15, 20]]},
@@ -590,7 +590,7 @@ function release(k) {
 }
 
 /* inputs: keyboard (desktop testing), gamepad (Nova / controllers), the drawn buttons, and touch */
-/* THE KEYBOARD (2.26.0, Zac 12-15: "instead of ABXY on keyboard it should be ZSXD because it's the same shape"): the face buttons are the diamond
+/* THE KEYBOARD (2.25.1, Zac 12-15: "instead of ABXY on keyboard it should be ZSXD because it's the same shape"): the face buttons are the diamond
    S (top = X) · Z (left = Y) · D (right = A) · X (bottom = B), and the four shoulders are the top row in order: Q W E R = LB L R RB. */
 const KEYS = {ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', s: 'x', z: 'y', d: 'a', x: 'b', q: 'l2', w: 'l', e: 'r', r: 'r2', h: 'home', ' ': 'select', Enter: 'start', Escape: 'start'};
 const down = new Map(), padPrev = {}; let latched = null;
@@ -673,7 +673,7 @@ function screenClick(e) { const [x, y] = screenPoint(e), s = S.screen, now = now
 /* a choice stepped by the mouse (or the wheel) is set at once — no confirming — and heard */
 function applyStep(c, d) { const n = c.count(); S.cand = ((c.get() < 0 ? 0 : c.get()) + d + n) % n; if (c.ok && !c.ok(S.cand)) { toast('ONE KEYBOARD STAYS ON'); S.cand = c.get(); return }
   const old = c.get(); c.put(S.cand); if (c.done) c.done(old); if (c.hear && !S.playing) preview() }
-/* THE MOUSE, COMPUTER-STYLE (2.26.0): hover a menu row to see its page, one click opens it · the scroll wheel moves through the menu list, turns
+/* THE MOUSE, COMPUTER-STYLE (2.25.1): hover a menu row to see its page, one click opens it · the scroll wheel moves through the menu list, turns
    the control under it (or the one that is open), and changes the complexity on the play screen · a dial can be dragged up and down */
 let dragCtl = null;
 hiCv.addEventListener('pointerdown', e => { au.unlock(); screenClick(e);
@@ -1217,7 +1217,7 @@ function drawFrame() {
       ctx.steps = half ? 2 : 1; worlds[S.engine].draw(gfx, ctx); seenArt = at; if (gl > 0) vec.glitch(gl, t);
       artMs = artMs * .9 + (performance.now() - a0) * .1 }   // a held frame simply leaves the world's canvas as it is
     const rp = au.fx && au.fx.rpt, stutter = !!(live && rp && rp.fbk.gain.value > .5);   // REPEAT is stuttering right now
-    vec.present(live ? P : {}, m, t, beat, false); if (stutter) vec.glitchOut(.25 + .35 * au.wets.rpt / 100, Math.floor(t * 16) / 16);   // REPEAT: the worlds keep moving; the stutter shows as a quick clean glitch in time with it (2.26.0)
+    vec.present(live ? P : {}, m, t, beat, false); if (stutter) vec.glitchOut(.25 + .35 * au.wets.rpt / 100, Math.floor(t * 16) / 16);   // REPEAT: the worlds keep moving; the stutter shows as a quick clean glitch in time with it (2.25.1)
     if (ctx.hud) { SC.hudMini(hi, ctx); if (gl > 0) hi.glitch(gl, t) }
     if (S.screen === 'play') { drawPlay(t, ctx); hi.bend(P.crush, 0, m.rms, t) } else if (S.screen === 'menu') drawMenu(t); else if (S.screen === 'chords') drawChords(t); else if (S.screen === 'lib') drawLib() }   // (distortion never touches the text, only the artwork — Zac 12-15)
   if (t < S.toastUntil && S.screen === 'play' && !S.held) { const w = hi.textW(S.toast) + 12; hi.veil(W / 2 - w / 2, 20, w, 13, true); hi.text(S.toast, W / 2, 23, {c: WHITE, align: 'c'}) }
