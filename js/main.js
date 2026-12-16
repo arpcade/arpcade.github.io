@@ -2,7 +2,7 @@
 (function (A) {
 'use strict';
 const T = A.theory, R = A.arp, AU = A.audio, G = A.gfx, SC = A.scenes;
-const RAMP = G.RAMP, EMB = G.EMBER, W = G.W, H = G.H, VERSION = '2.42.3';   // keep in step with sw.js and the Android / iOS version
+const RAMP = G.RAMP, EMB = G.EMBER, W = G.W, H = G.H, VERSION = '2.42.4';   // keep in step with sw.js and the Android / iOS version
 /* THE GAME LOG (Zac 12-15: "are there game logs or anything?"). A short diary kept on the device itself — never sent anywhere: errors, the
    sound system stopping or starting, the audio clock falling behind, every roll, tempo change, effect setting and RESET, and a health line
    every 30 s while playing. The last 400 lines survive a reload. CONTROLS › GAME LOG shows it, with COPY, so it can be pasted to us. */
@@ -421,7 +421,7 @@ const CTL = {
            /* VOICE (Zac 12-16): MONO or POLY for this engine, right under the engine cards (12-16: "bad use of space" — the sounds then fill
               the rest of the page) — ▼ from the engines, ◀▶ flips it, a click on a half picks it */
            pickOf('VOICE', () => 2, () => monoNow() ? 0 : 1, i => { S.mono[S.engine][S.sound[S.engine]] = 1 - i }, () => [2, VOICE_Y, PW - 4, 17], {stop: true, hit: (x, y) => y < VOICE_Y || y > VOICE_Y + 17 ? -1 : x < PW / 2 ? 0 : 1}),
-           pickOf('SOUND', () => 9, () => S.sound[S.engine], i => { S.sound[S.engine] = i }, () => [2, SND_Y - 5, PW - 4, 4 * SND_ROW + 13], {hit: (x, y) => { const r = Math.floor((y - SND_Y + 2.5) / SND_ROW); return r < 0 || r > 4 ? -1 : (x > PW / 2 ? 5 + r : r) > 8 ? -1 : (x > PW / 2 ? 5 + r : r) }})],
+           pickOf('SOUND', () => 9, () => S.sound[S.engine], i => { S.sound[S.engine] = i }, () => [2, SND_Y - 5, PW - 4, 4 * SND_ROW + 13], {grid: {rows: 5}, hit: (x, y) => { const r = Math.floor((y - SND_Y + 2.5) / SND_ROW); return r < 0 || r > 4 ? -1 : (x > PW / 2 ? 5 + r : r) > 8 ? -1 : (x > PW / 2 ? 5 + r : r) }})],
 
   SOUND: [pickOf('SOUND', () => 9, () => S.sound[S.engine], i => { S.sound[S.engine] = i }, () => [2, 104, PW - 4, 18]),
           ...['TONE', 'PUNCH', 'ATTACK', 'TAIL'].map((n, k) => Object.assign(macro(n, k), {k: 'value', box: () => [3 + k * 46, 125, 40, 52]}))],
@@ -535,6 +535,7 @@ const hintOf = it => { const cs = ctlsOf(it), c = cs[S.ctl];
   if (c.k === 'act') return mv + 'A ' + c.n + ' · B BACK';
   if (c && c.k === 'keys') return mv + '◀▶ KEY · A NOTE ON / OFF';
   /* A = SELECT (Zac 12-16: "A should be SELECT not DONE") · on ENGINE, Y = HEAR (holding Y plays the sound you are on) */
+  if (it.k === 'ENGINE' && c && c.grid) return '▲▼◀▶ SOUND · A SELECT · Y HEAR';
   if (it.k === 'ENGINE') return mv + '◀▶ CHANGE · A SELECT · Y HEAR';
   if (it.k === 'RANGE') return mv + '◀▶ OCTAVE · Y ON / OFF · A SELECT';
   return mv + '◀▶ CHANGE · A SELECT' };   // the same words on every page
@@ -605,6 +606,12 @@ function press(k, rep) {
       if (k === 'up' || k === 'down') c.step(d, rep); else if (k === 'a' && !rep) saveAct('a'); else if ((k === 'y' || k === 'x') && !rep) saveAct(k) }
     else if (c) {   // a page
       const side = k === 'left' || k === 'right', dd = k === 'right' ? 1 : -1;
+      /* A GRID (Zac 12-16, on ENGINE's nine sounds: "down should move us to star pluck"): the arrows move through it as it is drawn — ▲▼ down and up a
+         column (▲ from its top row leaves for the control above), ◀▶ across the columns on the same row; the sound changes as you land on it */
+      if (c.grid && (k === 'up' || k === 'down' || side) && !rep) { const g = c.grid, i = c.get(), col = i < g.rows ? 0 : 1, row = col ? i - g.rows : i, last = c.count() - 1;
+        let nx = i; if (k === 'down') nx = Math.min(col ? last : g.rows - 1, i + 1); else if (k === 'up') { if (row === 0) { S.ctl = Math.max(0, S.ctl - 1); return } nx = i - 1 }
+        else nx = k === 'right' ? (col ? i : Math.min(last, g.rows + row)) : (col ? row : i);
+        if (nx !== i) { const old = i; c.put(nx); if (c.done) c.done(old) } return }
       if ((k === 'up' || k === 'down') && !rep) { S.ctl = clamp(S.ctl + d, 0, cs.length - 1) }
       else if (side && c.k === 'pick' && (!rep || c.count() > 4)) applyStep(c, dd)
       else if (side && c.k === 'value' && (!rep || c.repeat)) c.step(dd)
