@@ -282,14 +282,15 @@ function exportName() { const b = EXPORT_BARS[S.exportBars], safe = x => x.repla
   const tonal = S.auto && S.slots.length > 1 ? T.keyName(S.key, S.mode).split(' ')[0] + (S.mode ? 'm' : '') : chordName();   // chords that step on by themselves: the file is named by the key; one chord: by the chord
   return 'ARPCADE_' + safe(AU.ENGINES[S.engine].sounds[S.sound[S.engine]].name) + '_' + safe(tonal) + '_' + S.bpm + 'bpm_' + b + (b > 1 ? 'bars' : 'bar') }
 async function renderLoop() { const {L, grid, step, bars, barSec} = loopPlan(), sr = 48000, n = Math.round(bars * barSec * sr), lead = .02, swing = S.swing ? R.SWINGS[S.swing] : (L.swing || .5);
-  const OC = window.OfflineAudioContext || window.webkitOfflineAudioContext, oc = new OC(2, Math.round(lead * sr) + n * 2, sr), oa = new AU.Audio(); oa.tapeSpeed = () => 1; oa.build(oc); await oa.enableSynth(); if (au.limOn) await oa.enableLimiter(); oa.setTempo(S.bpm); for (const id in au.wets) oa.setWet(id, au.wets[id]);
+  const OC = window.OfflineAudioContext || window.webkitOfflineAudioContext, oc = new OC(2, Math.round(lead * sr) + n * 2 + Math.round(.013 * sr), sr), oa = new AU.Audio(); oa.tapeSpeed = () => 1; oa.build(oc); await oa.enableSynth(); if (au.limOn) await oa.enableLimiter(); oa.setTempo(S.bpm); for (const id in au.wets) oa.setWet(id, au.wets[id]);
   const slot0 = S.slot, shape = shapeNow(), notes = [], eng = S.engine, snd = S.sound[eng]; let P = pool(), order = drawnOrder();
   for (let pass = 0; pass < 2; pass++) { const pk = new R.Picker(), base = lead + pass * bars * barSec;
     for (let k = 0; k < bars * grid; k++) { const sw = (k % 2 === 1 && swing > .5) ? (swing - .5) * 2 * step : 0, t0 = base + k * step + sw;
       if (k % grid === 0) { if (S.auto && S.slots.length > 1) { S.slot = (slot0 + Math.floor(k / grid / S.prog)) % S.slots.length; P = pool(); order = drawnOrder() } oa.bar(t0, barSec, barSec / grid, 60 / S.bpm / (grid === 12 ? 3 : 2), swing > .5) }
       emitStep(k, t0, step, L, P, order, shape, pk, (t, m, v, d, o) => { oa.note(t, m, v, d, eng, snd, o); if (pass) notes.push({t: t - base, m, v, d}) }) } }
   S.slot = slot0;   // (the render walked the chords; the instrument is back on the one it was on)
-  const buf = await oc.startRendering(), off = Math.round(lead * sr) + n, F = Math.min(960, n >> 3), ch = [0, 1].map(c => { const d = buf.getChannelData(c), out = d.slice(off, off + n);
+  /* the loop is cut where the sound actually comes OUT (the limiter's look-ahead holds it back a couple of ms): the file starts exactly on its first note, in step with its MIDI */
+  const buf = await oc.startRendering(), off = Math.round(lead * sr) + n + Math.round(oa.pathDelay() * sr), F = Math.min(960, n >> 3), ch = [0, 1].map(c => { const d = buf.getChannelData(c), out = d.slice(off, off + n);
     for (let i = 0; i < F; i++) { const w = (i + 1) / F; out[n - F + i] = out[n - F + i] * (1 - w) + d[off - F + i] * w } return out });   // the last 20 ms lean over onto the first time through, which is what the loop's first sample follows: the loop point is one unbroken wave
   return {sr, n, ch, notes, secs: bars * barSec} }
 /* a 24-bit stereo WAV, written a slice at a time so the music that is playing never stumbles */

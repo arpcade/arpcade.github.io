@@ -33,7 +33,7 @@ header h1{margin:0;font-size:22px;letter-spacing:.42em;font-weight:700}
 header p{margin:6px 0 0;color:var(--mute);font-size:11px;letter-spacing:.24em}
 header p.hook{margin:10px 0 0;color:var(--ink);font-size:12px;letter-spacing:.3em}
 /* ── the handheld: Zac's device art, the game lives in its glass ── */
-.dev{position:relative;margin-bottom:110px;width:min(600px,100%,max(420px,calc((100svh - 300px) * .7156)));aspect-ratio:1336/1867;background:url(img/device.jpg) center/100% 100% no-repeat;user-select:none;-webkit-user-select:none;touch-action:none}
+.dev{position:relative;margin-bottom:110px;width:min(600px,100%,max(440px,calc((100svh - 250px) * .7156)));aspect-ratio:1336/1867;background:url(img/device.jpg) center/100% 100% no-repeat;user-select:none;-webkit-user-select:none;touch-action:none}
 .glass{position:absolute;left:8.907%;top:7.124%;width:82.111%;height:45.046%;background:#0c0c0d;display:flex;align-items:center}
 .stack{position:relative;width:100%;aspect-ratio:4/3}
 #screen{position:absolute;inset:0;width:100%;height:100%;display:block;image-rendering:pixelated;image-rendering:crisp-edges}
@@ -138,7 +138,7 @@ html{overscroll-behavior:none}
 body.phone,body.appmode{touch-action:none}
 /* browsers without the small-viewport unit (iPhones before iOS 15.4): the same sizes from the plain viewport height, so the handheld is never 0 wide */
 @supports not (height:1svh){
-  .dev{width:min(600px,100%,max(420px,calc((100vh - 300px) * .7156)))}
+  .dev{width:min(600px,100%,max(440px,calc((100vh - 250px) * .7156)))}
   body.phone{min-height:100vh;height:100vh}
   body.appmode{min-height:100vh}
   body.phone .dev,body.appmode .dev{--dw:min(100vw,calc((100vh - 64px) * .7156));--up:max(0px,calc((100vh - var(--dw) * 1.3975) / 2))}
