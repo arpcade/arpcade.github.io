@@ -2,7 +2,7 @@
 (function (A) {
 'use strict';
 const T = A.theory, R = A.arp, AU = A.audio, G = A.gfx, SC = A.scenes;
-const RAMP = G.RAMP, EMB = G.EMBER, W = G.W, H = G.H, VERSION = '2.26.3';   // keep in step with sw.js and the Android / iOS version
+const RAMP = G.RAMP, EMB = G.EMBER, W = G.W, H = G.H, VERSION = '2.26.4';   // keep in step with sw.js and the Android / iOS version
 /* THE GAME LOG (Zac 12-15: "are there game logs or anything?"). A short diary kept on the device itself — never sent anywhere: errors, the
    sound system stopping or starting, the audio clock falling behind, every roll, tempo change, effect setting and RESET, and a health line
    every 30 s while playing. The last 400 lines survive a reload. CONTROLS › GAME LOG shows it, with COPY, so it can be pasted to us. */
@@ -1141,17 +1141,25 @@ function drawChords(t) {
   PIANO.lo = Math.max(36, Math.min(60, 12 * Math.floor((S.cursor - 6) / 12)));
   const ks = pianoKeys(), on = new Set(S.slots[S.slot]), ck = ks.find(k => k.m === S.cursor);
   hi.text(T.fullName(S.cursor), ck ? ck.x + ck.w / 2 : W / 2, PIANO.y - 15, {c: EMB, align: 'c'});
-  ks.filter(k => !k.black).forEach(k => { hi.frame(k.x, PIANO.y, k.w, k.h, HG); if (on.has(k.m)) hi.udisc(k.x + k.w / 2, PIANO.y + k.h - 8, 2.2, k.m === S.cursor ? EMB : HL);
-    if (k.m % 12 === 0) hi.text('C' + (k.m / 12 - 1), k.x + 3, PIANO.y + k.h + 4, {c: DIM}) });
-  ks.filter(k => k.black).forEach(k => { hi.rect(k.x, PIANO.y, k.w, k.h, [8, 7, 7]); hi.frame(k.x, PIANO.y, k.w, k.h, HG); if (on.has(k.m)) hi.udisc(k.x + k.w / 2, PIANO.y + k.h - 7, 2, k.m === S.cursor ? EMB : HL) });
-  /* the cursor key's own outline lights up orange — BOX GLOW, no extra box (Zac 12-15: "actually outline the key, no sloppy boxes"). A white key's
-     outline follows its real shape: around the black keys that cut into its top */
-  if (ck) { const y = PIANO.y, x1 = ck.x + ck.w;
-    if (ck.black) hi.frame(ck.x, y, ck.w, ck.h, EMB);
-    else { hi.frame(ck.x, y, ck.w, ck.h, EMB);
-      ks.filter(k => k.black && k.x < x1 && k.x + k.w > ck.x).forEach(b => { const bx1 = b.x + b.w, by = y + b.h; hi.rect(b.x, y, b.w, b.h, [8, 7, 7]); hi.frame(b.x, y, b.w, b.h, HG);
-        if (on.has(b.m)) hi.udisc(b.x + b.w / 2, y + b.h - 7, 2, HL);
-        hi.uline(Math.max(b.x, ck.x), by, Math.min(bx1, x1), by, EMB); if (b.x > ck.x) hi.uline(b.x, y, b.x, by, EMB); if (bx1 < x1) hi.uline(bx1, y, bx1, by, EMB) }) }
+  /* THE KEYBOARD AS ONE SET OF LINES (2.26.3, Zac 12-15: "don't have 2 lines competing"): every edge between two keys is ONE line, drawn once.
+     The cursor then recolours exactly the edges that enclose its key — orange lands on the grey line's own pixels, never beside it. */
+  const y = PIANO.y, wk = ks.filter(k => !k.black), bk = ks.filter(k => k.black), X0 = wk[0].x, X1 = wk[wk.length - 1].x + PIANO.ww, yb = y + PIANO.wh, yk = y + PIANO.bh;
+  const blackAt = xx => bk.find(b => b.x < xx && b.x + b.w > xx);
+  bk.forEach(b => hi.rect(b.x, y, b.w, b.h, [8, 7, 7]));
+  const edges = c => {   // every line of the keyboard once; c(edge) picks its colour
+    hi.uline(X0, y, X1, y, c('top')); hi.uline(X0, yb, X1, yb, c('bottom'));
+    for (let i = 0; i <= wk.length; i++) { const xx = X0 + i * PIANO.ww; hi.uline(xx, blackAt(xx) ? yk : y, xx, yb, c('v' + i)) }
+    bk.forEach(b => { hi.uline(b.x, y, b.x, yk, c('bl' + b.m)); hi.uline(b.x + b.w, y, b.x + b.w, yk, c('br' + b.m)); hi.uline(b.x, yk, b.x + b.w, yk, c('bb' + b.m)) }) };
+  edges(() => HG);
+  wk.forEach(k => { if (on.has(k.m)) hi.udisc(k.x + k.w / 2, yb - 8, 2.2, k.m === S.cursor ? EMB : HL); if (k.m % 12 === 0) hi.text('C' + (k.m / 12 - 1), k.x + 3, yb + 4, {c: DIM}) });
+  bk.forEach(b => { if (on.has(b.m)) hi.udisc(b.x + b.w / 2, yk - 7, 2, b.m === S.cursor ? EMB : HL) });
+  if (ck) {   // the cursor key's own edges, in orange, on top of the same lines
+    if (ck.black) { hi.uline(ck.x, y, ck.x + ck.w, y, EMB); hi.uline(ck.x, y, ck.x, yk, EMB); hi.uline(ck.x + ck.w, y, ck.x + ck.w, yk, EMB); hi.uline(ck.x, yk, ck.x + ck.w, yk, EMB) }
+    else { const i = wk.indexOf(ck), x0 = ck.x, x1 = ck.x + PIANO.ww, L = blackAt(x0), Rb = blackAt(x1);
+      hi.uline(L ? L.x + L.w : x0, y, Rb ? Rb.x : x1, y, EMB); hi.uline(x0, yb, x1, yb, EMB);
+      hi.uline(x0, L ? yk : y, x0, yb, EMB); hi.uline(x1, Rb ? yk : y, x1, yb, EMB);
+      if (L) { hi.uline(L.x + L.w, y, L.x + L.w, yk, EMB); hi.uline(x0, yk, L.x + L.w, yk, EMB) }
+      if (Rb) { hi.uline(Rb.x, y, Rb.x, yk, EMB); hi.uline(Rb.x, yk, x1, yk, EMB) } }
     hi.uline(ck.x + ck.w / 2, y - 8, ck.x + ck.w / 2, y - 3, EMB) }
   hint('A NOTE · ▲▼ KEY · X LIBRARY', W / 2, 215, {c: MID, align: 'c'});
   hint('Y ADD · HOLD Y DELETE · B BACK', W / 2, 227, {c: DIM, align: 'c'});
