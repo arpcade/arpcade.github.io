@@ -28,7 +28,7 @@ echo "  ok  logic tests · version $V"
 # the behaviour gate: sound, sequencer, inputs and saved settings, run in a hidden muted browser
 gate behaviour "file://$PWD/index.html?skipintro" 600 1000 tests/regress.json 420000   # (60 checks, some of them play for seconds: up to 7 minutes)
 # the phone gate: real touches on a phone-sized screen — every button lands on itself, the menu answers the d-pad, CONTROLS, the launch on a locked iPhone-style sound
-gate phone "file://$PWD/index.html" 390 844 tests/phone_gate.json
+gate phone "file://$PWD/index.html?nopreset" 390 844 tests/phone_gate.json   # (?nopreset: the real launch, on the plain fresh start its checks are written for)
 # the layout gate: a short phone, a phone on its side, an iPad-sized app — the whole handheld, every button and CONTROLS on the screen; a controller fills the screen and gives it back
 gate layout-short "file://$PWD/index.html?skipintro" 375 548 tests/layout_gate.json
 gate layout-side "file://$PWD/index.html?skipintro" 844 390 tests/layout_gate.json

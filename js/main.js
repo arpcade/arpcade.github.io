@@ -2,7 +2,7 @@
 (function (A) {
 'use strict';
 const T = A.theory, R = A.arp, AU = A.audio, G = A.gfx, SC = A.scenes;
-const RAMP = G.RAMP, EMB = G.EMBER, W = G.W, H = G.H, VERSION = '51';   // THE BUILD NUMBER (Zac 12-16: plain numbers from Build 46, after 2.45.1 — one more every LOCK IN ARP) · keep in step with sw.js and the Android / iOS version
+const RAMP = G.RAMP, EMB = G.EMBER, W = G.W, H = G.H, VERSION = '52';   // THE BUILD NUMBER (Zac 12-16: plain numbers from Build 46, after 2.45.1 — one more every LOCK IN ARP) · keep in step with sw.js and the Android / iOS version
 /* THE GAME LOG (Zac 12-15: "are there game logs or anything?"). A short diary kept on the device itself — never sent anywhere: errors, the
    sound system stopping or starting, the audio clock falling behind, every roll, tempo change, effect setting and RESET, and a health line
    every 30 s while playing. The last 400 lines survive a reload. CONTROLS › GAME LOG shows it, with COPY, so it can be pasted to us. */
@@ -33,17 +33,17 @@ const S = {
   slots: [[57, 60, 64], [53, 57, 60, 64], [48, 52, 55, 59], [55, 59, 62]], orders: [[], [], [], []], slot: 0,
   octs: [0, 1, null], octSel: 0,
   rack: 'a', rackSel: {a: 0, b: 0, x: 0, y: 0}, swirl: {a: false, b: false, x: false, y: false}, tapT: {}, pressT: 0, held: null, heldUsed: false, heldWasOn: false, centerUntil: 0,
-  toast: '', toastUntil: 0, mlv: 0, ctl: 0, key: 9, mode: 1, progIdx: -1, progSig: '', ownChords: null, auto: false, prog: 1, drums: 0, drumLv: 1, dfx: [0, 0, 0, 0], exportBars: 2, exporting: false, exportMsg: '', exportMsgUntil: 0, lockT: 0, saveSel: 0, saveMsg: '', saveMsgUntil: 0, replaceUntil: 0, undo: null, menuIdx: 1, cursor: 60, libRoot: 9, libQ: 1, libCol: 0, layout: 'right',
+  toast: '', toastUntil: 0, mlv: 0, ctl: 0, key: 9, mode: 1, progIdx: -1, progSig: '', ownChords: null, auto: false, prog: 1, drums: 0, drumLv: 1, dfx: [0, 0, 0, 0], exportBars: 2, exporting: false, exportMsg: '', exportMsgUntil: 0, lockT: 0, saveSel: 0, bank: 0, facSel: 0, facTop: 0, saveMsg: '', saveMsgUntil: 0, replaceUntil: 0, undo: null, menuIdx: 1, cursor: 60, libRoot: 9, libQ: 1, libCol: 0, layout: 'right',
   glitchT0: -9, glitchLen: 0, I: 0,
   shape: [0, 1, 2].map(() => NSOUND.map(() => [5, 5, 5, 5])),   // per sound: TONE, PUNCH, ATTACK, TAIL (2.25.1) (0..10, 5 = as designed)
-  rate: 1, gate: 5, swing: 0, poly: 0, chance: 0, ghost: 0, drift: 0, machSeed: 1, field: 0,
+  rate: 1, gate: 5, swing: 0, poly: 0, chance: 0, ghost: 0, drift: 0, machSeed: 1, presetName: '', field: 0,
   src: 0, notes: [], ncur: 12, ncRoot: 9, ncType: 0, lab: -1, labEng: 0, labSel: [0, 0, 0], labTop: 0,
   mono: monoDefaults(),   // VOICE (2.40.2, Zac 12-16: per INSTRUMENT, "yes please"): [engine][sound] 1 MONO (one note at a time, each cuts the last) or 0 POLY (notes ring over each other) — every BASS and the gliding LEADs (PRISM, SPIRAL, MOBIUS) start MONO, the rest POLY   // NOTES (2.39): what the arp plays — 0 the chords, 1 your own notes (in the order you lit them) · ncur: the NOTES keyboard's cursor
 };
 const RACKKEYS = ['a', 'b', 'x', 'y'], NOTE_LO = 36, NOTE_HI = 84, MAX_NOTES = 8, NOTES_LO = 60, MAX_LIT = 12;   // NOTES: two octaves from middle C, up to twelve lit   // chords live on the editor's four octaves; RANGE moves them anywhere
 /* settings survive between visits (this browser only); a blocked or empty store just means defaults */
 const DRUM_KNOBS = ['FILTER', 'DRIVE', 'SMASH', 'RANDOM'];   // (2.25.1: REPEAT → RANDOM, a chance per bar of a musical variation)   // the DRUMS page's four knobs (2.23)
-const SAVE_KEY = 'arpcade.v1', SAVED = ['dfx', 'engine', 'sound', 'pattern', 'dir', 'cx', 'octs', 'bpm', 'slots', 'orders', 'slot', 'layout', 'rackSel', 'rack', 'shape', 'rate', 'gate', 'swing', 'prog', 'drums', 'drumLv', 'key', 'mode', 'progIdx', 'progSig', 'auto', 'ownChords', 'src', 'notes', 'mono', 'poly', 'chance', 'ghost', 'drift', 'machSeed'];
+const SAVE_KEY = 'arpcade.v1', SAVED = ['dfx', 'engine', 'sound', 'pattern', 'dir', 'cx', 'octs', 'bpm', 'slots', 'orders', 'slot', 'layout', 'rackSel', 'rack', 'shape', 'rate', 'gate', 'swing', 'prog', 'drums', 'drumLv', 'key', 'mode', 'progIdx', 'progSig', 'auto', 'ownChords', 'src', 'notes', 'mono', 'poly', 'chance', 'ghost', 'drift', 'machSeed', 'presetName'];
 /* every saved value is checked on the way in: a damaged or older save can change a setting back to its default, never break the game */
 const int = (v, lo, hi, d) => { if (typeof v !== 'number' && (typeof v !== 'string' || v.trim() === '')) return d; v = Math.round(+v); return Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : d };
 /* a list of chords as it comes out of storage, made safe: real notes only, each chord brought home by whole octaves (an older version let a chord
@@ -63,7 +63,7 @@ function applySettings(o, live) {
     // direction and groove are saved by name, so adding a new one to the list can never shift an old save (older saves stored the position)
     const di = R.DIRECTIONS.findIndex(d => d.id === o.dirId), pi = R.PATTERNS.findIndex(d => d.id === o.patId);
     S.dir = di >= 0 ? di : int(o.dir, 0, R.DIRECTIONS.length - 1, 0); S.pattern = pi >= 0 ? pi : int(o.pattern, 0, R.PATTERNS.length - 1, 0);
-    S.cx = int(o.cx, 1, 8, 1); S.bpm = int(o.bpm, 40, 240, 112); S.rate = int(o.rate, 0, 2, 1); S.gate = int(o.gate, 0, 10, 5); S.swing = int(o.swing, 0, 7, 0); S.poly = int(o.poly, 0, 3, 0); S.chance = int(o.chance, 0, 10, 0); S.ghost = int(o.ghost, 0, 3, 0); S.drift = int(o.drift, 0, 10, 0); S.machSeed = int(o.machSeed, 1, 2e9, 1);
+    S.cx = int(o.cx, 1, 8, 1); S.bpm = int(o.bpm, 40, 240, 112); S.rate = int(o.rate, 0, 2, 1); S.gate = int(o.gate, 0, 10, 5); S.swing = int(o.swing, 0, 7, 0); S.poly = int(o.poly, 0, 3, 0); S.chance = int(o.chance, 0, 10, 0); S.ghost = int(o.ghost, 0, 3, 0); S.drift = int(o.drift, 0, 10, 0); S.machSeed = int(o.machSeed, 1, 2e9, 1); S.presetName = String(o.presetName || '').toUpperCase().replace(/[^A-Z0-9 \-]/g, '').slice(0, 20).trim();
     { const cc = cleanChords(o.slots, o.orders); if (cc) { S.slots = cc.slots; S.orders = cc.orders } }
     if (o.ownChords !== undefined) S.ownChords = o.ownChords && typeof o.ownChords === 'object' ? cleanChords(o.ownChords.slots, o.ownChords.orders) : null;   // (a SAVE carries no tucked-away chords: loading one leaves yours where they are)
     S.slot = int(o.slot, 0, S.slots.length - 1, 0);
@@ -97,10 +97,14 @@ loadSettings();
    and the SAVES hold everything else. (Tests that reload on purpose pass ?keep.) */
 if (!/[?&]keep(&|=|$)/.test(location.search)) { S.engine = 0; S.cx = 1; for (const id in au.wets) au.wets[id] = 0; for (const r of RACKKEYS) S.swirl[r] = false; S.dfx = [0, 0, 0, 0]; au.dfx = [0, 0, 0, 0]; S.drums = 0 }
 setInterval(saveSettings, 2000); addEventListener('pagehide', saveSettings);
+/* PRESETS: USER (the slots below) | FACTORY (js: FACTORY, by name). */
+const facOff = f => Math.min(...[S.bpm, S.bpm * 2, S.bpm / 2].map(b => b < f.bpm[0] ? (f.bpm[0] - b) / f.bpm[0] : b > f.bpm[1] ? (b - f.bpm[1]) / f.bpm[1] : 0));   // how far your tempo (or half / double it) is from a preset's range
+function loadFactory(i) { const f = FACTORY[i]; if (!f) return; if (facOff(f) > .12) setBpm(Math.round((f.bpm[0] + f.bpm[1]) / 2 / 5) * 5);   // chosen by hand: a KNOWN GOOD outcome, so a tempo that doesn't suit it moves to its own
+  applyFactory(f); lastRecipe = i; A.log && A.log('factory', {preset: f.name, bpm: S.bpm}); if (!S.playing) preview(); saveSettings() }
 /* SAVES (Zac 12-15): eight slots that each keep a whole sound exactly as it was when it was saved — engine, sound and its four dials, groove, rate,
    gate, swing, direction, level, range, tempo, every chord and every effect level. They live in their own store, apart from the settings, and every
    value is checked again on the way back in, so a damaged slot can never break the instrument. */
-const SAVES_KEY = 'arpcade.saves.v1', NSAVES = 99, SAVE_ROWS = 9, SAVE_Y = 89, SAVE_ROW = 10.4, PATCH = ['rackSel', 'dfx', 'engine', 'sound', 'pattern', 'dir', 'cx', 'octs', 'bpm', 'slots', 'orders', 'slot', 'shape', 'rate', 'gate', 'swing', 'prog', 'drums', 'drumLv', 'key', 'mode', 'progIdx', 'progSig', 'auto', 'mono', 'src', 'notes', 'poly', 'chance', 'ghost', 'drift', 'machSeed'];   // (2.42.2: a save keeps each sound's MONO / POLY, and the NOTES you lit)
+const SAVES_KEY = 'arpcade.saves.v1', NSAVES = 99, SAVE_ROWS = 9, SAVE_Y = 89, SAVE_ROW = 10.4, PATCH = ['rackSel', 'dfx', 'engine', 'sound', 'pattern', 'dir', 'cx', 'octs', 'bpm', 'slots', 'orders', 'slot', 'shape', 'rate', 'gate', 'swing', 'prog', 'drums', 'drumLv', 'key', 'mode', 'progIdx', 'progSig', 'auto', 'mono', 'src', 'notes', 'poly', 'chance', 'ghost', 'drift', 'machSeed', 'presetName'];   // (2.42.2: a save keeps each sound's MONO / POLY, and the NOTES you lit)
 function capture() { const o = {}; PATCH.forEach(k => o[k] = S[k]); o.dirId = R.DIRECTIONS[S.dir].id; o.patId = R.PATTERNS[S.pattern].id; o.wets = au.wets; o.swirl = S.swirl; return JSON.parse(JSON.stringify(o)) }
 /* what a slot's card and row show, worked out once when the slot is read or written */
 function patchInfo(p) { try { const e = int(p.engine, 0, 2, 0), sn = int((p.sound || [])[e], 0, 8, 0), pat = R.PATTERNS.find(d => d.id === p.patId), dir = R.DIRECTIONS.find(d => d.id === p.dirId), cx = int(p.cx, 1, 8, 1);
@@ -115,18 +119,20 @@ function storeSaves() { try { localStorage.setItem(SAVES_KEY, JSON.stringify(sav
 function loadPatch(p) { try { applySettings(p, true) } catch (e) {} if (p && p.src === undefined) S.src = 0; S.lab = -1; S.field = 0; S.octSel = 0; while (S.octSel < 2 && S.octs[S.octSel] === null) S.octSel++; if (!S.playing) preview() }
 /* A on a kept slot loads it — and what you had is held for one step back (X), so a slip can never cost a sound. A on an empty slot, or Y on any
    slot, saves what is playing now; replacing a kept slot asks for Y twice. */
+function facView() { S.facTop = clamp(clamp(S.facTop || 0, S.facSel - SAVE_ROWS + 1, S.facSel), 0, Math.max(0, FACTORY.length - SAVE_ROWS)) }
 function saveView() { S.saveTop = clamp(clamp(S.saveTop || 0, S.saveSel - SAVE_ROWS + 1, S.saveSel), 0, NSAVES - SAVE_ROWS) }   // the selected slot always in the nine rows shown
 function saveAct(k) { const i = S.saveSel, has = !!saves[i], t = nowS(), say = text => { S.saveMsg = text; S.saveMsgUntil = t + 1.8 };
   if (k === 'x') { if (S.undo) { const back = S.undo; S.undo = null; loadPatch(back); S.replaceUntil = 0; say('UNDONE') } return }
-  if (k === 'a' && has) { S.undo = capture(); loadPatch(saves[i].patch); S.replaceUntil = 0; say('LOADED'); return }
+  if (S.bank) { if (k === 'a') { S.undo = capture(); loadFactory(S.facSel); say('LOADED') } return }   // FACTORY: A loads it (X takes you back); nothing here can be written over
+  if (k === 'a' && has) { S.undo = capture(); loadPatch(saves[i].patch); S.presetName = saves[i].name; S.replaceUntil = 0; say('LOADED'); return }
   if (has && t > S.replaceUntil) { S.replaceUntil = t + 2.5; return }
   const was = saves[i]; saves[i] = slotOf({patch: capture(), name: was && was.name}); S.replaceUntil = 0;
-  if (saves[i] && storeSaves()) { say('SAVED'); startNaming(i) } else { saves[i] = was; say('COULD NOT SAVE') } }
+  if (saves[i] && storeSaves()) { S.presetName = saves[i].name; say('SAVED'); startNaming(i) } else { saves[i] = was; say('COULD NOT SAVE') } }
 /* NAMING A SAVE (Zac 12-15: "when you click a slot to save you should be able to name it"). Arcade high-score style, so it works on a handheld
    with no keyboard: ▲▼ the letter, ◀▶ the place, X deletes, A done, B keeps the name it had. A keyboard can simply type. The sound is already saved
    before the name is asked for, so nothing is ever lost by leaving it. */
 function startNaming(i) { const nm = (saves[i] && saves[i].name || '').padEnd(NAME_LEN, ' ').slice(0, NAME_LEN).split(''); S.naming = {slot: i, ch: nm, pos: Math.max(0, Math.min(NAME_LEN - 1, (saves[i] && saves[i].name || '').length)), was: saves[i] && saves[i].name} }
-function nameDone(keep) { const N = S.naming; if (!N) return; if (keep && saves[N.slot]) { const nm = cleanName(N.ch.join('')); if (nm) { saves[N.slot].name = nm; storeSaves() } } S.naming = null }
+function nameDone(keep) { const N = S.naming; if (!N) return; if (keep && saves[N.slot]) { const nm = cleanName(N.ch.join('')); if (nm) { saves[N.slot].name = nm; storeSaves(); S.presetName = nm } } S.naming = null }
 function nameKey(k, rep) { const N = S.naming, i = NAME_CH.indexOf(N.ch[N.pos]);
   if (k === 'up' || k === 'down') N.ch[N.pos] = NAME_CH[(Math.max(0, i) + (k === 'up' ? 1 : -1) + NAME_CH.length) % NAME_CH.length];
   else if ((k === 'left' || k === 'right') && !rep) N.pos = Math.max(0, Math.min(NAME_LEN - 1, N.pos + (k === 'right' ? 1 : -1)));
@@ -228,7 +234,7 @@ const FACTORY = [
   {name: 'SLOW BLOOM',      scene: 1, bpm: [60, 100],  eng: 1, snd: 0, dir: 'phase',  drift: 2, seed: 1985, cx: 3, pat: 'straight', rate: 0, gate: 8, maj: 'CANON',      min: 'CADENCE', ghost: 2, chance: 2, fx: [['verb', 40], ['phase', 15]]},
 ].concat(RECIPES.map(rc => ({name: rc.name, bpm: rc.bpm, eng: rc.eng, snd: rc.snd[0], dir: rc.dir[0], drift: 0, seed: 1, cx: rc.cx[0], pat: rc.pat[0], rate: rc.rate === undefined ? 1 : rc.rate, gate: 5, maj: rc.maj[0], min: rc.min[0], auto: 0, fx: rc.fx.map(([id, lo, hi]) => [id, Math.round((lo + hi) / 2 / 5) * 5])})));
 /* a FACTORY preset, exactly (keepTempo: a roll keeps your tempo; a preset loaded by hand later brings its own) */
-function applyFactory(f) { S.src = 0; S.lab = -1;
+function applyFactory(f) { S.src = 0; S.lab = -1; S.presetName = f.name;
   const ps = T.progsFor(S.mode), nm = S.mode ? f.min : f.maj,   /* (your key and scale stay: the preset names a progression for each) */ pi = ps.findIndex(p => p.name === nm); stashOwn(); S.progIdx = pi >= 0 ? pi : 0; applyProg();
   S.engine = f.eng; S.sound[S.engine] = f.snd; S.shape[S.engine][S.sound[S.engine]] = (f.shape || [5, 5, 5, 5]).slice(); S.cx = f.cx; S.rate = f.rate; S.gate = f.gate; S.swing = 0;
   S.dir = Math.max(0, R.DIRECTIONS.findIndex(d => d.id === f.dir)); S.pattern = Math.max(0, R.PATTERNS.findIndex(p => p.id === f.pat));
@@ -240,8 +246,7 @@ function applyFactory(f) { S.src = 0; S.lab = -1;
 /* SUMMON (the randomizer): a FACTORY preset that suits your tempo (within 12% of its range, or of half or double it — drum and bass lives at 86 as well
    as 172; if nothing fits, the three nearest), never the one before, the machine scenes twice as likely. No glitch, no name: the new world arrives */
 function roll(rnd, force) { rnd = rnd || Math.random;
-  const off = f => Math.min(...[S.bpm, S.bpm * 2, S.bpm / 2].map(b => b < f.bpm[0] ? (f.bpm[0] - b) / f.bpm[0] : b > f.bpm[1] ? (b - f.bpm[1]) / f.bpm[1] : 0));
-  const order = FACTORY.map((f, i) => [off(f), i]).filter(([, i]) => i !== lastRecipe).sort((a, b) => a[0] - b[0]);
+  const order = FACTORY.map((f, i) => [facOff(f), i]).filter(([, i]) => i !== lastRecipe).sort((a, b) => a[0] - b[0]);
   const fit = order.filter(([d]) => d <= .12), cand = (fit.length ? fit : order.slice(0, 3)).map(([, i]) => i), bag = cand.flatMap(i => FACTORY[i].scene ? [i, i] : [i]);
   const fi = force != null ? force : bag[Math.floor(rnd() * bag.length)]; lastRecipe = fi; applyFactory(FACTORY[fi]);
   A.log && A.log('roll', {preset: FACTORY[fi].name, bpm: S.bpm, engine: S.engine, sound: S.sound[S.engine]});
@@ -568,8 +573,9 @@ const CTL = {
   /* 99 SLOTS (2.42, Zac 12-16: "9 save slots but you should be able to … do up to 99 … it just keeps scrolling down, if you hold the button or [the]
      joystick down it should go very fast"): nine rows on the page, the list scrolling under them; a held ▲▼ (or the stick) runs faster and faster,
      and stops at either end (a single press still wraps round) */
-  SAVES: [{n: 'SLOT', k: 'saves', step: (d, rep) => { const n = S.saveSel + d; S.saveSel = rep ? clamp(n, 0, NSAVES - 1) : (n + NSAVES) % NSAVES; S.replaceUntil = 0; saveView() },
-           box: () => [2, 86, PW - 4, 96], hit: (x, y) => { const r = Math.floor((y - SAVE_Y + 2.5) / SAVE_ROW); return r < 0 || r >= SAVE_ROWS ? -1 : S.saveTop + r }}],
+  SAVES: [{n: 'SLOT', k: 'saves', step: (d, rep) => { if (S.bank) { const N = FACTORY.length, m = S.facSel + d; S.facSel = rep ? clamp(m, 0, N - 1) : (m + N) % N; facView(); return } const n = S.saveSel + d; S.saveSel = rep ? clamp(n, 0, NSAVES - 1) : (n + NSAVES) % NSAVES; S.replaceUntil = 0; saveView() },
+           box: () => [2, 86, PW - 4, 96], hit: (x, y) => { const r = Math.floor((y - SAVE_Y + 2.5) / SAVE_ROW); return r < 0 || r >= SAVE_ROWS ? -1 : (S.bank ? S.facTop : S.saveTop) + r }},
+          pickOf('BANK', () => 2, () => S.bank, i => { S.bank = i; S.replaceUntil = 0 }, () => [2, 2, PW - 4, 16])],   // ◀ USER ▶ / ◀ FACTORY ▶
   EXPORT: [{n: 'EXPORT', k: 'act', act: () => exportNow(), box: () => [PW / 2 - 28, 18, 56, 46]}, pickOf('BARS', () => EXPORT_BARS.length, () => S.exportBars, i => { S.exportBars = i }, () => [2, 87, PW - 4, 18])],   // in reading order: ▼ goes down the page
   BUTTONS: [pickOf('LAYOUT', () => 2, () => S.layout === 'bottom' ? 1 : 0, i => { S.layout = i ? 'bottom' : 'right' }, () => [2, 6, PW - 4, 76])],
   QUIT: [{n: 'QUIT', k: 'act', act: () => quit(), box: () => [PW / 2 - 36, 15, 72, 70]}],
@@ -628,6 +634,12 @@ const soundOpt = o => { const L = labNow(), r = Object.assign({}, o, L ? {lab: L
 function labView() { S.labTop = clamp(clamp(S.labTop || 0, S.labSel[S.labEng] - 8, S.labSel[S.labEng]), 0, Math.max(0, labList(S.labEng).length - 9)) }
 function labPick(i) { const list = labList(S.labEng); if (!list.length) return; i = clamp(i, 0, list.length - 1); S.labSel[S.labEng] = i; S.lab = list[i].id; S.engine = list[i].eng; loadRange(); soundSwitch(); labView(); if (!S.playing) previewNote() }
 if (!/[?&]keep(&|=|$)/.test(location.search)) loadRange();   // a fresh start: the sound it opens on (BASS) in its own range
+/* EVERY OPEN STARTS ON A FACTORY PRESET (Build 52, Zac 12-16: "every time you boot up the game a FACTORY PRESET should already be loaded at random"): it replaces the
+   12-15 fresh start's BASS / level 1 / no effects. Any preset (the machine scenes twice as likely), exactly as made; your key stays, your own chords wait in
+   PROGRESSIONS, the drums start off, nothing plays until you press PLAY; a tempo that doesn't suit it moves to its own. PRESETS › FACTORY opens on it.
+   Tests keep the plain fresh start: ?skipintro, ?keep or ?nopreset. */
+function bootPreset() { const bag = FACTORY.flatMap((f, i) => f.scene ? [i, i] : [i]), i = bag[Math.floor(Math.random() * bag.length)], f = FACTORY[i];
+  if (facOff(f) > .12) { S.bpm = Math.round((f.bpm[0] + f.bpm[1]) / 2 / 5) * 5; au.setTempo(S.bpm) } applyFactory(f); lastRecipe = i; S.facSel = i; facView() }
 function labRateBy(d) { const x = labList(S.labEng)[S.labSel[S.labEng]]; if (!x) return; const r = labRate[x.id]; labRate[x.id] = clamp((r == null ? (d > 0 ? 0 : 1) : r) + d, 0, 10); labStore(); labKeep(x.id) }
 /* TESTING IN THE LAB (Zac 12-16: "in lab only. LB and RB change octave. L and R change MONO/POLY just for testing. if something is rated. those
    determinations should stick to the instrument"): on the LAB page the shoulders test the chosen patch — LB / RB its octave, L MONO, R POLY. The
@@ -657,7 +669,7 @@ function preview(dur, hold) { // a short stab of the current chord, even while p
 /* ───────── controls ───────── */
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 /* the menu's rows, top to bottom. What each page holds is in CTL; RESUME has no page — A on it goes straight back to the music. */
-const MENU_NAME = {CHORDS: 'PROGRESSIONS'};   // (2.44, Zac 12-16: "instead of CHORDS we call that category in the MENU PROGRESSIONS")
+const MENU_NAME = {CHORDS: 'PROGRESSIONS', SAVES: 'PRESETS'};   // (Build 52, Zac 12-16: "SAVES becomes presets? with the same icon? USER vs. FACTORY?")   // (2.44, Zac 12-16: "instead of CHORDS we call that category in the MENU PROGRESSIONS")
 /* (2.45, Zac 12-16: "remove RESUME of MENUS and add LAB" — B or START already go back to playing) */
 const MENU = ['RESET', 'ENGINE', 'CHORDS', 'NOTES', 'SOUND', 'PATTERN', 'DIRECTION', 'RANGE', 'TEMPO', 'DRUMS', 'SAVES', 'EXPORT', 'BUTTONS', 'LAB', 'QUIT'].map(k => ({k}));
 /* (2.36, Zac 12-15: "a clean line all the way down the side ... even length as this bar next to it") one even column, its first row level with the
@@ -666,6 +678,7 @@ const menuY = i => (PY - 1.6) + i * ((PH + 8 - 11.6) / (MENU.length - 1));
 const hintOf = it => { const cs = ctlsOf(it), c = cs[S.ctl];
   if (S.mlv === 0 || !c) return cs.length ? '▲▼ CHOOSE · A OPEN' : '▲▼ CHOOSE · A PLAY';
   if (c.k === 'saves' && S.naming) return '▲▼ LETTER · ◀▶ MOVE · X DELETE · A DONE';
+  if (c.k === 'saves' && S.bank) return '▲▼ PRESET · A LOAD' + (S.undo ? ' · X UNDO' : '') + ' · B BACK';
   if (c.k === 'saves') return '▲▼ SLOT · A ' + (saves[S.saveSel] ? 'LOAD · Y SAVE' : 'SAVE') + (S.undo ? ' · X UNDO' : '') + ' · B BACK';
   /* (2.43) moving: the arrows go from box to box and change nothing · A grabs the box (orange) · then the arrows change it · A sets it · B puts it back */
   const hear = it.k === 'ENGINE' || it.k === 'SOUND' || it.k === 'LAB' ? ' · Y HEAR' : it.k === 'RANGE' ? ' · Y ON / OFF' : '';
@@ -738,7 +751,8 @@ function press(k, rep) {
       if ((k === 'up' || k === 'down') && !rep) S.menuIdx = (S.menuIdx + d + MENU.length) % MENU.length;
       else if (k === 'a' && !rep) enterPage() }
     else if (c && c.k === 'saves') {   // SAVES: the slots are the rows
-      if (k === 'up' || k === 'down') c.step(d, rep); else if (k === 'a' && !rep) saveAct('a'); else if ((k === 'y' || k === 'x') && !rep) saveAct(k) }
+      if ((k === 'left' || k === 'right') && !rep) { S.bank = 1 - S.bank; S.replaceUntil = 0 }   // ◀▶ USER | FACTORY
+      else if (k === 'up' || k === 'down') c.step(d, rep); else if (k === 'a' && !rep) saveAct('a'); else if ((k === 'y' || k === 'x') && !rep) saveAct(k) }
     else if (c) {   // a page
       /* MOVE, THEN EDIT (2.43, Zac 12-16: "you can press up/down/left/right everywhere within a submenu with no changes. then you press A and the box
          HIGHLIGHTS ORANGE - now you can change parameters. LOCK the change in and return to navigation with A"). Moving: every arrow goes to the
@@ -900,7 +914,7 @@ function screenClick(e) { const [x, y] = screenPoint(e), s = S.screen, now = now
       if (u < .35) return applyStep(c, -1); if (u > .65) return applyStep(c, 1); return }
     if (c.k === 'lab') { const r = c.hit(px, py); if (r >= 0 && r < labList(S.labEng).length) labPick(r); return }
     if (c.k === 'rate') { const x = labList(S.labEng)[S.labSel[S.labEng]]; if (x) { labRate[x.id] = c.hit(px, py); labStore(); labKeep(x.id) } return }
-    if (c.k === 'saves') { const r = c.hit(px, py); if (r >= 0 && r < NSAVES) { if (r === S.saveSel) saveAct('a'); else { S.saveSel = r; S.replaceUntil = 0 } } return }
+    if (c.k === 'saves') { const r = c.hit(px, py), sk = S.bank ? 'facSel' : 'saveSel'; if (r >= 0 && r < (S.bank ? FACTORY.length : NSAVES)) { if (r === S[sk]) saveAct('a'); else { S[sk] = r; S.replaceUntil = 0 } } return }
     if (c.k === 'value') { dragCtl = {c, y, acc: 0, moved: false, side: u < .5 ? -1 : 1}; return } }   // a dial or the tempo: let go where you pressed = one step that way; drag up or down = turn it
   if (s === 'lib') { const r = Math.floor((y - 36) / 14.5), F = T.FAMILIES, fi = Math.max(0, F.findIndex(f => f.q.includes(S.libQ))); if (y > 216 || r < 0) return;
     if (x < 82) { if (r < 12) { S.libCol = 0; S.libRoot = r; libApply() } }
@@ -1022,7 +1036,7 @@ function pianoClick(e) {
 function drawPlay(t, c) {
   // top bar
   hi.text(AU.ENGINES[S.engine].name, 8, 5, {c: WHITE, shadow: INK}); hi.text(labNow() ? 'LAB · ' + labNow().name : AU.ENGINES[S.engine].sounds[S.sound[S.engine]].name, 8, 16, {c: LIGHT, shadow: INK});   // a stack of two, like the bottom-right corner (Zac 12-15)
-  hi.text((S.playing ? '▶ ' : '❚ ') + S.bpm, W - 8, 7, {c: S.playing ? WHITE : LIGHT, shadow: INK, align: 'r'});
+  if (S.presetName) hi.text(S.presetName, W - 8, 5, {c: WHITE, shadow: INK, align: 'r'});   // (Build 52, Zac 12-16: "top right is reserved for a PRESET NAME DESIGN and BPM") the preset's name; its tempo sits under it (js/scenes.js hudMini), NOTE moved to the bottom right
   // which racks are on: four small lights, centered in the top bar
   ['a', 'b', 'x', 'y'].forEach((k, i) => { const on = AU.RACKS[k].fx.some(f => au.wets[f.id] !== 0); hi.text(k.toUpperCase(), W / 2 - 17.5 + i * 10, 7, {c: on ? (k === S.held ? EMB : WHITE) : DIM, shadow: INK}) });
   // holding A / B / X / Y: one panel, dead center, perfectly symmetrical. Let go and it's straight back to the art.
@@ -1455,21 +1469,23 @@ function pgSaves(L, t) {
   const i = S.saveSel, sv = saves[i], now = nowS(), fit = (s, w) => { while (hi.textW(s) > w && s.length > 1) s = s.slice(0, -1); return s }, tx = PX + 64, tw = PW - 70;
   const msg = now < S.saveMsgUntil ? S.saveMsg : now < S.replaceUntil ? 'Y AGAIN TO REPLACE' : '';   // a message takes the title's place for a moment, so the two never collide
   if (S.naming) { const N = S.naming, bw = 15, x0 = PC - NAME_LEN * bw / 2;   // the name, letter by letter, the place being set in orange
-    label('NAME THIS SAVE', PY + 12, LIGHT);
+    label('NAME THIS PRESET', PY + 12, LIGHT);
     for (let q = 0; q < NAME_LEN; q++) { const x = x0 + q * bw, on = q === N.pos; hi.frame(x + 1, PY + 30, bw - 2, 20, on ? EMB : HD); if (N.ch[q] !== ' ') hi.text(N.ch[q], x + bw / 2, PY + 34, {c: on ? WHITE : LIGHT, sc: 1.6, align: 'c'});
       if (on) { hi.text('▲', x + bw / 2, PY + 22, {c: EMB, sc: .7, align: 'c'}); hi.text('▼', x + bw / 2, PY + 54, {c: EMB, sc: .7, align: 'c'}) } }
     hi.text('SLOT ' + (N.slot + 1) + ' IS SAVED · A KEEPS THIS NAME', PC, PY + 70, {c: DIM, sc: .7, align: 'c'}) }
-  else hi.text(msg || 'SLOT ' + (i + 1), tx, PY + 6, {c: msg ? EMB : MID});
-  if (sv && !S.naming) { const f = sv.info; iconWorld(f.e, PX + 32, PY + 40, t, L, true);
+  else if (msg) label(msg, PY + 6, EMB); else chips(['USER', 'FACTORY'], S.bank, PY + 6, S.field >= 0);   // (Build 52) the bank on top; a message takes its place for a moment
+  const fac = S.bank ? facCard(S.facSel) : null, card = S.bank ? fac : sv;
+  if (card && !S.naming) { const sv = card; const f = sv.info; iconWorld(f.e, PX + 32, PY + 40, t, L, true);
     const line = (str, y, c) => { const k = Math.max(.78, Math.min(1, tw / hi.textW(str))); hi.text(fit(str, tw / k), tx, y + 3.5 * (1 - k), {c, sc: k}) };   // a long line is drawn a little narrower; nothing is cut mid-word
     line(sv.name || f.sound, PY + 20, WHITE); line(f.engine + ' · ' + f.sound, PY + 32, MID);
-    { let str = f.key + ' · ' + f.bpm + ' BPM', q = 0; for (; q < f.chords.length; q++) { const nx = str + (q ? ' ' : ' · ') + f.chords[q].split('/')[0]; if (hi.textW(nx + (q < f.chords.length - 1 ? ' +9' : '')) > tw / .78) break; str = nx } line(q === f.chords.length ? str : q ? str + ' +' + (f.chords.length - q) : str + ' · ' + f.chords.length + ' CHORDS', PY + 44, LIGHT) }
+    if (f.fac) line(f.key, PY + 44, LIGHT); else { let str = f.key + ' · ' + f.bpm + ' BPM', q = 0; for (; q < f.chords.length; q++) { const nx = str + (q ? ' ' : ' · ') + f.chords[q].split('/')[0]; if (hi.textW(nx + (q < f.chords.length - 1 ? ' +9' : '')) > tw / .78) break; str = nx } line(q === f.chords.length ? str : q ? str + ' +' + (f.chords.length - q) : str + ' · ' + f.chords.length + ' CHORDS', PY + 44, LIGHT) }   // (a FACTORY card: your key · its progression — its tempo is on its row)
     line(f.feel, PY + 56, MID);
     let last = f.level, k = 0; for (; k < f.fx.length; k++) { const nx = last + (k ? ' ' : ' · ') + f.fx[k]; if (hi.textW(nx + (k < f.fx.length - 1 ? ' +9' : '')) > tw) break; last = nx }   // the effects that are on; if they don't all fit, the rest are counted, never cut mid-word
     hi.text(k < f.fx.length ? last + ' +' + (f.fx.length - k) : last, tx, PY + 68, {c: DIM}) }
   else if (!S.naming) { hi.frame(PX + 12, PY + 20, 40, 40, HD); hi.dash(PX + 18, PY + 40, PX + 46, PY + 40, HD, 255, 2, 3);
     hi.text('EMPTY', tx, PY + 20, {c: LIGHT}) }
   hi.uline(PX + 8, PY + 84, PX + PW - 8, PY + 84, HD);
+  if (S.bank) return facRows();
   saveView();
   /* where the nine rows sit in the 99: a hairline track on the right and its thumb */
   { const ty = PY + SAVE_Y - 2.5, th = SAVE_ROWS * SAVE_ROW, bh = Math.max(6, th * SAVE_ROWS / NSAVES), by = ty + (th - bh) * S.saveTop / (NSAVES - SAVE_ROWS);
@@ -1481,6 +1497,20 @@ function pgSaves(L, t) {
     const right = (s.info.key || '') + ' · ' + s.info.bpm, rw = hi.textW(right), nm = fit(S.naming && S.naming.slot === r ? cleanName(S.naming.ch.join('')) || '-' : s.name || s.info.sound, PW - 44 - rw), nw = hi.textW(nm);   // its name on the left, its key and tempo on the right (Zac 12-15)
     hi.text(nm, PX + 24, y, {c: sel ? WHITE : LIGHT}); hi.dash(PX + 28 + nw, y + 5, PX + PW - 14 - rw, y + 5, HD, 255, 1, 3); hi.text(right, PX + PW - 10, y, {c: sel ? LIGHT : MID, align: 'r'}) }
 }
+/* a FACTORY preset's card, in the slot card's words: your key (a preset never changes it), its tempo range, its progression, groove · direction · DRIFT, level, effects */
+function facCard(i) { const f = FACTORY[i]; if (!f) return null; const pat = R.PATTERNS.find(p => p.id === f.pat), dir = R.DIRECTIONS.find(d => d.id === f.dir), fx = [];
+  for (const r of RACKKEYS) AU.RACKS[r].fx.forEach(x => { if (f.fx.some(([id]) => id === x.id)) fx.push(x.short) });
+  return {name: f.name, info: {fac: true, e: f.eng, engine: AU.ENGINES[f.eng].name, sound: AU.ENGINES[f.eng].sounds[f.snd].name, key: T.keyName(S.key, S.mode).split(' ')[0] + (S.mode ? 'm' : '') + ' · ' + (S.mode ? f.min : f.maj),
+    chords: [], feel: [dir ? dir.name : 'UP', f.drift ? 'DRIFT ' + f.drift : '', pat && pat.id !== 'straight' ? pat.name : ''].filter(Boolean).join(' · '), level: 'CX' + f.cx + ' ' + R.LEVEL_NAMES[f.cx - 1], fx}} }
+/* the FACTORY ledger: its number (▶ = the one the randomizer dealt last, or you loaded), its name, its tempo range */
+function facRows() { facView(); const N = FACTORY.length, i = S.facSel, fit = (s, w) => { while (hi.textW(s) > w && s.length > 1) s = s.slice(0, -1); return s };
+  { const ty = PY + SAVE_Y - 2.5, th = SAVE_ROWS * SAVE_ROW, bh = Math.max(6, th * SAVE_ROWS / N), by = ty + (th - bh) * S.facTop / Math.max(1, N - SAVE_ROWS);
+    hi.uline(PX + PW - 2.5, ty, PX + PW - 2.5, ty + th, HD); hi.rect(PX + PW - 3.25, by, 1.5, bh, HL) }
+  for (let q = 0; q < SAVE_ROWS && S.facTop + q < N; q++) { const r = S.facTop + q, y = PY + SAVE_Y + q * SAVE_ROW, f = FACTORY[r], sel = r === i, cur = r === lastRecipe;
+    if (sel) { hi.rect(PX + 4, y - 2.5, PW - 9, 10.4, [24, 22, 21]); hi.rect(PX + 4, y - 2.5, .5, 10.4, EMB) }
+    hi.text(cur ? '▶' : String(r + 1), PX + 10, y, {c: cur || sel ? EMB : DIM});
+    const right = f.bpm[0] + '-' + f.bpm[1], rw = hi.textW(right), nm = fit(f.name, PW - 44 - rw), nw = hi.textW(nm);
+    hi.text(nm, PX + 24, y, {c: sel ? WHITE : LIGHT}); hi.dash(PX + 28 + nw, y + 5, PX + PW - 14 - rw, y + 5, HD, 255, 1, 3); hi.text(right, PX + PW - 10, y, {c: sel ? LIGHT : MID, align: 'r'}) } }
 function pgButtons() {
   const cx = PC, cy = PY + 30, d = 15, bottom = S.layout === 'bottom';
   const pos = bottom ? {y: [0, -1], b: [1, 0], a: [0, 1], x: [-1, 0]} : {x: [0, -1], a: [1, 0], b: [0, 1], y: [-1, 0]};
@@ -1619,7 +1649,7 @@ function drawFrame() {
   if (stepF >= 0) { const frac = (stepF % LN.grid) / LN.grid, est = barsAcc + (lastStepF >= 0 && stepF > lastStepF && stepF - lastStepF < 8 ? (stepF - lastStepF) / LN.grid : 0), base = Math.floor(est);
     let best = base + frac; for (const cand of [base - 1 + frac, base + 1 + frac]) if (Math.abs(cand - est) < Math.abs(best - est)) best = cand; barsAcc = Math.max(0, est + (best - est) * .2); lastStepF = stepF }   // (a change of groove length glides, it never jumps)
   else { lastStepF = -1; barsAcc += (Math.round(barsAcc) - barsAcc) * .06 }   // stopped: everything glides to rest on the nearest bar line, where the figures are symmetric
-  const ctx = {hi, vx: vec, bars: barsAcc, barN: heardBars, hud: S.screen === 'play', stepMem, poolN, stepNow, stepF, stepDur: stepSeconds(LN.grid), slot: S.slot, dir: S.dir, pcs, note: S.playing ? noteNow : '', bpm: S.bpm, t, beat, phase: ph, bar: bar % 1, cx: S.cx, I: S.I, tier: tierOf(S.cx), hits, m, barFresh, lanes: LN.lanes};
+  const ctx = {hi, vx: vec, bars: barsAcc, barN: heardBars, hud: S.screen === 'play', bpmTxt: (S.playing ? '▶ ' : '❚ ') + S.bpm, playingNow: S.playing, stepMem, poolN, stepNow, stepF, stepDur: stepSeconds(LN.grid), slot: S.slot, dir: S.dir, pcs, note: S.playing ? noteNow : '', bpm: S.bpm, t, beat, phase: ph, bar: bar % 1, cx: S.cx, I: S.I, tier: tierOf(S.cx), hits, m, barFresh, lanes: LN.lanes};
   const P = fxPost; P.t = t; P.beat = beat; P.bars = barsAcc; P.play = S.playing; ctx.fx = P;   // the worlds see the effects too (WAH breathes elements inside them)
   const wet = id => au.wets[id] / 100;
   const live = S.screen === 'play' || S.screen === 'menu' || S.screen === 'chords' || S.screen === 'lib';
@@ -1663,6 +1693,7 @@ A.snap = (eng, cx, t, hud) => { const hits = [{h: .9, idx: 1, vel: 1, fresh: tru
   vec.present({}, null, ctx.t, 2); if (hud) { const k = [S.cx, S.playing, S.engine]; S.cx = cx; S.playing = true; S.engine = eng; drawPlay(ctx.t, ctx); [S.cx, S.playing, S.engine] = k }
   const o = document.createElement('canvas'); o.width = 1280; o.height = 960; const x = o.getContext('2d'); x.drawImage(vec.out, 0, 0, 1280, 960); x.drawImage(hiCv, 0, 0, 1280, 960); return o.toDataURL('image/png') };
 /* start straight away when sound is allowed (the Android app); browsers wait for the first press */
+if (!/[?&](keep|skipintro|nopreset)(&|=|$)/.test(location.search)) try { bootPreset() } catch (e) { A.log && A.log('ERROR bootPreset', String(e && e.stack || e).slice(0, 300)) }   // (here: everything it needs is defined; a fault can never stop the boot)
 if (S.boot.phase === 'title') atTitle();   // ?skipintro (tests): land on the finished title
 /* a phone turns sound on only inside a finger LIFT or a click (not a touch-down): unlock on those too, everywhere on the page.
    If an earlier tap already asked and the sound still is not running, that sound system is broken: a fresh one is built right here,
@@ -1692,5 +1723,5 @@ try { if (navigator.audioSession) navigator.audioSession.type = 'playback' } cat
 try { au.build(); prepIntro().catch(() => {}); const ac = au.ac; A.log('load', {ua: navigator.userAgent.replace(/^Mozilla\/5\.0 /, '').slice(0, 140), sr: ac && ac.sampleRate, screen: innerWidth + 'x' + innerHeight + '@' + (devicePixelRatio || 1)});
   // sound back after the phone took it away (a call, the lock screen): no stutter or chop is left half-way; both rejoin on the next bar line
   watchAc(au.ac) } catch (e) {}   // the launch waits for a press on every device (Zac 12-15: "it needs to launch right on PRESS ANY BUTTON"); it never starts by itself because the browser happens to allow sound
-A.game = {factory: FACTORY, mach: {step: machStep, state: () => mst, seq: dirSequence}, recRange: () => recRange().slice(), loadRange, rebuild: why => rebuildAudio(why || 'test'), ctls: k => CTL[k] || [], pointing: v => { pointForce = v === undefined ? null : !!v; return pointing() }, S, press, release, au, enterPlay, roll, clock: () => ({steps: stepLog.slice(), drumT, drumNo}), played: () => events.slice(), recipes: RECIPES, bars: () => barsAcc, menu: MENU, menuY, beats: BEATS, bootT: () => bootTime(), saves: () => saves, exportLoop, exportName};
+A.game = {factory: FACTORY, loadFactory, lastPreset: () => lastRecipe, mach: {step: machStep, state: () => mst, seq: dirSequence}, recRange: () => recRange().slice(), loadRange, rebuild: why => rebuildAudio(why || 'test'), ctls: k => CTL[k] || [], pointing: v => { pointForce = v === undefined ? null : !!v; return pointing() }, S, press, release, au, enterPlay, roll, clock: () => ({steps: stepLog.slice(), drumT, drumNo}), played: () => events.slice(), recipes: RECIPES, bars: () => barsAcc, menu: MENU, menuY, beats: BEATS, bootT: () => bootTime(), saves: () => saves, exportLoop, exportName};
 })(window.ARP = window.ARP || {});

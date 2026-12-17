@@ -651,14 +651,14 @@ Sculpture.prototype.draw = function (g, c) {
 };
 
 /* ───────── THE INSTRUMENTS: the same four in every world, one small reading in each corner and nothing more:
-   how loud · the note sounding now · the step · the bar. ───────── */
+   how loud · the tempo (under the preset's name) · the step · the note sounding now (Build 52, Zac 12-16: NOTE where BAR was, BAR gone). ───────── */
 function hudMini(hi, c) { const ln = (c.lanes || [])[0] || {n: 16}, grid = ln.n, on = c.stepNow >= 0, rms = Math.min(1, c.m.rms * 1.6), lit = Math.round(rms * 20);
   for (let i = 0; i < 20; i++) hi.rect(10 + i * 2, 29.5, 1.5, 2, i < lit ? (i < 16 ? BP.g1 : BP.or) : BP.g4);
   hi.text('LEVEL', 10, 36.5, {c: BP.g3, sc: .5});
-  hi.text(c.note || '--', W - 10, 27, {c: c.note ? BP.ink : BP.g3, align: 'r'}); hi.text('NOTE', W - 10, 36.5, {c: BP.g3, sc: .5, align: 'r'});
-  const st = 'STEP ' + String(on ? c.stepNow % grid + 1 : 0).padStart(2, '0') + '/' + grid, br = 'BAR ' + String(on ? (c.barN || Math.floor(c.stepNow / grid) + 1) % 1000 : 0).padStart(3, '0');
+  hi.text(c.bpmTxt || '', W - 10, 27, {c: c.playingNow ? BP.ink : BP.g1, align: 'r'}); hi.text('BPM', W - 10, 36.5, {c: BP.g3, sc: .5, align: 'r'});
+  const st = 'STEP ' + String(on ? c.stepNow % grid + 1 : 0).padStart(2, '0') + '/' + grid, br = 'NOTE ' + (c.note || '--');
   const cs = hi.css && hi.css < 1.4 ? .74 : .5; hi.rect(8, 198, hi.textW(st, cs) + 4, 7 * cs + 4, [0, 0, 0]); hi.rect(W - 12 - hi.textW(br, cs), 198, hi.textW(br, cs) + 4, 7 * cs + 4, [0, 0, 0]);   // a clear patch behind each, so a line of the world never runs through a reading
-  hi.text(st, 10, 200, {c: on ? BP.g1 : BP.g3, sc: .5}); hi.text(br, W - 10, 200, {c: on ? BP.g1 : BP.g3, sc: .5, align: 'r'}) }
+  hi.text(st, 10, 200, {c: on ? BP.g1 : BP.g3, sc: .5}); hi.text(br, W - 10, 200, {c: c.note ? BP.g1 : BP.g3, sc: .5, align: 'r'}) }
 
 A.scenes = { Boot, Saturn, Ocean, Sculpture, SOLIDS, hudMini, blockSVG: HOME.blockSVG, HOME_T: HOME.T };
 })(typeof window !== 'undefined' ? (window.ARP = window.ARP || {}) : (globalThis.ARP = globalThis.ARP || {}));
