@@ -2,7 +2,7 @@
 (function (A) {
 'use strict';
 const T = A.theory, R = A.arp, AU = A.audio, G = A.gfx, SC = A.scenes;
-const RAMP = G.RAMP, EMB = G.EMBER, W = G.W, H = G.H, VERSION = '46';   // THE BUILD NUMBER (Zac 12-16: plain numbers from Build 46, after 2.45.1 — one more every LOCK IN ARP) · keep in step with sw.js and the Android / iOS version
+const RAMP = G.RAMP, EMB = G.EMBER, W = G.W, H = G.H, VERSION = '47';   // THE BUILD NUMBER (Zac 12-16: plain numbers from Build 46, after 2.45.1 — one more every LOCK IN ARP) · keep in step with sw.js and the Android / iOS version
 /* THE GAME LOG (Zac 12-15: "are there game logs or anything?"). A short diary kept on the device itself — never sent anywhere: errors, the
    sound system stopping or starting, the audio clock falling behind, every roll, tempo change, effect setting and RESET, and a health line
    every 30 s while playing. The last 400 lines survive a reload. CONTROLS › GAME LOG shows it, with COPY, so it can be pasted to us. */
@@ -104,7 +104,7 @@ const SAVES_KEY = 'arpcade.saves.v1', NSAVES = 99, SAVE_ROWS = 9, SAVE_Y = 89, S
 function capture() { const o = {}; PATCH.forEach(k => o[k] = S[k]); o.dirId = R.DIRECTIONS[S.dir].id; o.patId = R.PATTERNS[S.pattern].id; o.wets = au.wets; o.swirl = S.swirl; return JSON.parse(JSON.stringify(o)) }
 /* what a slot's card and row show, worked out once when the slot is read or written */
 function patchInfo(p) { try { const e = int(p.engine, 0, 2, 0), sn = int((p.sound || [])[e], 0, 8, 0), pat = R.PATTERNS.find(d => d.id === p.patId), dir = R.DIRECTIONS.find(d => d.id === p.dirId), cx = int(p.cx, 1, 8, 1);
-    const chords = (Array.isArray(p.slots) ? p.slots : []).filter(c => Array.isArray(c) && c.length).slice(0, 8).map(c => T.nameChord(c).name), fx = [];
+    const chords = (Array.isArray(p.slots) ? p.slots : []).filter(c => Array.isArray(c) && c.length).slice(0, 8).map(c => T.nameChord(c, {key: int(p.key, 0, 11, 9), mode: int(p.mode, 0, 1, 1)}).name), fx = [];
     for (const r of RACKKEYS) AU.RACKS[r].fx.forEach(f => { if (p.wets && p.wets[f.id]) fx.push(f.short) });
     const kr = int(p.key, 0, 11, 9), km = int(p.mode, 0, 1, 1), keyS = T.keyName(kr, km).split(' ')[0] + (km ? 'm' : '');
     return {e, key: keyS, engine: AU.ENGINES[e].name, sound: AU.ENGINES[e].sounds[sn].name, bpm: int(p.bpm, 40, 240, 112), chords, feel: (pat ? pat.name : 'STRAIGHT') + ' · ' + (dir ? dir.name : 'UP'), level: 'CX' + cx + ' ' + R.LEVEL_NAMES[cx - 1], fx} } catch (e) { return null } }
@@ -238,7 +238,8 @@ function enterPlay() { stopTitleSound(.6); au.unlock(); au.playSfx('click'); au.
 function toast(s) { S.toast = s; S.toastUntil = nowS() + 1.4 }
 function glitch(len) { S.glitchT0 = nowS(); S.glitchLen = len }
 const fxOf = r => AU.RACKS[r].fx[S.rackSel[r]];
-const chordName = i => i == null && notesOn() ? 'CUSTOM' : T.nameChord(S.slots[i == null ? S.slot : i]).name;
+const keyCtx = () => ({key: S.key, mode: S.mode});   // the key every chord is spelled in (D♯m in B major, G♭ in D♭ major)
+const chordName = i => i == null && notesOn() ? 'CUSTOM' : T.nameChord(S.slots[i == null ? S.slot : i], keyCtx()).name;
 const tierOf = cx => cx <= 3 ? 0 : cx <= 6 ? 1 : 2;
 
 /* ───────── sequencer: one clock drives sound, MIDI-ready events, and the picture ───────── */
@@ -307,7 +308,7 @@ function emitStep(n, t0, step, L, P, order, shape, pk, note, event) { const grid
    instrument's own sound engine is in the render: the intro and menu sound effects never pass through here. */
 const EXPORT_BARS = [1, 2, 4, 8];
 function loopPlan() { const L = R.lanesFor(S.pattern, S.cx), grid = L.grid, step = stepSeconds(grid, true), perBar = Math.round(grid / R.RATES[S.rate].mul), bars = EXPORT_BARS[S.exportBars], barSec = perBar * step; return {L, grid, step, perBar, bars, barSec, secs: bars * barSec} }
-function exportName() { const b = EXPORT_BARS[S.exportBars], safe = x => x.replace(/♯/g, '#').replace(/♭/g, 'b').replace(/[^A-Za-z0-9#]+/g, '-').replace(/^-|-$/g, '');
+function exportName() { const b = EXPORT_BARS[S.exportBars], safe = x => x.replace(/×/g, 'x').replace(/♯/g, '#').replace(/♭/g, 'b').replace(/[^A-Za-z0-9#]+/g, '-').replace(/^-|-$/g, '');
   const tonal = S.auto && S.slots.length > 1 ? T.keyName(S.key, S.mode).split(' ')[0] + (S.mode ? 'm' : '') : chordName();   // chords that step on by themselves: the file is named by the key; one chord: by the chord
   return 'ARPCADE_' + safe(labNow() ? labNow().name : AU.ENGINES[S.engine].sounds[S.sound[S.engine]].name) + '_' + safe(tonal) + '_' + S.bpm + 'bpm_' + b + (b > 1 ? 'bars' : 'bar') }
 async function renderLoop() { const {L, grid, step, perBar, bars, barSec} = loopPlan(), sr = 48000, n = Math.round(bars * barSec * sr), lead = .02, swing = swingNow(L, grid), mul = R.RATES[S.rate].mul, tick0 = 60 / S.bpm / (grid === 12 ? 3 : 4);
@@ -329,11 +330,11 @@ async function wav24(ch, sr) { const n = ch[0].length, out = new Uint8Array(44 +
   return out }
 /* the same notes as a standard MIDI file (one track, tempo included). A note that is struck again before it has ended is cut at the new strike, as a
    keyboard would send it. */
-function midiFile(notes, secs, sig) { const PPQ = 480, tick = t => Math.max(0, Math.round(t / (60 / S.bpm) * PPQ)), end = Math.max(1, tick(secs)), ev = [], open = {};
+function midiFile(notes, secs, sig, ks) { const PPQ = 480, tick = t => Math.max(0, Math.round(t / (60 / S.bpm) * PPQ)), end = Math.max(1, tick(secs)), ev = [], open = {};
   [...notes].sort((a, b) => a.t - b.t).forEach(q => { const a = Math.min(end - 1, tick(q.t)), e = {a, b: Math.min(end, Math.max(a + 1, tick(q.t + q.d))), m: q.m, v: Math.max(1, Math.min(127, Math.round(q.v * 127)))};
     if (open[q.m] && open[q.m].b > a) open[q.m].b = a; if (open[q.m] && open[q.m].a === a) return; open[q.m] = e; ev.push(e) });
   const list = []; for (const e of ev) { if (e.b <= e.a) continue; list.push([e.a, 1, 0x90, e.m, e.v], [e.b, 0, 0x80, e.m, 0]) } list.sort((x, y) => x[0] - y[0] || x[1] - y[1]);
-  const vlq = k => { const b = [k & 127]; while (k >>= 7) b.unshift((k & 127) | 128); return b }, us = Math.round(60e6 / S.bpm), trk = [0, 0xFF, 0x03, 7, 65, 82, 80, 67, 65, 68, 69, 0, 0xFF, 0x51, 3, us >> 16 & 255, us >> 8 & 255, us & 255, 0, 0xFF, 0x58, 4, (sig || [4, 2])[0], (sig || [4, 2])[1], 24, 8];
+  const vlq = k => { const b = [k & 127]; while (k >>= 7) b.unshift((k & 127) | 128); return b }, us = Math.round(60e6 / S.bpm), trk = [0, 0xFF, 0x03, 7, 65, 82, 80, 67, 65, 68, 69, 0, 0xFF, 0x51, 3, us >> 16 & 255, us >> 8 & 255, us & 255, 0, 0xFF, 0x58, 4, (sig || [4, 2])[0], (sig || [4, 2])[1], 24, 8].concat(ks ? [0, 0xFF, 0x59, 2, ks[0] & 255, ks[1] ? 1 : 0] : []);
   let last = 0; for (const e of list) { trk.push(...vlq(e[0] - last), e[2], e[3], e[4]); last = e[0] } trk.push(...vlq(Math.max(0, end - last)), 0xFF, 0x2F, 0);
   const L4 = k => [k >>> 24 & 255, k >>> 16 & 255, k >>> 8 & 255, k & 255]; return new Uint8Array([0x4D, 0x54, 0x68, 0x64, ...L4(6), 0, 0, 0, 1, PPQ >> 8, PPQ & 255, 0x4D, 0x54, 0x72, 0x6B, ...L4(trk.length), ...trk]) }
 /* hand the files over: the Android app saves them to Downloads/ARPCADE, the iPhone app opens the share sheet, a phone's browser shares them, and a
@@ -345,9 +346,10 @@ async function deliver(files) { const b64 = async f => { let out = ''; for (let 
   if (window.matchMedia && matchMedia('(pointer: coarse)').matches && navigator.canShare && navigator.canShare({files: fl})) { try { await navigator.share({files: fl}); return 'SHARED' } catch (e) { if (e && e.name === 'AbortError') return 'CANCELLED' } }
   for (const f of fl) { const a = document.createElement('a'), u = URL.createObjectURL(f); a.href = u; a.download = f.name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 30000); await new Promise(r => setTimeout(r, 400)) }
   return 'SAVED TO DOWNLOADS' }
-/* the bar as a time signature [beats, 2^n note]: every groove is 4/4 except ODD METER, whose 14-step bar is 7/8 (7/4 at HALF, 7/16 at DOUBLE) */
-const timeSig = () => R.PATTERNS[S.pattern].grid === 14 ? [7, 2 + S.rate] : [4, 2];
-async function exportLoop() { const r = await renderLoop(), name = exportName(); return {name, secs: r.secs, sr: r.sr, n: r.n, ch: r.ch, notes: r.notes, wav: await wav24(r.ch, r.sr), mid: midiFile(r.notes, r.secs, timeSig())} }
+/* the bar as a time signature [beats, 2^n note]: every groove is 4/4 except ODD METER, whose 14-step bar is 7/8 — at every RATE (2.45.1: a bar is
+   a bar; RATE only changes how many arp notes fall in it). TRIPLET is 4/4 played in triplets (the tempo counts quarter notes) */
+const timeSig = () => R.PATTERNS[S.pattern].grid === 14 ? [7, 3] : [4, 2];
+async function exportLoop() { const r = await renderLoop(), name = exportName(); return {name, secs: r.secs, sr: r.sr, n: r.n, ch: r.ch, notes: r.notes, wav: await wav24(r.ch, r.sr), mid: midiFile(r.notes, r.secs, timeSig(), notesOn() ? null : [T.keySig(S.key, S.mode), S.mode])} }   // (the key signature when the chords are in a key; NOTES has a root, not a key)
 async function exportNow() { if (S.exporting) return; S.exporting = true; S.exportMsg = 'RENDERING'; S.exportMsgUntil = Infinity;
   try { const x = await exportLoop(); S.exportMsg = await deliver([{name: x.name + '.wav', type: 'audio/wav', bytes: x.wav}, {name: x.name + '.mid', type: 'audio/midi', bytes: x.mid}]) } catch (e) { S.exportMsg = 'COULD NOT EXPORT'; A.exportError = String(e && e.message || e) }
   S.exporting = false; S.exportMsgUntil = nowS() + 4 }
@@ -1271,7 +1273,7 @@ function pgChords(L) { const ps = T.progsFor(S.mode), pv = S.progIdx >= 0 && ps[
   label(pv && progActive() ? pv.name : 'YOUR OWN CHORDS', PY + 71, pv && progActive() ? WHITE : LIGHT);   // (its numerals are on the cards below, each under its own chord)
   const tw = (PW - 20) / 4; S.slots.forEach((c, i) => { const x = PX + 4 + (i % 4) * (tw + 4), y = PY + chordsY() + 4 + Math.floor(i / 4) * 30, sel = i === S.slot;
     hi.frame(x, y, tw, 26, sel ? HG : HD); if (i === playing) hi.uline(x + 4, y + 25.5, x + tw - 4, y + 25.5, EMB);
-    const nm = T.nameChord(c).name.split('/')[0].split(' +')[0], k = Math.min(1, (tw - 4) / hi.textW(nm)), rn = T.romanOf(c, S.key, S.mode), cs = hi.css && hi.css < 1.4 ? .74 : .5;   // (the root chord: a bass note or an added note is shown in the editor)
+    const nm = T.nameChord(c, keyCtx()).name.split('/')[0].split(' +')[0], k = Math.min(1, (tw - 4) / hi.textW(nm)), rn = T.romanOf(c, S.key, S.mode), cs = hi.css && hi.css < 1.4 ? .74 : .5;   // (the root chord: a bass note or an added note is shown in the editor)
     hi.text(nm, x + tw / 2, y + 5 + 3.5 * (1 - k), {c: sel ? WHITE : LIGHT, sc: k, align: 'c'}); if (rn !== '—' && hi.textW(rn, cs) <= tw - 3) hi.text(rn, x + tw / 2, y + 17, {c: MID, sc: .5, align: 'c'}) });
   /* BARS PER CHORD: how many bars each chord lasts before the next (AUTO); OFF = the chords stay until L / R */
   { const cur = S.auto ? [1, 2, 4, 8].indexOf(S.prog) + 1 : 0, y = PY + PH - 14;
@@ -1327,7 +1329,7 @@ function pgNotes(L) { const fd = S.field, lit = new Set(S.notes), playing = L.ev
   [[rn, 2, 44], [rn + ncq.sym, 48, PW - 50]].forEach(([txt, x, w], q) => { const on = fd === 2 + q, bx = PX + x, k = Math.min(1, (w - 16) / hi.textW(txt));
     hi.frame(bx, PY + 121, w, 18, HD); hi.text(txt, bx + w / 2, PY + 126 + 3.5 * (1 - k), {c: on ? WHITE : LIGHT, sc: k, align: 'c'}); sideArrows(bx + 4, bx + w - 4, PY + 126, on) });
   /* the lit notes ARE the picked chord: its name and formula, then its notes spelled the way the chord is written (A♭7 = A♭ C E♭ G♭) */
-  if (S.notes.length && S.notes.join() === ncVoice().join()) { const info = ncq.name.toUpperCase() + '   ' + ncq.deg.join(' '), nm = S.notes.map(m => T.toneName(S.ncRoot, ncq, m) + (Math.floor(m / 12) - 1)).join('  ');
+  if (S.notes.length && S.notes.join() === ncVoice().join()) { const info = ncq.name.toUpperCase() + '   ' + ncq.deg.join(' '), nm = S.notes.map(m => T.withOctave(T.toneName(S.ncRoot, ncq, m), m)).join('  ');
     hi.text(info, PC, PY + 143, {c: MID, sc: Math.min(.6, (PW - 12) / hi.textW(info)), align: 'c'}); hi.text(nm, PC, PY + 151, {c: notesOn() ? WHITE : MID, sc: Math.min(.9, (PW - 12) / hi.textW(nm)), align: 'c'}) }
   else if (S.notes.length) { const order = S.notes.map(m => T.fullName(m)).join('  '), k = Math.min(1, (PW - 12) / hi.textW(order)); hi.text(order, PC, PY + 147, {c: notesOn() ? WHITE : MID, sc: k, align: 'c'}) }
   else hi.text('LIGHT THE NOTES OR PICK A CHORD', PC, PY + 147, {c: MID, sc: .8, align: 'c'});
@@ -1410,9 +1412,9 @@ function drawChords(t) {
     hi.frame(x, 6, 20, 13, sel ? HL : HD); if (sel) hi.uline(x + 4, 18.5, x + 16, 18.5, EMB); hi.text(String(i + 1), x + 10.5, 9, {c: sel ? WHITE : MID, align: 'c'}) }
   if (S.slots.length < 8) hi.text('+', 76 + S.slots.length * 24 + 8, 9, {c: DIM});
   hi.uline(8, 21, W - 8, 21, HD);
-  const nm = T.nameChord(S.slots[S.slot]);
+  const nm = T.nameChord(S.slots[S.slot], keyCtx());
   hi.text(nm.name, W / 2, 42, {c: WHITE, sc: 3, align: 'c'});
-  hi.text(T.spellNotes(S.slots[S.slot]).join('  '), W / 2, 76, {c: LIGHT, align: 'c', track: 1});
+  hi.text(T.spellNotes(S.slots[S.slot], keyCtx()).join('  '), W / 2, 76, {c: LIGHT, align: 'c', track: 1});
   const q = T.QUALITIES.find(x => x.sym === nm.quality); if (q) hi.text(q.name.toUpperCase(), W / 2, 92, {c: MID, align: 'c'});
   // the keyboard: two octaves around the cursor, hairline keys, chord notes dotted, the cursor framed in orange
   PIANO.lo = Math.max(36, Math.min(60, 12 * Math.floor((S.cursor - 6) / 12)));

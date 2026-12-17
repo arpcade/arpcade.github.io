@@ -75,23 +75,37 @@ const pc = n => ((n % 12) + 12) % 12;
 const noteName = n => NOTE[pc(n)];
 /* the root's name for a chord of quality q: chords with a minor third take the sharp-side names (C♯m, G♯m), the rest the flat-side ones (D♭, A♭) */
 const rootName = (r, q) => (q && q.iv.includes(3) ? ROOT_MIN : ROOT_MAJ)[pc(r)];
-/* the chord's notes, spelled by the letter each degree lands on (A♭7 is A♭ C E♭ G♭, not G♯ C D♯ F♯). Where strict spelling would need a double
-   sign or a rare name (E♯, C♭ …) the everyday name of that key is shown instead. */
-function spell(r, q) { const L = 'CDEFGAB', NAT = [0, 2, 4, 5, 7, 9, 11], li = L.indexOf(rootName(r, q)[0]);
-  return q.iv.map((iv, k) => { const d = parseInt(q.deg[k].replace(/[♭♯]/g, ''), 10), l = (li + d - 1) % 7, t = pc(r + iv), acc = ((t - NAT[l] + 18) % 12) - 6, nm = L[l] + (acc === 1 ? '♯' : acc === -1 ? '♭' : '');
-    return acc === 0 || (Math.abs(acc) === 1 && !['E♯', 'B♯', 'C♭', 'F♭'].includes(nm)) ? nm : (acc > 0 ? SHARP : FLAT)[t] }) }
+/* the chord's notes, spelled STRICTLY by the letter each degree lands on (A♭7 is A♭ C E♭ G♭, not G♯ C D♯ F♯) — Zac 12-16: "precise music theory …
+   stand up against scrutiny": E♯, B♯, C♭, F♭, double sharps (×) and double flats (♭♭) wherever the theory puts them (F♯maj7 = F♯ A♯ C♯ E♯,
+   Cdim7 = C E♭ G♭ B♭♭, B+ = B D♯ F×). rn: the root's own name when a key decides it (D♯m in B major, G♭ in D♭ major) */
+const ACCS = {'-2': '♭♭', '-1': '♭', 0: '', 1: '♯', 2: '×'}, LETTERS = 'CDEFGAB', NATURAL = [0, 2, 4, 5, 7, 9, 11];
+const onLetter = (l, t) => { const acc = ((pc(t) - NATURAL[l] + 18) % 12) - 6; return Math.abs(acc) <= 2 ? LETTERS[l] + ACCS[acc] : null };   // pitch class t written on letter l (null past a double sign)
+function spell(r, q, rn) { const li = LETTERS.indexOf((rn || rootName(r, q))[0]);
+  return q.iv.map((iv, k) => { const d = parseInt(q.deg[k].replace(/[♭♯]/g, ''), 10); return onLetter((li + d - 1) % 7, r + iv) || NOTE[pc(r + iv)] }) }
+/* a spelled name with its octave, the octave going with the LETTER (scientific pitch: B♯4 sounds as C5, C♭5 as B4) */
+const withOctave = (nm, n) => { let a = 0; for (const ch of nm.slice(1)) a += ch === '♯' ? 1 : ch === '×' ? 2 : ch === '♭' ? -1 : 0; return nm + (Math.floor((n - a) / 12) - 1) };
 const fullName = n => NOTE[pc(n)] + (Math.floor(n / 12) - 1);
 /* one pitch as a chord of root r and quality q would write it: a chord tone takes its spelled name (the G♯ of E, the A♭ of Fm); a note outside the
    chord keeps to the root's side of the keyboard (sharps with C♯m, flats with A♭) */
-function toneName(r, q, p) { const k = q.iv.findIndex(iv => pc(r + iv) === pc(p)); if (k >= 0) return spell(r, q)[k];
-  const rn = rootName(r, q); return (rn.includes('♯') ? SHARP : rn.includes('♭') ? FLAT : NOTE)[pc(p)] }
+function toneName(r, q, p, rn) { const k = q.iv.findIndex(iv => pc(r + iv) === pc(p)); if (k >= 0) return spell(r, q, rn)[k];
+  rn = rn || rootName(r, q); return (rn.includes('♯') || rn.includes('×') ? SHARP : rn.includes('♭') ? FLAT : NOTE)[pc(p)] }
 /* the notes of any chord, each named as that chord spells it (A♭7 = A♭ C E♭ G♭); a set of notes that is no known chord keeps the everyday names */
-function spellNotes(notes) { const nm = nameChord(notes), q = nm.quality == null ? null : QUALITIES.find(x => x.sym === nm.quality);
-  return q && nm.root != null ? notes.map(n => toneName(nm.root, q, n)) : notes.map(noteName) }
+function spellNotes(notes, ctx) { const nm = nameChord(notes, ctx), q = nm.quality == null ? null : QUALITIES.find(x => x.sym === nm.quality);
+  return q && nm.root != null ? notes.map(n => toneName(nm.root, q, n, nm.rootName)) : notes.map(noteName) }
 
 /* Name any set of MIDI notes: exact match first (root in the bass wins), then slash chords, then the closest chord
    plus its extra notes. Returns {name, root, quality} — name is what the screen shows. */
-function nameChord(notes) {
+/* a chord's root as a KEY writes it (12-16): the letter of its scale degree with the sign that letter needs — in B major the iii is D♯m (not E♭m),
+   in F♯ major the V is C♯, in D♭ major the IV is G♭, in E♭ minor the VI is C♭ and the iv A♭m. A root outside the key takes the degree its Roman
+   numeral names: major ♭II ♭III ♯IV ♭VI ♭VII, minor ♭II ♯III ♭V ♯VI ♯VII */
+const DEGREE_OF = [[1, 2, 2, 3, 3, 4, 4, 5, 6, 6, 7, 7], [1, 2, 2, 3, 3, 4, 5, 5, 6, 6, 7, 7]];
+function rootInKey(r, key, mode, q) { const tonic = (mode ? ROOT_MIN : ROOT_MAJ)[pc(key)], l = (LETTERS.indexOf(tonic[0]) + DEGREE_OF[mode ? 1 : 0][pc(r - key)] - 1) % 7;
+  return onLetter(l, r) || rootName(r, q) }
+/* the key signature: sharps (+) or flats (-), for the MIDI file and anything that writes one */
+const SIG_MAJ = {C: 0, G: 1, D: 2, A: 3, E: 4, B: 5, 'F♯': 6, F: -1, 'B♭': -2, 'E♭': -3, 'A♭': -4, 'D♭': -5}, SIG_MIN = {A: 0, E: 1, B: 2, 'F♯': 3, 'C♯': 4, 'G♯': 5, D: -1, G: -2, C: -3, F: -4, 'B♭': -5, 'E♭': -6};
+const keySig = (key, mode) => (mode ? SIG_MIN[ROOT_MIN[pc(key)]] : SIG_MAJ[ROOT_MAJ[pc(key)]]);
+/* ctx {key, mode}: the chord is named as that key spells it */
+function nameChord(notes, ctx) {
   const ns = [...new Set(notes)].sort((a,b)=>a-b);
   if (!ns.length) return {name:'—', root:null, quality:null};
   if (ns.length === 1) return {name:noteName(ns[0]), root:pc(ns[0]), quality:null};
@@ -111,8 +125,9 @@ function nameChord(notes) {
     });
   }
   if (best) {
-    const name = rootName(best.r, best.q) + best.q.sym + (best.r === bass ? '' : '/' + toneName(best.r, best.q, bass));
-    return {name, root:best.r, quality:best.q.sym};
+    const rn = ctx ? rootInKey(best.r, ctx.key, ctx.mode, best.q) : rootName(best.r, best.q);
+    const name = rn + best.q.sym + (best.r === bass ? '' : '/' + toneName(best.r, best.q, bass, rn));
+    return {name, root:best.r, quality:best.q.sym, rootName:rn};
   }
   // nearest: the biggest library chord fully inside the set, extra notes listed
   let near = null;
@@ -126,8 +141,8 @@ function nameChord(notes) {
     });
   }
   if (near && near.q.pcs.length >= 2) {
-    const add = near.extra.map(p => toneName(near.r, near.q, near.r + p)).join(',');
-    return {name: rootName(near.r, near.q) + near.q.sym + (near.r === bass ? '' : '/' + toneName(near.r, near.q, bass)) + ' +' + add, root:near.r, quality:near.q.sym};
+    const rn = ctx ? rootInKey(near.r, ctx.key, ctx.mode, near.q) : rootName(near.r, near.q), add = near.extra.map(p => toneName(near.r, near.q, near.r + p, rn)).join(',');
+    return {name: rn + near.q.sym + (near.r === bass ? '' : '/' + toneName(near.r, near.q, bass, rn)) + ' +' + add, root:near.r, quality:near.q.sym, rootName:rn};
   }
   return {name: set.map(p => NOTE[p]).join(' '), root:bass, quality:null};
 }
@@ -176,10 +191,10 @@ function buildProgression(key, p) { return p.chords.map(([semi, sym]) => { const
 /* the name of a key: G♯ MINOR, A♭ MAJOR */
 const keyName = (key, mode) => (mode ? ROOT_MIN : ROOT_MAJ)[pc(key)] + ' ' + MODES[mode];
 /* any chord as a Roman numeral in a key: upper case major, lower case minor, ° diminished, ø half diminished */
-const ROMAN = ['I', 'II', 'II', 'III', 'III', 'IV', 'V', 'V', 'VI', 'VI', 'VII', 'VII'], ACC = [['', '♭', '', '♭', '', '', '♯', '', '♭', '', '♭', ''], ['', '♭', '', '', '♯', '', '♭', '', '', '♯', '', '♯']];
+const ROMAN = ['I', 'II', 'II', 'III', 'III', 'IV', 'IV', 'V', 'VI', 'VI', 'VII', 'VII'], ACC = [['', '♭', '', '♭', '', '', '♯', '', '♭', '', '♭', ''], ['', '♭', '', '', '♯', '', '♭', '', '', '♯', '', '♯']];
 function romanOf(notes, key, mode) { const nm = nameChord(notes); if (nm.root == null || nm.quality == null) return '—'; const d = pc(nm.root - key), q = nm.quality, base = (mode && (d === 6) ? 'V' : ROMAN[d]);
   const minor = /^m(?!aj)/.test(q) || q === 'dim' || q === 'dim7', num = ACC[mode][d] + (minor ? base.toLowerCase() : base);
-  if (q === 'dim') return num + '°'; if (q === 'dim7') return num + '°7'; if (q === 'm7♭5') return num + 'ø7';
+  if (q === 'dim') return num + '°'; if (q === 'dim7') return num + '°7'; if (q === 'm7♭5') return num + 'ø7'; if (q === 'aug') return num + '+';
   return num + (minor ? q.replace(/^m/, '') : q) }
-A.theory = { NOTE, BOTH, QUALITIES, FAMILIES, SCALES, MODES, PROGRESSIONS, progsFor, buildProgression, keyName, romanOf, pc, noteName, fullName, rootName, spell, spellNotes, toneName, nameChord, buildChord };
+A.theory = { NOTE, BOTH, QUALITIES, FAMILIES, SCALES, MODES, PROGRESSIONS, progsFor, buildProgression, keyName, keySig, romanOf, pc, noteName, fullName, rootName, rootInKey, spell, spellNotes, toneName, withOctave, nameChord, buildChord };
 })(typeof window !== 'undefined' ? (window.ARP = window.ARP || {}) : (globalThis.ARP = globalThis.ARP || {}));
