@@ -39,7 +39,22 @@ const DIRECTIONS = [
   {id:'glass',    name:'GLASS'},
   {id:'cells',    name:'CELLS'},
   {id:'loops',    name:'LOOPS'},
-  {id:'climb',    name:'CLIMB'}
+  {id:'climb',    name:'CLIMB'},
+  {id:'stages',   name:'STAGES'},    // (Build 60) fifteen more, from the 12-17 research — the names are ours, the ideas the craft of those before us
+  {id:'dejavu',   name:'DEJA VU'},
+  {id:'trigs',    name:'TRIGS'},
+  {id:'munich',   name:'MUNICH'},
+  {id:'tonnetz',  name:'TONNETZ'},
+  {id:'permute',  name:'PERMUTE'},
+  {id:'infinity', name:'INFINITY'},
+  {id:'grid',     name:'GRID'},
+  {id:'fugue',    name:'FUGUE'},
+  {id:'bounce',   name:'BOUNCE'},
+  {id:'interlock',name:'INTERLOCK'},
+  {id:'lights',   name:'LIGHTS'},
+  {id:'rule',     name:'RULE'},
+  {id:'shapes',   name:'SHAPES'},
+  {id:'tangle',   name:'TANGLE'}
 ];
 /* One full cycle of note indices for n notes (stateless directions). */
 function cycle(id, n) {

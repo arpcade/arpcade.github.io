@@ -36,14 +36,14 @@ const S = {
   toast: '', toastUntil: 0, mlv: 0, ctl: 0, key: 9, mode: 1, progIdx: -1, progSig: '', ownChords: null, auto: false, prog: 1, drums: 0, drumLv: 1, dfx: [0, 0, 0, 0], exportBars: 2, exporting: false, exportMsg: '', exportMsgUntil: 0, lockT: 0, saveSel: 0, bank: 0, facSel: 0, facTop: 0, saveMsg: '', saveMsgUntil: 0, replaceUntil: 0, undo: null, menuIdx: 1, cursor: 60, libRoot: 9, libQ: 1, libCol: 0, layout: 'right',
   glitchT0: -9, glitchLen: 0, I: 0,
   shape: [0, 1, 2].map(() => NSOUND.map(() => [5, 5, 5, 5])),   // per sound: TONE, PUNCH, ATTACK, TAIL (2.25.1) (0..10, 5 = as designed)
-  rate: 1, gate: 5, swing: 0, poly: 0, chance: 0, ghost: 0, drift: 0, machSeed: 1, dirSimple: 0, presetName: '', cbars: [], cbSel: 0, field: 0,
+  rate: 1, gate: 5, swing: 0, poly: 0, chance: 0, ghost: 0, drift: 0, machSeed: 1, dirSimple: 0, level: 0, recipe: false, recSel: 0, presetName: '', cbars: [], cbSel: 0, field: 0,
   src: 0, notes: [], ncur: 12, ncRoot: 9, ncType: 0, lab: -1, labEng: 0, labSel: [0, 0, 0], labTop: 0,
   mono: monoDefaults(),   // VOICE (2.40.2, Zac 12-16: per INSTRUMENT, "yes please"): [engine][sound] 1 MONO (one note at a time, each cuts the last) or 0 POLY (notes ring over each other) — every BASS and the gliding LEADs (PRISM, SPIRAL, MOBIUS) start MONO, the rest POLY   // NOTES (2.39): what the arp plays — 0 the chords, 1 your own notes (in the order you lit them) · ncur: the NOTES keyboard's cursor
 };
 const RACKKEYS = ['a', 'b', 'x', 'y'], NOTE_LO = 36, NOTE_HI = 84, MAX_NOTES = 8, NOTES_LO = 60, MAX_LIT = 12;   // NOTES: two octaves from middle C, up to twelve lit   // chords live on the editor's four octaves; RANGE moves them anywhere
 /* settings survive between visits (this browser only); a blocked or empty store just means defaults */
 const DRUM_KNOBS = ['FILTER', 'DRIVE', 'SMASH', 'RANDOM'];   // (2.25.1: REPEAT → RANDOM, a chance per bar of a musical variation)   // the DRUMS page's four knobs (2.23)
-const SAVE_KEY = 'arpcade.v1', SAVED = ['dfx', 'engine', 'sound', 'pattern', 'dir', 'cx', 'octs', 'bpm', 'slots', 'orders', 'slot', 'layout', 'rackSel', 'rack', 'shape', 'rate', 'gate', 'swing', 'prog', 'drums', 'drumLv', 'key', 'mode', 'progIdx', 'progSig', 'auto', 'ownChords', 'src', 'notes', 'mono', 'poly', 'chance', 'ghost', 'drift', 'machSeed', 'presetName', 'cbars'];
+const SAVE_KEY = 'arpcade.v1', SAVED = ['dfx', 'engine', 'sound', 'pattern', 'dir', 'cx', 'octs', 'bpm', 'slots', 'orders', 'slot', 'layout', 'rackSel', 'rack', 'shape', 'rate', 'gate', 'swing', 'prog', 'drums', 'drumLv', 'key', 'mode', 'progIdx', 'progSig', 'auto', 'ownChords', 'src', 'notes', 'mono', 'poly', 'chance', 'ghost', 'drift', 'machSeed', 'presetName', 'cbars', 'level'];
 /* every saved value is checked on the way in: a damaged or older save can change a setting back to its default, never break the game */
 const int = (v, lo, hi, d) => { if (typeof v !== 'number' && (typeof v !== 'string' || v.trim() === '')) return d; v = Math.round(+v); return Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : d };
 /* a list of chords as it comes out of storage, made safe: real notes only, each chord brought home by whole octaves (an older version let a chord
@@ -63,7 +63,7 @@ function applySettings(o, live) {
     // direction and groove are saved by name, so adding a new one to the list can never shift an old save (older saves stored the position)
     const di = R.DIRECTIONS.findIndex(d => d.id === o.dirId), pi = R.PATTERNS.findIndex(d => d.id === o.patId);
     S.dir = di >= 0 ? di : int(o.dir, 0, R.DIRECTIONS.length - 1, 0); S.pattern = pi >= 0 ? pi : int(o.pattern, 0, R.PATTERNS.length - 1, 0);
-    S.cx = int(o.cx, 1, 8, 1); S.bpm = int(o.bpm, 40, 240, 112); S.rate = int(o.rate, 0, 2, 1); S.gate = int(o.gate, 0, 10, 5); S.swing = int(o.swing, 0, 7, 0); S.poly = int(o.poly, 0, 3, 0); S.chance = int(o.chance, 0, 10, 0); S.ghost = int(o.ghost, 0, 9, 0); S.drift = int(o.drift, 0, 10, 0); S.machSeed = int(o.machSeed, 1, 2e9, 1); S.presetName = String(o.presetName || '').toUpperCase().replace(/[^A-Z0-9 \-]/g, '').slice(0, 20).trim();
+    S.cx = int(o.cx, 1, 8, 1); S.bpm = int(o.bpm, 40, 240, 112); S.rate = int(o.rate, 0, 2, 1); S.gate = int(o.gate, 0, 10, 5); S.swing = int(o.swing, 0, 7, 0); S.poly = int(o.poly, 0, 3, 0); S.chance = int(o.chance, 0, 10, 0); S.ghost = int(o.ghost, 0, 9, 0); S.drift = int(o.drift, 0, 10, 0); S.machSeed = int(o.machSeed, 1, 2e9, 1); S.level = int(o.level, -12, 6, 0); au.setLevel(S.level); S.presetName = String(o.presetName || '').toUpperCase().replace(/[^A-Z0-9 \-]/g, '').slice(0, 20).trim();
     { const cc = cleanChords(o.slots, o.orders); if (cc) { S.slots = cc.slots; S.orders = cc.orders } }
     if (o.ownChords !== undefined) S.ownChords = o.ownChords && typeof o.ownChords === 'object' ? cleanChords(o.ownChords.slots, o.ownChords.orders) : null;   // (a SAVE carries no tucked-away chords: loading one leaves yours where they are)
     S.slot = int(o.slot, 0, S.slots.length - 1, 0);
@@ -105,7 +105,7 @@ function loadFactory(i) { const f = FACTORY[i]; if (!f) return;   // chosen by h
 /* SAVES (Zac 12-15): eight slots that each keep a whole sound exactly as it was when it was saved — engine, sound and its four dials, groove, rate,
    gate, swing, direction, level, range, tempo, every chord and every effect level. They live in their own store, apart from the settings, and every
    value is checked again on the way back in, so a damaged slot can never break the instrument. */
-const SAVES_KEY = 'arpcade.saves.v1', NSAVES = 99, SAVE_ROWS = 9, SAVE_Y = 89, SAVE_ROW = 10.4, PATCH = ['rackSel', 'dfx', 'engine', 'sound', 'pattern', 'dir', 'cx', 'octs', 'bpm', 'slots', 'orders', 'slot', 'shape', 'rate', 'gate', 'swing', 'prog', 'drums', 'drumLv', 'key', 'mode', 'progIdx', 'progSig', 'auto', 'mono', 'src', 'notes', 'poly', 'chance', 'ghost', 'drift', 'machSeed', 'presetName', 'cbars'];   // (2.42.2: a save keeps each sound's MONO / POLY, and the NOTES you lit)
+const SAVES_KEY = 'arpcade.saves.v1', NSAVES = 99, SAVE_ROWS = 9, SAVE_Y = 89, SAVE_ROW = 10.4, PATCH = ['rackSel', 'dfx', 'engine', 'sound', 'pattern', 'dir', 'cx', 'octs', 'bpm', 'slots', 'orders', 'slot', 'shape', 'rate', 'gate', 'swing', 'prog', 'drums', 'drumLv', 'key', 'mode', 'progIdx', 'progSig', 'auto', 'mono', 'src', 'notes', 'poly', 'chance', 'ghost', 'drift', 'machSeed', 'presetName', 'cbars', 'level'];   // (2.42.2: a save keeps each sound's MONO / POLY, and the NOTES you lit)
 function capture() { const o = {}; PATCH.forEach(k => o[k] = S[k]); o.dirId = R.DIRECTIONS[S.dir].id; o.patId = R.PATTERNS[S.pattern].id; o.wets = au.wets; o.swirl = S.swirl; return JSON.parse(JSON.stringify(o)) }
 /* what a slot's card and row show, worked out once when the slot is read or written */
 function patchInfo(p) { try { const e = int(p.engine, 0, 2, 0), sn = int((p.sound || [])[e], 0, 8, 0), pat = R.PATTERNS.find(d => d.id === p.patId), dir = R.DIRECTIONS.find(d => d.id === p.dirId), cx = int(p.cx, 1, 8, 1);
@@ -124,7 +124,7 @@ function facView() { S.facTop = clamp(clamp(S.facTop || 0, S.facSel - SAVE_ROWS 
 function saveView() { S.saveTop = clamp(clamp(S.saveTop || 0, S.saveSel - SAVE_ROWS + 1, S.saveSel), 0, NSAVES - SAVE_ROWS) }   // the selected slot always in the nine rows shown
 function saveAct(k) { const i = S.saveSel, has = !!saves[i], t = nowS(), say = text => { S.saveMsg = text; S.saveMsgUntil = t + 1.8 };
   if (k === 'x') { if (S.undo) { const back = S.undo; S.undo = null; loadPatch(back); S.replaceUntil = 0; say('UNDONE') } return }
-  if (S.bank) { if (k === 'a') { S.undo = capture(); loadFactory(S.facSel); say('LOADED') } return }   // FACTORY: A loads it (X takes you back); nothing here can be written over
+  if (S.bank) { if (k === 'a') { S.undo = capture(); loadFactory(S.facSel); say('LOADED') } else if (k === 'y') { S.recipe = true; S.recSel = 0 } return }   // Y: OPEN RECIPE   // FACTORY: A loads it (X takes you back); nothing here can be written over
   if (k === 'a' && has) { S.undo = capture(); loadPatch(saves[i].patch); S.presetName = saves[i].name; S.replaceUntil = 0; say('LOADED'); return }
   if (has && t > S.replaceUntil) { S.replaceUntil = t + 2.5; return }
   const was = saves[i]; saves[i] = slotOf({patch: capture(), name: was && was.name}); S.replaceUntil = 0;
@@ -301,7 +301,8 @@ const FACTORY = [
     bpm: 174, eng: 2, snd: 1, shape: [5, 5, 5, 6], mono: false, octs: [0], dir: 'once', drift: 1, seed: 1997, cx: 4, pat: 'straight', rate: 0, gate: 5, swing: 0, maj: 'ROYAL ROAD', min: 'RISE', poly: 0, chance: 3, ghost: 2, fx: [['verb', 30], ['ping', 12]]},
 ];
 /* a FACTORY preset, exactly (keepTempo: a roll keeps your tempo; a preset loaded by hand later brings its own) */
-function applyFactory(f) { S.src = 0; S.lab = -1; S.presetName = f.name; setBpm(f.bpm);   // its own tempo (Build 58)
+const lvTxt = v => (v > 0 ? '+' : '') + v + ' DB';
+function applyFactory(f) { S.src = 0; S.lab = -1; S.presetName = f.name; setBpm(f.bpm); S.level = f.lv || 0; au.setLevel(S.level);   // its own tempo (Build 58)
   const ps = T.progsFor(S.mode), nm = S.mode ? f.min : f.maj,   /* (your key and scale stay: the preset names a progression for each) */ pi = ps.findIndex(p => p.name === nm); stashOwn(); S.progIdx = pi >= 0 ? pi : 0; applyProg();
   S.engine = f.eng; S.sound[S.engine] = f.snd; S.shape[S.engine][S.sound[S.engine]] = (f.shape || [5, 5, 5, 5]).slice(); S.cx = f.cx; S.rate = f.rate; S.gate = f.gate; S.swing = f.swing || 0;
   S.dir = Math.max(0, R.DIRECTIONS.findIndex(d => d.id === f.dir)); S.pattern = Math.max(0, R.PATTERNS.findIndex(p => p.id === f.pat));
@@ -421,7 +422,11 @@ function panFor(lane, idx, n) { if (S.engine === 0) return 0; if (lane) return l
    way, so a loop you like comes round again), and the lane's first step never rests (the figure keeps its anchor).
    GHOSTS (Build 50): quieter echoes INSIDE the chord, so they can never clash — ECHO: the note an octave up, two steps later · CANON: two chord tones
    up, three steps later · HALO: both, and one more a chord tone up five steps later; on the other side of the stereo field, and never choking MONO */
-const hashU = k => { const x = Math.sin(k * 12.9898 + 78.233) * 43758.5453; return x - Math.floor(x) };
+/* (Build 60) the game's dice: an INTEGER hash (Math.sin may differ in its last digits between the iPhone's and the Nova's engines, and the old
+   hash magnified that), so a pattern number plays exactly the same on every device */
+const hashI = (a, b, c) => { let h = Math.imul(a | 0, 0x9E3779B1) ^ Math.imul((b | 0) + 0x632BE5AB, 0x85EBCA77) ^ Math.imul((c | 0) + 0x1B873593, 0xC2B2AE3D);
+  h = Math.imul(h ^ (h >>> 16), 0x7FEB352D); h = Math.imul(h ^ (h >>> 15), 0x846CA68B); h ^= h >>> 16; return (h >>> 0) / 4294967296 };
+const hashU = k => hashI(Math.round(k * 4096), 7, 0);
 /* THE MACHINES (Build 51): three sequencer brains in the DIRECTION list — each plays your chords its own way, on the groove's hits, and each answers
    one big knob, DRIFT: 0 = LOCKED (the loop comes round exactly), up = it leaks and evolves, one small change at a time (the Turing Machine and
    Marbles idea: a loop you can lock, that slowly slips).
@@ -443,59 +448,367 @@ const hashU = k => { const x = Math.sin(k * 12.9898 + 78.233) * 43758.5453; retu
             groupings and only line up again after a very long time; DRIFT slowly stretches one loop.
    CLIMB  — the accumulator (Berlin school, the Metropolix's ACCUM): the figure starts one chord tone higher every pass, then folds home; DRIFT =
             how far it climbs (0 stays put). */
-const MACH = {turing: 1, berlin: 1, phase: 1, acid: 1, euclid: 1, glass: 1, cells: 1, loops: 1, climb: 1};
-const OWN_RHYTHM = {acid: 1, euclid: 1, loops: 1};
-/* (Build 60) PATTERN → COMPLEX: the machines in the order they are offered, and what each one does in a line */
-const MACH_IDS = ['turing', 'berlin', 'phase', 'acid', 'euclid', 'glass', 'cells', 'loops', 'climb'];
-const MACH_INFO = {turing: 'A LOOP THAT SLIPS', berlin: 'OCTAVE PUMP ROWS', phase: 'TWO VOICES DRIFT APART', acid: '303 SLIDES + ACCENTS', euclid: 'HITS SPREAD EVENLY',
-  glass: 'GROWS NOTE BY NOTE', cells: 'SHORT CELLS IN A ROUND', loops: 'UNEQUAL TAPE LOOPS', climb: 'CLIMBS EACH PASS'};
-const machOn = () => { const id = R.DIRECTIONS[S.dir] && R.DIRECTIONS[S.dir].id; return MACH[id] ? id : '' };   // the machine driving the notes ('' = SIMPLE)
-const nSimple = () => R.DIRECTIONS.findIndex(d => MACH[d.id]);   // the simple directions come first in the list
+/* ═══ THE MACHINES, ENGINE 2 (Build 60; the 12-17 research "Generative sequencer machines for ARPCADE") ═══
+   Every machine is a small clocked state machine: init() sets it up from its PATTERN number, tick() clocks it one step — EVERY step of the figure,
+   heard or not, so a register keeps time with the bar (DRIFT's changes happen here too) — and out() says what that step plays. advance() keeps the
+   clock honest: a step played again (a new sound mid-bar) starts over from the last bar line's copy, so the same step always plays the same note.
+   DRIFT means the same on every machine (driftP): the expected changes per pass — 1 ≈ one every ten passes, 3 ≈ one every five, 5 ≈ one every two or
+   three, 10 = two a pass — and at DRIFT 3 or less about half the changes put back something the loop had at the start (HOME PULL: the loop orbits
+   its own identity instead of wandering off; Chris Franke would drop a note and later bring it back). DRIFT 0 = LOCKED: the loop comes round exactly.
+   The names are ours; the ideas are the craft of the people who came before (Music Thing's Turing Machine, the Moog 960, Intellijel's Metropolix,
+   Mutable's Marbles, Elektron's trig conditions, Moroder, René, Klee, Fugue Machine, Nørgård, Wolfram, Kaitlyn Aurelia Smith, Rob Hordijk). */
+const MM = {}, MACH = new Proxy({}, {get: (o, k) => MM[k] ? 1 : undefined, has: (o, k) => k in MM});
+const deep = o => JSON.parse(JSON.stringify(o));
+const driftP = d => d <= 0 ? 0 : .1 * Math.pow(20, (d - 1) / 9);
+const coin = (t, salt) => hashI(t, salt, S.machSeed);
+const nChg = (d, t, salt) => { const p = driftP(d), w = Math.floor(p); return d > 0 ? w + (coin(t, salt) < p - w ? 1 : 0) : 0 };
+const homeChance = d => d > 0 && d <= 3 ? .5 - .03 * d : 0;
+/* HOME PULL: put back one element that differs from the loop's starting copy (false if nothing differs) */
+function homeBack(a, h, t) { const diff = []; for (let i = 0; i < a.length; i++) if (JSON.stringify(a[i]) !== JSON.stringify(h[i])) diff.push(i); if (!diff.length) return false;
+  const i = diff[Math.floor(coin(t, 991) * diff.length)]; a[i] = deep(h[i]); return true }
+const pcOf = m => ((m % 12) + 12) % 12;
+/* the chord's ladder: chord tone j, climbing on through the chord's own notes above the top of the pool (and below its bottom) — so a climb never
+   drops back an octave halfway up (the old wrap bug the research found) */
+function ladder(P, j) { const n = P.length; if (!n) return 60; if (j >= 0 && j < n) return P[j]; const pc = new Set(P.map(pcOf)), s = j < 0 ? -1 : 1; let m = j < 0 ? P[0] : P[n - 1], k = j < 0 ? -j : j - n + 1;
+  for (let g = 0; k > 0 && g < 400; g++) { m += s; if (pc.has(pcOf(m))) k-- } return fold(m) }
+const at = (P, j) => { const n = P.length; if (n < 2) return P[0]; const p = 2 * (n - 1), k = ((j % p) + p) % p; return P[k < n ? k : p - k] };   // a walking line bounces off both ends of the pool
+const lowOf = (P, span) => S.engine === 0 ? 0 : Math.max(0, Math.floor((P.length - Math.min(P.length, span)) / 2));   // where a machine's handful of chord tones starts: the bottom for a BASS, the middle otherwise
+const bassFloor = m => m < 28 ? m + 12 : m;   // nothing under E1: below it a bass is felt, not heard
+const evenHits = (len, k, rot) => Array.from({length: len}, (_, p) => { const q = (p + rot) % len; return q === 0 || Math.floor(q * k / len) !== Math.floor((q - 1) * k / len) ? 1 : 0 });   // k hits spread evenly (the Euclidean spread)
+const popc = x => { let c = 0; while (x) { c += x & 1; x >>>= 1 } return c }, rev8 = v => { let o = 0; for (let i = 0; i < 8; i++) o |= ((v >> i) & 1) << (7 - i); return o };
+/* the clock: every step up to n, once. A new run (PLAY, an EXPORT) carries on from where the machine is; a step played again goes back to the bar line */
+function advance(st, n, L, tick) { const keep = () => { st.sn = [[n, JSON.stringify(st.r)]]; st.clk = n - 1 };
+  if (st.clk === undefined || !st.sn || n - st.clk > 2048) keep();
+  else if (n <= st.clk) { const s = st.sn.filter(x => x[0] <= n).pop(); if (s) { st.r = JSON.parse(s[1]); st.clk = s[0] - 1; st.sn = st.sn.filter(x => x[0] <= s[0]) } else keep() }   // (the copies of the last two bar lines: a step played again goes back to one)
+  while (st.clk < n) { const t = ++st.clk, last = st.sn[st.sn.length - 1]; if (t % L === 0 && (!last || last[0] !== t)) { st.sn.push([t, JSON.stringify(st.r)]); if (st.sn.length > 2) st.sn.shift() } tick(st.r, t) } }
+const mst = {key: ''};   // the running machine's memory (plain numbers and arrays only: an EXPORT and a USER save copy it as JSON)
+function machState(id, L) { L = L || 16; const key = id + ':' + S.machSeed + ':' + L;
+  if (mst.key !== key) { for (const k in mst) delete mst[k]; mst.key = key; mst.r = {}; MM[id].init(mst.r, S.machSeed, L) } return mst }
+const machOwn = (id, L) => { const M = MM[id]; if (!M) return false; return typeof M.own === 'function' ? !!M.own(machState(id, L).r) : !!M.own };   // makes its own rhythm: plays every step, chooses its own rests
+function machStep(id, n, pos, P, L, heard, heardAt) { const M = MM[id]; if (!M || !P.length) return null; const st = machState(id, L), d = S.drift || 0;
+  advance(st, n, L, (r, t) => M.tick(r, t, L, d, heardAt ? heardAt(t) : true, P));
+  if (heard === false) return null; const o = M.out(st.r, n, pos, P, L, d); if (!o) return null;
+  o.idx = clamp(o.idx === undefined ? P.indexOf(o.notes[0]) : o.idx, 0, P.length - 1); if (o.second !== undefined && o.notes.includes(o.second)) o.second = undefined; return o }
+
+/* TURING — the true Turing Machine: a 16-bit loop as long as the figure; each step the bit leaving the loop comes back in. LOCKED it comes back as
+   it was; DRIFT now and then flips it, and one flip ripples through a few neighbouring notes as it travels (a motif shifting, not a wrong note).
+   Eight bits make the note (3, 4, 5 or 7 chord tones, contour kept), one bit the accent, three the brightness. Pattern numbers also bring PULSES
+   (the rhythm comes from the same bits, so rhythm and melody move together) and DOUBLE LOCK (the phrase, then its upside-down answer). */
+const TM_MASKS = [2, 4, 16, 128, 6, 20, 144, 150];
+const subPer = (x, len) => { for (let p = 1; p < len; p++) if (len % p === 0) { let ok = true; for (let i = p; i < len && ok; i++) if (((x >> i) & 1) !== ((x >> (i - p)) & 1)) ok = false; if (ok) return true } return false };
+MM.turing = {own: r => r.v === 1,
+  init(r, sd, L) { const v = sd % 8 < 5 ? 0 : sd % 8 < 7 ? 1 : 2, len = v === 2 ? Math.max(2, Math.min(8, L >> 1)) : Math.max(2, Math.min(16, L)), mask = len >= 16 ? 0xFFFF : (1 << len) - 1;
+    let reg = 0; for (let k = 0; k < 500; k++) { reg = Math.floor(hashI(sd, 1000 + k, 3) * 65536); const b = popc(reg & mask); if (b >= .35 * len && b <= .65 * len && !subPer(reg & mask, len)) break }
+    Object.assign(r, {reg, len, v, dn: sd % 2, want: [3, 4, 5, 7][(sd >> 1) % 4], gm: TM_MASKS[(sd >> 3) % 8], home: reg & mask, ph: 0}) },
+  tick(r, t, L, d) { const len = r.len; let b = (r.reg >> (len - 1)) & 1;
+    if (r.v === 2) { if (!(d && coin(t, 9) < driftP(d) / len)) b ^= 1 }   // DOUBLE LOCK: always flipped (with DRIFT, now and then not)
+    else if (d && coin(t, 2) < Math.min(.5, driftP(d) / len)) b = coin(t, 3) < homeChance(d) ? (r.home >> ((len - 1 - r.ph + len) % len)) & 1 : b ^ 1;   // a SLIP (or HOME PULL: the bit the loop had at the start)
+    r.reg = ((r.reg << 1) | b) & 0xFFFF; r.ph = (r.ph + 1) % len },
+  out(r, n, pos, P) { if (r.v === 1 && !(r.reg & r.gm)) return null; let v = r.reg & 0xFF; if (r.dn) v = rev8(v);
+    const span = Math.min(P.length, r.want), i = lowOf(P, span) + Math.min(span - 1, Math.floor(v / 256 * span));
+    return {notes: [P[i]], idx: i, vel: (r.reg >> 8) & 1 ? 1 : .74, tide: (((r.reg >> 9) & 7) / 7 - .5) * 1.4} } };
+
+/* BERLIN — octave-pumping rows (root · octave · fifth · third) on the lowest chord tones, the Moog 960 way: each stage plays, rests or accents, an
+   accent row of eight levels (Franke used eight) and a cutoff row, a filter tide over 16 bars; DRIFT switches one stage at a time */
+const BERLIN_ROWS = [[[0, 0], [0, 1], [2, 0], [0, 1], [1, 0], [0, 1], [2, 0], [1, 1]], [[0, 0], [2, 0], [1, 1], [2, 0], [0, 1], [2, 0], [1, 1], [2, 0]], [[0, 0], [1, 0], [2, 0], [0, 1], [2, 0], [1, 0], [0, 0], [2, -1]],
+  [[0, 0], [0, 0], [2, 0], [0, 1], [0, 0], [1, 1], [2, 0], [0, 1]], [[0, 0], [0, 1], [0, 0], [2, 0], [0, 1], [0, 0], [1, 0], [0, 1]], [[0, 0], [0, 1], [1, 0], [1, 1], [2, 0], [2, 1], [1, 0], [0, 1]]];
+MM.berlin = {
+  init(r, sd) { const sw = Array.from({length: 8}, (_, i) => i && hashI(sd, 101 + i, 5) < .12 ? 1 : 0); let k = 0; sw.forEach((v, i) => { if (v && ++k > 2) sw[i] = 0 });
+    Object.assign(r, {row: sd % BERLIN_ROWS.length, sw, home: sw.slice(), acc: Array.from({length: 8}, (_, i) => i % 4 === 0 ? 7 : Math.floor(hashI(sd, 201 + i, 5) * 6)), cut: Array.from({length: 8}, (_, i) => (hashI(sd, 301 + i, 5) - .5) * .8)}) },
+  tick(r, t, L, d) { if (t % L || !t || !d) return; for (let c = nChg(d, t, 13); c > 0; c--) { if (coin(t + c, 14) < homeChance(d) && homeBack(r.sw, r.home, t + c)) continue;
+      const j = 1 + Math.floor(coin(t + c, 15) * 7); r.sw[j] = (r.sw[j] + 1 + Math.floor(coin(t + c, 16) * 2)) % 3; if (r.sw.filter(v => v === 1).length > 3) r.sw[j] = 2 } },
+  out(r, n, pos, P, L, d) { const row = BERLIN_ROWS[r.row], k = pos % row.length; if (r.sw[k] === 1) return null; const [t, o] = row[k], base = P.slice(0, Math.max(1, Math.min(P.length, 3))), m = bassFloor(fold(base[t % base.length] + 12 * o));
+    return {notes: [m], vel: r.sw[k] === 2 ? 1 : .62 + .055 * r.acc[k], tide: Math.sin(2 * Math.PI * n / 256) * (1 + d * .25) + r.cut[k]} } };
+
+/* PHASE — Steve Reich: one twelve-note figure in two voices, the second slipping a note ahead now and then until they meet again */
+const PHASE_FIG = [0, 2, 4, 0, 2, 4, 1, 3, 0, 2, 4, 1];
+MM.phase = {init(r, sd) { r.off = 1 + Math.floor(hashI(sd, 9, 5) * 11) },
+  tick(r, t, L, d) { if (t % 12 || !t || !d) return; if (nChg(d, t, 17)) r.off = (r.off + 1) % 12 },
+  out(r, n, pos, P) { const a = PHASE_FIG[n % 12] % P.length, b = PHASE_FIG[(n + r.off) % 12] % P.length; return {notes: [P[a]], idx: a, vel: .9, second: P[b]} } };
+
+/* ACID — the TB-303 way: sixteen steps of root, octave and fifth with accents (they open the tone), slides (a MONO sound glides) and rests */
+const acidStep = (j, sd) => { const r = q => hashI(j * 7 + q, sd, 55), a = r(1), b = r(2);
+  return {t: a < .55 ? 0 : a < .75 ? 2 : a < .9 ? 1 : 3, o: b < .62 ? 0 : b < .9 ? 1 : -1, acc: r(3) < (j % 4 === 0 ? .45 : .2) ? 1 : 0, sl: r(4) < .22 ? 1 : 0, rest: j > 0 && r(5) < .16 ? 1 : 0} };
+MM.acid = {own: true, init(r, sd) { r.s = Array.from({length: 16}, (_, j) => acidStep(j, sd)); r.home = deep(r.s) },
+  tick(r, t, L, d) { if (t % 16 || !t || !d) return; for (let c = nChg(d, t, 37); c > 0; c--) { if (coin(t + c, 38) < homeChance(d) && homeBack(r.s, r.home, t + c)) continue; const j = Math.floor(coin(t + c, 41) * 16); r.s[j] = acidStep(j, t * 7 + 3 + c) } },
+  out(r, n, pos, P) { const k = pos % 16, s = r.s[k], nx = r.s[(k + 1) % 16]; if (s.rest && k) return null; const base = P.slice(0, Math.max(1, Math.min(P.length, 4))), m = bassFloor(fold(base[s.t % base.length] + 12 * s.o));
+    return {notes: [m], vel: s.acc ? 1 : .66, tide: s.acc ? 1.6 : -.6, hold: !!(nx && nx.sl && !nx.rest)} } };
+
+/* EUCLID — k hits spread as evenly as possible (Toussaint; tresillo, cinquillo and the West African bells fall out of it); some pattern numbers
+   roll every fourth hit (the Torso T-1's repeats); DRIFT turns it or adds / drops a hit */
+MM.euclid = {own: true, init(r, sd, L) { Object.assign(r, {kf: [.31, .44, .56, .69][sd % 4], kd: 0, rot: sd % L, rat: sd % 5 === 4 ? 1 : 0, h: [sd % L, 0]}) },
+  tick(r, t, L, d) { if (t % L || !t || !d) return; for (let c = nChg(d, t, 43); c > 0; c--) { if (coin(t + c, 44) < homeChance(d) && (r.rot !== r.h[0] || r.kd !== r.h[1])) { if (r.rot !== r.h[0]) r.rot = r.h[0]; else r.kd = r.h[1]; continue }
+      if (coin(t + c, 45) < .6) r.rot = (r.rot + 1) % L; else r.kd = clamp(r.kd + (coin(t + c, 47) < .5 ? -1 : 1), -3, 3) } },
+  out(r, n, pos, P, L) { const k = clamp(Math.round(L * r.kf) + r.kd, 2, L - 1), p = (pos + r.rot) % L; if (!(p === 0 || Math.floor(p * k / L) !== Math.floor((p - 1) * k / L))) return null;
+    const c = Math.floor(p * k / L), i = (c * 2) % P.length; return {notes: [P[i]], idx: i, vel: c === 0 ? 1 : .8, ratchet: r.rat && c % 4 === 3 ? 2 : 0} } };
+
+/* GLASS — Philip Glass's additive process: 1-2, 1-2-3, 1-2-3-4 … then back; DRIFT = how soon it moves on (0 holds). It counts only the notes you hear. */
+const GLASS_FIG = [0, 1, 2, 3, 4, 5];
+MM.glass = {init(r) { Object.assign(r, {gs: 2, gd: 1, gi: 0, rep: 0, cur: 0, first: 1}) },
+  tick(r, t, L, d, hd, P) { if (!hd) return; const N = Math.min(GLASS_FIG.length, Math.max(3, P.length + 1)), R = Math.max(1, 11 - d); r.cur = GLASS_FIG[r.gi % GLASS_FIG.length]; r.first = r.gi === 0 ? 1 : 0;
+    if (++r.gi >= r.gs) { r.gi = 0; if (d && ++r.rep >= R) { r.rep = 0; r.gs += r.gd; if (r.gs >= N) { r.gs = N; r.gd = -1 } else if (r.gs <= 2) { r.gs = 2; r.gd = 1 } } } },
+  out(r, n, pos, P) { return {notes: [ladder(P, r.cur)], idx: r.cur, vel: r.first ? 1 : .8} } };
+
+/* CELLS — Terry Riley's In C: a chain of short cells, each played over and over; a second voice stays one cell behind */
+const CELLS = [[0, 2], [0, 1, 2], [2, 1, 0, 1], [0, 0, 2, 3], [1, 2, 3, 2], [3, 2, 1, 0], [0, 4], [2, 3, 4, 3, 2], [4, 3, 2], [0, 2, 4, 2]];
+MM.cells = {init(r) { Object.assign(r, {ca: 0, ci: 0, rep: 0, cur: 0, cb: -1, first: 1}) },
+  tick(r, t, L, d, hd) { if (!hd) return; const R = Math.max(1, 12 - d), ca = r.ca % CELLS.length, cell = CELLS[ca], cb = CELLS[(ca + CELLS.length - 1) % CELLS.length];
+    r.cur = cell[r.ci % cell.length]; r.cb = r.ca > 0 ? cb[r.ci % cb.length] : -1; r.first = r.ci === 0 ? 1 : 0;
+    if (++r.ci >= cell.length) { r.ci = 0; if (d && ++r.rep >= R) { r.rep = 0; r.ca++ } } },
+  out(r, n, pos, P) { return {notes: [ladder(P, r.cur)], idx: r.cur, vel: r.first ? .95 : .8, second: r.cb >= 0 ? ladder(P, r.cb) : undefined} } };
+
+/* LOOPS — Brian Eno's tape loops (Music for Airports): every chord tone on its own loop; the lengths are primes, so they never fall into step
+   (Max Cooper: prime loops "never meet"); DRIFT moves one loop to a neighbouring prime no other loop has */
+const PRIMES = [5, 7, 11, 13, 17, 19, 23, 29];
+MM.loops = {own: true, init(r, sd) { r.lens = [7, 11, 13, 17, 19].map((v, i) => [v, hashI(sd, 201 + i, 5)]).sort((x, y) => x[1] - y[1]).map(x => x[0]); r.ph = [0, 1, 2, 3, 4].map(i => Math.floor(hashI(sd, 301 + i, 5) * 17)); r.home = r.lens.slice() },
+  tick(r, t, L, d) { if (t % L || !t || !d) return; for (let c = nChg(d, t, 53); c > 0; c--) { if (coin(t + c, 54) < homeChance(d) && homeBack(r.lens, r.home, t + c)) continue;
+      const q = Math.floor(coin(t + c, 59) * 5), i = PRIMES.indexOf(r.lens[q]), dir = coin(t + c, 61) < .5 ? -1 : 1; for (let s = 1; s < PRIMES.length; s++) { const v = PRIMES[i + dir * s]; if (v === undefined) break; if (!r.lens.includes(v)) { r.lens[q] = v; break } } } },
+  out(r, n, pos, P) { const out = []; for (let i = 0; i < Math.min(P.length, 5); i++) if ((n + r.ph[i]) % r.lens[i] === 0) out.push(P[i]); return out.length ? {notes: out, vel: .82} : null } };
+
+/* CLIMB — the accumulator (Berlin school, the Metropolix ACCUM): each pass the figure starts a chord tone higher, then folds home (or, on some
+   pattern numbers, climbs back down); DRIFT = how far it climbs (0 stays put) */
+const CLIMB_FIG = [0, 1, 2, 1];
+MM.climb = {init(r, sd) { Object.assign(r, {c: 0, dir: 1, pend: sd % 2 ? 0 : 1}) },
+  tick(r, t, L, d) { if (t % L || !t) return; if (!d) { r.c = 0; return } if (r.pend) { r.c += r.dir; if (r.c >= d) { r.c = d; r.dir = -1 } else if (r.c <= 0) { r.c = 0; r.dir = 1 } } else r.c = (r.c + 1) % (d + 1) },
+  out(r, n, pos, P) { const j = CLIMB_FIG[pos % 4] + r.c; return {notes: [ladder(P, j)], idx: j, vel: pos % 4 === 0 ? 1 : .78} } };
+
+/* STAGES — after the Metropolix: eight stages, each one note that lasts 1–8 steps and fires its own way — HOLD (one long tied note), MULTI (every
+   step, some as drum-rolls), SINGLE (once), REST — in an order (forward, pendulum, hopscotch, converge, odd/even, pedal). Pulses that add up to 16
+   lock to the bar; the odd-13 pattern drifts against it and meets it again every 13 bars. */
+const ST_ORD = [n => [...Array(n).keys()], n => [...Array(n).keys(), ...Array.from({length: n - 2}, (_, i) => n - 2 - i)], n => { const o = []; for (let i = 0; i + 1 < n; i++) o.push(i, i + 2 < n ? i + 2 : i + 1); return o },
+  n => { const o = []; for (let i = 0; i < n >> 1; i++) o.push(i, n - 1 - i); return o }, n => [...Array(n).keys()].filter(i => i % 2 === 0).concat([...Array(n).keys()].filter(i => i % 2)), n => { const o = []; for (let i = 1; i < n; i++) o.push(0, i); return o }];
+const ST_PULSES = [[2, 1, 1, 2, 1, 1, 4, 4], [1, 2, 1, 1, 3, 1, 2, 2], [2, 2, 2, 2, 2, 2, 2, 2], [1, 1, 2, 1, 1, 2, 4, 4]];
+const stTable = r => { const tb = []; for (const s of ST_ORD[r.ord](8)) for (let k = 0; k < r.st[s].p; k++) tb.push([s, k]); return tb };
+MM.stages = {own: true,
+  init(r, sd) { const tp = sd % 4, pul = ST_PULSES[tp]; let rests = 0; const st = pul.map((p, s) => { const u = hashI(sd, 1400 + s, 5); let g = s === 0 ? (u < .5 ? 2 : 1) : u < .4 ? 2 : u < .7 ? 1 : u < .85 ? 0 : 3;
+      if (g === 3 && ++rests > 2) g = 2; if (g === 0 && s % 4 && hashI(sd, 1420 + s, 5) < .5) g = 2;
+      return {deg: s === 0 ? 0 : Math.floor(hashI(sd, 1440 + s, 5) * 5), p, g, rat: g === 1 && hashI(sd, 1460 + s, 5) < .25 ? 2 : 1, sl: hashI(sd, 1480 + s, 5) < .15 ? 1 : 0} });
+    Object.assign(r, {st, ord: [0, 0, 5, 2][tp], ptr: -1, cur: null, home: deep(st)}) },
+  tick(r, t, L, d) { r.ptr = (r.ptr + 1) % stTable(r).length;
+    if (r.ptr === 0 && t > 0 && d) for (let c = nChg(d, t, 141); c > 0; c--) { if (coin(t + c, 142) < homeChance(d) && homeBack(r.st, r.home, t + c)) continue;
+      const q = coin(t + c, 143), s = Math.floor(coin(t + c, 144) * 8), g = r.st[s];
+      if (q < .35 || (q < .7 && d < 2) || (q < .9 && d < 3)) g.deg = clamp(g.deg + (coin(t + c, 145) < .5 ? -1 : 1), 0, 4);
+      else if (q < .55) { const nb = r.st[(s + 1) % 8]; if (g.p > 1 && nb.p < 8) { g.p--; nb.p++ } }
+      else if (q < .7) { const sounding = r.st.filter(x => x.g !== 3).length; g.g = g.g === 2 ? [1, 0, 3][Math.floor(coin(t + c, 146) * 3)] : 2; if ((g.g === 3 && (s === 0 || sounding <= 5))) g.g = 2 }
+      else if (q < .8) g.rat = g.rat > 1 ? 1 : 2;
+      else if (q < .9) g.sl ^= 1;
+      else if (d >= 7) r.ord = (r.ord + 1) % ST_ORD.length }
+    r.cur = stTable(r)[r.ptr] || null },
+  out(r, n, pos, P) { if (!r.cur) return null; const [s, k] = r.cur, g = r.st[s], lo = lowOf(P, 5), m = P[Math.min(P.length - 1, lo + g.deg)];
+    if (g.g === 3) return null; if (g.g === 2) return k ? null : {notes: [m], vel: .92, hold: !!g.sl};
+    if (g.g === 1) return {notes: [m], vel: k ? .7 : .92, ratchet: g.rat > 1 ? g.rat : 0, hold: !!(g.sl && k === g.p - 1)};
+    return k ? null : {notes: [m], vel: .92, gate: g.p, hold: !!g.sl} } };
+
+/* DEJA VU — after Mutable Instruments' Marbles: a low hand and a high hand, chosen by a coin for every note, and a memory of every decision, so the
+   tune comes round again. DRIFT redraws one remembered note or coin now and then (some pattern numbers only reorder what is there: the same notes,
+   a new order). The pattern number also sets the spread (bell · narrow · flat · edges) and the lean (low ↔ high). */
+MM.dejavu = {init(r, sd, L) { const len = Math.max(4, Math.min(16, L)); Object.assign(r, {len, T: Array.from({length: len}, (_, i) => hashI(sd, 1200 + i, 5)), X: Array.from({length: len}, (_, i) => [0, 1, 2].map(q => hashI(sd, 1300 + i * 3 + q, 5))), sp: sd % 4, bias: ((sd >> 2) % 5 - 2) * .2, shuf: sd % 7 === 6 ? 1 : 0}); r.home = {T: r.T.slice(), X: deep(r.X)} },
+  tick(r, t, L, d) { const j = t % r.len; if (!d || coin(t, 121) >= driftP(d) / r.len) return; if (coin(t, 128) < homeChance(d) && (homeBack(r.X, r.home.X, t) || homeBack(r.T, r.home.T, t))) return;
+    if (r.shuf) { const k = Math.floor(coin(t, 122) * r.len), a = r.X[j]; r.X[j] = r.X[k]; r.X[k] = a } else if (coin(t, 123) < .5) r.T[j] = coin(t, 124); else r.X[j] = [coin(t, 125), coin(t, 126), coin(t, 127)] },
+  out(r, n, pos, P) { const p = n % r.len, low = r.T[p] < .5 + .4 * r.bias, [a, b, c] = r.X[p];
+    let x = r.sp === 0 ? (a + b + c) / 3 : r.sp === 1 ? .5 + (a - .5) * .35 : r.sp === 2 ? a : (a < .5 ? .3 * a : 1 - .3 * (1 - a)); x = Math.pow(clamp(x, 0, .999), Math.pow(2, -2 * r.bias));
+    const half = Math.max(1, Math.ceil(P.length / 2)), pl = low ? P.slice(0, half) : P.slice(P.length - half), m = pl[Math.min(pl.length - 1, Math.floor(x * pl.length))];
+    return {notes: [m], vel: low ? .9 : .78} } };
+
+/* TRIGS — Elektron's trig conditions: one bar of steps, each with a rule for WHEN it plays — every time, 1:2 (the first of every two passes),
+   2:4, 3:4, 4:4, FIRST, NOT FIRST, FILL (the last pass of the phrase), a steady 50% (the same dice every 8 bars), PRE (if the step before played),
+   NEI (if the other track did) — and some steps carry a note that changes only on its pass. One bar becomes an 8-bar phrase with no randomness. */
+const TG = (d, c, o) => Object.assign({d, c, dd: 0}, o || {});
+const TRIGS0 = () => { const a = Array(16).fill(null); a[0] = TG(0, 'ALL', {v: .95}); a[2] = TG(2, 'ALL'); a[3] = TG(1, 'ALL', {kc: '2:2', kd: 1}); a[4] = TG(0, 'ALL'); a[6] = TG(3, 'P50'); a[7] = TG(4, '!PRE'); a[8] = TG(0, 'ALL');
+  a[10] = TG(2, '2:4', {rat: 2}); a[11] = TG(1, 'ALL'); a[12] = TG(3, '1:2'); a[13] = TG(2, '!1ST'); a[14] = TG(5, 'FILL', {rat: 3}); a[15] = TG(0, '4:4', {dd: 2, hold: 1}); return a };
+const TRIGS1 = () => { const a = Array(16).fill(null); a[0] = TG(0, '1:4'); a[6] = TG(1, 'NEI'); a[8] = TG(2, '3:4'); return a };
+const TRIG_FAM = {'1:2': '2:2', '2:2': '1:2', '2:4': '3:4', '3:4': '4:4', '4:4': '2:4', '1:4': '2:4', 'P50': 'P75', 'P75': 'P50', 'ALL': 'P75'};
+function trigOK(c, it, r, tr, k) { if (c === 'ALL') return true; if (c === '1ST') return it === 1; if (c === '!1ST') return it !== 1; if (c === 'FILL') return it % r.ph === 0;
+  if (c === 'PRE') return r.pre[tr]; if (c === '!PRE') return !r.pre[tr]; if (c === 'NEI') return r.pre[1 - tr];
+  if (c[0] === 'P') return hashI(it % 8 * 131 + k * 2 + tr, 97 + r.salt, S.machSeed) < +c.slice(1) / 100;
+  const [a, b] = c.split(':').map(Number); return (it - 1) % b === a - 1 }
+MM.trigs = {own: true,
+  init(r, sd) { const t0 = TRIGS0(), t1 = TRIGS1(); if (sd % 3 === 1) [t0, t1].forEach(a => a.forEach(g => { if (g) g.d = 4 - g.d }));
+    Object.assign(r, {t0, t1, ph: sd % 3 === 2 ? 8 : 4, salt: sd % 13, pre: [true, true], cur: null, home: deep(t0)}) },
+  tick(r, t, L, d) { const k = t % L % 16, it = Math.floor(t / L) + 1;
+    if (t % L === 0 && t && d) for (let c = nChg(d, t, 151); c > 0; c--) { if (coin(t + c, 152) < homeChance(d) && homeBack(r.t0, r.home, t + c)) continue;
+      const q = coin(t + c, 153), live = r.t0.map((g, i) => g ? i : -1).filter(i => i > 0), g = r.t0[live[Math.floor(coin(t + c, 154) * live.length)]];
+      if (q < .3 && g) { if (TRIG_FAM[g.c]) g.c = TRIG_FAM[g.c] } else if (q < .6 && g) g.dd = clamp(g.dd + (coin(t + c, 155) < .5 ? -1 : 1), -2, 2);
+      else if (q < .75 && d >= 3) r.salt = (r.salt + 1) % 97;
+      else if (q < .9 && d >= 5) { if (live.length >= 9 && coin(t + c, 156) < .5) r.t0[live[Math.floor(coin(t + c, 157) * live.length)]] = null; else { const free = r.t0.map((x, i) => x ? -1 : i).filter(i => i > 0); if (free.length && live.length < 12) r.t0[free[Math.floor(coin(t + c, 158) * free.length)]] = TG(Math.floor(coin(t + c, 159) * 5), ['ALL', '1:2', '2:4', 'P50'][Math.floor(coin(t + c, 160) * 4)]) } }
+      else if (d >= 7) r.ph = r.ph === 4 ? 8 : 4 }
+    const ev1 = (tr, g) => { if (!g) return null; const ok = trigOK(g.c, it, r, tr, k); if (!/PRE|NEI/.test(g.c)) r.pre[tr] = ok; return ok ? g.d + g.dd + (g.kc && trigOK(g.kc, it, r, tr, k) ? g.kd : 0) : null };
+    const a = ev1(0, r.t0[k]), b = ev1(1, r.t1[k]), g = r.t0[k] || {}; r.cur = {a, b, v: g.v || .8, rat: g.rat || 0, hold: g.hold || 0} },
+  out(r, n, pos, P) { const c = r.cur; if (!c) return null; const base = lowOf(P, 6), nt = x => at(P, base + x);
+    if (c.a !== null) return {notes: [nt(c.a)], vel: c.v, ratchet: c.rat, hold: !!c.hold, second: c.b !== null ? nt(c.b) : undefined};
+    return c.b !== null ? {notes: [nt(c.b)], vel: .75} : null } };
+
+/* MUNICH — the "I Feel Love" pulse: dry eighths of root and fifth, octave up or down, and every one comes back a sixteenth later — quieter,
+   darker, from the other side (a delay trick on the record; here, written into the sequence) */
+const MUN_ROWS = [[[0, 0], [0, 1], [0, 0], [0, 1], [0, 0], [0, 1], [0, 0], [0, 1]], [[0, 0], [0, 1], [1, 0], [0, 1], [0, 0], [0, 1], [1, 0], [1, 1]],
+  [[0, 0], [0, 0], [0, 1], [0, 0], [1, 0], [0, 0], [0, 1], [1, 0]], [[0, 0], [0, 1], [0, 1], [1, 0], [0, 0], [0, 1], [1, 1], [1, 0]]];
+MM.munich = {own: true, init(r, sd) { r.row = deep(MUN_ROWS[sd % 4]); r.home = deep(r.row) },
+  tick(r, t, L, d) { if (t % L || !t || !d) return; for (let c = nChg(d, t, 71); c > 0; c--) { if (coin(t + c, 72) < homeChance(d) && homeBack(r.row, r.home, t + c)) continue; const s = r.row[1 + Math.floor(coin(t + c, 73) * 7)]; if (coin(t + c, 74) < .6) s[1] = s[1] ? 0 : 1; else s[0] = s[0] ? 0 : 1 } },
+  out(r, n, pos, P, L, d) { const k = pos % 16, [tn, o] = r.row[(k >> 1) % 8], root = P[0], fifth = P.find(m => m - root === 7) ?? P[Math.min(2, P.length - 1)], m = bassFloor(fold((tn ? fifth : root) + 12 * o)), w = S.engine === 0 ? .2 : .35;
+    return k % 2 === 0 ? {notes: [m], vel: (k >> 1) % 2 ? .86 : 1, tide: o ? .3 : -.2, pan: -w} : {notes: [m], vel: d >= 8 ? .5 + .15 * Math.sin(2 * Math.PI * n / 128) : .58, tide: -.8, pan: w} } };
+
+/* TONNETZ — voice leading (neo-Riemannian): three fingers on the chord that slide to the NEAREST notes of the next chord, holding the notes the
+   two chords share — a pianist's hand that never jumps. DRIFT moves one finger to a neighbouring chord tone (inside a 7th chord that is one triad
+   turning into its neighbour); from DRIFT 6 a finger now and then crosses the octave. */
+const TZ_FIGS = [[0, 1, 2, 1], [0, 2, 1, 2], [2, 1, 0, 1], [0, 1, 0, 2], [0, 1, 2, 1, 2, 1, 0, 1]];
+const mid3 = P => { const i = S.engine === 0 ? 0 : Math.max(0, Math.floor((P.length - 3) / 2)), o = P.slice(i, i + 3); while (o.length < 3) o.push(fold(o[o.length - 1] + 12)); return o };
+const vLead = (v, P) => { const used = new Set(); return v.map(x => { const c = P.slice().sort((a, b) => Math.abs(a - x) - Math.abs(b - x) || a - b).find(m => !used.has(m)) ?? x; used.add(c); return c }).sort((a, b) => a - b) };
+MM.tonnetz = {init(r, sd) { Object.assign(r, {fig: sd % 5, v: null, sig: ''}) },
+  tick(r, t, L, d, hd, P) { const sig = P.join(','); if (r.sig !== sig) { r.v = r.v && !(d === 0 && S.slot === 0) ? vLead(r.v, P) : mid3(P); r.sig = sig }
+    if (t % L || !t || !d) return; for (let c = nChg(d, t, 161); c > 0; c--) { const h = mid3(P);
+      if (coin(t + c, 162) < homeChance(d)) { const i = r.v.findIndex((x, i) => x !== h[i]); if (i >= 0) { r.v[i] = h[i]; r.v.sort((a, b) => a - b); continue } }
+      if (d >= 6 && coin(t + c, 163) < .25) { if (coin(t + c, 164) < .5) r.v[0] = fold(r.v[0] + 12); else r.v[2] = fold(r.v[2] - 12) }
+      else { const i = Math.floor(coin(t + c, 165) * 3), j = P.indexOf(r.v[i]) + (coin(t + c, 166) < .5 ? -1 : 1), m = P[j]; if (m !== undefined && !r.v.includes(m)) { const nv = r.v.slice(); nv[i] = m; if (Math.max(...nv) - Math.min(...nv) <= 19) r.v = nv } }
+      r.v.sort((a, b) => a - b) } },
+  out(r, n, pos, P, L, d) { if (!r.v) r.v = mid3(P); const f = TZ_FIGS[r.fig], m = r.v[f[pos % f.length]]; return {notes: [m], vel: pos % 4 ? .8 : 1, second: pos === 0 && d >= 3 ? P[0] : undefined} } };
+
+/* PERMUTE — after Caterina Barbieri's permutations of a few notes: five chord tones whose ORDER changes by plain hunt (change ringing: neighbours
+   swap in pairs, so every change is small, and the order comes home after exactly ten changes), read through a fixed score of gates */
+MM.permute = {own: true, init(r, sd) { const k = sd % 4 === 3 ? 4 : 5, G = k === 4 ? 16 : 24; Object.assign(r, {k, perm: [...Array(k).keys()], hunt: 0, reps: 0, g: Array.from({length: G}, (_, i) => i === 0 || hashI(sd, 400 + i, 5) < .68 ? 1 : 0), goff: 0}) },
+  tick(r, t, L, d) { if (t % r.k === 0 && t > 0 && d && ++r.reps >= Math.max(1, Math.round(32 / d))) { r.reps = 0; for (let s = r.hunt; s + 1 < r.k; s += 2) { const x = r.perm[s]; r.perm[s] = r.perm[s + 1]; r.perm[s + 1] = x } r.hunt ^= 1;
+    if (d >= 6 && coin(t, 41) < (d - 5) * .15) r.goff = (r.goff + 1) % r.g.length } },
+  out(r, n, pos, P, L, d) { if (!r.g[(n + r.goff) % r.g.length]) return null; if (d >= 9 && n % [4, 3, 2, 1, 1, 2, 3, 4][Math.floor(n / 64) % 8]) return null;
+    const i = n % r.k, j = r.perm[i], lo = lowOf(P, r.k); return {notes: [ladder(P, lo + j)], idx: lo + j, vel: i ? .8 : 1, tide: (j - (r.k - 1) / 2) * .25} } };
+
+/* INFINITY — Per Nørgård's infinity series (0, 1, −1, 2, 1, 0, −2, 3 …): a tune built from itself, every fourth note singing the whole tune again
+   a step lower down the scale of time. DRIFT walks on to the next bar of the series. */
+const NOR = (() => { const a = new Int8Array(4096); for (let i = 1; i < 4096; i++) a[i] = i % 2 ? a[i >> 1] + 1 : -a[i >> 1]; return a })();
+MM.infinity = {init(r, sd) { Object.assign(r, {m: [0, 1, 5, 10, 17, 21][sd % 6], st: sd % 7 === 6 ? 2 : 1}) },
+  tick(r, t, L, d) { if (t % L || !t || !d) return; r.m = (r.m + nChg(d, t, 17)) % 120 },
+  out(r, n, pos, P, L) { const Lp = L <= 8 ? 8 : L <= 16 ? 16 : 32; let v = NOR[((r.m * Lp + pos) * r.st) % 4096]; if (S.engine !== 1) v = Math.sign(v) * Math.min(Math.abs(v), 3);
+    return {notes: [at(P, Math.floor((P.length - 1) / 2) + v)], vel: pos % 2 ? .78 : .95} } };
+
+/* GRID — after Make Noise's René: sixteen notes on a 4 × 4 map, walked by two clocks, one across and one down (every step across, every 5th
+   down: a walk 20 steps long from 16 notes). Two doors are shut: the walker skips them, or (on some pattern numbers) rests there. */
+const CNT = [t => t % 4, t => 3 - t % 4, t => [0, 1, 2, 3, 2, 1][t % 6]];
+MM.grid = {own: true,
+  init(r, sd) { const sp = 1 + (sd % 2), cells = []; for (let y = 0; y < 4; y++) { const b = [0, 2, 1, 3][y] + Math.floor(hashI(sd, 500 + y, 5) * 2); for (let x = 0; x < 4; x++) cells.push(clamp(b + x * sp, 0, 8)) }
+    const acc = Array(16).fill(1); for (let c = 0; c < 2; c++) acc[1 + Math.floor(hashI(sd, 510 + c, 5) * 15)] = 0;
+    Object.assign(r, {cells, acc, home: {cells: cells.slice(), acc: acc.slice()}, ye: [5, 3, 7, 4][(sd >> 1) % 4], xm: 0, ym: 0, seek: sd % 3 ? 1 : 0, tx: -1, ty: -1, cur: 0}) },
+  tick(r, t, L, d) { if (t % L === 0 && t && d) for (let c = nChg(d, t, 171); c > 0; c--) { if (coin(t + c, 172) < homeChance(d) && (homeBack(r.cells, r.home.cells, t + c) || homeBack(r.acc, r.home.acc, t + c))) continue;
+      const q = coin(t + c, 173), i = Math.floor(coin(t + c, 174) * 16);
+      if (q < .4 || (q < .55 && d < 2)) r.cells[i] = clamp(r.cells[i] + (coin(t + c, 175) < .5 ? -1 : 1), 0, 8);
+      else if (q < .55) { const j = i % 4 < 3 ? i + 1 : i - 1, x = r.cells[i]; r.cells[i] = r.cells[j]; r.cells[j] = x }
+      else if (q < .7 && d >= 3 && i) { if (!r.acc[i] || r.acc.filter(Boolean).length > 11) r.acc[i] ^= 1 }
+      else if (q < .85 && d >= 5) r.ye = [3, 4, 5, 7][([3, 4, 5, 7].indexOf(r.ye) + (coin(t + c, 176) < .5 ? 3 : 1)) % 4];
+      else if (q < .9 && d >= 5) r.seek ^= 1;
+      else if (d >= 7) { r.xm = Math.floor(coin(t + c, 177) * 3); r.ym = Math.floor(coin(t + c, 178) * 3) } }
+    r.tx++; if (t % r.ye === 0) r.ty++; let loc = CNT[r.xm](r.tx) + 4 * CNT[r.ym](r.ty);
+    if (!r.acc[loc]) { if (r.seek) { while (!r.acc[loc]) loc = (loc + 1) % 16 } else loc = -1 } r.cur = loc },
+  out(r, n, pos, P) { if (r.cur < 0) return null; return {notes: [at(P, lowOf(P, 9) + r.cells[r.cur])], vel: n % r.ye === 0 ? .95 : .72, tide: ((r.cur >> 2) / 3 - .5) * 1.6} } };
+
+/* FUGUE — after Fugue Machine: one short subject, read by two players at once — one at full speed, one at half speed, upside down and a step
+   higher (augmentation and inversion, the old counterpoint tricks); from DRIFT 8 a third player runs backwards at double speed. DRIFT changes the
+   second player: where it starts, upside down or not, how high, which way, how fast. */
+const FUGUE_SUBS = [[0, 2, 1, 3, 2, 4, 3, 1], [0, 1, 2, 4, 3, 2, 1, 2], [0, 2, 4, 3, 1, 2, 0, 1], [0, 3, 2, 1, 2, 4, 3, 2]];
+MM.fugue = {own: true, init(r, sd) { Object.assign(r, {S: FUGUE_SUBS[sd % 4], B: {sp: .5, sty: 0, st: 0, inv: 1, tr: 2}}); r.home = deep(r.B) },
+  tick(r, t, L, d) { if (t % L || !t || !d) return; for (let c = nChg(d, t, 81); c > 0; c--) { const B = r.B;
+      if (coin(t + c, 82) < homeChance(d)) { const ks = Object.keys(B).filter(k => B[k] !== r.home[k]); if (ks.length) { const k = ks[Math.floor(coin(t + c, 83) * ks.length)]; B[k] = r.home[k]; continue } }
+      const q = Math.floor(coin(t + c, 84) * 5); if (q === 0) B.st = (B.st + (coin(t + c, 85) < .5 ? 7 : 1)) % 8; else if (q === 1) B.inv ^= 1; else if (q === 2) B.tr = clamp(B.tr + (coin(t + c, 86) < .5 ? -1 : 1), -2, 4); else if (q === 3) B.sty = (B.sty + 1) % 3; else B.sp = [.5, 1, 1.5, 2][Math.floor(coin(t + c, 87) * 4)] } },
+  out(r, n, pos, P, L, d) { const base = lowOf(P, 6), hd = h => { const a = Math.floor(n * h.sp); if (n > 0 && a === Math.floor((n - 1) * h.sp)) return null; const k = a + h.st, i = h.sty === 0 ? k % 8 : h.sty === 1 ? 7 - k % 8 : [0, 1, 2, 3, 4, 5, 6, 7, 6, 5, 4, 3, 2, 1][k % 14]; return at(P, base + (h.inv ? -r.S[i] : r.S[i]) + h.tr) };
+    const a = hd({sp: 1, sty: 0, st: 0, inv: 0, tr: 0}), b = hd(r.B), c = d >= 8 ? hd({sp: 2, sty: 1, st: 3, inv: 0, tr: 4}) : null;
+    return {notes: c !== null && c !== a ? [a, c] : [a], vel: n % 4 ? .82 : 1, second: b !== null && b !== a ? b : undefined} } };
+
+/* BOUNCE — a bouncing ball (the OP-1's Tombola, Bitwig's Dribble): dropped from 8 steps it lands on 0, 8, 12, 14, 15 — closer together and softer
+   each time, stepping down the chord; odd pattern numbers add a second ball rising from below. DRIFT changes one ball's height, bounce, drop or note. */
+const bounceHits = (b, L) => { const h = {}; let t = b.drop, g = b.G, k = 0; while (t < L && k < 12) { if (h[t] === undefined) h[t] = k; k++; if (g < .75) break; t += Math.max(1, Math.round(g)); g *= b.e } return h };
+MM.bounce = {own: true, init(r, sd) { r.A = {drop: 0, G: 8, e: .5, j: 0}; r.B = sd % 2 ? {drop: 8, G: 6, e: .618, j: 0} : null; r.home = deep([r.A, r.B]) },
+  tick(r, t, L, d) { if (t % L || !t || !d) return; for (let c = nChg(d, t, 181); c > 0; c--) { const balls = r.B ? [r.A, r.B] : [r.A], bi = Math.floor(coin(t + c, 182) * balls.length), b = balls[bi], h = r.home[bi];
+      if (coin(t + c, 183) < homeChance(d)) { const ks = Object.keys(b).filter(k => b[k] !== h[k]); if (ks.length) { b[ks[0]] = h[ks[0]]; continue } }
+      const q = Math.floor(coin(t + c, 184) * 4), s = coin(t + c, 185) < .5 ? -1 : 1;
+      if (q === 0) b.G = clamp(b.G + s, 3, L - 1); else if (q === 1) b.e = clamp(Math.round((b.e + .05 * s) * 100) / 100, .4, .85); else if (q === 2) b.drop = clamp(b.drop + s, 0, L >> 1); else b.j = clamp(b.j + s, -3, 3) } },
+  out(r, n, pos, P, L) { const ka = bounceHits(r.A, L)[pos], kb = r.B ? bounceHits(r.B, L)[pos] : undefined, lo = lowOf(P, 5), na = k => at(P, P.length - 1 + r.A.j - k), nb = k => at(P, lo + 2 + r.B.j + k);
+    if (ka !== undefined) return {notes: [na(ka)], vel: Math.max(.35, Math.pow(r.A.e, ka)), tide: 1.2 * Math.pow(r.A.e, ka) - .3, second: kb !== undefined ? nb(kb) : undefined};
+    return kb !== undefined ? {notes: [nb(kb)], vel: Math.max(.35, Math.pow(r.B.e, kb)) * .9} : null } };
+
+/* INTERLOCK — Tangerine Dream's "one sequencer for four bars, another for eight": two DIFFERENT figures of different lengths (16 against 12, 20,
+   24 or 32 steps) — taking turns (HOCKET), answering bar by bar (ANSWER) or stacked; they meet again only after the two lengths line up */
+MM.interlock = {own: true,
+  init(r, sd) { const bl = [12, 20, 24, 32][sd % 4], ka = 5 + Math.floor(hashI(sd, 600, 5) * 4), kb = Math.max(3, Math.round(bl * .45));
+    Object.assign(r, {bl, ma: evenHits(16, ka, 0), mb: evenHits(bl, kb, Math.floor(hashI(sd, 601, 5) * bl)), na: Array.from({length: 16}, (_, i) => Math.floor(hashI(sd, 610 + i, 5) * 3)), nb: Array.from({length: bl}, (_, i) => Math.floor(hashI(sd, 650 + i, 5) * 3)), mode: Math.floor(sd / 4) % 3, boff: 0}); r.home = r.nb.slice() },
+  tick(r, t, L, d) { if (t % 16 || !t || !d) return; for (let c = nChg(d, t, 91); c > 0; c--) { if (coin(t + c, 92) < homeChance(d)) { if (r.boff) { r.boff = 0; continue } if (homeBack(r.nb, r.home, t + c)) continue }
+      if (coin(t + c, 93) < .6) r.boff = (r.boff + 1) % r.bl; else r.nb[Math.floor(coin(t + c, 94) * r.bl)] = Math.floor(coin(t + c, 95) * 3) } },
+  out(r, n, pos, P) { const a = n % 16, b = (n + r.boff) % r.bl, half = Math.max(1, P.length >> 1), lo = P.slice(0, half), hi = P.slice(P.length - half);
+    let ah = r.ma[a], bh = r.mb[b]; if (r.mode === 0) bh = bh && !ah; else if (r.mode === 1) { if (Math.floor(n / 16) % 2) ah = ah && a % 8 === 0; else bh = 0 }
+    if (ah) return {notes: [lo[r.na[a] % lo.length]], vel: a ? .82 : 1, second: bh ? hi[r.nb[b] % hi.length] : undefined};
+    return bh ? {notes: [hi[r.nb[b] % hi.length]], vel: .74, tide: .5} : null } };
+
+/* LIGHTS — after the Klee sequencer: a ring of sixteen lamps, a few of them lit, marching round; every lit lamp in the first half adds its knob to
+   the note (in chord tones), the second half adds a second note on top. One knob moved moves every note that lamp lights — a motif shifting. */
+const rotl16 = x => ((x << 1) | (x >>> 15)) & 0xFFFF;
+MM.lights = {own: true,
+  init(r, sd) { let pat = 1; const k = 2 + (sd % 2), gap = [3, 5][(sd >> 1) % 2]; for (let i = 1; i < k; i++) pat |= 1 << ((i * gap) % 16);
+    const pots = q => Array.from({length: 8}, (_, i) => { const u = hashI(sd, q + i, 5); return u < .45 ? 0 : u < .85 ? 1 : u < .96 ? 2 : 3 });
+    Object.assign(r, {pat, pa: pots(700), pb: pots(720)}); r.home = {pa: r.pa.slice(), pb: r.pb.slice()} },
+  tick(r, t, L, d) { r.pat = rotl16(r.pat); if (t % 16 || !t || !d) return; for (let c = nChg(d, t, 101); c > 0; c--) { if (coin(t + c, 102) < homeChance(d) && (homeBack(r.pa, r.home.pa, t + c) || homeBack(r.pb, r.home.pb, t + c))) continue;
+      if (coin(t + c, 103) < .55) { const ar = coin(t + c, 104) < .6 ? r.pa : r.pb, j = Math.floor(coin(t + c, 105) * 8); ar[j] = clamp(ar[j] + (coin(t + c, 106) < .5 ? -1 : 1), 0, 4) }
+      else { const np = r.pat ^ (1 << Math.floor(coin(t + c, 107) * 16)), k = popc(np); if (k >= 1 && k <= 5) r.pat = np } } },
+  out(r, n, pos, P) { const A = [], B = []; for (let i = 0; i < 16; i++) if ((r.pat >> i) & 1) (i < 8 ? A : B).push(i); if (!A.length) return null;
+    const a = A.reduce((s, i) => s + r.pa[i], 0), b = B.reduce((s, j) => s + r.pb[j - 8], 0), base = lowOf(P, 5);
+    return {notes: [ladder(P, base + a)], vel: A.includes(0) ? 1 : .8, second: B.length ? ladder(P, base + a + b) : undefined} } };
+
+/* RULE — a row of lights that switches itself by one simple rule (Wolfram's elementary cellular automata: rule 110 by default, which wanders a
+   while and then finds its tune). Each run of lit cells is a rising arpeggio. LOCKED the row holds; with DRIFT it morphs toward its next
+   generation a few cells at a time, so the change is gradual and the rule's real path is kept. */
+const RULES = [110, 30, 54, 73, 150, 184, 62, 106, 41, 169];
+const eca = (row, rule, W) => { let o = 0; for (let i = 0; i < W; i++) { const l = (row >> ((i + 1) % W)) & 1, c = (row >> i) & 1, rr = (row >> ((i - 1 + W) % W)) & 1; if ((rule >> (l << 2 | c << 1 | rr)) & 1) o |= 1 << i } return o };
+MM.rule = {own: true,
+  init(r, sd, L) { const W = Math.max(4, Math.min(16, L)); let row = 1; for (let i = 1; i < W; i++) if (hashI(sd, 800 + i, 5) < .4) row |= 1 << i; Object.assign(r, {W, rule: RULES[sd % RULES.length], row, tgt: 0, h1: -1, h2: -1}); r.tgt = eca(row, r.rule, W) },
+  tick(r, t, L, d) { if (t % L || !t || !d || coin(t, 7) >= .25 + .075 * d) return; const W = r.W, full = (1 << W) - 1, diff = r.row ^ r.tgt, s0 = Math.floor(coin(t, 8) * W); let k = d >= 10 ? W : 1 + Math.floor(d / 4);
+    for (let q = 0; q < W && k > 0; q++) { const i = (s0 + q) % W; if ((diff >> i) & 1) { r.row ^= 1 << i; k-- } }
+    if (r.row === r.tgt) r.tgt = eca(r.row, r.rule, W);
+    if (r.row === 0 || r.row === full || r.row === r.h1 || r.row === r.h2) { r.row ^= 1 << Math.floor(coin(t, 9) * W); if (!r.row) r.row = 1; r.tgt = eca(r.row, r.rule, W) }   // dead, solid or frozen: one spark (never on a longer cycle: rule 110's tune must survive)
+    r.h2 = r.h1; r.h1 = r.row },
+  out(r, n, pos, P) { const p = pos % r.W; if (!((r.row >> p) & 1)) return null; let run = 0; for (let q = p - 1; q >= 0 && ((r.row >> q) & 1); q--) run++;
+    return {notes: [at(P, Math.floor(P.length / 3) + run)], vel: run ? .76 : 1, tide: (popc(r.row) / r.W - .5) * 2} } };
+
+/* SHAPES — after Kaitlyn Aurelia Smith's EUCLID: the notes sit on the six corners of a shape (an octahedron), and walking an edge takes 1 to 4 steps,
+   so a note lasts as long as the road to the next one. The walk takes every edge once and comes home; DRIFT now and then takes another road. */
+const OCTA_E = []; for (let a = 0; a < 6; a++) for (let b = a + 1; b < 6; b++) if (a + b !== 5) OCTA_E.push([a, b]);   // every pair of corners but the three opposite ones
+function euler(sd) { const adj = Array.from({length: 6}, () => []); OCTA_E.forEach(([a, b], i) => { adj[a].push([b, i]); adj[b].push([a, i]) });
+  adj.forEach((l, v) => l.sort((x, y) => hashI(sd, 900 + v * 16 + x[0], 5) - hashI(sd, 900 + v * 16 + y[0], 5)));
+  const used = new Set(), stack = [0], path = []; while (stack.length) { const v = stack[stack.length - 1], e = adj[v].find(([, i]) => !used.has(i)); if (e) { used.add(e[1]); stack.push(e[0]) } else path.push(stack.pop()) }
+  return path.reverse().slice(0, -1) }   // twelve corners; the walk closes back on the first
+MM.shapes = {own: true,
+  init(r, sd) { const DUR = [1, 2, 2, 3, 4]; Object.assign(r, {route: euler(sd), dur: OCTA_E.map((_, i) => DUR[Math.floor(hashI(sd, 950 + i, 5) * 5)]), ri: 0, until: -1, cur: -1, len: 1, first: 0}) },
+  tick(r, t, L, d) { if (r.until - t > 8) r.until = t; if (t < r.until) { r.cur = -1; return }
+    const R = r.route, here = R[r.ri % 12]; let ni = (r.ri + 1) % 12;
+    if (d && coin(t, 107) < driftP(d) / 12) { const nb = OCTA_E.filter(([a, b]) => a === here || b === here).map(([a, b]) => a === here ? b : a), alt = nb[Math.floor(coin(t, 108) * nb.length)], occ = []; R.forEach((v, i) => { if (v === alt) occ.push(i) }); if (occ.length) ni = occ[Math.floor(coin(t, 109) * occ.length)] }
+    const nx = R[ni], ei = OCTA_E.findIndex(([a, b]) => (a === here && b === nx) || (b === here && a === nx)), len = r.dur[ei] || 2;
+    r.cur = here; r.len = len; r.first = r.ri % 12 === 0 ? 1 : 0; r.until = t + len; r.ri = ni },
+  out(r, n, pos, P) { if (r.cur < 0) return null; return {notes: [ladder(P, lowOf(P, 6) + r.cur)], vel: r.first ? 1 : .8, gate: r.len} } };
+
+/* TANGLE — after Rob Hordijk's Rungler (the Benjolin): a short loop of bits fed by a wobbling clock that the loop itself bends — it settles into a
+   little pattern, gets pushed out, and searches for the next one. Three bits make the note (the lowest level rests) and the filter talks with it.
+   LOCKED it only recirculates; from DRIFT 9 it is all new data, pure chaos. */
+MM.tangle = {init(r, sd, L) { const len = L >= 16 ? 8 : Math.max(4, Math.min(L, 16)), mask = (1 << len) - 1; let reg = 0; for (let k = 0; k < 200; k++) { reg = Math.floor(hashI(sd, 1100 + k, 5) * 65536) & mask; const b = popc(reg); if (b > 1 && b < len - 1) break }
+    let f = .17 + hashI(sd, 1150, 5) * .66; for (const bad of [1 / 4, 1 / 3, 1 / 2, 2 / 3, 3 / 4]) if (Math.abs(f - bad) < .03) f += .06;
+    Object.assign(r, {reg, len, ph: hashI(sd, 1151, 5), f, duo: sd % 2}) },
+  tick(r, t, L, d) { const len = r.len, D = ((r.reg >> (len - 3)) & 7) / 7; r.ph = (r.ph + r.f * (1 + .35 * (D - .5))) % 1; const data = r.ph < .5 ? 1 : 0, last = (r.reg >> (len - 1)) & 1, rg = d >= 9 || (d && coin(t, 4) < driftP(d) / len);
+    r.reg = ((r.reg << 1) | (rg ? data ^ last : last)) & ((1 << len) - 1) },
+  out(r, n, pos, P) { const len = r.len, D = (r.reg >> (len - 3)) & 7; if (!D) return null; const span = Math.min(6, P.length), lo = lowOf(P, span), i = lo + Math.floor(D * span / 8);
+    return {notes: [P[i]], idx: i, vel: .72 + .28 * ((r.reg >> 1) & 1), tide: (D / 7 - .5) * 2, second: r.duo ? P[lo + Math.floor((r.reg & 7) * span / 8)] : undefined} } };
+
+/* PATTERN → COMPLEX: the machines in the order they are offered (families together), and what each one does in a line */
+const MACH_IDS = ['turing', 'dejavu', 'tangle', 'lights', 'berlin', 'stages', 'trigs', 'munich', 'acid', 'euclid', 'bounce', 'grid', 'rule', 'phase', 'fugue', 'interlock', 'cells', 'loops', 'glass', 'climb', 'permute', 'infinity', 'tonnetz', 'shapes'];
+const MACH_INFO = {turing: 'A LOOP THAT SLIPS', dejavu: 'TWO HANDS ONE MEMORY', tangle: 'CHAOS THAT SETTLES', lights: 'LIT LAMPS ADD UP', berlin: 'OCTAVE PUMP ROWS', stages: 'TAPS HOLDS + ROLLS',
+  trigs: 'EVERY BAR A VERSE', munich: 'EVERY NOTE ECHOES', acid: '303 SLIDES + ACCENTS', euclid: 'HITS SPREAD EVENLY', bounce: 'A BOUNCING BALL', grid: 'TWO CLOCKS ONE MAP', rule: 'LIGHTS FOLLOW A RULE',
+  phase: 'TWO VOICES DRIFT APART', fugue: 'ONE TUNE TWO SPEEDS', interlock: 'TWO TUNES INTERLOCK', cells: 'SHORT CELLS IN A ROUND', loops: 'UNEQUAL TAPE LOOPS', glass: 'GROWS NOTE BY NOTE',
+  climb: 'CLIMBS EACH PASS', permute: 'SAME NOTES NEW ORDER', infinity: 'A TUNE MADE OF ITSELF', tonnetz: 'SMOOTH VOICE LEADING', shapes: 'NOTES ON A SHAPE'};
+const machOn = () => { const id = R.DIRECTIONS[S.dir] && R.DIRECTIONS[S.dir].id; return MM[id] ? id : '' };   // the machine driving the notes ('' = SIMPLE)
+const nSimple = () => R.DIRECTIONS.findIndex(d => MM[d.id]);   // the simple directions come first in the list
 const machName = id => (R.DIRECTIONS.find(d => d.id === id) || {}).name || '';
 /* ◀▶ on the play screen: the machines while one is driving, else the simple directions */
 const cornerTxt = () => { const m = machOn(); return m ? machName(m) + ' · ' + (S.drift ? 'DRIFT ' + S.drift : 'LOCKED') : R.PATTERNS[S.pattern].name + ' · ' + R.DIRECTIONS[S.dir].name };
-function stepDir(d) { const m = machOn(); if (m) { const L = MACH_IDS.length, j = (MACH_IDS.indexOf(m) + d + L) % L; S.dir = R.DIRECTIONS.findIndex(x => x.id === MACH_IDS[j]) } else { const L = nSimple(); S.dir = (S.dir + d + L) % L; S.dirSimple = S.dir } mst.key = '' }   // (Build 56) these make their own rhythm: they play every step of the figure and choose their own rests
-const CELLS = [[0, 2], [0, 1, 2], [2, 1, 0, 1], [0, 0, 2, 3], [1, 2, 3, 2], [3, 2, 1, 0], [0, 4], [2, 3, 4, 3, 2], [4, 3, 2], [0, 2, 4, 2]], GLASS_FIG = [0, 1, 2, 3, 4, 5], CLIMB_FIG = [0, 1, 2, 1];
-const acidStep = (j, sd) => { const r = q => hashU(j * 13.37 + q * 3.1 + sd * .0173), a = r(1), b = r(2);
-  return {t: a < .55 ? 0 : a < .75 ? 2 : a < .9 ? 1 : 3, o: b < .62 ? 0 : b < .9 ? 1 : -1, acc: r(3) < (j % 4 === 0 ? .45 : .2), sl: r(4) < .22, rest: j > 0 && r(5) < .16} };
-const BERLIN_ROWS = [[[0, 0], [0, 1], [2, 0], [0, 1], [1, 0], [0, 1], [2, 0], [1, 1]], [[0, 0], [2, 0], [1, 1], [2, 0], [0, 1], [2, 0], [1, 1], [2, 0]], [[0, 0], [1, 0], [2, 0], [0, 1], [2, 0], [1, 0], [0, 0], [2, -1]], [[0, 0], [0, 0], [2, 0], [0, 1], [0, 0], [1, 1], [2, 0], [0, 1]]];
-const PHASE_FIG = [0, 2, 4, 0, 2, 4, 1, 3, 0, 2, 4, 1];
-const mst = {key: ''};   // the running machine's memory (its loop, its row switches, its phase), made anew when the brain or its seed changes
-function machState(id) { const key = id + ':' + S.machSeed; if (mst.key !== key) { const sd = S.machSeed % 100003, r = k => hashU(k * 1.618 + sd * .0137);
-    Object.assign(mst, {key, reg: Array.from({length: 64}, (_, i) => r(i + 1)), sw: Array.from({length: 8}, (_, i) => r(i + 101) < .12 ? 1 : 0), row: S.machSeed % BERLIN_ROWS.length, off: 1 + Math.floor(r(9) * 11), cyc: 0, leak: Array(64).fill(0),
-      acid: Array.from({length: 16}, (_, j) => acidStep(j, sd)), ekf: [.31, .44, .56, .69][S.machSeed % 4], ekd: 0, rot: S.machSeed % 16, gs: 2, gd: 1, gi: 0, grep: 0, ca: 0, ci: 0, crep: 0, cb: 0, coff: 0,
-      lens: [7, 9, 11, 13, 17].map((v, i) => [v, r(i + 201)]).sort((x, y) => x[1] - y[1]).map(x => x[0]), lph: [0, 1, 2, 3, 4].map(i => Math.floor(r(i + 301) * 17))}) } return mst }
-function machStep(id, n, pos, P, L) { const st = machState(id), d = S.drift || 0;
-  if (id === 'turing') { const k = pos % 64;
-    if (pos === 0 && n > 0 && d && st.lastT !== n) { st.lastT = n; const pc = Math.pow(d / 10, 1.3);   // at the top of each pass, maybe ONE note slips to a nearby chord tone (two from DRIFT 8)
-      for (let c = 0; c < (d >= 8 ? 2 : 1); c++) if (hashU(n * 7 + 3 + c * 31) < pc) { const j = Math.floor(hashU(n * 11 + 5 + c * 17) * Math.min(64, L || 16)); st.reg[j] = clamp(st.reg[j] + (hashU(n * 13 + 1 + c) - .5) * .45, 0, .999) } }
-    const v = st.reg[k]; if (v < .09) return null; const i = Math.min(P.length - 1, Math.floor(v * P.length)); return {notes: [P[i]], idx: i, vel: v > .62 ? 1 : .78} }
-  if (id === 'berlin') { const row = BERLIN_ROWS[st.row], k = pos % row.length;
-    if (pos === 0 && n > 0 && d && hashU(n * 13 + 7) < d * .07) { const j = Math.floor(hashU(n * 17 + 1) * row.length); st.sw[j] = (st.sw[j] + 1 + Math.floor(hashU(n * 19) * 2)) % 3 }
-    if (st.sw[k] === 1) return null; const [t, o] = row[k], base = P.slice(0, Math.max(1, Math.min(P.length, 3))), m = fold(base[t % base.length] + 12 * o);
-    return {notes: [m], idx: Math.max(0, P.indexOf(m)), vel: st.sw[k] === 2 || k === 0 ? 1 : .74, tide: Math.sin(2 * Math.PI * n / 256) * (1 + d * .25)} }
-  if (id === 'phase') { const L = PHASE_FIG.length; if (n % L === 0 && n > 0 && st.lastCyc !== n) { st.lastCyc = n; st.cyc++; if (d && st.cyc % Math.max(1, 11 - d) === 0) st.off = (st.off + 1) % L }
-    const a = PHASE_FIG[n % L] % P.length, b = PHASE_FIG[(n + st.off) % L] % P.length; return {notes: [P[a]], idx: a, vel: .9, second: P[b]} }
-  const toneAt = j => j < P.length ? P[j] : fold(P[j % P.length] + 12 * Math.floor(j / P.length));
-  if (id === 'acid') { const k = pos % 16, nx = st.acid[(k + 1) % 16];
-    if (pos === 0 && n > 0 && d && st.lastA !== n) { st.lastA = n; if (hashU(n * 37 + 5) < d * .08) { const j = Math.floor(hashU(n * 41 + 3) * 16); st.acid[j] = acidStep(j, n * 7 + 3) } }
-    const s = st.acid[k]; if (s.rest && k) return null; const base = P.slice(0, Math.max(1, Math.min(P.length, 4))), m = fold(base[s.t % base.length] + 12 * s.o);
-    return {notes: [m], idx: Math.max(0, P.indexOf(m)), vel: s.acc ? 1 : .66, tide: s.acc ? 1.6 : -.6, hold: !!(nx && nx.sl && !nx.rest)} }
-  if (id === 'euclid') { const Ln = L || 16; if (pos === 0 && n > 0 && d && st.lastE !== n) { st.lastE = n; const q = hashU(n * 43 + 7); if (q < d * .05) st.rot = (st.rot + 1) % Ln; else if (q < d * .08) st.ekd = clamp(st.ekd + (hashU(n * 47) < .5 ? -1 : 1), -3, 3) }
-    const k = clamp(Math.round(Ln * st.ekf) + st.ekd, 2, Ln - 1), p = (pos + st.rot) % Ln, hit = p === 0 || Math.floor(p * k / Ln) !== Math.floor((p - 1) * k / Ln);   // the even spread: k hits over Ln steps
-    if (!hit) return null; const c = Math.floor(p * k / Ln), i = (c * 2) % P.length; return {notes: [P[i]], idx: i, vel: c === 0 ? 1 : .8} }
-  if (id === 'glass') { const N = Math.min(GLASS_FIG.length, Math.max(3, P.length + 1)), R = Math.max(1, 11 - d), j = GLASS_FIG[st.gi % GLASS_FIG.length];
-    const out = {notes: [toneAt(j)], idx: j % P.length, vel: st.gi === 0 ? 1 : .8};
-    st.gi++; if (st.gi >= st.gs) { st.gi = 0; st.grep++; if (d && st.grep >= R) { st.grep = 0; st.gs += st.gd; if (st.gs >= N) { st.gs = N; st.gd = -1 } else if (st.gs <= 2) { st.gs = 2; st.gd = 1 } } } return out }
-  if (id === 'cells') { const R = Math.max(1, 12 - d), ca = st.ca % CELLS.length, cell = CELLS[ca], cb = CELLS[(ca + CELLS.length - 1) % CELLS.length], j = cell[st.ci % cell.length], jb = cb[st.ci % cb.length];
-    const out = {notes: [toneAt(j)], idx: j % P.length, vel: st.ci === 0 ? .95 : .8, second: st.ca > 0 ? toneAt(jb) : undefined};
-    st.ci++; if (st.ci >= cell.length) { st.ci = 0; st.crep++; if (d && st.crep >= R) { st.crep = 0; st.ca++ } } return out }
-  if (id === 'loops') { if (pos === 0 && n > 0 && d && st.lastL !== n) { st.lastL = n; if (hashU(n * 53 + 1) < d * .04) { const q = Math.floor(hashU(n * 59) * st.lens.length); st.lens[q] = clamp(st.lens[q] + (hashU(n * 61) < .5 ? -2 : 2), 5, 23) } }
-    const out = []; for (let i = 0; i < Math.min(P.length, st.lens.length); i++) if ((n + st.lph[i]) % st.lens[i] === 0) out.push(P[i]);
-    return out.length ? {notes: out, idx: P.indexOf(out[0]), vel: .82} : null }
-  if (id === 'climb') { if (pos === 0 && n > 0 && st.lastC !== n) { st.lastC = n; st.coff = d ? (st.coff + 1) % (d + 1) : 0 }
-    const j = CLIMB_FIG[pos % CLIMB_FIG.length] + st.coff; return {notes: [toneAt(j)], idx: j % P.length, vel: pos % 4 === 0 ? 1 : .78} }
-  return null }
+function stepDir(d) { const m = machOn(); if (m) { const L = MACH_IDS.length, j = (MACH_IDS.indexOf(m) + d + L) % L; S.dir = R.DIRECTIONS.findIndex(x => x.id === MACH_IDS[j]) } else { const L = nSimple(); S.dir = (S.dir + d + L) % L; S.dirSimple = S.dir } mst.key = '' }
+/* a machine's figure as it stands now, for the staff: one pass played on a copy of its memory, LOCKED */
+function machFigure(id) { const P = pool(), ln = R.lanesFor(S.pattern, S.cx, S.poly).lanes[0], Ln = ln.n, M = MM[id]; if (!P.length) return {seq: [0]};
+  const st = deep(machState(id, Ln)), own = machOwn(id, Ln), ms = []; delete st.clk;
+  for (let k = 0; k < Ln; k++) { advance(st, k, Ln, (r, t) => M.tick(r, t, Ln, 0, own || !!ln.hits[t % Ln], P)); if (!own && !ln.hits[k]) continue; const o = M.out(st.r, k, k, P, Ln, 0); if (o && o.notes.length) ms.push(o.notes[0]) }
+  if (!ms.length) return {seq: [0]}; const u = [...new Set(ms)].sort((a, b) => a - b); return {seq: ms.map(m => u.indexOf(m)), lines: Math.max(2, u.length), scatter: id === 'loops' || id === 'tangle' || id === 'dejavu'} }
+
+/* DRIFT on a plain direction: the figure slowly morphs, one step a chord tone up or down, now and then */
+const LEAK = {seed: -1, leak: []}, leakOf = () => { if (LEAK.seed !== S.machSeed) { LEAK.seed = S.machSeed; LEAK.leak = Array(64).fill(0) } return LEAK };
 /* (Build 53, Zac 12-16: "ghosts are cool can you do more variations in there?") nine ghosts, every one of them still a chord tone, on the other side:
    ECHO an octave up 2 steps later · CANON 2 chord tones up 3 later · HALO both + one more · SHADOW an octave below, on the note · MIRROR the figure
    upside down, a step later · ROUND the same melody coming in again 4 and 8 steps later (a round, like a choir in a hall) · RIPPLE a falling cascade
@@ -507,20 +820,22 @@ const ghostNote = (m, P, how) => { if (how === 'oct') return fold(m + 12); if (h
   if (how[0] === 'd') { const j = i - +how.slice(2); return j >= 0 ? P[j] : fold(P[j + P.length] - 12) }   // dn1 · dn2 · dn3: the chord tones below
   const j = i + (how === 'up2' ? 2 : 1); return j < P.length ? P[j] : fold(P[j - P.length] + 12) };
 function emitStep(n, t0, step, L, P, order, shape, pk, note, event, tAt) { const grid = L.grid, ch = S.chance || 0;
-  const did0 = R.DIRECTIONS[S.dir].id, own = OWN_RHYTHM[did0], lineMono = MACH[did0] && (labNow() ? labTweak(labNow()).mono : monoNow());   // (a MONO line under a machine: no extra lanes cutting into it)
-  L.lanes.forEach((ln, li) => { const pos = n % ln.n; if (li > 0 && lineMono) return; if (!ln.hits[pos] && !(li === 0 && own)) return; if (ch && li === 0 && pos !== 0 && hashU(pos * 3 + 1 + S.machSeed % 997) < ch * .035) return;   // (Build 51: by the step's place in the figure — so the loop you like comes round again)
+  const did0 = R.DIRECTIONS[S.dir].id, own = MM[did0] ? machOwn(did0, L.lanes[0].n) : false, lineMono = MM[did0] && (labNow() ? labTweak(labNow()).mono : monoNow());   // (a MONO line under a machine: no extra lanes cutting into it)
+  L.lanes.forEach((ln, li) => { const pos = n % ln.n; if (li > 0 && lineMono) return; const isM = li === 0 && !!MM[did0], rest = p => !!(ch && p !== 0 && hashU(p * 3 + 1 + S.machSeed % 997) < ch * .035), heard = !!((ln.hits[pos] || (li === 0 && own)) && !(li === 0 && rest(pos)));
+    if (!heard && !isM) return;   // (Build 60) a machine is clocked on every step, heard or not, so its register keeps time with the bar   // (Build 51: by the step's place in the figure — so the loop you like comes round again)
     const accent = R.accent(grid, n % grid); let notes, idx, pi = -1;
-    let mv = 1, tide = 0, second, hold = false; const did = li === 0 ? R.DIRECTIONS[S.dir].id : '';
-    if (li === 0 && MACH[did]) { const r = machStep(did, n, pos, P, ln.n); if (!r) return; notes = r.notes; idx = r.idx; pi = pos; mv = r.vel; tide = r.tide || 0; second = r.second; hold = !!r.hold }   // a MACHINE plays this hit
+    let mv = 1, tide = 0, second, hold = false, mgate = 0, mpan, mrat = 0; const did = li === 0 ? R.DIRECTIONS[S.dir].id : '';
+    if (isM) { const r = machStep(did, n, pos, P, ln.n, heard, t => { const p = t % ln.n; return !!((ln.hits[p] || own) && !rest(p)) }); if (!r || !heard) return; notes = r.notes; second = r.second;
+      if (!notes.length) { if (second === undefined) return; notes = [second]; second = undefined } idx = r.idx; pi = pos; mv = r.vel; tide = r.tide || 0; hold = !!r.hold; mgate = r.gate || 0; mpan = r.pan; mrat = r.ratchet || 0 }   // a MACHINE plays this step (gate = a tie in steps · pan · ratchet = a drum-roll)   // a MACHINE plays this hit
     else if (li === 0) { notes = pk.next(did, P, order); pi = pk.i - 1; idx = P.indexOf(notes[0]); if (ln.leap && pos % 6 === 2) notes = notes.map(m => fold(m + 12));
-      if (S.drift && notes.length === 1 && idx >= 0) { const st = machState('leak'); if (pos === 0 && n > 0 && hashU(n * 23 + 9) < S.drift * .07) { const j = Math.floor(hashU(n * 29 + 2) * ln.n); st.leak[j % 64] = clamp(st.leak[j % 64] + (hashU(n * 31) < .5 ? -1 : 1), -2, 2) }   // DRIFT on a plain direction: the figure slowly morphs
+      if (S.drift && notes.length === 1 && idx >= 0) { const st = leakOf(); if (pos === 0 && n > 0 && hashU(n * 23 + 9) < driftP(S.drift)) { const j = Math.floor(hashU(n * 29 + 2) * ln.n); st.leak[j % 64] = clamp(st.leak[j % 64] + (hashU(n * 31) < .5 ? -1 : 1), -2, 2) }   // DRIFT on a plain direction: the figure slowly morphs
         const lk = st.leak[pos % 64]; if (lk) { idx = clamp(idx + lk, 0, P.length - 1); notes = [P[idx]] } } }
     else { idx = li === 1 ? P.length - 1 : 0; notes = [fold(P[idx] + (li === 2 ? 12 : 0))] }
-    const gate = [.85, 2.6, .7][S.engine] * step * R.GATES[S.gate], rat = ch && li === 0 && hashU(pos * 3 + 2 + S.machSeed % 997) < ch * .045 ? 2 + Math.floor(hashU(pos * 3 + 3 + S.machSeed % 997) * Math.min(3, 1 + ch / 4)) : 0, reps = Math.max(ln.ratchet && pos % ln.ratchet === 1 ? 2 : 1, Math.min(4, rat));
+    const gate0 = [.85, 2.6, .7][S.engine] * step * R.GATES[S.gate], gate = mgate ? Math.max(gate0, mgate * step * .96) : gate0, rat = ch && li === 0 && hashU(pos * 3 + 2 + S.machSeed % 997) < ch * .045 ? 2 + Math.floor(hashU(pos * 3 + 3 + S.machSeed % 997) * Math.min(3, 1 + ch / 4)) : 0, reps = Math.max(ln.ratchet && pos % ln.ratchet === 1 ? 2 : 1, Math.min(4, rat), Math.min(4, mrat));
     const shp = tide ? [clamp(shape[0] + tide, 0, 10), shape[1], shape[2], shape[3]] : shape;   // (BERLIN's filter tide)
     for (let r = 0; r < reps; r++) { const t = t0 + r * step / reps, vel = (li ? .58 : accent * mv) * (r ? .72 : 1);
-      notes.forEach(m => { const k = notes.length > 1 ? P.indexOf(m) : idx; note(t, m, vel, (hold ? Math.max(gate, step * 1.08) : gate) / reps, {shape: shp, pan: panFor(li, Math.max(0, k), P.length)}) });   // (a slide holds into the next note)
-      if (second !== undefined) note(t, second, vel * .86, gate / reps, {shape: shp, pan: -panFor(li, Math.max(0, idx), P.length) || .5, ghost: true});   // PHASE's second voice, on the other side
+      notes.forEach(m => { const k = notes.length > 1 ? P.indexOf(m) : idx; note(t, m, vel, (hold ? Math.max(gate, step * 1.08) : gate) / reps, {shape: shp, pan: mpan !== undefined ? mpan : panFor(li, Math.max(0, k), P.length)}) });   // (a slide holds into the next note)
+      if (second !== undefined) note(t, second, vel * .86, gate / reps, {shape: shp, pan: mpan !== undefined ? -mpan : (-panFor(li, Math.max(0, idx), P.length) || .5), ghost: true});   // PHASE's second voice, on the other side
       if (event) event({t, lane: li, idx: Math.max(0, idx), vel, midi: notes[0], pi, slot: S.slot, pos, n: P.length}) }
     if (li === 0 && S.ghost && tAt) { const gp = -panFor(li, Math.max(0, idx), P.length) || .4; for (const [ds, how, lv] of GHOST_PLAN[S.ghost]) { const tg = tAt(n + ds); notes.forEach(m => note(tg, ghostNote(m, P, how), lv * accent, gate * .9, {shape, pan: gp, ghost: true})) } } }) }
 /* EXPORT (Zac 12-16): the loop that is playing, as files for a DAW — a perfectly cut audio loop and the same notes as MIDI. The loop is rendered
@@ -531,15 +846,17 @@ function loopPlan() { const L = R.lanesFor(S.pattern, S.cx, S.poly), grid = L.gr
 function exportName() { const b = EXPORT_BARS[S.exportBars], safe = x => x.replace(/×/g, 'x').replace(/♯/g, '#').replace(/♭/g, 'b').replace(/[^A-Za-z0-9#]+/g, '-').replace(/^-|-$/g, '');
   const tonal = S.auto && S.slots.length > 1 ? T.keyName(S.key, S.mode).split(' ')[0] + (S.mode ? 'm' : '') : chordName();   // chords that step on by themselves: the file is named by the key; one chord: by the chord
   return 'ARPCADE_' + safe(labNow() ? labNow().name : AU.ENGINES[S.engine].sounds[S.sound[S.engine]].name) + '_' + safe(tonal) + '_' + S.bpm + 'bpm_' + b + (b > 1 ? 'bars' : 'bar') }
-async function renderLoop() { const keepM = JSON.stringify(mst); try { return await renderLoop1() } finally { Object.assign(mst, JSON.parse(keepM)) } }   // (an EXPORT plays the machine on a copy of its memory)
+let renderHold = null; const renderRelease = () => { if (!renderHold) return; S.drift = renderHold.d; renderHold = null };
+async function renderLoop() { const keepM = JSON.stringify(mst); try { return await renderLoop1() } finally { renderRelease(); const o = JSON.parse(keepM); for (const k in mst) delete mst[k]; Object.assign(mst, o) } }   // (an EXPORT plays the machine on a copy of its memory; the live one picks up exactly where it was)   // (an EXPORT plays the machine on a copy of its memory)
 async function renderLoop1() { const {L, grid, step, perBar, bars, barSec} = loopPlan(), sr = 48000, n = Math.round(bars * barSec * sr), lead = .02, swing = swingNow(L, grid), mul = R.RATES[S.rate].mul, tick0 = 60 / S.bpm / (grid === 12 ? 3 : 4);
-  const OC = window.OfflineAudioContext || window.webkitOfflineAudioContext, oc = new OC(2, Math.round(lead * sr) + n * 2 + Math.round(.013 * sr), sr), oa = new AU.Audio(); oa.tapeSpeed = () => 1; oa.build(oc); await oa.enableSynth(); if (au.limOn) await oa.enableLimiter(); oa.groove(grid === 12 ? 3 : 4, swing > .5); oa.setTempo(S.bpm); for (const id in au.wets) oa.setWet(id, au.wets[id]);
+  const OC = window.OfflineAudioContext || window.webkitOfflineAudioContext, oc = new OC(2, Math.round(lead * sr) + n * 2 + Math.round(.013 * sr), sr), oa = new AU.Audio(); oa.levelDb = S.level || 0; oa.tapeSpeed = () => 1; oa.build(oc); await oa.enableSynth(); if (au.limOn) await oa.enableLimiter(); oa.groove(grid === 12 ? 3 : 4, swing > .5); oa.setTempo(S.bpm); for (const id in au.wets) oa.setWet(id, au.wets[id]);
   const slot0 = S.slot, shape = shapeNow(), notes = [], eng = S.engine, snd = S.sound[eng]; let P = pool(), order = drawnOrder();
+  renderHold = {d: S.drift}; S.drift = 0;   // (Build 60) an EXPORT is the loop as it stands: DRIFT holds still, the machine plays a copy of its memory
   for (let pass = 0; pass < 2; pass++) { const pk = new R.Picker(), base = lead + pass * bars * barSec; let es = slot0, ecb = 0;
     for (let k = 0; k < bars * perBar; k++) { const sw = swingAt(k * mul, swing, tick0), t0 = base + k * step + sw;
       if (k % perBar === 0) { if (S.auto && S.slots.length > 1) { if (k > 0 && ++ecb >= barsOf(es)) { ecb = 0; es = (es + 1) % S.slots.length } S.slot = es; P = pool(); order = drawnOrder() } oa.bar(t0, barSec, step, 60 / S.bpm / (grid === 12 ? 3 : 2), swing > .5, tick0) }
       emitStep(k, t0, step, L, P, order, shape, pk, (t, m, v, d, o) => { oa.note(t, m, v, d, eng, snd, soundOpt(Object.assign({t0: base, bar: barSec}, o))); if (pass) notes.push({t: t - base, m, v, d: AU.holdFor(d, shape, 440 * Math.pow(2, (m - 69) / 12))}) }, null, j => base + j * step + swingAt(j * mul, swing, tick0)) } }
-  S.slot = slot0;   // (the render walked the chords; the instrument is back on the one it was on)
+  S.slot = slot0; renderRelease();   // (the render walked the chords; the instrument is back on the one it was on)
   /* the loop is cut where the sound actually comes OUT (the limiter's look-ahead holds it back a couple of ms): the file starts exactly on its first note, in step with its MIDI */
   const buf = await oc.startRendering(), off = Math.round(lead * sr) + n + Math.round(oa.pathDelay() * sr), F = Math.min(960, n >> 3), ch = [0, 1].map(c => { const d = buf.getChannelData(c), out = d.slice(off, off + n);
     for (let i = 0; i < F; i++) { const w = (i + 1) / F; out[n - F + i] = out[n - F + i] * (1 - w) + d[off - F + i] * w } return out });   // the last 20 ms lean over onto the first time through, which is what the loop's first sample follows: the loop point is one unbroken wave
@@ -667,8 +984,10 @@ const CTL = {
            pickOf('VOICE', () => 2, () => monoNow() ? 0 : 1, i => { S.mono[S.engine][S.sound[S.engine]] = 1 - i }, () => [2, VOICE_Y, PW - 4, 17], {stop: true, hit: (x, y) => y < VOICE_Y || y > VOICE_Y + 17 ? -1 : x < PW / 2 ? 0 : 1}),
            pickOf('SOUND', () => 9, () => S.sound[S.engine], i => { S.sound[S.engine] = i }, () => [2, SND_Y - 5, PW - 4, 4 * SND_ROW + 17], {grid: {rows: 5},   /* (Build 49, Zac 12-16: the box was choking the bottom row's underline) */ hit: (x, y) => { const r = Math.floor((y - SND_Y + 2.5) / SND_ROW); return r < 0 || r > 4 ? -1 : (x > PW / 2 ? 5 + r : r) > 8 ? -1 : (x > PW / 2 ? 5 + r : r) }})],
 
-  SOUND: [pickOf('SOUND', () => 9, () => S.sound[S.engine], i => { S.sound[S.engine] = i }, () => [2, 104, PW - 4, 18]),
-          ...['TONE', 'PUNCH', 'ATTACK', 'TAIL'].map((n, k) => Object.assign(macro(n, k), {k: 'value', box: () => [3 + k * 46, 125, 40, 52]}))],
+  SOUND: [pickOf('SOUND', () => 9, () => S.sound[S.engine], i => { S.sound[S.engine] = i }, () => [2, 104, PW * .68 - 1, 18], {word: () => AU.ENGINES[S.engine].sounds[S.sound[S.engine]].name}),
+          ...['TONE', 'PUNCH', 'ATTACK', 'TAIL'].map((n, k) => Object.assign(macro(n, k), {k: 'value', box: () => [3 + k * 46, 125, 40, 52]})),
+          /* (Build 60) LEVEL: how loud this preset sits, -12 … +6 dB — the FACTORY presets use it to sit at one loudness, and it is saved with yours */
+          pickOf('LEVEL', () => 19, () => S.level + 12, i => { S.level = i - 12; au.setLevel(S.level) }, () => [PW * .68 + 3, 100, PW * .32 - 5, 24], {word: () => lvTxt(S.level), stop: true})],
   PATTERN: [pickOf('GROOVE', () => R.PATTERNS.length, () => S.pattern, i => { S.pattern = i }, () => [2, 2, PW - 4, 18]),   // SIMPLE
             pickOf('COMPLEX', () => MACH_IDS.length + 1, () => { const m = machOn(); return m ? MACH_IDS.indexOf(m) + 1 : 0 }, i => { const m = machOn(); if (i === 0) { if (m) S.dir = S.dirSimple || 0 } else { if (!m) S.dirSimple = S.dir; S.dir = R.DIRECTIONS.findIndex(d => d.id === MACH_IDS[i - 1]) } mst.key = '' }, () => [2, 24, PW * .68 - 1, 28]),
             pickOf('PATTERN', () => 9999, () => (S.machSeed - 1) % 9999, i => { S.machSeed = i + 1; mst.key = '' }, () => [PW * .68 + 3, 24, PW * .32 - 5, 28]),   // (Build 60) the machine's pattern number: no hidden ingredient
@@ -732,7 +1051,7 @@ for (const pg of ['ENGINE', 'SOUND']) for (const c of CTL[pg]) if (c.n === 'ENGI
 const ctlsOf = it => CTL[it.k] || [];
 /* which control of the open page lies under a point of the screen (-1 = none) */
 const ctlAt = (x, y) => { const px = x - PX, py = y - PY; return ctlsOf(MENU[S.menuIdx]).findIndex(c => { const [bx, by, bw, bh] = c.box(); return px >= bx && px <= bx + bw && py >= by && py <= by + bh }) };
-function enterPage() { const cs = ctlsOf(MENU[S.menuIdx]); if (!cs.length) { const it = MENU[S.menuIdx]; if (it.open) it.open(); return } S.ctl = 0; S.mlv = 1; S.editing = false; if (MENU[S.menuIdx].k === 'SAVES') S.bank = 1 }   // (Build 59, Zac 12-17: "make the factory preset the default page when you open presets")   // (2.36) a page opens with its first control in focus; nothing happens until you turn something or press A
+function enterPage() { const cs = ctlsOf(MENU[S.menuIdx]); if (!cs.length) { const it = MENU[S.menuIdx]; if (it.open) it.open(); return } S.ctl = 0; S.mlv = 1; S.editing = false; S.recipe = false; if (MENU[S.menuIdx].k === 'SAVES') S.bank = 1 }   // (Build 59, Zac 12-17: "make the factory preset the default page when you open presets")   // (2.36) a page opens with its first control in focus; nothing happens until you turn something or press A
 function menuBack() { S.editing = false; if (S.mlv > 0) S.mlv = 0; else resume() }
 /* L / R (Zac 12-16): one chord at a time, and one step past the last chord is AUTO — the chords then step on by themselves */
 /* BARS PER CHORD grabbed (Build 54): ◀▶ walk the chords, ▲▼ the one you are on — 1 to 8 bars; below 1 is OFF (the chords stay until L / R) */
@@ -885,7 +1204,8 @@ function press(k, rep) {
     return;
   }
   if (s === 'menu') {
-    if (S.naming) { nameKey(k, rep); return }   // naming a save: every button belongs to the name
+    if (S.naming) { nameKey(k, rep); return }
+    if (S.recipe) { recipeKey(k, rep); return }   // (Build 60) OPEN RECIPE: ▲▼ a line · A opens its page · B or Y closes   // naming a save: every button belongs to the name
     if (k === 'esc') { if (rep) return; S.editing = false; if (S.mlv > 0) S.mlv = 0; else resume(); return }   // Esc on a keyboard: straight out to the list, then back to playing
     const it = MENU[S.menuIdx], cs = ctlsOf(it), c = cs[S.ctl], arrow = k === 'up' || k === 'down' || k === 'left' || k === 'right', d = k === 'right' || k === 'down' ? 1 : -1;
     if (k === 'select' && !rep) play(!S.playing);
@@ -1069,6 +1389,7 @@ function screenClick(e) { const [x, y] = screenPoint(e), s = S.screen, now = now
       if (u < .35) return applyStep(c, -1); if (u > .65) return applyStep(c, 1); return }
     if (c.k === 'lab') { const r = c.hit(px, py); if (r >= 0 && r < labList(S.labEng).length) labPick(r); return }
     if (c.k === 'rate') { const x = labList(S.labEng)[S.labSel[S.labEng]]; if (x) { labRate[x.id] = c.hit(px, py); labStore(); labKeep(x.id) } return }
+    if (c.k === 'saves' && S.recipe) { const r = c.hit(px, py); if (r >= 0 && r < recipeLines(S.facSel).length) { if (r === S.recSel) recipeGo(); else S.recSel = r } return }
     if (c.k === 'saves') { const r = c.hit(px, py), sk = S.bank ? 'facSel' : 'saveSel'; if (r >= 0 && r < (S.bank ? FACTORY.length : NSAVES)) { if (r === S[sk]) saveAct('a'); else { S[sk] = r; S.replaceUntil = 0 } } return }
     if (c.k === 'value') { dragCtl = {c, y, acc: 0, moved: false, side: u < .5 ? -1 : 1}; return } }   // a dial or the tempo: let go where you pressed = one step that way; drag up or down = turn it
   if (s === 'lib') { const r = Math.floor((y - 36) / 14.5), F = T.FAMILIES, fi = Math.max(0, F.findIndex(f => f.q.includes(S.libQ))); if (y > 216 || r < 0) return;
@@ -1442,11 +1763,14 @@ function pgSound(L) {
   if (L.ev) { const el = au.heard() - L.ev.t, td = E.d * 3; let st = -1, u = 0;
     if (el < 0) st = -1; else if (el < ea) { st = 0; u = el / ea } else if (el < gate) { if (el - ea < td) { st = 1; u = (el - ea) / td } else { st = 2; u = Math.min(1, (el - ea - td) / Math.max(.001, gate - ea - td)) } } else if (el - gate < E.r) { st = 3; u = (el - gate) / E.r }
     if (st >= 0) hi.udisc(X[st] + u * W4[st], yOf(lev[st](u)), 1.5, EMB) }
-  chips(AU.ENGINES[e].sounds.map(x => x.name), sd, PY + 108, fd === 0);
+  { const w0 = PW * .68, c0 = PX + 2 + w0 / 2, nm = AU.ENGINES[e].sounds[sd].name, on0 = fd === 0, tw = hi.textW(nm) + nm.length - 1;   // the sound's name in its box, LEVEL beside it
+    hi.text(nm, c0, PY + 108, {c: on0 ? WHITE : LIGHT, align: 'c', track: 1}); if (on0) hi.uline(c0 - tw / 2, PY + 117.5, c0 + tw / 2, PY + 117.5, EMB); sideArrows(PX + 7, PX + w0 - 5, PY + 108, on0);
+    const x = PX + w0 + 4, w = PW - w0 - 8, on = fd === 5, cx = x + w / 2; hi.frame(x, PY + 100, w, 24, HD); if (on) hi.uline(x + 6, PY + 123.5, x + w - 6, PY + 123.5, EMB);
+    hi.text('LEVEL', cx, PY + 103, {c: MID, sc: .74, align: 'c'}); hi.text(lvTxt(S.level), cx, PY + 113, {c: on ? EMB : S.level ? WHITE : LIGHT, align: 'c'}); sideArrows(x + 3, x + w - 3, PY + 113, on) }
   ['TONE', 'PUNCH', 'ATTACK', 'TAIL'].forEach((nm, k) => dial(PX + 23 + k * 46, PY + 142, 10, sh[k], nm, fd === k + 1, null, 'detent'));
 }
 function pgPattern(L) {
-  const LF = R.lanesFor(S.pattern, S.cx, S.poly), swing = S.swing ? R.SWINGS[S.swing] : (LF.swing || .5), fd = S.field, mo = machOn(), own = mo && OWN_RHYTHM[mo];
+  const LF = R.lanesFor(S.pattern, S.cx, S.poly), swing = S.swing ? R.SWINGS[S.swing] : (LF.swing || .5), fd = S.field, mo = machOn(), own = mo && machOwn(mo, LF.lanes[0].n);
   /* (Build 60, Zac 12-17) SIMPLE on top (the groove), COMPLEX under it (a machine) with its PATTERN number. Whatever a machine takes over dims and
      names who took it; whatever still works stays lit. One look tells you what is driving the rhythm and what is choosing the notes. */
   chips(R.PATTERNS.map(p => p.name), S.pattern, PY + 6, fd === 0, own);
@@ -1480,17 +1804,7 @@ function pgPattern(L) {
 }
 /* one cycle of a direction, as steps on the note ladder. Random kinds show a sample; RANDOM ONCE shows the very pattern that's looping. */
 function dirSequence(id, n) {
-  if (MACH[id]) { const P = pool(), st = machState(id), L = R.lanesFor(S.pattern, S.cx, S.poly).lanes[0].n;   // a MACHINE: its own figure, as it stands now
-    if (id === 'turing') return {seq: Array.from({length: Math.min(16, L)}, (_, k) => Math.min(n - 1, Math.floor(st.reg[k] * n)))};
-    if (id === 'berlin') { const row = BERLIN_ROWS[st.row], base = P.slice(0, Math.min(P.length, 3)), ms = row.map(([t, o]) => fold(base[t % base.length] + 12 * o)), u = [...new Set(ms)].sort((a, b) => a - b);
-      return {seq: ms.map(m => u.indexOf(m)), lines: u.length} }   // (its own lines: the octave pump reaches past your RANGE)
-    if (id === 'acid') { const base = P.slice(0, Math.max(1, Math.min(P.length, 4))), ms = st.acid.map(s => fold(base[s.t % base.length] + 12 * s.o)), u = [...new Set(ms)].sort((a, b) => a - b); return {seq: ms.map(m => u.indexOf(m)), lines: u.length} }
-    if (id === 'euclid') { const Ln = L || 16, k = clamp(Math.round(Ln * st.ekf) + st.ekd, 2, Ln - 1), out = []; for (let p = 0; p < Ln; p++) if (p === 0 || Math.floor(p * k / Ln) !== Math.floor((p - 1) * k / Ln)) out.push((Math.floor(p * k / Ln) * 2) % n); return {seq: out} }
-    if (id === 'glass') return {seq: GLASS_FIG.slice(0, Math.max(2, st.gs)).map(j => j % n)};
-    if (id === 'cells') return {seq: CELLS[st.ca % CELLS.length].map(j => j % n)};
-    if (id === 'loops') { const out = []; for (let s = 0; s < 32; s++) for (let i = 0; i < Math.min(n, st.lens.length); i++) if ((s + st.lph[i]) % st.lens[i] === 0) out.push(i); return {seq: out.length ? out : [0], scatter: true} }
-    if (id === 'climb') return {seq: Array.from({length: 16}, (_, p) => (CLIMB_FIG[p % 4] + st.coff) % n)};
-    return {seq: PHASE_FIG.map(v => v % n)} }
+  if (MM[id]) return machFigure(id);   // a MACHINE: its own figure, as it stands now
   const sample = (kind, len) => { const p = new R.Picker(), pl = [...Array(n).keys()], o = []; for (let i = 0; i < len; i++) o.push(p.next(kind, pl, [])[0]); return o };
   if (id === 'chord') return {seq: [-1]};
   if (id === 'once') return {seq: picker.onceP && picker.onceN === n ? picker.onceP.map(v => v % n) : sample('once', 8)};
@@ -1648,7 +1962,7 @@ function pgSaves(L, t) {
     for (let q = 0; q < NAME_LEN; q++) { const x = x0 + q * bw, on = q === N.pos; hi.frame(x + 1, PY + 30, bw - 2, 20, on ? EMB : HD); if (N.ch[q] !== ' ') hi.text(N.ch[q], x + bw / 2, PY + 34, {c: on ? WHITE : LIGHT, sc: 1.6, align: 'c'});
       if (on) { hi.text('▲', x + bw / 2, PY + 22, {c: EMB, sc: .7, align: 'c'}); hi.text('▼', x + bw / 2, PY + 54, {c: EMB, sc: .7, align: 'c'}) } }
     hi.text('SLOT ' + (N.slot + 1) + ' IS SAVED · A KEEPS THIS NAME', PC, PY + 70, {c: DIM, sc: .7, align: 'c'}) }
-  else if (msg) label(msg, PY + 6, EMB); else chips(['USER', 'FACTORY'], S.bank, PY + 6, S.field >= 0);   // (Build 52) the bank on top; a message takes its place for a moment
+  else if (msg) label(msg, PY + 6, EMB); else if (S.recipe && S.bank) label('THE RECIPE', PY + 6, EMB); else chips(['USER', 'FACTORY'], S.bank, PY + 6, S.field >= 0);   // (Build 52) the bank on top; a message takes its place for a moment
   const fac = S.bank ? facCard(S.facSel) : null, card = S.bank ? fac : sv;
   if (card && !S.naming) { const sv = card; const f = sv.info; iconWorld(f.e, PX + 32, PY + 40, t, L, true);
     const line = (str, y, c) => { const k = Math.max(.78, Math.min(1, tw / hi.textW(str))); hi.text(fit(str, tw / k), tx, y + 3.5 * (1 - k), {c, sc: k}) };   // a long line is drawn a little narrower; nothing is cut mid-word
@@ -1660,7 +1974,8 @@ function pgSaves(L, t) {
   else if (!S.naming) { hi.frame(PX + 12, PY + 20, 40, 40, HD); hi.dash(PX + 18, PY + 40, PX + 46, PY + 40, HD, 255, 2, 3);
     hi.text('EMPTY', tx, PY + 20, {c: LIGHT}) }
   hi.uline(PX + 8, PY + 84, PX + PW - 8, PY + 84, HD);
-  if (S.bank) return facRows();
+  if (S.bank && !S.naming && !S.recipe) hi.text('Y  RECIPE', PX + PW - 8, PY + 76, {c: DIM, sc: .66, align: 'r'});   // (Build 60) every ingredient is in the open
+  if (S.bank) return S.recipe ? recipeRows() : facRows();
   saveView();
   /* where the nine rows sit in the 99: a hairline track on the right and its thumb */
   { const ty = PY + SAVE_Y - 2.5, th = SAVE_ROWS * SAVE_ROW, bh = Math.max(6, th * SAVE_ROWS / NSAVES), by = ty + (th - bh) * S.saveTop / (NSAVES - SAVE_ROWS);
@@ -1678,6 +1993,29 @@ function facCard(i) { const f = FACTORY[i]; if (!f) return null; const pat = R.P
   return {name: f.name, tech: f.tech, info: {fac: true, e: f.eng, engine: AU.ENGINES[f.eng].name, sound: AU.ENGINES[f.eng].sounds[f.snd].name, key: T.keyName(S.key, S.mode).split(' ')[0] + (S.mode ? 'm' : '') + ' · ' + (S.mode ? f.min : f.maj),
     chords: [], feel: [dir ? dir.name : 'UP', f.drift ? 'DRIFT ' + f.drift : '', pat && pat.id !== 'straight' ? pat.name : ''].filter(Boolean).join(' · '), level: 'CX' + f.cx + ' ' + R.LEVEL_NAMES[f.cx - 1], fx}} }
 /* the FACTORY ledger: its number (▶ = the one the randomizer dealt last, or you loaded), its name, its tempo range */
+/* OPEN RECIPE (Build 60, Zac 12-17: "here are all the tools visible that created them. And now you can make your own and save them right here"):
+   every ingredient of a FACTORY preset, one line each, named by the page where it lives. A on a line loads the preset (if it isn't playing) and
+   opens that page, so you can see the tool and turn it. Nothing is hidden: these lines are everything the preset sets. */
+function recipeLines(i) { const f = FACTORY[i]; if (!f) return []; const dir = R.DIRECTIONS.find(d => d.id === f.dir), pat = R.PATTERNS.find(p => p.id === f.pat), mach = !!MM[f.dir], fx = [], sh = f.shape || [5, 5, 5, 5];
+  for (const r of RACKKEYS) AU.RACKS[r].fx.forEach(x => { const w = f.fx.find(([id]) => id === x.id); if (w) fx.push(x.short + ' ' + w[1]) });
+  return [['ENGINE', AU.ENGINES[f.eng].name + ' · ' + AU.ENGINES[f.eng].sounds[f.snd].name + (f.mono ? ' · MONO' : '')],
+    ['SOUND', 'TONE ' + sh[0] + ' PUNCH ' + sh[1] + ' ATTACK ' + sh[2] + ' TAIL ' + sh[3] + ' · LEVEL ' + lvTxt(f.lv || 0)],
+    ['CHORDS', (S.mode ? f.min : f.maj) + ' · ONE CHORD AT A TIME'],
+    ['PATTERN', (pat ? pat.name : 'STRAIGHT') + ' · ' + R.RATES[f.rate].name + ' · GATE ' + Math.round(R.GATES[f.gate] * 100) + '% · CX ' + f.cx],
+    ['PATTERN', mach ? 'COMPLEX ' + dir.name + ' · PATTERN ' + (f.seed || 1) + ' · ' + (f.drift ? 'DRIFT ' + f.drift : 'LOCKED') : 'COMPLEX OFF'],
+    ['DIRECTION', (mach ? '' : (dir ? dir.name : 'UP') + ' · ' + (f.drift ? 'DRIFT ' + f.drift + ' · ' : '')) + 'METER ' + ['OFF', '3/4', '5/8', '7/8'][f.poly || 0] + ' · CHANCE ' + (f.chance || 'OFF') + ' · GHOSTS ' + GHOSTS[f.ghost || 0]],
+    ['RANGE', (f.octs || [0]).map(o => (o > 0 ? '+' : '') + o).join(' ') + (f.octs && f.octs.length > 1 ? ' OCTAVES' : ' OCTAVE')],
+    ['TEMPO', f.bpm + ' BPM' + (f.swing ? ' · SWING ' + Math.round(R.SWINGS[f.swing] * 100) + '%' : '')],
+    ['PLAY', 'EFFECTS ' + (fx.length ? fx.join(' · ') : 'NONE')]] }
+const RECIPE_PAGE = {ENGINE: 'ENGINE', SOUND: 'SOUND', CHORDS: 'PROGRESSIONS', PATTERN: 'PATTERN', DIRECTION: 'DIRECTION', RANGE: 'RANGE', TEMPO: 'TEMPO', PLAY: 'RACKS'};
+function recipeKey(k, rep) { const n = recipeLines(S.facSel).length;
+  if ((k === 'up' || k === 'down') && !rep) S.recSel = clamp(S.recSel + (k === 'down' ? 1 : -1), 0, n - 1); else if (k === 'a' && !rep) recipeGo(); else if ((k === 'b' || k === 'y') && !rep) S.recipe = false }
+function recipeGo() { const ln = recipeLines(S.facSel)[S.recSel]; if (!ln) return; if (lastRecipe !== S.facSel || S.presetName !== FACTORY[S.facSel].name) { S.undo = capture(); loadFactory(S.facSel) } S.recipe = false;
+  if (ln[0] === 'PLAY') { S.mlv = 0; S.screen = 'play'; return } const mi = MENU.findIndex(m => m.k === ln[0]); if (mi >= 0) { S.menuIdx = mi; S.mlv = 0; enterPage(); if (ln[0] === 'PATTERN' && ln[1].startsWith('COMPLEX')) { S.ctl = 1; S.field = 1 } } }
+function recipeRows() { const L = recipeLines(S.facSel), fit = (s, w) => { while (hi.textW(s) > w && s.length > 1) s = s.slice(0, -1); return s };
+  L.forEach(([pg, txt], q) => { const y = PY + SAVE_Y + q * SAVE_ROW, sel = q === S.recSel, nm = RECIPE_PAGE[pg] || pg;
+    if (sel) { hi.rect(PX + 4, y - 2.5, PW - 9, 10.4, [24, 22, 21]); hi.rect(PX + 4, y - 2.5, .5, 10.4, EMB) }
+    hi.text(nm, PX + 8, y + 1, {c: sel ? EMB : DIM, sc: .66}); const k = .8, w = (PW - 66) / k; hi.text(fit(txt, w), PX + 60, y + .5, {c: sel ? WHITE : LIGHT, sc: k}) }) }
 function facRows() { facView(); const N = FACTORY.length, i = S.facSel, fit = (s, w) => { while (hi.textW(s) > w && s.length > 1) s = s.slice(0, -1); return s };
   { const ty = PY + SAVE_Y - 2.5, th = SAVE_ROWS * SAVE_ROW, bh = Math.max(6, th * SAVE_ROWS / N), by = ty + (th - bh) * S.facTop / Math.max(1, N - SAVE_ROWS);
     hi.uline(PX + PW - 2.5, ty, PX + PW - 2.5, ty + th, HD); hi.rect(PX + PW - 3.25, by, 1.5, bh, HL) }
@@ -1899,5 +2237,5 @@ try { if (navigator.audioSession) navigator.audioSession.type = 'playback' } cat
 try { au.build(); prepIntro().catch(() => {}); const ac = au.ac; A.log('load', {ua: navigator.userAgent.replace(/^Mozilla\/5\.0 /, '').slice(0, 140), sr: ac && ac.sampleRate, screen: innerWidth + 'x' + innerHeight + '@' + (devicePixelRatio || 1)});
   // sound back after the phone took it away (a call, the lock screen): no stutter or chop is left half-way; both rejoin on the next bar line
   watchAc(au.ac) } catch (e) {}   // the launch waits for a press on every device (Zac 12-15: "it needs to launch right on PRESS ANY BUTTON"); it never starts by itself because the browser happens to allow sound
-A.game = {machIds: MACH_IDS, machOn, nSimple, barsOf, kickVel, swingNow: () => swingNow(R.lanesFor(S.pattern, S.cx, S.poly), R.lanesFor(S.pattern, S.cx, S.poly).grid), factory: FACTORY, loadFactory, lastPreset: () => lastRecipe, mach: {step: machStep, state: () => mst, seq: dirSequence}, recRange: () => recRange().slice(), loadRange, rebuild: why => rebuildAudio(why || 'test'), ctls: k => CTL[k] || [], pointing: v => { pointForce = v === undefined ? null : !!v; return pointing() }, S, press, release, au, enterPlay, roll, clock: () => ({steps: stepLog.slice(), drumT, drumNo}), played: () => events.slice(), recipes: RECIPES, bars: () => barsAcc, menu: MENU, menuY, beats: BEATS, bootT: () => bootTime(), saves: () => saves, exportLoop, exportName};
+A.game = {recipeLines, recipeGo, machIds: MACH_IDS, machOn, nSimple, barsOf, kickVel, swingNow: () => swingNow(R.lanesFor(S.pattern, S.cx, S.poly), R.lanesFor(S.pattern, S.cx, S.poly).grid), factory: FACTORY, loadFactory, lastPreset: () => lastRecipe, mach: {step: machStep, state: () => mst, seq: dirSequence}, recRange: () => recRange().slice(), loadRange, rebuild: why => rebuildAudio(why || 'test'), ctls: k => CTL[k] || [], pointing: v => { pointForce = v === undefined ? null : !!v; return pointing() }, S, press, release, au, enterPlay, roll, clock: () => ({steps: stepLog.slice(), drumT, drumNo}), played: () => events.slice(), recipes: RECIPES, bars: () => barsAcc, menu: MENU, menuY, beats: BEATS, bootT: () => bootTime(), saves: () => saves, exportLoop, exportName};
 })(window.ARP = window.ARP || {});

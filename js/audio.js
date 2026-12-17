@@ -215,7 +215,7 @@ Audio.prototype.wire = function (offline) {   // offline: an OfflineAudioContext
   const post = g(Math.pow(10, -1.71 / 20));   // the browser's limiter adds 1.71 dB of make-up gain at these settings: taken back out, so every level sits exactly where it was tuned.
   /* LOUDNESS: the +4 dB lift comes from the look-ahead limiter (enableLimiter, 2.6); this browser limiter is the stage it replaces, kept for devices without worklets. */
   this.dest = ac.createGain(); this.dest.connect(ac.destination);   // (Build 59) THE LAST VOLUME: every sound leaves through it, so a hidden or closed page fades out instead of being cut
-  this.master = g(MASTER); this.glue = glue; node.connect(glue); glue.connect(this.master); this.master.connect(lim); lim.connect(post); post.connect(clip); clip.connect(this.dest);
+  this.master = g(MASTER * Math.pow(10, (this.levelDb || 0) / 20)); this.glue = glue; node.connect(glue); glue.connect(this.master); this.master.connect(lim); lim.connect(post); post.connect(clip); clip.connect(this.dest);   // (Build 60) master × LEVEL: the preset's own volume
   this.analyser = ac.createAnalyser(); this.analyser.fftSize = 1024; clip.connect(this.analyser);
   this.tail = {lim};   // (enableLimiter swaps this stage for the look-ahead limiter)
   /* THE DRUM BUS (2.23, Zac 12-15: "4 knobs underneath to twist ... FILTER. DISTORTION ... the master compression I hear in the OP-XY for drums
@@ -490,6 +490,8 @@ Audio.prototype.releaseHeld = function (eng, id) { const sn = this.synthNodes &&
   const pend = this.synthPend && this.synthPend[eng]; if (pend) for (const q of pend) if (q.hold === id) q.off = Math.min(q.off, q.t + .25) };
 /* A NEW SOUND AT ONCE (Build 49): the old sound's notes fade in ~12 ms, the ones not yet begun are dropped; a new sound never glides in from the old one's last note */
 /* HUSH (Build 59): the last volume to silence in 20 ms (on = true) or back up in 30 ms — so leaving the page never ends on a cut, a click or a buzz */
+/* LEVEL (Build 60): the preset's volume in dB, -12 … +6, glided so a change never clicks */
+Audio.prototype.setLevel = function (db) { this.levelDb = db || 0; const m = this.master; if (!m || !this.ac) return; m.gain.setTargetAtTime(MASTER * Math.pow(10, this.levelDb / 20), this.ac.currentTime, .03) };
 Audio.prototype.hush = function (on) { const ac = this.ac, d = this.dest; if (!ac || !d) return; const t = ac.currentTime, p = d.gain; if (p.cancelAndHoldAtTime) p.cancelAndHoldAtTime(t); else { p.cancelScheduledValues(t); p.setValueAtTime(p.value, t) } p.linearRampToValueAtTime(on ? 0 : 1, t + (on ? .02 : .03)) };
 Audio.prototype.cutSynth = function () { if (!this.ac) return; const t = this.ac.currentTime; this.last = [null, null, null];
   if (this.synthOn) { for (const e in this.synthNodes) { const sn = this.synthNodes[e]; if (sn) sn.port.postMessage({cmd: 'cut'}) } for (const e in this.synthPend) this.synthPend[e] = [] }
