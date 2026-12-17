@@ -28,7 +28,7 @@ const ENGINES = [
     {name:'DRIFTWOOD'}]},                // a wooden kalimba / marimba: struck, a little sharp then settling, a soft knock in the body
   {id:'lead', name:'LEAD', sounds:[
     {name:'WINGBEAT'},
-    {name:'STAR PLUCK'},
+    {name:'SEPIA PIANO'},                // (Build 55, Zac 12-16: "delete star pluck and make like a retro vintage aged classical piano soft") a soft felt piano on old tape
     {name:'PRISM',mono:true},                      // (2.29, replaces STARBURST) a voice made of vowels, with an octave harmony
     {name:'SQUARE ROOT'},                // (leads = geometric, psychedelic, universal) the arcade's own voice: a pure square wave with a late vibrato
     {name:'CRYSTAL BELL'},               // a struck bell: bright metal at the strike, a pure ring after
@@ -380,15 +380,19 @@ Audio.prototype.drum = function (time, kind, vel, len, soft) { const ac = this.a
   if (name) {   // the measured kit
     const lv0 = v * KIT_GAIN[name], air = .94 + .12 * hz(4), long = soft && kind === 3 ? 2.6 : 1;   // the soft open hat: the shaker held longer
     const semi = kind >= 8 && kind <= 10 ? Math.pow(2, (kind - 9) / 12) : 1;   // the toms: one drum, a semitone apart
+    const gs = [];   // (Build 55) this hit's layers — an open hat keeps them, so the next closed hat can choke it
     for (const L of KIT[name]) { const g = ac.createGain(), t = time + ((L[0] === 'n' ? L[7] : 0) || 0), [lv, att, dec] = L[0] === 's' ? L.slice(4, 7) : L.slice(-3 - (L[0] === 'n' && L[7] ? 1 : 0)).slice(0, 3),
         end = t + att + dec * long * 7 + .03, p = g.gain;
-      p.value = 0; p.setValueAtTime(0, t); p.linearRampToValueAtTime(lv * lv0, t + att); p.setTargetAtTime(0, t + att, dec * long); g.connect(this.drumBus);
+      gs.push(p); p.value = 0; p.setValueAtTime(0, t); p.linearRampToValueAtTime(lv * lv0, t + att); p.setTargetAtTime(0, t + att, dec * long); g.connect(this.drumBus);
       if (L[0] === 's') { const o = ac.createOscillator(), k = pf * semi; o.type = 'sine'; o.frequency.setValueAtTime(L[1] * k, t); o.frequency.setTargetAtTime(L[2] * k, t, L[3]); o.connect(g); o.start(t); o.stop(end) }
       else if (L[0] === 'n') { const nz = ac.createBufferSource(), f = ac.createBiquadFilter(); nz.buffer = noise; nz.loop = true; f.type = {l: 'lowpass', h: 'highpass', b: 'bandpass'}[L[1]]; f.frequency.value = L[2] * air * semi; f.Q.value = L[3];
         nz.connect(f); f.connect(g); nz.start(t, (t * 7.3) % .7); nz.stop(end) }
       else { const sum = ac.createGain(), b = ac.createBiquadFilter(), h = ac.createBiquadFilter(); sum.gain.value = 1 / 6;
         METAL.forEach(f => { const o = ac.createOscillator(); o.type = 'square'; o.frequency.value = f * L[1] * pf; o.connect(sum); o.start(t); o.stop(end) });
         b.type = 'bandpass'; b.frequency.value = L[2] * air; b.Q.value = L[4]; h.type = 'highpass'; h.frequency.value = L[3]; sum.connect(b); b.connect(h); h.connect(g) } }
+    /* THE CHOKE: a closed hat cuts the open hat still ringing, in about 12 ms (the hard kit; the soft kit's long shaker is meant to ring) */
+    if (kind === 3 && !soft) this.ohat = {t: time, gs};
+    else if (kind === 2 && !soft && this.ohat && time > this.ohat.t + .001) { for (const q of this.ohat.gs) { if (q.cancelAndHoldAtTime) q.cancelAndHoldAtTime(time); else q.cancelScheduledValues(time); q.setTargetAtTime(0, time, .012) } this.ohat = null }
     return }
   /* what is left is made by hand: the soft kick, the soft kit's knock, SWELL and REVERSE */
   let out = this.drumBus; if (soft) { const lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 4200; lp.Q.value = .4; lp.connect(this.drumBus); out = lp }
@@ -553,7 +557,7 @@ const MAX_VOICES = 24, MASTER = 1.2,  DEF_SHAPE = [5, 5, 5, 5];
 /* attack, decay, sustain, release of each sound at its designed setting (the SOUND page draws these) */
 const ENV = [[[.004, .18, .55, .12], [.003, .25, .35, .09], [.005, .2, .8, .09], [.002, 1.3, .32, .5], [.008, .3, .9, .14], [.003, .32, .35, .1], [.012, .5, .85, .12], [.004, .9, .45, .3], [.006, .4, .8, .1]],
              [[.16, .5, .8, 1.4], [.006, .5, .35, 1.8], [.22, .6, .85, 1.5], [.25, .8, .85, 1.5], [.003, 1.1, .3, .6], [.006, .25, .92, .09], [.45, .8, .85, 2.2], [.18, .9, .8, 1.4], [.003, .85, 0, .7]],
-             [[.003, .15, .45, .16], [.002, .08, .12, .25], [.03, .3, .8, .3], [.003, .12, .7, .1], [.002, 1.3, .0, 1.1], [.002, .4, .22, .3], [.09, .5, .75, .5], [.11, .5, .8, .35], [.005, .4, .85, .2]]];
+             [[.003, .15, .45, .16], [.003, 1.4, 0, .45], [.03, .3, .8, .3], [.003, .12, .7, .1], [.002, 1.3, .0, 1.1], [.002, .4, .22, .3], [.09, .5, .75, .5], [.11, .5, .8, .35], [.005, .4, .85, .2]]];
 const PEAK = [[.42, .34, .38, .5, .5, .4, .45, .4, .42], [.32, .36, .5, .3, .4, .26, .3, .34, .4], [.3, .32, .3, .2, .34, .3, .3, .3, .3]];
 /* WIDTH (2.26): how much of its engine's ensemble each sound gets (see wire) */
 /* EVEN ACROSS THE KEYBOARD (2.34): each sound was measured (K-weighted loudness, ITU BS.1770) at five notes across its engine's whole range, and
@@ -562,7 +566,7 @@ const PEAK = [[.42, .34, .38, .5, .5, .4, .45, .4, .42], [.32, .36, .5, .3, .4, 
 const LNOTES = [[24, 36, 48, 60, 72], [36, 48, 60, 72, 84], [48, 60, 72, 84, 96]];
 const LCURVE = [[[3.3, 1.6, 0.0, -0.5, -1.3], [3.6, 2.0, 0.0, -0.1, -0.8], [4.3, 2.2, 0.0, 1.4, 0.9], [3.7, 2.3, 0.0, 0.7, -0.7], [4.1, 1.6, 0.0, 1.2, 4.6], [4.1, 1.7, 0.0, -0.4, -0.3], [3.0, 1.5, 0.0, -0.2, -0.9], [1.8, 0.1, 0.0, 0.6, -0.1], [2.8, 1.4, 0.0, -0.2, -0.6]],
   [[2.4, -0.6, 0.0, -0.2, -0.6], [1.7, -0.7, 0.0, 0.3, 0.5], [0, 0, 0, 0, 0], [2.4, 0.0, 0.0, 0.2, 0.4], [2.2, 0.0, 0.0, -0.1, -0.5], [1.4, 0.1, 0.0, -0.5, -1.0], [5.6, 3.0, 0.0, 1.4, 1.9], [2.8, -0.1, 0.0, 0.1, 0.2], [2.4, -0.2, 0.0, -0.2, -0.9]],
-  [[1.4, 0.9, 0.0, -0.7, -1.4], [2.4, 1.2, 0.0, -0.6, -1.6], [0, 0, 0, 0, 0], [0.9, 0.3, 0.0, -0.6, -2.1], [1.6, 1.4, 0.0, -0.3, -0.4], [2.0, 1.7, 0.0, -0.9, -2.9], [0.0, 1.1, 0.0, -1.4, -3.6], [-1.2, 0.3, 0.0, -0.9, -2.5], [1.5, 0.5, 0.0, -0.4, -3.4]]];
+  [[1.4, 0.9, 0.0, -0.7, -1.4], [3.1, 0.7, 0.0, -1.5, -5.6], [0, 0, 0, 0, 0], [0.9, 0.3, 0.0, -0.6, -2.1], [1.6, 1.4, 0.0, -0.3, -0.4], [2.0, 1.7, 0.0, -0.9, -2.9], [0.0, 1.1, 0.0, -1.4, -3.6], [-1.2, 0.3, 0.0, -0.9, -2.5], [1.5, 0.5, 0.0, -0.4, -3.4]]];
 const lcurve = (eng, snd, m) => { const N = LNOTES[eng], C = LCURVE[eng][snd]; if (m <= N[0]) return Math.pow(10, C[0] / 20); if (m >= N[4]) return Math.pow(10, C[4] / 20); let i = 0; while (m > N[i + 1]) i++; const u = (m - N[i]) / (N[i + 1] - N[i]); return Math.pow(10, (C[i] + (C[i + 1] - C[i]) * u) / 20) };
 /* the synth engine: GLIDE [within s, max s] per sound (null = none) and a level trim per sound (dB → gain), measured to match the 2.26 voices */
 const GLIDE = [[null, null, null, [.3, .07], null, null, null, null, [.5, .06]], [], [null, null, [.3, .06], null, null, null, null, [.35, .045], [.6, .08]]];
@@ -600,7 +604,7 @@ function shaped(eng, snd, sh, e0) { sh = sh || DEF_SHAPE; const e = e0 || ENV[en
    stretches a note either (see the voice in synth.js): notes keep their place and their length whatever the dials say. */
 function holdFor(dur, sh, f) { const tail = ((sh || DEF_SHAPE)[3] - 5) / 5; if (tail >= 0) return dur; const tiny = Math.max(.03, Math.min(.055, 2.5 / Math.max(20, f || 440))); return dur <= tiny ? dur : dur * Math.pow(tiny / dur, -tail) }
 /* per-sound loudness trim (dB), measured so every sound sits at the same level */
-const TRIM = [[-4.72, -0.67, -5.4, -9.3, -7.4, -2.4, 0, -0.8, -4.1], [5.0, -0.76, 2.66, 3.0, -3.6, 1.4, .8, -2.6, .8], [14, 9.02, 6.9, 16.0, -0.1, 7.8, .8, 3.8, 2.9]].map(r => r.map(db => Math.pow(10, db / 20)));   // 2.21 + 2.26: each new sound measured (offline render, RMS of the middle) to sit level with the engine's originals; the two subs 2 dB over, as low sine reads quieter than it measures
+const TRIM = [[-4.72, -0.67, -5.4, -9.3, -7.4, -2.4, 0, -0.8, -4.1], [5.0, -0.76, 2.66, 3.0, -3.6, 1.4, .8, -2.6, .8], [14, 3.35, 6.9, 16.0, -0.1, 7.8, .8, 3.8, 2.9]].map(r => r.map(db => Math.pow(10, db / 20)));   // 2.21 + 2.26: each new sound measured (offline render, RMS of the middle) to sit level with the engine's originals; the two subs 2 dB over, as low sine reads quieter than it measures
 const VOWEL = [[300, 870], [460, 850], [620, 1000], [730, 1250], [560, 1800]];   // CHOIR HAZE: oo → oh → ah → eh as TONE turns up
 Audio.prototype.note = function (time, midi, vel, dur, eng, snd, o) {
   const ac = this.ac; if (!ac || !this.voiceBus) return;
@@ -738,10 +742,8 @@ Audio.prototype.note = function (time, midi, vel, dur, eng, snd, o) {
   } else { // ── LEAD ──
     if (snd === 0) { osc(W.pulse[fr], 0, .24); osc(W.pulse[Math.max(0, fr - 1)], 9 * move, .16); flt.type = 'lowpass'; flt.Q.value = 1.5;   // WINGBEAT: the arcade lead — two pulse waves of different widths beating against each other like wings
       flt.frequency.setValueAtTime(cut(9000 * bright * envAmt), time); flt.frequency.exponentialRampToValueAtTime(cut(4200 * bright), time + .12) }
-    else if (snd === 1) { osc(W.saw[fr], 0, .3); osc(W.saw[fr], 1205, .1 * Math.min(1.5, move)); flt.type = 'lowpass'; flt.Q.value = 6;   // STAR PLUCK: a plucked string with a pick's tick on the front
-      flt.frequency.setValueAtTime(cut(7800 * bright * envAmt), time); flt.frequency.setTargetAtTime(cut(700 * bright), time + .004, .06);
-      const nz = ac.createBufferSource(), nb = ac.createBiquadFilter(), ng = ac.createGain(); nz.buffer = this.noise; nb.type = 'bandpass'; nb.frequency.value = 4200; nb.Q.value = .9;
-      ng.gain.setValueAtTime(.5 * envAmt, time); ng.gain.setTargetAtTime(0, time, .011); nz.connect(nb); nb.connect(ng); ng.connect(flt); nz.start(time, Math.random() * .8); nz.stop(time + .12) }
+    else if (snd === 1) { osc('triangle', -2.4, .26); osc('triangle', 2.7, .2); osc('sine', 0, .24); osc(W.saw[1], 1, .07); flt.type = 'lowpass'; flt.Q.value = .8;   // SEPIA PIANO (Build 55): the felt piano for devices without the synth engine — two strings a hair apart, the hammer's brightness fading first
+      flt.frequency.setValueAtTime(cut(4600 * bright * envAmt), time); flt.frequency.setTargetAtTime(cut(1000 * bright), time + .004, .32) }
     else { [-27, -12, 0, 12, 27].forEach((d, k) => osc(W.saw[fr], d * (.45 + .55 * move), k === 2 ? .2 : .13)); flt.type = 'lowpass'; flt.Q.value = 1.2;   // STARBURST (2.5.1, replaces COMET): five saws fanned apart — the wide, bright stab of rave and big breakdowns. MOVE fans them wider.
       flt.frequency.setValueAtTime(cut(11000 * bright * envAmt), time); flt.frequency.exponentialRampToValueAtTime(cut(3800 * bright), time + .18) }
   }

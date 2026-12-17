@@ -2,7 +2,7 @@
 (function (A) {
 'use strict';
 const T = A.theory, R = A.arp, AU = A.audio, G = A.gfx, SC = A.scenes;
-const RAMP = G.RAMP, EMB = G.EMBER, W = G.W, H = G.H, VERSION = '54';   // THE BUILD NUMBER (Zac 12-16: plain numbers from Build 46, after 2.45.1 — one more every LOCK IN ARP) · keep in step with sw.js and the Android / iOS version
+const RAMP = G.RAMP, EMB = G.EMBER, W = G.W, H = G.H, VERSION = '55';   // THE BUILD NUMBER (Zac 12-16: plain numbers from Build 46, after 2.45.1 — one more every LOCK IN ARP) · keep in step with sw.js and the Android / iOS version
 /* THE GAME LOG (Zac 12-15: "are there game logs or anything?"). A short diary kept on the device itself — never sent anywhere: errors, the
    sound system stopping or starting, the audio clock falling behind, every roll, tempo change, effect setting and RESET, and a health line
    every 30 s while playing. The last 400 lines survive a reload. CONTROLS › GAME LOG shows it, with COPY, so it can be pasted to us. */
@@ -267,13 +267,22 @@ const tierOf = cx => cx <= 3 ? 0 : cx <= 6 ? 1 : 2;
    k kick · s snare · g ghost snare (quiet) · h closed hat · o open hat · y ride */
 const DRUM_KEYS = 'ksghoytwfuvjr', E8 = [0, 2, 4, 6, 8, 10, 12, 14], OFFS = [2, 6, 10, 14], FLOOR = [0, 4, 8, 12];
 const beat = (name, ...parts) => { const soft = typeof parts[0] === 'string' ? parts.shift() === 'soft' : false; const lv = []; let acc = {}; for (const part of parts) { const cur = {}; for (const key of DRUM_KEYS) cur[key] = [...new Set([...(acc[key] || []), ...(part[key] || [])])].sort((a, b) => a - b); lv.push(cur); acc = cur } return {name, lv, soft} };
+/* (Build 55) TRUE TO FORM, audited beat by beat against genre sources: GARAGE's second kick on the 'and' of 3 (2-step) with shuffled hats ·
+   MINIMAL's snare on 2 and 4 · HOUSE's open hat on every off-beat · DNB's FULL ride on the off-beats. The other eight already matched. */
 const BEATS = [{name: 'OFF', lv: []},
-  beat('HOUSE',     {k: FLOOR, s: [4, 12]},            {h: OFFS},                     {y: E8, g: [15]}),
-  beat('GARAGE',    {k: [0, 9], s: [4, 12]},          {h: E8, g: [7]},               {k: [6], o: [14], g: [15]}),
-  beat('DNB',       {k: [0, 10], s: [4, 12]},          {h: E8, g: [7, 9]},            {k: [2], g: [15], y: FLOOR}),
+  /* HOUSE: kick on every beat, clap on 2 and 4, then the OPEN hat on every off-beat (the house sound), then closed hats on the beat, the ride,
+     and a quiet snare just before the bar line */
+  beat('HOUSE',     {k: FLOOR, s: [4, 12]},            {o: OFFS},                     {h: FLOOR, y: E8, g: [15]}),
+  /* GARAGE (2-step): the kick skips beat 3 and lands on the "and" of 3 (step 10, not 9) · open hats on the off-beats from the start · closed hats
+     on the "a" of every beat, where the swing lives · quiet snares on the "a" of 2 and the "e" of 3 · then the double kick */
+  beat('GARAGE',    {k: [0, 10], s: [4, 12], o: OFFS}, {h: [3, 7, 11, 15], g: [7, 9]}, {k: [2]}),
+  /* DNB (two-step): the ride on the off-beats, where it rides over the snares instead of doubling them */
+  beat('DNB',       {k: [0, 10], s: [4, 12]},          {h: E8, g: [7, 9]},            {k: [2], g: [15], y: OFFS}),
   beat('HALF TIME', {k: [0], s: [8]},                  {h: E8, k: [11]},              {h: [13, 15], g: [6, 14], o: [4], k: [7]}),
   beat('TECHNO',    {k: FLOOR},                        {h: OFFS},                     {s: [4, 12], y: E8}),
-  beat('MINIMAL',   {k: FLOOR, h: [2, 10]},            {s: [12]},                     {h: [6, 14], g: [7, 15]}),
+  /* MINIMAL: a hat on every off-beat from the start, the clap on 2 AND 4 (it was on 4 alone), then ghost snares in the gaps
+     between the kicks */
+  beat('MINIMAL',   {k: FLOOR, h: OFFS},               {s: [4, 12]},                  {g: [7, 15]}),
   beat('JUNGLE',    {k: [0, 2, 10], s: [4, 12]},       {h: E8, g: [7, 9]},            {s: [14], k: [11], g: [13, 15], o: [6], h: [3, 11]}),
   beat('BOOM BAP',  {k: [0, 7, 8], s: [4, 12]},        {h: E8, g: [15]},              {k: [10], o: [14], g: [9]}),
   beat('HIP HOP',   {k: [0, 6, 10], s: [4, 12]},       {h: E8},                       {h: [13, 15], k: [3], g: [11], o: [14]}),
@@ -315,7 +324,7 @@ const regAdd = () => SHIFT[S.engine] + 12 * Math.min(...S.octs.filter(o => o !==
    shift: BASS 1 octave at 0 ≈ G1–A♭3 · BEDS at 0 ≈ G2–A♭4, at +1 ≈ G3–A♭5 · LEAD at 0 ≈ G3–A♭5, 2 octaves up to A♭6 */
 const REC_RANGE = [[[0], [0], [0], [0], [0], [0], [0], [0], [0]],   // every bass: one octave at 0
   [[0, 1], [1], [0, 1], [0, 1], [0, 1], [0], [0, 1], [0, 1], [1]],      // TIDAL PAD · SEA GLASS · CHOIR HAZE · NORTHERN LIGHTS · RAIN KEYS · WIND ORGAN · MORNING FOG · FIREFLIES · DRIFTWOOD
-  [[0, 1], [0, 1], [0], [0], [0, 1], [0], [0], [0], [0]]];             // WINGBEAT · STAR PLUCK · PRISM · SQUARE ROOT · CRYSTAL BELL · KALEIDOSCOPE · CIRCLE · SPIRAL · MOBIUS
+  [[0, 1], [0, 1], [0], [0], [0, 1], [0], [0], [0], [0]]];             // WINGBEAT · SEPIA PIANO · PRISM · SQUARE ROOT · CRYSTAL BELL · KALEIDOSCOPE · CIRCLE · SPIRAL · MOBIUS
 const recRange = () => { const L = labNow(); if (L && L.rng) { const o = labTweak(L).oct; return L.rng.map(v => v + o) } return REC_RANGE[S.engine][S.sound[S.engine]] || [0] };   // (a LAB patch: its range, moved by the octave tested on it)
 /* A NEW SOUND AT ONCE (Build 49, Zac 12-16: "when i click between sounds on instruments or lab - make the change instant, no hangover"): the old
    sound's notes fade in ~12 ms; the steps already handed to the sound engine but not yet heard are taken back and played again with the new sound
@@ -514,7 +523,7 @@ function schedule() {
   { const ds = 60 / S.bpm / 4 / au.tapeSpeed(), B = S.drums ? BEATS[S.drums].lv[S.drumLv] : null;   // (ds: a sixteenth — how long a swell or a reverse lasts)   // the drums keep the tempo's own sixteenths, whatever RATE the arp is at (and with the drums off this clock still runs, silently)
     if (drumT < now - .03) { let b0 = nextT - (stepNo % perBar) * step; while (b0 > now) b0 -= perBar * step; drumNo = Math.max(0, Math.ceil((now - b0) / tick - 1e-6)); drumT = b0 + drumNo * tick }   // (re)joined on the arp's bar line, on the arp's grid
     const sk = !!(S.drums && BEATS[S.drums].soft);   // the soft kit
-    while (drumT < horizon) { const qi = drumNo % grid, q = drumStep(grid, qi), t = drumT + swingAt(qi, swing, tick); if (!B) { drumT += tick; drumNo++; continue } if (B.k.includes(q)) au.drum(t, 0, 1, 0, sk); if (B.s.includes(q)) au.drum(t, 1, 1, 0, sk); if (B.g.includes(q)) au.drum(t, 1, .28, 0, sk); if (B.h.includes(q)) au.drum(t, 2, q % 4 === 2 ? 1 : q % 2 === 0 ? .7 : .4, 0, sk);
+    while (drumT < horizon) { const qi = drumNo % grid, q = drumStep(grid, qi), t = drumT + swingAt(qi, swing, tick); if (!B) { drumT += tick; drumNo++; continue } if (B.k.includes(q)) au.drum(t, 0, 1, 0, sk); if (B.s.includes(q)) au.drum(t, 1, 1, 0, sk); if (B.g.includes(q)) au.drum(t, 1, .28, 0, sk); if (B.h.includes(q) && !B.o.includes(q)) au.drum(t, 2, q % 4 === 2 ? 1 : q % 2 === 0 ? .7 : .4, 0, sk);   // (Build 55: on one step the open hat wins)
       if (B.o.includes(q)) au.drum(t, 3, .8, 0, sk); if (B.y.includes(q)) au.drum(t, 4, q % 4 === 0 ? .9 : .65, 0, sk);
       if (B.t.includes(q)) au.drum(t, 5, .55 + .45 * ((drumNo * 7919) % 13) / 13, 0, sk); if (B.w.includes(q)) au.drum(t, 6, 1, ds * 4, sk); if (B.f.includes(q)) au.drum(t, 7, 1, 0, sk);
       if (B.u.includes(q)) au.drum(t, 8, .9, 0, sk); if (B.v.includes(q)) au.drum(t, 9, .85, 0, sk); if (B.j.includes(q)) au.drum(t, 10, .8, 0, sk); if (B.r.includes((q + 2) % 16)) au.drum(t, 11, 1, ds * 2, sk);   // a reverse written on step q starts two steps before it and is cut right on q
