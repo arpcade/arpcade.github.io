@@ -320,7 +320,7 @@ const recRange = () => { const L = labNow(); if (L && L.rng) { const o = labTwea
 /* A NEW SOUND AT ONCE (Build 49, Zac 12-16: "when i click between sounds on instruments or lab - make the change instant, no hangover"): the old
    sound's notes fade in ~12 ms; the steps already handed to the sound engine but not yet heard are taken back and played again with the new sound
    (the drums run on untouched) */
-function soundSwitch() { if (!au.ready()) return; const now = au.now() - .002; au.cutSynth(); if (!S.playing) return;
+function soundSwitch() { if (!au.ready()) return; const now = au.now() - .002; S.switchAt = now; au.cutSynth(); if (!S.playing) return;   // (switchAt: the exact moment it switched — the checks measure from it)
   const i = stepLog.findIndex(e => e.t > now && e.nt !== undefined); if (i < 0) return; const e = stepLog[i];
   nextT = e.nt; stepNo = e.n; picker.i = e.pi; picker.walk = e.pw; picker.seed = e.ps; barNo = e.bar; chordBars = e.cb || 0; S.slot = clamp(e.slot, 0, S.slots.length - 1); stepLog.length = i;   // (the chords may have changed since: the slot is clamped)
   for (let k = events.length - 1; k >= 0; k--) if (events[k].t > now) events.splice(k, 1);
