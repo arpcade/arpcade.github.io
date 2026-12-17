@@ -36,7 +36,7 @@ const S = {
   toast: '', toastUntil: 0, mlv: 0, ctl: 0, key: 9, mode: 1, progIdx: -1, progSig: '', ownChords: null, auto: false, prog: 1, drums: 0, drumLv: 1, dfx: [0, 0, 0, 0], exportBars: 2, exporting: false, exportMsg: '', exportMsgUntil: 0, lockT: 0, saveSel: 0, bank: 0, facSel: 0, facTop: 0, saveMsg: '', saveMsgUntil: 0, replaceUntil: 0, undo: null, menuIdx: 1, cursor: 60, libRoot: 9, libQ: 1, libCol: 0, layout: 'right',
   glitchT0: -9, glitchLen: 0, I: 0,
   shape: [0, 1, 2].map(() => NSOUND.map(() => [5, 5, 5, 5])),   // per sound: TONE, PUNCH, ATTACK, TAIL (2.25.1) (0..10, 5 = as designed)
-  rate: 1, gate: 5, swing: 0, poly: 0, chance: 0, ghost: 0, drift: 0, machSeed: 1, presetName: '', cbars: [], cbSel: 0, field: 0,
+  rate: 1, gate: 5, swing: 0, poly: 0, chance: 0, ghost: 0, drift: 0, machSeed: 1, dirSimple: 0, presetName: '', cbars: [], cbSel: 0, field: 0,
   src: 0, notes: [], ncur: 12, ncRoot: 9, ncType: 0, lab: -1, labEng: 0, labSel: [0, 0, 0], labTop: 0,
   mono: monoDefaults(),   // VOICE (2.40.2, Zac 12-16: per INSTRUMENT, "yes please"): [engine][sound] 1 MONO (one note at a time, each cuts the last) or 0 POLY (notes ring over each other) — every BASS and the gliding LEADs (PRISM, SPIRAL, MOBIUS) start MONO, the rest POLY   // NOTES (2.39): what the arp plays — 0 the chords, 1 your own notes (in the order you lit them) · ncur: the NOTES keyboard's cursor
 };
@@ -444,7 +444,17 @@ const hashU = k => { const x = Math.sin(k * 12.9898 + 78.233) * 43758.5453; retu
    CLIMB  — the accumulator (Berlin school, the Metropolix's ACCUM): the figure starts one chord tone higher every pass, then folds home; DRIFT =
             how far it climbs (0 stays put). */
 const MACH = {turing: 1, berlin: 1, phase: 1, acid: 1, euclid: 1, glass: 1, cells: 1, loops: 1, climb: 1};
-const OWN_RHYTHM = {acid: 1, euclid: 1, loops: 1};   // (Build 56) these make their own rhythm: they play every step of the figure and choose their own rests
+const OWN_RHYTHM = {acid: 1, euclid: 1, loops: 1};
+/* (Build 60) PATTERN → COMPLEX: the machines in the order they are offered, and what each one does in a line */
+const MACH_IDS = ['turing', 'berlin', 'phase', 'acid', 'euclid', 'glass', 'cells', 'loops', 'climb'];
+const MACH_INFO = {turing: 'A LOOP THAT SLIPS', berlin: 'OCTAVE PUMP ROWS', phase: 'TWO VOICES DRIFT APART', acid: '303 SLIDES + ACCENTS', euclid: 'HITS SPREAD EVENLY',
+  glass: 'GROWS NOTE BY NOTE', cells: 'SHORT CELLS IN A ROUND', loops: 'UNEQUAL TAPE LOOPS', climb: 'CLIMBS EACH PASS'};
+const machOn = () => { const id = R.DIRECTIONS[S.dir] && R.DIRECTIONS[S.dir].id; return MACH[id] ? id : '' };   // the machine driving the notes ('' = SIMPLE)
+const nSimple = () => R.DIRECTIONS.findIndex(d => MACH[d.id]);   // the simple directions come first in the list
+const machName = id => (R.DIRECTIONS.find(d => d.id === id) || {}).name || '';
+/* ◀▶ on the play screen: the machines while one is driving, else the simple directions */
+const cornerTxt = () => { const m = machOn(); return m ? machName(m) + ' · ' + (S.drift ? 'DRIFT ' + S.drift : 'LOCKED') : R.PATTERNS[S.pattern].name + ' · ' + R.DIRECTIONS[S.dir].name };
+function stepDir(d) { const m = machOn(); if (m) { const L = MACH_IDS.length, j = (MACH_IDS.indexOf(m) + d + L) % L; S.dir = R.DIRECTIONS.findIndex(x => x.id === MACH_IDS[j]) } else { const L = nSimple(); S.dir = (S.dir + d + L) % L; S.dirSimple = S.dir } mst.key = '' }   // (Build 56) these make their own rhythm: they play every step of the figure and choose their own rests
 const CELLS = [[0, 2], [0, 1, 2], [2, 1, 0, 1], [0, 0, 2, 3], [1, 2, 3, 2], [3, 2, 1, 0], [0, 4], [2, 3, 4, 3, 2], [4, 3, 2], [0, 2, 4, 2]], GLASS_FIG = [0, 1, 2, 3, 4, 5], CLIMB_FIG = [0, 1, 2, 1];
 const acidStep = (j, sd) => { const r = q => hashU(j * 13.37 + q * 3.1 + sd * .0173), a = r(1), b = r(2);
   return {t: a < .55 ? 0 : a < .75 ? 2 : a < .9 ? 1 : 3, o: b < .62 ? 0 : b < .9 ? 1 : -1, acc: r(3) < (j % 4 === 0 ? .45 : .2), sl: r(4) < .22, rest: j > 0 && r(5) < .16} };
@@ -659,12 +669,14 @@ const CTL = {
 
   SOUND: [pickOf('SOUND', () => 9, () => S.sound[S.engine], i => { S.sound[S.engine] = i }, () => [2, 104, PW - 4, 18]),
           ...['TONE', 'PUNCH', 'ATTACK', 'TAIL'].map((n, k) => Object.assign(macro(n, k), {k: 'value', box: () => [3 + k * 46, 125, 40, 52]}))],
-  PATTERN: [pickOf('GROOVE', () => R.PATTERNS.length, () => S.pattern, i => { S.pattern = i }, () => [2, 72, PW - 4, 18]),
+  PATTERN: [pickOf('GROOVE', () => R.PATTERNS.length, () => S.pattern, i => { S.pattern = i }, () => [2, 2, PW - 4, 18]),   // SIMPLE
+            pickOf('COMPLEX', () => MACH_IDS.length + 1, () => { const m = machOn(); return m ? MACH_IDS.indexOf(m) + 1 : 0 }, i => { const m = machOn(); if (i === 0) { if (m) S.dir = S.dirSimple || 0 } else { if (!m) S.dirSimple = S.dir; S.dir = R.DIRECTIONS.findIndex(d => d.id === MACH_IDS[i - 1]) } mst.key = '' }, () => [2, 24, PW * .68 - 1, 28]),
+            pickOf('PATTERN', () => 9999, () => (S.machSeed - 1) % 9999, i => { S.machSeed = i + 1; mst.key = '' }, () => [PW * .68 + 3, 24, PW * .32 - 5, 28]),   // (Build 60) the machine's pattern number: no hidden ingredient
             ...[['RATE', 3, 'rate'], ['GATE', 11, 'gate'], ['SWING', 8, 'swing']].map(([n, c, key], i) => pickOf(n, () => c, () => S[key], v => { S[key] = v }, () => [2 + i * 59.5, 102, 61, 40])),
             /* COMPLEXITY 1–8 (Zac 12-16: "i should be able to click on complexity too ... on a device ... click complexity as a box and change the dial 1-8"):
                a click or a finger on a bar sets that level; on a controller ▲▼ reach it and ◀▶ step it, stopping at 1 and 8 */
             pickOf('COMPLEXITY', () => 8, () => S.cx - 1, i => { S.cx = i + 1 }, () => [2, 142, PW - 4, 41], {stop: true, hit: (x, y) => y < 156 ? -1 : clamp(Math.floor((x - 5) / 21.857), 0, 7)})],
-  DIRECTION: [pickOf('DIRECTION', () => R.DIRECTIONS.length, () => S.dir, i => { S.dir = i; mst.key = '' }, () => [2, 160, PW * .62 - 1, 18], {word: () => R.DIRECTIONS[S.dir].name}),
+  DIRECTION: [pickOf('DIRECTION', () => nSimple(), () => machOn() ? (S.dirSimple || 0) : S.dir, i => { S.dir = i; S.dirSimple = i; mst.key = '' }, () => [2, 160, PW * .62 - 1, 18], {word: () => R.DIRECTIONS[machOn() ? (S.dirSimple || 0) : S.dir].name}),   // (Build 60) a choice here hands the notes back to SIMPLE
               /* (Build 50) how the figure lives over time: POLYMETER · CHANCE · GHOSTS, the same three boxes as RATE · GATE · SWING */
               pickOf('POLYMETER', () => 4, () => S.poly, i => { S.poly = i }, () => [2, 108, 61, 40]),
               pickOf('CHANCE', () => 11, () => S.chance, i => { S.chance = i }, () => [61.5, 108, 61, 40]),
@@ -865,7 +877,7 @@ function press(k, rep) {
       return }
     if (S.held && !rep) S.heldUsed = true;   // a rack held while another button is pressed is being HELD, not tapped: letting go of it leaves its effects as they are
     if (k === 'up' || k === 'down') { if (rep) return; const was = tierOf(S.cx); S.cx = Math.max(1, Math.min(8, S.cx + (k === 'up' ? 1 : -1))) }   // (the corner shows it: no pop-up, and no glitch — Zac 12-16: "looks glitchy and accidental, delete that")
-    else if (k === 'left' || k === 'right') { if (rep) return; S.dir = (S.dir + (k === 'right' ? 1 : R.DIRECTIONS.length - 1)) % R.DIRECTIONS.length }
+    else if (k === 'left' || k === 'right') { if (rep) return; stepDir(k === 'right' ? 1 : -1) }
     else if ((k === 'l' || k === 'r') && !rep) chordStep(k === 'r' ? 1 : -1);
     else if ((k === 'l2' || k === 'r2') && !rep) { S.pattern = (S.pattern + (k === 'r2' ? 1 : R.PATTERNS.length - 1)) % R.PATTERNS.length }   // back triggers: the groove
     else if (k === 'select') play(!S.playing);
@@ -1212,14 +1224,14 @@ function drawPlay(t, c) {
     hi.text(s, W / 2, 110, {c: WHITE, sc: 1, align: 'c', shadow: INK, track: 1}) }
   // bottom strip
   hi.veil(0, 210, W, 30);
-  { const nm = chordName(), right = hi.textW(R.PATTERNS[S.pattern].name + ' · ' + R.DIRECTIONS[S.dir].name) + 16, big = hi.textW(nm, 2) <= W - right - 16;
+  { const nm = chordName(), right = hi.textW(cornerTxt()) + 16, big = hi.textW(nm, 2) <= W - right - 16;
     hi.text(nm, 8, big ? 213 : 218, {c: WHITE, sc: big ? 2 : 1}) }   // lifted clear of the dots below it (Zac 12-15: breathing room)
   /* your own NOTES playing (Zac 12-16): the corner says CUSTOM, and under it the notes themselves take the place of the chord dots and AUTO */
   if (notesOn()) hi.text(T.spellNotes(chordNow()).join(' '), 8, 232, {c: EMB, sc: .69, track: .5});
   else { hi.text('AUTO', 8 + S.slots.length * 8 + 2, 232.9, {c: S.auto ? EMB : DIM, sc: .69, track: .5});   // exactly the dots' height, centred on them (Zac 12-15)
     for (let i = 0; i < S.slots.length; i++) hi.text(i === S.slot ? '●' : '○', 8 + i * 8, 234 - 2, {c: i === S.slot ? EMB : MID}) }
   hi.text('CX' + S.cx + ' ' + R.LEVEL_NAMES[S.cx - 1], W - 8, 217, {c: WHITE, align: 'r'});
-  hi.text(R.PATTERNS[S.pattern].name + ' · ' + R.DIRECTIONS[S.dir].name, W - 8, 228, {c: LIGHT, align: 'r'});
+  hi.text(cornerTxt(), W - 8, 228, {c: machOn() ? EMB : LIGHT, align: 'r'});   // (Build 60) a machine driving says so, in orange
 }
 /* ───────── the menu: the list on the left, a live drawing on the right for whatever row you're on — every line a hairline ───────── */
 const PX = 124, PY = 28, PW = 184, PH = 184, PC = PX + PW / 2, LISTW = 118;   // the list lives left of LISTW, the workstation right of it; both keep an 8-unit margin to the screen's edge
@@ -1244,7 +1256,7 @@ function drawMenu(t) {
     /* the chosen row stands out (Zac 12-16: "make the selection even more prominent and bright"): a lit band (warm orange once its page is
        open, so the row and the orange page frame read as one), a solid orange edge, the name in full white */
     if (sel) { hi.rect(8, y - 2.4, 106, 11.6, inPage ? [74, 36, 18] : [50, 46, 43]); hi.rect(8, y - 2.4, 1.5, 11.6, EMB) }
-    const c = sel ? WHITE : (m.k === 'QUIT' || m.k === 'RESET' ? MID : inPage ? MID : LIGHT); menuIcon(m.k, 19, y + 3.5, sel ? EMB : c); hi.text(MENU_NAME[m.k] || m.k, 30, y, {c});
+    const c = sel ? WHITE : (m.k === 'QUIT' || m.k === 'RESET' ? MID : (m.k === 'DIRECTION' && machOn()) ? DIM : inPage ? MID : LIGHT); menuIcon(m.k, 19, y + 3.5, sel ? EMB : c); hi.text(MENU_NAME[m.k] || m.k, 30, y, {c});
     /* CHORDS and NOTES compete: the one the arp is playing wears a play mark after its name (Zac 12-16) */
     if ((m.k === 'CHORDS' && !notesOn()) || (m.k === 'NOTES' && notesOn())) hi.text('▶', 30 + hi.textW(MENU_NAME[m.k] || m.k) + 5, y, {c: EMB}) });
   // the drawing panel: a hairline frame with fine corner marks
@@ -1308,9 +1320,9 @@ let padHere = false, pointForce = null;
 const pointing = () => pointForce !== null ? pointForce : !(OWN_BUTTONS || (document.body.classList.contains('full') && (padHere || IN_APP)));
 const chipHalf = {};
 function sideArrows(x0, x1, y, on) { if (!(on && S.editing) && !pointing()) return; hi.text('◀', x0, y, {c: EMB}); hi.text('▶', x1, y, {c: EMB, align: 'r'}) }
-function chips(names, sel, y, on) { const n = names.length, w = hi.textW(names[sel]) + names[sel].length - 1; label(names[sel], y, on === false ? LIGHT : WHITE);
-  if (on !== false) { hi.uline(PC - w / 2, y + 9.5, PC + w / 2, y + 9.5, EMB) }
-  sideArrows(PX + 7, PX + PW - 7, y, on !== false);
+function chips(names, sel, y, on, dim) { const n = names.length, w = hi.textW(names[sel]) + names[sel].length - 1; label(names[sel], y, dim ? DIM : on === false ? LIGHT : WHITE);
+  if (on !== false && !dim) { hi.uline(PC - w / 2, y + 9.5, PC + w / 2, y + 9.5, EMB) }
+  sideArrows(PX + 7, PX + PW - 7, y, on !== false && !dim);
   chipHalf[Math.round(y - PY)] = w / 2;
  }   // (2.36: no neighbours either side — just the choice)
 /* a dial: a 270° sweep, 5 straight up (the detent tick), the value in orange when it's the one being turned */
@@ -1434,24 +1446,35 @@ function pgSound(L) {
   ['TONE', 'PUNCH', 'ATTACK', 'TAIL'].forEach((nm, k) => dial(PX + 23 + k * 46, PY + 142, 10, sh[k], nm, fd === k + 1, null, 'detent'));
 }
 function pgPattern(L) {
-  const LF = R.lanesFor(S.pattern, S.cx, S.poly), swing = S.swing ? R.SWINGS[S.swing] : (LF.swing || .5), fd = S.field;
-  const lh = LF.lanes.length > 1 ? (LF.lanes.length - 1) * 19 + 8 : 16.5, ly0 = 3 + (54 - lh) / 2;   // the lanes, centred in the band above the step count
-  LF.lanes.forEach((ln, li) => { const y = PY + ly0 + li * 19, cw = (PW - 8) / ln.n, x0 = PX + 4, h = li ? 8 : 13, cur = L.step >= 0 ? L.step % ln.n : -1, sw = li === 0 ? (swing - .5) * 2 * cw * .9 : 0;
+  const LF = R.lanesFor(S.pattern, S.cx, S.poly), swing = S.swing ? R.SWINGS[S.swing] : (LF.swing || .5), fd = S.field, mo = machOn(), own = mo && OWN_RHYTHM[mo];
+  /* (Build 60, Zac 12-17) SIMPLE on top (the groove), COMPLEX under it (a machine) with its PATTERN number. Whatever a machine takes over dims and
+     names who took it; whatever still works stays lit. One look tells you what is driving the rhythm and what is choosing the notes. */
+  chips(R.PATTERNS.map(p => p.name), S.pattern, PY + 6, fd === 0, own);
+  if (own) hi.text(machName(mo) + ' ▶', PX + PW - 9, PY + 6, {c: EMB, sc: .74, align: 'r'});
+  { const x = PX + 2, y = PY + 24, w = PW * .68 - 1, h = 28, on = fd === 1, c0 = x + w / 2;
+    hi.frame(x, y, w, h, mo ? HG : HD); if (on) hi.uline(x + 8, y + h - .5, x + w - 8, y + h - .5, EMB);
+    hi.text(mo ? machName(mo) : 'OFF', c0, y + 4, {c: mo ? WHITE : LIGHT, align: 'c'}); sideArrows(x + 4, x + w - 4, y + 4, on);
+    hi.text(mo ? MACH_INFO[mo] : 'SIMPLE IS PLAYING', c0, y + 16, {c: mo ? EMB : DIM, sc: .74, align: 'c'}) }
+  { const x = PX + PW * .68 + 3, y = PY + 24, w = PW * .32 - 5, h = 28, on = fd === 2, c0 = x + w / 2;
+    hi.frame(x, y, w, h, HD); if (on) hi.uline(x + 6, y + h - .5, x + w - 6, y + h - .5, EMB);
+    hi.text('PATTERN', c0, y + 4, {c: mo ? MID : DIM, sc: .74, align: 'c'}); hi.text(String(S.machSeed), c0, y + 15, {c: mo ? (on ? EMB : WHITE) : DIM, align: 'c'}); sideArrows(x + 3, x + w - 3, y + 15, on) }
+  const nl = LF.lanes.length, sp = Math.min(19, nl > 1 ? 25 / (nl - 1) : 19), lh = nl > 1 ? (nl - 1) * sp + 8 : 13, ly0 = 57 + (36 - lh) / 2;   // the lanes, in the band between COMPLEX and the signal line
+  LF.lanes.forEach((ln, li) => { const y = PY + ly0 + li * sp, cw = (PW - 8) / ln.n, x0 = PX + 4, h = li ? 6 : 10, cur = L.step >= 0 ? L.step % ln.n : -1, sw = li === 0 ? (swing - .5) * 2 * cw * .9 : 0;
     for (let i = 0; i < ln.n; i++) { const x = x0 + i * cw + 1 + (i % 2 ? sw : 0), wv = cw - 2 - (i % 2 ? sw : 0), on = ln.hits[i];
-      if (i === cur) hi.rect(x, y, wv, h, on ? EMB : HD); else if (on) hi.rect(x, y, wv, h, li ? LIGHT : WHITE); else hi.frame(x, y, wv, h, HD) }
-    if (li === 0) { const per = ln.n === 12 ? 3 : 4; for (let b = 0; b * per < ln.n; b++) { const bx = x0 + b * per * cw + 1; hi.uline(bx, y + h + 1.5, bx, y + h + 3.5, HG) } } });   // beat ticks
-  hi.text(LF.lanes.map(l => l.n).join(' : ') + ' STEPS', PC, PY + 62, {c: DIM, align: 'c'});
-  chips(R.PATTERNS.map(p => p.name), S.pattern, PY + 76, fd === 0);
+      if (i === cur && !own) hi.rect(x, y, wv, h, on ? EMB : HD); else if (on) hi.rect(x, y, wv, h, own ? HD : li ? LIGHT : WHITE); else hi.frame(x, y, wv, h, HD) } });
+  /* the signal path, in one line: who sets the rhythm ▸ who picks the notes */
+  hi.text('RHYTHM ▶ ' + (own ? machName(mo) : R.PATTERNS[S.pattern].name), PX + 6, PY + 95, {c: own ? EMB : MID, sc: .74});
+  hi.text('NOTES ▶ ' + (mo ? machName(mo) : R.DIRECTIONS[S.dir].name), PX + PW - 6, PY + 95, {c: mo ? EMB : MID, sc: .74, align: 'r'});
   // three small machines: how fast the steps go by, how long each note is held, how far the off-beats lean
   [['RATE', R.RATES[S.rate].name], ['GATE', Math.round(R.GATES[S.gate] * 100) + '%'], ['SWING', S.swing ? Math.round(R.SWINGS[S.swing] * 100) + '%' : 'GROOVE']].forEach(([nm, val], i) => {
-    const x = PX + 4 + i * 59.5, y = PY + 104, w = 57, h = 36, on = fd === i + 1, c = on ? WHITE : HG;
+    const x = PX + 4 + i * 59.5, y = PY + 104, w = 57, h = 36, on = fd === i + 3, c = on ? WHITE : HG;
     hi.frame(x, y, w, h, HD); if (on) hi.uline(x + 8, y + h - .5, x + w - 8, y + h - .5, EMB);   // (the white focus frame is drawn round it by the menu; the orange mark lies on its own bottom line)
     hi.text(nm, x + w / 2, y + 4, {c: on ? WHITE : MID, align: 'c'}); sideArrows(x + 4, x + w - 4, y + 4, on);
     if (i === 0) [[16, 0], [8, 21], [4, 34]].forEach(([bwid, off], r) => { if (r === S.rate) hi.rect(x + 9.5 + off, y + 15, bwid, 5, on ? EMB : HL); else hi.frame(x + 9.5 + off, y + 15, bwid, 5, HD) });
     else if (i === 1) { hi.frame(x + 5, y + 15, 47, 5, HD); hi.rect(x + 6, y + 16, 45 * R.GATES[S.gate] / 3, 3, on ? EMB : HL); hi.uline(x + 6 + 15, y + 13, x + 6 + 15, y + 15, HG) }
     else for (let k = 0; k < 4; k++) hi.rect(x + 10.5 + k * 11 + (k % 2 ? (swing - .5) * 2 * 7 : 0), y + 15, 3, 5, k % 2 ? (on ? EMB : HL) : c);
     hi.text(val, x + w / 2, y + 25, {c: on ? EMB : LIGHT, align: 'c'}) });
-  const cxOn = fd === 4; hi.text('COMPLEXITY', PX + 8, PY + 148, {c: cxOn ? WHITE : MID}); hi.text(S.cx + ' · ' + R.LEVEL_NAMES[S.cx - 1], PX + PW - 8, PY + 148, {c: cxOn ? EMB : WHITE, align: 'r'});
+  const cxOn = fd === 6; hi.text('COMPLEXITY', PX + 8, PY + 148, {c: cxOn ? WHITE : MID}); hi.text(S.cx + ' · ' + R.LEVEL_NAMES[S.cx - 1], PX + PW - 8, PY + 148, {c: cxOn ? EMB : WHITE, align: 'r'});
   for (let k = 0; k < 8; k++) { const hgt = 4 + k * 2.2, x = PX + 8 + k * 21.857, y = PY + 181 - hgt;
     if (k < S.cx) hi.rect(x, y, 15, hgt, k === S.cx - 1 ? EMB : LIGHT); else hi.frame(x, y, 15, hgt, HD) }
 }
@@ -1496,8 +1519,9 @@ function pgDirection(L) {
     else for (let j = 0; j < 4; j++) { const lit = j === 0 || GHOST_PLAN[S.ghost].length > j - 1 && S.ghost; hi.udisc(x + 14 + j * 10, y + 17 - j * 1.2, 1.6 - j * .3, lit ? (j ? (on ? EMB : HL) : (on ? WHITE : LIGHT)) : HD) }   // a note and its ghosts
     hi.text(val, x + w / 2, y + 25, {c: on ? EMB : LIGHT, align: 'c'}) });
   /* the brain and its big knob, side by side */
-  { const w1 = PW * .62, on0 = S.field === 0, on4 = S.field === 4, nm = R.DIRECTIONS[S.dir].name, c0 = PX + 2 + w1 / 2, tw = hi.textW(nm);
-    hi.text(nm, c0, PY + 164, {c: on0 ? WHITE : LIGHT, align: 'c'}); if (on0) hi.uline(c0 - tw / 2, PY + 173.5, c0 + tw / 2, PY + 173.5, EMB); sideArrows(PX + 7, PX + w1 - 3, PY + 164, on0);
+  { const w1 = PW * .62, on0 = S.field === 0, on4 = S.field === 4, mo = machOn(), nm = R.DIRECTIONS[mo ? (S.dirSimple || 0) : S.dir].name, c0 = PX + 2 + w1 / 2, tw = hi.textW(nm);
+    if (mo) hi.text(machName(mo) + ' PICKS THE NOTES', c0, PY + 152, {c: EMB, sc: .74, align: 'c'});   // (Build 60) taken over, never broken: the box dims and names who is driving
+    hi.text(nm, c0, PY + 164, {c: mo ? DIM : on0 ? WHITE : LIGHT, align: 'c'}); if (on0) hi.uline(c0 - tw / 2, PY + 173.5, c0 + tw / 2, PY + 173.5, EMB); sideArrows(PX + 7, PX + w1 - 3, PY + 164, on0);
     const x4 = PX + w1 + 3, w4 = PW - w1 - 5, val = S.drift ? 'DRIFT ' + S.drift : 'LOCKED'; hi.frame(x4, PY + 160, w4, 18, HD);
     const k4 = Math.min(1, (w4 - 26) / hi.textW(val)); hi.text(val, x4 + w4 / 2, PY + 164 + 3.5 * (1 - k4), {c: on4 ? EMB : LIGHT, align: 'c', sc: k4}); sideArrows(x4 + 4, x4 + w4 - 4, PY + 164, on4) }
 }
@@ -1875,5 +1899,5 @@ try { if (navigator.audioSession) navigator.audioSession.type = 'playback' } cat
 try { au.build(); prepIntro().catch(() => {}); const ac = au.ac; A.log('load', {ua: navigator.userAgent.replace(/^Mozilla\/5\.0 /, '').slice(0, 140), sr: ac && ac.sampleRate, screen: innerWidth + 'x' + innerHeight + '@' + (devicePixelRatio || 1)});
   // sound back after the phone took it away (a call, the lock screen): no stutter or chop is left half-way; both rejoin on the next bar line
   watchAc(au.ac) } catch (e) {}   // the launch waits for a press on every device (Zac 12-15: "it needs to launch right on PRESS ANY BUTTON"); it never starts by itself because the browser happens to allow sound
-A.game = {barsOf, kickVel, swingNow: () => swingNow(R.lanesFor(S.pattern, S.cx, S.poly), R.lanesFor(S.pattern, S.cx, S.poly).grid), factory: FACTORY, loadFactory, lastPreset: () => lastRecipe, mach: {step: machStep, state: () => mst, seq: dirSequence}, recRange: () => recRange().slice(), loadRange, rebuild: why => rebuildAudio(why || 'test'), ctls: k => CTL[k] || [], pointing: v => { pointForce = v === undefined ? null : !!v; return pointing() }, S, press, release, au, enterPlay, roll, clock: () => ({steps: stepLog.slice(), drumT, drumNo}), played: () => events.slice(), recipes: RECIPES, bars: () => barsAcc, menu: MENU, menuY, beats: BEATS, bootT: () => bootTime(), saves: () => saves, exportLoop, exportName};
+A.game = {machIds: MACH_IDS, machOn, nSimple, barsOf, kickVel, swingNow: () => swingNow(R.lanesFor(S.pattern, S.cx, S.poly), R.lanesFor(S.pattern, S.cx, S.poly).grid), factory: FACTORY, loadFactory, lastPreset: () => lastRecipe, mach: {step: machStep, state: () => mst, seq: dirSequence}, recRange: () => recRange().slice(), loadRange, rebuild: why => rebuildAudio(why || 'test'), ctls: k => CTL[k] || [], pointing: v => { pointForce = v === undefined ? null : !!v; return pointing() }, S, press, release, au, enterPlay, roll, clock: () => ({steps: stepLog.slice(), drumT, drumNo}), played: () => events.slice(), recipes: RECIPES, bars: () => barsAcc, menu: MENU, menuY, beats: BEATS, bootT: () => bootTime(), saves: () => saves, exportLoop, exportName};
 })(window.ARP = window.ARP || {});
