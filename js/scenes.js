@@ -664,7 +664,7 @@ Sculpture.prototype.draw = function (g, c) {
 function hudMini(hi, c) { const ln = (c.lanes || [])[0] || {n: 16}, grid = ln.n, on = c.stepNow >= 0, rms = Math.min(1, c.m.rms * 1.6), lit = Math.round(rms * 20);
   for (let i = 0; i < 20; i++) hi.rect(10 + i * 2, 29.5, 1.5, 2, i < lit ? (i < 16 ? BP.g1 : BP.or) : BP.g4);
   hi.text('LEVEL', 10, 36.5, {c: BP.g3, sc: .5});
-  hi.text(c.bpmTxt || '', W - 10, 27, {c: c.playingNow ? BP.ink : BP.g1, align: 'r'}); hi.text('BPM', W - 10, 36.5, {c: BP.g3, sc: .5, align: 'r'});
+  hi.text(c.bpmTxt || '', W - 8, 16, {c: c.playingNow ? BP.ink : BP.g1, align: 'r'}); hi.text('BPM', W - 8, 25, {c: BP.g3, sc: .5, align: 'r'});   // (Build 57, Zac 12-17: "bpm should be closer to that COPPER COIL TEXT") right under the preset's name, as the sound sits under the engine on the left
   const st = 'STEP ' + String(on ? c.stepNow % grid + 1 : 0).padStart(2, '0') + '/' + grid, br = 'NOTE ' + (c.note || '--');
   const cs = hi.css && hi.css < 1.4 ? .74 : .5; hi.rect(8, 198, hi.textW(st, cs) + 4, 7 * cs + 4, [0, 0, 0]); hi.rect(W - 12 - hi.textW(br, cs), 198, hi.textW(br, cs) + 4, 7 * cs + 4, [0, 0, 0]);   // a clear patch behind each, so a line of the world never runs through a reading
   hi.text(st, 10, 200, {c: on ? BP.g1 : BP.g3, sc: .5}); hi.text(br, W - 10, 200, {c: c.note ? BP.g1 : BP.g3, sc: .5, align: 'r'}) }

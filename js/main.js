@@ -2,7 +2,7 @@
 (function (A) {
 'use strict';
 const T = A.theory, R = A.arp, AU = A.audio, G = A.gfx, SC = A.scenes;
-const RAMP = G.RAMP, EMB = G.EMBER, W = G.W, H = G.H, VERSION = '56';   // THE BUILD NUMBER (Zac 12-16: plain numbers from Build 46, after 2.45.1 — one more every LOCK IN ARP) · keep in step with sw.js and the Android / iOS version
+const RAMP = G.RAMP, EMB = G.EMBER, W = G.W, H = G.H, VERSION = '57';   // THE BUILD NUMBER (Zac 12-16: plain numbers from Build 46, after 2.45.1 — one more every LOCK IN ARP) · keep in step with sw.js and the Android / iOS version
 /* THE GAME LOG (Zac 12-15: "are there game logs or anything?"). A short diary kept on the device itself — never sent anywhere: errors, the
    sound system stopping or starting, the audio clock falling behind, every roll, tempo change, effect setting and RESET, and a health line
    every 30 s while playing. The last 400 lines survive a reload. CONTROLS › GAME LOG shows it, with COPY, so it can be pasted to us. */
@@ -811,7 +811,7 @@ const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 /* the menu's rows, top to bottom. What each page holds is in CTL; RESUME has no page — A on it goes straight back to the music. */
 const MENU_NAME = {CHORDS: 'PROGRESSIONS', SAVES: 'PRESETS'};   // (Build 52, Zac 12-16: "SAVES becomes presets? with the same icon? USER vs. FACTORY?")   // (2.44, Zac 12-16: "instead of CHORDS we call that category in the MENU PROGRESSIONS")
 /* (2.45, Zac 12-16: "remove RESUME of MENUS and add LAB" — B or START already go back to playing) */
-const MENU = ['RESET', 'ENGINE', 'CHORDS', 'NOTES', 'SOUND', 'PATTERN', 'DIRECTION', 'RANGE', 'TEMPO', 'DRUMS', 'SAVES', 'EXPORT', 'BUTTONS', 'LAB', 'QUIT'].map(k => ({k}));
+const MENU = ['RESET', 'SAVES', 'ENGINE', 'CHORDS', 'NOTES', 'SOUND', 'PATTERN', 'DIRECTION', 'RANGE', 'TEMPO', 'DRUMS', 'EXPORT', 'BUTTONS', 'LAB', 'QUIT'].map(k => ({k}));   // (Build 57, Zac 12-17: "move PRESETS top below RESET")
 /* (2.36, Zac 12-15: "a clean line all the way down the side ... even length as this bar next to it") one even column, its first row level with the
    top of the workstation's frame and its last with the bottom: left = the menu, right = the workstation */
 const menuY = i => (PY - 1.6) + i * ((PH + 8 - 11.6) / (MENU.length - 1));
@@ -841,7 +841,7 @@ function tapTempo() { const t = nowS(); taps = taps.filter(x => t - x < 2.5); ta
 /* START opens the menu; the music keeps playing underneath. */
 function resume() { S.screen = 'play'; S.editing = false; S.editOld = null }
 function pause() { unlatch(); S.held = null; au.rptLive(false); S.centerUntil = 0; S.screen = 'menu'; S.mlv = 0; S.editing = false; S.editOld = null }
-function quit() { play(false); S.held = null; au.rptLive(false); S.screen = 'boot'; atTitle(); S.menuIdx = 1; saveSettings();
+function quit() { play(false); S.held = null; au.rptLive(false); S.screen = 'boot'; atTitle(); S.menuIdx = MENU.findIndex(m => m.k === 'ENGINE'); saveSettings();
   try { if (window.ArpNative) window.ArpNative.quit() } catch (e) {} }   // in the Android app, QUIT closes it
 
 function press(k, rep) {
