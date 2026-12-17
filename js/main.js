@@ -286,7 +286,7 @@ const SHIFT = [-12, 0, 12];   // bass sits an octave down, lead an octave up
 const notesOn = () => S.src === 1 && S.notes.length > 0;
 /* (Build 48) NOTES lights its keys from middle C; the arp plays them an octave down, where a progression's chords sit (roots G2–F♯3) — so a RANGE
    means the same register whichever source plays */
-const chordNow = () => notesOn() ? S.notes.slice().sort((a, b) => a - b).map(n => n - 12) : S.slots[S.slot];
+const chordNow = () => notesOn() ? S.notes.slice().sort((a, b) => a - b).map(n => n - 12) : (S.slots[S.slot] || S.slots[0] || []);   // (never nothing: a slot out of range falls back to the first chord)
 function pool() { return octPool(chordNow(), SHIFT[S.engine]) }
 const regAdd = () => SHIFT[S.engine] + 12 * Math.min(...S.octs.filter(o => o !== null));   // where a preview plays: the engine's shift and the lowest keyboard on
 /* RECOMMENDED RANGE (Zac 12-16: "all lab presets should be loaded with their recommended RANGE. that goes for all synths in the game … every bass
@@ -302,7 +302,7 @@ const recRange = () => { const L = labNow(); if (L && L.rng) { const o = labTwea
    (the drums run on untouched) */
 function soundSwitch() { if (!au.ready()) return; const now = au.now() - .002; au.cutSynth(); if (!S.playing) return;
   const i = stepLog.findIndex(e => e.t > now && e.nt !== undefined); if (i < 0) return; const e = stepLog[i];
-  nextT = e.nt; stepNo = e.n; picker.i = e.pi; picker.walk = e.pw; picker.seed = e.ps; barNo = e.bar; S.slot = e.slot; stepLog.length = i;
+  nextT = e.nt; stepNo = e.n; picker.i = e.pi; picker.walk = e.pw; picker.seed = e.ps; barNo = e.bar; S.slot = clamp(e.slot, 0, S.slots.length - 1); stepLog.length = i;   // (the chords may have changed since: the slot is clamped)
   for (let k = events.length - 1; k >= 0; k--) if (events[k].t > now) events.splice(k, 1);
   for (let k = barTimes.length - 1; k >= 0; k--) if (barTimes[k] > now) barTimes.splice(k, 1) }
 function loadRange() { const r = recRange(); S.octs = [0, 1, 2].map(k => r[k] === undefined ? null : r[k]); S.octSel = 0; S.octMem = [0, 1, 2].map(k => r[k] === undefined ? r[0] + k : r[k]) }
