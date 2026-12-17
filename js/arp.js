@@ -33,7 +33,13 @@ const DIRECTIONS = [
   {id:'chord',    name:'CHORD'},
   {id:'turing',   name:'TURING'},    // (Build 51) the MACHINES: sequencer brains with one big knob, DRIFT (js/main.js machStep)
   {id:'berlin',   name:'BERLIN'},
-  {id:'phase',    name:'PHASE'}
+  {id:'phase',    name:'PHASE'},
+  {id:'acid',     name:'ACID'},      // (Build 54) six more machines
+  {id:'euclid',   name:'EUCLID'},
+  {id:'glass',    name:'GLASS'},
+  {id:'cells',    name:'CELLS'},
+  {id:'loops',    name:'LOOPS'},
+  {id:'climb',    name:'CLIMB'}
 ];
 /* One full cycle of note indices for n notes (stateless directions). */
 function cycle(id, n) {
