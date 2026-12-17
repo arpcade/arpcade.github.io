@@ -31,6 +31,9 @@ const DIRECTIONS = [
   {id:'once',     name:'RANDOM ONCE'},   // one random pattern that loops until the chord changes
   {id:'walk',     name:'RANDOM WALK'},
   {id:'chord',    name:'CHORD'},
+  {id:'turing',   name:'TURING'},    // (Build 51) the MACHINES: sequencer brains with one big knob, DRIFT (js/main.js machStep)
+  {id:'berlin',   name:'BERLIN'},
+  {id:'phase',    name:'PHASE'}
 ];
 /* One full cycle of note indices for n notes (stateless directions). */
 function cycle(id, n) {
