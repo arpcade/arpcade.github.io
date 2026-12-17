@@ -146,28 +146,9 @@ Vec.prototype.present = function (P, m, t, beat, freeze) {
   const wz = 1, ang = 0;   // (2.25.1: no whole-picture zoom for WAH or swing for PHASER — cheesy; WAH moves elements inside the worlds instead)
   // (2.24.2: no whole-picture shake — Zac: "the whole screen is shaking a ton. that's wrong")
   o.translate(w / 2, h / 2); o.rotate(ang); o.scale(wz, wz); o.translate(-w / 2, -h / 2);
-  /* DISTORT = AN OVERDRIVEN ANALOG PICTURE (Zac 12-16: "we need analog glitching ... more intentional and artistic"). Nothing random, nothing torn:
-     the picture BENDS like a screen fed too hot a signal — every line leans a little on two slow waves, harder on loud notes; a narrow tracking band
-     rolls down the glass once every two bars and the lines inside it shiver; a soft orange halo blooms off everything bright (the glow of a driven
-     tube); and fine scan lines deepen as the dial climbs. All of it glides — no jumps from frame to frame. */
-  if (P.drive > .02) { const d = P.drive, rows = Math.min(160, Math.max(60, Math.round(h / (2 * k)))), bh = Math.ceil(h / rows), amp = Math.pow(d, 1.3) * (1.2 + 2.2 * Math.min(1, m.rms * 1.6)) * k, roll = ((t * beat / 8) % 1) * 1.3 - .15;
-    for (let i = 0; i < rows; i++) { const u = (i + .5) / rows, e = (u - roll) / .07, band = Math.exp(-e * e);
-      const dx = (fsin(u * 8.5 + t * 1.9) * .62 + fsin(u * 21 - t * 3.1) * .38 + band * 2.4 * fsin(t * 27 + u * 70)) * amp;
-      o.drawImage(img, 0, i * bh, w, bh, dx, i * bh, w, bh) }
-    /* the tracking band itself: a faint warm bar, and in it a few short streaks of static — mirrored left and right, new ones on every sixteenth note */
-    { const by = roll * h, bw = .07 * h * 1.6; if (by > -bw && by < h + bw) { const gr = o.createLinearGradient(0, by - bw, 0, by + bw); gr.addColorStop(0, 'rgba(251,87,1,0)'); gr.addColorStop(.5, 'rgba(251,87,1,' + (.2 * d).toFixed(3) + ')'); gr.addColorStop(1, 'rgba(251,87,1,0)');
-        o.globalCompositeOperation = 'lighter'; o.fillStyle = gr; o.fillRect(0, by - bw, w, bw * 2); const tick = Math.floor(t * beat * 4), th = Math.max(1, Math.round(k * .5)); o.fillStyle = 'rgb(255,176,56)';
-        for (let j = 0; j < 7; j++) { const len = (6 + 22 * hash(j, tick)) * k, yy = Math.round(by + (hash(j * 29 + tick * 13, 47) - .5) * bw * 1.3), xx = hash(j * 17 + tick * 7, 91) * (w / 2 - len); o.globalAlpha = d * (.3 + .5 * hash(j + 5, tick)); o.fillRect(w / 2 - xx - len, yy, len, th); o.fillRect(w / 2 + xx, yy, len, th) }
-        o.globalAlpha = 1; o.globalCompositeOperation = 'source-over' } }
-    // the halo: a small soft copy of the picture, tinted orange, laid back over it brighter
-    const gl = this.gl || (this.gl = document.createElement('canvas')), gx = this.glx || (this.glx = gl.getContext('2d')), gw = Math.max(8, w >> 3), gh = Math.max(6, h >> 3);
-    if (gl.width !== gw || gl.height !== gh) { gl.width = gw; gl.height = gh }
-    gx.globalCompositeOperation = 'source-over'; gx.globalAlpha = 1; gx.drawImage(img, 0, 0, gw, gh); gx.globalCompositeOperation = 'multiply'; gx.fillStyle = 'rgb(251,110,24)'; gx.fillRect(0, 0, gw, gh);
-    o.globalCompositeOperation = 'lighter'; o.globalAlpha = Math.min(1, .25 + .75 * d); o.drawImage(gl, 0, 0, gw, gh, amp * .5, 0, w, h); o.globalAlpha = 1; o.globalCompositeOperation = 'source-over';
-    // scan lines: one fine dark line every two units
-    const sp = Math.max(3, Math.round(2 * k)); if (!this.scan || this.scan.sp !== sp) { const pc = document.createElement('canvas'); pc.width = 2; pc.height = sp; const px = pc.getContext('2d'); px.fillStyle = '#000'; px.fillRect(0, sp - Math.max(1, Math.round(sp * .34)), 2, Math.max(1, Math.round(sp * .34))); this.scan = {sp, pat: o.createPattern(pc, 'repeat')} }
-    o.globalAlpha = .42 * d; o.fillStyle = this.scan.pat; o.fillRect(0, 0, w, h); o.globalAlpha = 1 }
-  else o.drawImage(img, 0, 0);
+  /* (Build 56, Zac 12-17: "I like bitcrush - but please change everything you found") DISTORT no longer bends the picture: it adds embers to the
+     sky (js/scenes.js Sky). BITCRUSH is the one effect that still reshapes the picture. */
+  o.drawImage(img, 0, 0);
   if (false) { o.globalAlpha = .55 * P.fold; o.globalCompositeOperation = 'lighter'; o.translate(w, 0); o.scale(-1, 1); o.drawImage(img, 0, 0); o.globalAlpha = 1; o.globalCompositeOperation = 'source-over' }   // WAVEFOLD: the world folded onto its mirror
   o.restore();
   // HIGH PASS: the middle hollows out

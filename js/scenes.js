@@ -677,6 +677,9 @@ function hudMini(hi, c) { const ln = (c.lanes || [])[0] || {n: 16}, grid = ln.n,
      PING PONG          one shooting star, and its echoes cross from side to side every quarter note
      FILTER             coloured planets: low pass brings big deep-red and orange planets up low in the sky, high pass small bright amber ones high up
      WAVEFOLD           the planets wear rings · PHASER sets them drifting round slow orbits · FLANGER a pair of comets sweeping across once a bar
+     DISTORT            embers: sparks rise from the foot of the sky, glowing white-hot to orange to deep red as they climb — more with the drive and
+                        the louder the music (Build 56)
+     REPEAT             rings pulse out from the middle while it stutters, one on every sixteenth (Build 56)
    Nothing is drawn in the corners where the readings live. ───────── */
 const SKY = {amber: '#ffb038', deep: '#a8160e', red: '#d6261e', or: '#fb5701', cream: '#ece2c4', hot: '#fff0d2'};
 const skyFree = (x, y) => y > 16 && y < 188 && !(x < 114 && y < 46) && x < 150;
@@ -713,6 +716,15 @@ Sky.prototype.front = function (v, c) { const x = v.ctx, f = c.fx || {}, t = c.t
   for (const s of this.shots) { if (t < s.t0) continue; const u = (t - s.t0) / s.dur, e = 1 - Math.pow(1 - u, 2), fade = u < .7 ? 1 : 1 - (u - .7) / .3, dx = Math.cos(s.a), dy = Math.sin(s.a), len = s.L * .55 * Math.min(1, u * 4);
     for (const side of s.pair ? [-1, 1] : [s.side]) { const hx0 = s.x0 + dx * s.L * e, X = side < 0 ? hx0 : W - hx0; if (!skyFree(side < 0 ? hx0 : hx0, s.y0 + dy * s.L * e) && s.y0 + dy * s.L * e > 188) continue; streak(X, s.y0 + dy * s.L * e, side < 0 ? dx : -dx, dy, len, s.al * fade, SKY.cream) } }
   x.globalAlpha = 1;
+  /* EMBERS (DISTORT): mirrored pairs, born at the foot of the sky, rising and swaying, cooling as they climb */
+  { const dt = Math.min(.1, Math.max(0, t - (this.et === undefined ? t : this.et))), em = this.em || (this.em = []), dr = f.drive || 0, rms = Math.min(1, ((c.m && c.m.rms) || 0) * 1.6); this.et = t;
+    if (dr > .02) { this.ea = (this.ea || 0) + dt * dr * (5 + 22 * rms); while (this.ea >= 1 && em.length < 44) { this.ea -= 1; em.push({x: 14 + Math.random() * 128, y: 186, vy: 16 + 26 * Math.random() * (.5 + dr), ph: Math.random() * TAU, age: 0, life: 1.1 + 1.4 * Math.random(), r: .6 + .7 * Math.random()}) } if (this.ea > 1) this.ea = 1 }
+    const EMB_COL = [[255, 240, 210], [255, 176, 56], [251, 87, 1], [168, 22, 14]];
+    for (let k = em.length - 1; k >= 0; k--) { const e = em[k]; e.age += dt; e.y -= e.vy * dt; if (e.age > e.life || e.y < 20) { em.splice(k, 1); continue } const u = e.age / e.life, ci = Math.min(2.999, u * 3), c0 = EMB_COL[ci | 0], c1 = EMB_COL[(ci | 0) + 1], q = ci - (ci | 0), col = 'rgb(' + c0.map((v, n) => Math.round(v + (c1[n] - v) * q)).join(',') + ')', sx = Math.sin(t * 2.3 + e.ph) * 2.2;
+      x.globalAlpha = Math.min(1, (1 - u) * 1.4) * Math.min(1, dr * 2.5 + .25); for (const X of [e.x + sx, W - e.x - sx]) if (skyFree(Math.min(X, W - X), e.y)) v.disc(X, e.y, e.r * (1 - .4 * u), col) }
+    x.globalAlpha = 1 }
+  /* RINGS (REPEAT): while it stutters, a ring leaves the middle on every sixteenth and fades as it grows */
+  if (c.stutter) { const ph = (t * beat * 4) % 1; for (let k = 0; k < 3; k++) { const u = (ph + k) / 3, r = 14 + u * 118; x.globalAlpha = (1 - u) * .55; v.ell(W / 2, 114, r, r * .78, SKY.amber, 1) } x.globalAlpha = 1 }
   if (f.flang > .02) { const ph = ((c.bars || 0) % 1), tri = ph < .5 ? ph * 2 : 2 - ph * 2, hx = 20 + 118 * smooth01(ph), hy = 56 + 26 * Math.sin(ph * Math.PI);   // the jet you can see: two comets meet in the middle and part again, once a bar
     for (const side of [-1, 1]) streak(side < 0 ? hx : W - hx, hy, side < 0 ? 1 : -1, .18, 20 + 26 * f.flang, f.flang * (.45 + .55 * tri), SKY.amber) ; x.globalAlpha = 1 } };
 A.scenes = { Boot, Saturn, Ocean, Sculpture, Sky, SOLIDS, hudMini, blockSVG: HOME.blockSVG, HOME_T: HOME.T };
