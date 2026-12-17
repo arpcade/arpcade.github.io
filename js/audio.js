@@ -242,7 +242,7 @@ const RPT = [[1, 1], [2, 1], [2, 1], [4, 1], [4, 2], [8, 2], [8, 1], [8, 1], [12
 /* THE BAR PLAN (2.19, Zac 12-15: "the beat repeater is always in sync with the BPM" · "tremolo sounds bad"). At every bar line the scheduler
    hands over the bar exactly: where it starts, how long it is, its grid step and its pulse. REPEAT and TREMOLO are both planned from it, so
    both always sit on the beat — and when the tempo changes, both stop at once and start again on the next bar line at the new tempo. */
-Audio.prototype.bar = function (t0, len, unit, pulse, swing, tick) { this.plan = {t0, len, unit, pulse, swing, tick: tick || unit}; if (!(this.rptHeld && this.rptRoll)) this.repeat(this.wets.rpt); this.trem(t0); this.drumRepeat() };   // (a REPEAT played by hand rolls on across the bar line)
+Audio.prototype.bar = function (t0, len, unit, pulse, swing, tick) { this.plan = {t0, len, unit, pulse, swing, tick: tick || unit}; if (!(this.rptRoll && this.ac && this.ac.currentTime < this.rptRoll.until)) this.repeat(this.wets.rpt); this.trem(t0); this.drumRepeat() };   // (a REPEAT played by hand rolls on across the bar line)
 /* (2.37, measured) A delay line inside a feedback loop runs one render block (128 samples) LONGER than it is set, in Chromium and WebKit: a
    stutter set to a sixteenth came round 2.7 ms later on every pass and had drifted 19 ms by the bar's end. LOOP_EXTRA is that surplus, measured once
    on this very browser (so one that loops exactly gets 0), and every repeat is set that much short. The delay time is set 8 ms BEFORE the door
@@ -253,7 +253,7 @@ let LOOP_EXTRA = 128;
     const src = oc.createBufferSource(), d = oc.createDelay(.1), fb = oc.createGain(); src.buffer = b; d.delayTime.value = 512 / sr; fb.gain.value = 1; src.connect(d); d.connect(fb); fb.connect(d); d.connect(oc.destination); src.start(0);
     const done = buf => { const x = buf.getChannelData(0), pk = []; for (let i = 0; i < x.length && pk.length < 2; i++) if (Math.abs(x[i]) > .5) pk.push(i); if (pk.length === 2 && pk[1] - pk[0] >= 512 && pk[1] - pk[0] <= 1024) LOOP_EXTRA = pk[1] - pk[0] - 512 };
     const p = oc.startRendering(); if (p && p.then) p.then(done, () => {}); else oc.oncomplete = e => done(e.renderedBuffer) } catch (e) {} })();
-Audio.prototype.repeat = function (w) { if (this.rptHeld) return this.punch(w); const s = this.fx.rpt, P = this.plan; if (!this.ac || !s || !P || !(w > 0)) return;
+Audio.prototype.repeat = function (w) { const s = this.fx.rpt, P = this.plan; if (!this.ac || !s || !P || !(w > 0)) return;
   const W = RPT[Math.max(0, Math.min(9, Math.round(w / 10) - 1))][0], u = P.tick || P.unit, b = P.t0 + P.len, r = .004, Q = LOOP_EXTRA / this.ac.sampleRate;
   const slice = this.rptSlice(w, P), grid = P.swing ? 2 * u : u;   // the slice: whole steps of the groove (with swing on, whole swung pairs)
   let a = Math.max(P.t0 + slice, b - W * u); a = P.t0 + Math.ceil((a - P.t0) / grid - 1e-6) * grid; const now = this.ac.currentTime + .02;
@@ -270,10 +270,11 @@ Audio.prototype.rptSlice = function (w, P) { const Sl = RPT[Math.max(0, Math.min
    it loops is a whole number of steps long, so what you hear lines up exactly as if it had started on that step; hit just before one and it comes
    in on it. The loop's seam is always on the grid, and it rolls on across bar lines until the level is back to 0 or the rack is let go (a level
    left on after that is the bar plan again: a stutter at the end of each bar). */
-Audio.prototype.rptLive = function (on) { on = !!on; if (on === !!this.rptHeld) return; this.rptHeld = on;
-  if (!on && this.rptRoll) { this.repeatOff(); if (this.wets.rpt > 0) this.repeat(this.wets.rpt) } };
-Audio.prototype.punch = function (w) { const s = this.fx.rpt, P = this.plan; if (!this.ac || !s || !P || !(w > 0)) return;
-  const slice = this.rptSlice(w, P); if (this.rptRoll && Math.abs(this.rptRoll.slice - slice) < 1e-6) return;   // still rolling on the same slice: nothing to do
+Audio.prototype.rptLive = function (on) { on = !!on; if (on === !!this.rptHeld) return; this.rptHeld = on; this.rptLast = 0;   // (holding the rack alone changes nothing: only a hand on REPEAT's level punches)
+  if (!on && this.rptRoll && this.ac && this.ac.currentTime < this.rptRoll.until) { this.repeatOff(); if (this.wets.rpt > 0) this.repeat(this.wets.rpt) } };
+Audio.prototype.punch = function (w, hit) { const s = this.fx.rpt, P = this.plan; if (!this.ac || !s || !P || !(w > 0)) return; const fresh = hit || !(this.rptLast > 0); this.rptLast = w;   // (Zac: "maybe only sticking with swirl") one push = one stutter: a stick moving on through the levels re-cuts only when the slice changes
+  const slice = this.rptSlice(w, P), u0 = P.tick || P.unit, W = RPT[Math.max(0, Math.min(9, Math.round(w / 10) - 1))][0] * u0;   // (Build 49, Zac: "way too intense, totally sticks") a punch lasts its level's window — 10% one 16th … 100% a whole bar — then the music comes back
+  if (!fresh && this.rptRoll && Math.abs(this.rptRoll.slice - slice) < 1e-6) return;   // the same gesture on the same slice: nothing to re-cut
   const t = this.ac.currentTime, was = !!this.rptRoll || s.wet.gain.value > .5, r = .004, Q = LOOP_EXTRA / this.ac.sampleRate, u = P.tick || P.unit, grid = P.swing ? 2 * u : u;
   const hd = this.heard(), ph = (((hd - P.t0) / grid) % 1 + 1) % 1, soonest = t + (was ? .016 : .008);
   const w0 = ph <= .4 ? soonest : Math.max(soonest, P.t0 + Math.ceil((hd - P.t0) / grid - 1e-6) * grid);   // just after a step (as heard): straight in · before one: in ON it
@@ -283,7 +284,9 @@ Audio.prototype.punch = function (w) { const s = this.fx.rpt, P = this.plan; if 
   const t1 = was ? t + .007 : t; s.dl.delayTime.setValueAtTime(Math.max(.003, slice - Q), t1); s.gate.gain.setValueAtTime(1, t1); s.fbk.gain.setValueAtTime(0, t1);   // the line records the music (and repeats it a slice late)
   s.wet.gain.setValueAtTime(0, w0 - r); s.wet.gain.linearRampToValueAtTime(1, w0); s.dry.gain.setValueAtTime(1, w0 - r); s.dry.gain.linearRampToValueAtTime(0, w0);
   s.gate.gain.setValueAtTime(1, a - r); s.gate.gain.linearRampToValueAtTime(0, a); s.fbk.gain.setValueAtTime(0, a - r); s.fbk.gain.linearRampToValueAtTime(1, a);
-  this.rptRoll = {slice, at: w0, seam: a} };
+  const e = P.t0 + Math.ceil((Math.max(a + slice, w0 + W) - P.t0) / grid - 1e-6) * grid;   // the end, on the grid
+  for (const [p, on, off] of [[s.gate.gain, 0, 1], [s.fbk.gain, 1, 0], [s.wet.gain, 1, 0], [s.dry.gain, 0, 1]]) { p.setValueAtTime(on, e - r); p.linearRampToValueAtTime(off, e) }
+  this.rptRoll = {slice, at: w0, seam: a, until: e} };
 /* TREMOLO, on the beat: full on each eighth note, dipping in its second half, with soft edges (no clicks). The depth follows the dial:
    10% = a gentle pulse, 100% = a hard chop. Planned bar by bar like REPEAT, so it can never drift off the beat. */
 Audio.prototype.trem = function (from) { const s = this.fx.trem; if (!this.ac || !s) return; const P0 = this.plan;
@@ -465,6 +468,10 @@ Audio.prototype.synthNodeFor = function (ac, events, offline, eng) { const n = n
 /* let go of the notes that were started with o.hold = id (Y TO HEAR, held): they end now, as a key lifted would end them */
 Audio.prototype.releaseHeld = function (eng, id) { const sn = this.synthNodes && this.synthNodes[eng]; if (sn) sn.port.postMessage({cmd: 'release', hold: id});
   const pend = this.synthPend && this.synthPend[eng]; if (pend) for (const q of pend) if (q.hold === id) q.off = Math.min(q.off, q.t + .25) };
+/* A NEW SOUND AT ONCE (Build 49): the old sound's notes fade in ~12 ms, the ones not yet begun are dropped; a new sound never glides in from the old one's last note */
+Audio.prototype.cutSynth = function () { if (!this.ac) return; const t = this.ac.currentTime; this.last = [null, null, null];
+  if (this.synthOn) { for (const e in this.synthNodes) { const sn = this.synthNodes[e]; if (sn) sn.port.postMessage({cmd: 'cut'}) } for (const e in this.synthPend) this.synthPend[e] = [] }
+  for (const v of this.voices || []) { const p = v.amp.gain; holdAt(p, t); p.setTargetAtTime(0, t, .004); v.oscs.forEach(o => { try { o.stop(t + .06) } catch (e) {} }) } this.voices = [] };
 Audio.prototype.flushSynth = function () { if (!this.synthOn) return; for (const e in this.synthPend) if (!this.synthNodes[e] && this.synthPend[e].length) { this.synthNodes[e] = this.synthNodeFor(this.ac, this.synthPend[e], true, +e) } this.synthPend = {} };
 /* THE ECHOES KEEP THE GROOVE'S TIME (Zac 12-16: "delay and pingpong are out of sync with the BPM/rhythm"). They were always counted in straight
    sixteenths — three for DELAY, two for PING PONG — which is right on a straight groove and wrong on the others: on TRIPLET the echoes fell between
@@ -492,7 +499,7 @@ function route(s, on, t) {
     if (s.send) { s.send.gain.cancelScheduledValues(t); s.send.gain.setTargetAtTime(0, t, .01) }   // the door in closes; the echoes inside keep going
     s.off = setTimeout(() => { if (s.on) { try { s.inp.disconnect(s.wetIn); if (s.loop) s.loop.disconnect(s.loopTo) } catch (e) {} s.on = false } }, 150 + ring * 1000) }   // after the fade (and the tail)
 }
-Audio.prototype.setWet = function (id, w) {
+Audio.prototype.setWet = function (id, w, hit) {   // (hit: a d-pad press on REPEAT — always a fresh punch)
   this.wets[id] = w; if (!this.ac || !this.fx[id]) return; const s = this.fx[id], t = this.ac.currentTime, x = w / 100;
   const ringing = !w && s.on && s.tail, was = s.on;   // an echo or the reverb going off: its tail rings out
   route(s, !!w, t);
@@ -518,7 +525,7 @@ Audio.prototype.setWet = function (id, w) {
       s.dep.gain.setTargetAtTime(.0012 + .0026 * x, t, .05); s.fb.gain.setTargetAtTime(w ? .2 + .55 * x : 0, t, .05); mix(w ? .55 + .3 * x : 0, w ? .8 - .1 * x : 1); break }
     case 'wah': mix(x, 1 - x * .7); break;
     case 'phase': mix(x, 1 - x * .35); break;
-    case 'rpt': if (!(this.rptHeld && w > 0)) this.repeatOff(); if (w > 0) this.repeat(w); break;   // held: played by hand (a new level only re-cuts the slice if its length changes)   // re-planned for the bar that is playing (from the next grid step), so the dial answers at once
+    case 'rpt': if (this.rptHeld && w > 0) this.punch(w, hit); else { this.rptLast = 0; this.repeatOff(); if (w > 0) this.repeat(w) } break;   // held: a punch, right on the beat (bounded by the level); otherwise the bar plan   // held: played by hand (a new level only re-cuts the slice if its length changes)   // re-planned for the bar that is playing (from the next grid step), so the dial answers at once
     case 'trem': mix(w ? 1 : 0, w ? 0 : 1); this.trem(); break;   // 10% = a gentle pulse, 100% = a full chop, never louder than dry
     case 'delay': case 'ping': mix(x * .75, 1); break;
     case 'verb': mix(x * .9, 1 - x * .25); if (s.node) s.node.parameters.get('size').setTargetAtTime(2.4 + 2 * x, t, .1); break;   // (2.30) more reverb = a bigger room, 2.4 s → 4.4 s
@@ -594,7 +601,7 @@ Audio.prototype.note = function (time, midi, vel, dur, eng, snd, o) {
     { const wd = this.wide && this.wide[eng], wv = LB ? LB.width || 0 : WIDTH[eng][snd]; if (wd && wd.at !== wv) { wd.at = wv; wd.gain.setTargetAtTime(wd.at, ac.currentTime, .08) } }
     const pv = this.last[eng], gap = pv ? time - pv.t : 0, G = LB ? LB.glide : GLIDE[eng][snd]; let gf = 0, gs = 0; if (G && pv && gap > .02 && gap < G[0] && pv.f !== f) { gf = pv.f; gs = Math.min(G[1], gap * .35) }
     this.last[eng] = {t: time, f};
-    const ev = {t: time, off: time + hold, f, vel, midi, lv: LB ? .34 * lv * labLevel(LB, eng, midi) : PEAK[eng][snd] * lv * SYN_TRIM[eng][snd] * lcurve(eng, snd, midi), eng, snd, sh: sh.slice(), E: {a: E.a, d: E.d, s: E.s, r: E.r}, pan: eng ? [-.6, -.3, 0, .3, .6][Math.max(0, Math.min(4, Math.round((o.pan || 0) / .3) + 2))] : 0, gf, gs, rnd: Math.random(), hold: o.hold, mono: !!o.mono, mf: .008 + .072 * Math.max(0, tail), pb: LB ? (eng === 0 ? (LB.pb || 0) * Math.max(0, Math.min(1, (330 - f) / 220)) * (1 - Math.max(this.wets.crush || 0, this.wets.dist || 0, this.wets.fold || 0) / 100) : 0) : phoneBassAt(eng, snd, f, this.wets), lab: LB ? labP(LB, this.bpm, since) : undefined, ch: LB && LB.chop ? (() => { const tg = this.eDiv === 3 ? .75 : 1, hz = this.bpm / 60 * (Array.isArray(LB.chop) ? LB.chop[0] : LB.chop) * tg; return Array.isArray(LB.chop) ? [hz, .82, LB.chop[1], since == null ? 0 : since * hz] : [hz, .6, null, since == null ? 0 : since * hz] })() : undefined};
+    const ev = {t: time, off: time + hold, f, vel, midi, lv: LB ? .34 * lv * labLevel(LB, eng, midi) : PEAK[eng][snd] * lv * SYN_TRIM[eng][snd] * lcurve(eng, snd, midi), eng, snd, sh: sh.slice(), E: {a: E.a, d: E.d, s: E.s, r: E.r}, pan: eng ? [-.6, -.3, 0, .3, .6][Math.max(0, Math.min(4, Math.round((o.pan || 0) / .3) + 2))] : 0, gf, gs, rnd: Math.random(), hold: o.hold, mono: !!o.mono, mf: .008 + .072 * Math.max(0, tail), pb: LB ? (eng === 0 ? (LB.pb || 0) * Math.max(0, Math.min(1, (330 - f) / 220)) * (1 - Math.max(this.wets.crush || 0, this.wets.dist || 0, this.wets.fold || 0) / 100) : 0) : phoneBassAt(eng, snd, f, this.wets), lab: LB ? labP(LB, this.bpm, since) : undefined, ch: LB && LB.chop ? (() => { const tg = this.eDiv === 3 ? .75 : 1, hz = this.bpm / 60 * (Array.isArray(LB.chop) ? LB.chop[0] : LB.chop) * tg; return Array.isArray(LB.chop) ? [hz, .82, LB.chop[1], 0] : [hz, .6, null, 0] })() : undefined};   // (Build 49, Zac: "off tempo off beat") the chop starts open with each note, on its own step, and stutters in the tempo's 16ths (32nds) from there
     const sn = this.synthNodes[eng]; if (sn) sn.port.postMessage(ev); else (this.synthPend[eng] = this.synthPend[eng] || []).push(ev);
     return }
   const cut = hz => Math.min(17000, Math.max(40, hz));

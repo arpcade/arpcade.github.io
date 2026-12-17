@@ -2,7 +2,7 @@
 (function (A) {
 'use strict';
 const T = A.theory, R = A.arp, AU = A.audio, G = A.gfx, SC = A.scenes;
-const RAMP = G.RAMP, EMB = G.EMBER, W = G.W, H = G.H, VERSION = '48';   // THE BUILD NUMBER (Zac 12-16: plain numbers from Build 46, after 2.45.1 — one more every LOCK IN ARP) · keep in step with sw.js and the Android / iOS version
+const RAMP = G.RAMP, EMB = G.EMBER, W = G.W, H = G.H, VERSION = '49';   // THE BUILD NUMBER (Zac 12-16: plain numbers from Build 46, after 2.45.1 — one more every LOCK IN ARP) · keep in step with sw.js and the Android / iOS version
 /* THE GAME LOG (Zac 12-15: "are there game logs or anything?"). A short diary kept on the device itself — never sent anywhere: errors, the
    sound system stopping or starting, the audio clock falling behind, every roll, tempo change, effect setting and RESET, and a health line
    every 30 s while playing. The last 400 lines survive a reload. CONTROLS › GAME LOG shows it, with COPY, so it can be pasted to us. */
@@ -179,7 +179,7 @@ function titleSound(t) { if (!au.ready() || (S.boot.phase !== 'intro' && S.boot.
     if (t - (at - on) < .25) au.twinkle(ac(Math.max(t, at - on)), !first);
     S.boot.shimNext = first ? HT.shimmer : at + 3.5 } }
 function stopTitleSound(secs) { if (S.boot.bed) au.fadeSfx(S.boot.bed, secs || .6); S.boot.bed = null }
-function nextEngine() { S.lab = -1; S.engine = (S.engine + 1) % 3; loadRange(); glitch(.7); if (!S.playing) preview() }   // (no pop-up: the corner already says it — Zac 12-15 "NO REDUNDANCY")
+function nextEngine() { S.lab = -1; S.engine = (S.engine + 1) % 3; loadRange(); soundSwitch(); glitch(.7); if (!S.playing) preview() }   // (no pop-up: the corner already says it — Zac 12-15 "NO REDUNDANCY")
 /* THE RANDOMIZER (Zac 12-15: "anything with that extra middle button, that's a randomizer ... a chord progression, a sound, it shapes it, some
    sprinkling of effects ... measured, calculated" · then: "should change BPMs too. all the ones I randomized did sound bad. we gotta make that
    way better"). It no longer throws dice at every setting separately — that is what sounded bad. It rolls a RECIPE: a whole idea built
@@ -222,7 +222,7 @@ function roll(rnd, force) { rnd = rnd || Math.random; S.src = 0; S.lab = -1;   /
   const fit = order.filter(([d]) => d <= .12), pool = (fit.length ? fit : order.slice(0, 3)).map(([, i]) => i);
   const ri = force != null ? force : pool[Math.floor(rnd() * pool.length)]; lastRecipe = ri; const rc = RECIPES[ri];
   const ps = T.progsFor(S.mode), progName = pick(S.mode ? rc.min : rc.maj), pi = ps.findIndex(p => p.name === progName); stashOwn(); S.progIdx = pi >= 0 ? pi : 0; applyProg();
-  S.engine = rc.eng; S.sound[S.engine] = pick(rc.snd); S.shape[S.engine][S.sound[S.engine]] = [5, 5, 5, 5]; loadRange();   // the sound exactly as designed
+  S.engine = rc.eng; S.sound[S.engine] = pick(rc.snd); S.shape[S.engine][S.sound[S.engine]] = [5, 5, 5, 5]; loadRange(); soundSwitch();   // the sound exactly as designed
   S.cx = within(rc.cx); S.rate = rc.rate === undefined ? 1 : rc.rate; S.gate = 5; S.swing = 0;
   const dirId = pick(rc.dir), patId = pick(rc.pat); S.dir = Math.max(0, R.DIRECTIONS.findIndex(d => d.id === dirId)); S.pattern = Math.max(0, R.PATTERNS.findIndex(p => p.id === patId));
   for (const r in AU.RACKS) { S.swirl[r] = false; AU.RACKS[r].fx.forEach(f => { if (au.wets[f.id] !== 0) au.setWet(f.id, 0) }) }   // what was on rings out
@@ -296,7 +296,15 @@ const regAdd = () => SHIFT[S.engine] + 12 * Math.min(...S.octs.filter(o => o !==
 const REC_RANGE = [[[0], [0], [0], [0], [0], [0], [0], [0], [0]],   // every bass: one octave at 0
   [[0, 1], [1], [0, 1], [0, 1], [0, 1], [0], [0, 1], [0, 1], [1]],      // TIDAL PAD · SEA GLASS · CHOIR HAZE · NORTHERN LIGHTS · RAIN KEYS · WIND ORGAN · MORNING FOG · FIREFLIES · DRIFTWOOD
   [[0, 1], [0, 1], [0], [0], [0, 1], [0], [0], [0], [0]]];             // WINGBEAT · STAR PLUCK · PRISM · SQUARE ROOT · CRYSTAL BELL · KALEIDOSCOPE · CIRCLE · SPIRAL · MOBIUS
-const recRange = () => { const L = labNow(); return (L && L.rng) || REC_RANGE[S.engine][S.sound[S.engine]] || [0] };
+const recRange = () => { const L = labNow(); if (L && L.rng) { const o = labTweak(L).oct; return L.rng.map(v => v + o) } return REC_RANGE[S.engine][S.sound[S.engine]] || [0] };   // (a LAB patch: its range, moved by the octave tested on it)
+/* A NEW SOUND AT ONCE (Build 49, Zac 12-16: "when i click between sounds on instruments or lab - make the change instant, no hangover"): the old
+   sound's notes fade in ~12 ms; the steps already handed to the sound engine but not yet heard are taken back and played again with the new sound
+   (the drums run on untouched) */
+function soundSwitch() { if (!au.ready()) return; const now = au.now() - .002; au.cutSynth(); if (!S.playing) return;
+  const i = stepLog.findIndex(e => e.t > now && e.nt !== undefined); if (i < 0) return; const e = stepLog[i];
+  nextT = e.nt; stepNo = e.n; picker.i = e.pi; picker.walk = e.pw; picker.seed = e.ps; barNo = e.bar; S.slot = e.slot; stepLog.length = i;
+  for (let k = events.length - 1; k >= 0; k--) if (events[k].t > now) events.splice(k, 1);
+  for (let k = barTimes.length - 1; k >= 0; k--) if (barTimes[k] > now) barTimes.splice(k, 1) }
 function loadRange() { const r = recRange(); S.octs = [0, 1, 2].map(k => r[k] === undefined ? null : r[k]); S.octSel = 0; S.octMem = [0, 1, 2].map(k => r[k] === undefined ? r[0] + k : r[k]) }
 const shapeNow = () => S.shape[S.engine][S.sound[S.engine]];
 /* one step of the arp, in seconds: the tempo, the groove's grid (16ths, or 8th-note triplets), and the RATE setting */
@@ -387,10 +395,11 @@ function schedule() {
     clockKey = key; clockTick = tick; clockGrid = grid }
   let P = pool(), order = drawnOrder(); const shape = shapeNow();
   while (nextT < horizon) {
+    const snap = {nt: nextT, pi: picker.i, pw: picker.walk, ps: picker.seed, bar: barNo, slot: S.slot};   // (Build 49) where this step began: a new sound can play it again
     const sw = swingAt(stepNo * mul, swing, tick), t0 = nextT + sw;   // the arp's swing, read off the shared grid
     if (stepNo % perBar === 0) { if (S.auto && S.slots.length > 1 && barNo > 0 && barNo % S.prog === 0) { S.slot = (S.slot + 1) % S.slots.length; P = pool(); order = drawnOrder() }   // the chords step on by themselves
       barNo++; barTimes.push(t0); au.bar(t0, perBar * step, step, 60 / S.bpm / au.tapeSpeed() / (grid === 12 ? 3 : 2), swing > .5, tick) }   // each bar line: REPEAT and TREMOLO are planned for this bar, on its grid
-    stepLog.push({t: t0, n: stepNo, grid, dur: step});
+    stepLog.push(Object.assign({t: t0, n: stepNo, grid, dur: step}, snap));
     emitStep(stepNo, t0, step, L, P, order, shape, picker, (t, m, v, d, o) => au.note(t, m, v, d, S.engine, S.sound[S.engine], soundOpt(o)), e => events.push(e));
     nextT += step; stepNo++;
   }
@@ -444,18 +453,18 @@ function octStep(d) { const i = S.octSel, cur = S.octs[i]; let nx;
    box = where it sits on the page [x, y, w, h], from the page's corner — the white frame, and what a finger or the mouse hits. */
 const macro = (n, k) => ({n, get: () => shapeNow()[k], step: d => { const sh = shapeNow(), v = clamp(sh[k] + d, 0, 10); if (v === sh[k]) return; sh[k] = v }, repeat: true});
 const OCTS = [-3, -2, -1, 0, 1, 2, 3, null];
-const VOICE_Y = 81, SND_Y = 109, SND_ROW = 16;   // ENGINE page (2.40.1): MONO | POLY under the cards, then the nine sounds spread down the page
+const VOICE_Y = 81, SND_Y = 106, SND_ROW = 16;   // ENGINE page (2.40.1): MONO | POLY under the cards, then the nine sounds spread down the page
 const pickOf = (n, count, get, put, box, more) => Object.assign({n, k: 'pick', count, get, put, box}, more || {});
 const CTL = {
   RESET: [{n: 'RESET', k: 'act', act: () => resetAll(), box: () => [PW / 2 - 36, 18, 72, 70]}],
   LAB: [pickOf('ENGINE', () => 3, () => S.labEng, i => { S.labEng = i; labPick(S.labSel[i]) }, () => [2, 11, PW - 4, 18]),
-        {n: 'PATCHES', k: 'lab', box: () => [2, 32, PW - 4, 120], hit: (x, y) => { const r = Math.floor((y - 31.5) / 13); return r < 0 || r >= 9 ? -1 : S.labTop + r }},
+        {n: 'PATCHES', k: 'lab', box: () => [2, 32, PW - 4, 117], hit: (x, y) => { const r = Math.floor((y - 31.5) / 13); return r < 0 || r >= 9 ? -1 : S.labTop + r }},
         {n: 'RATE', k: 'rate', box: () => [2, 156, PW - 4, 26], hit: (x, y) => clamp(Math.ceil((x - 38) / ((PW - 46) / 10)), 0, 10)}],
   ENGINE: [pickOf('ENGINE', () => 3, () => S.engine, i => { S.engine = i }, () => [2, 2, PW - 4, 76], {done: () => glitch(.7), hit: (x, y) => y < 80 ? Math.floor((x - 4) / 60.5) : -1}),
            /* VOICE (Zac 12-16): MONO or POLY for this engine, right under the engine cards (12-16: "bad use of space" — the sounds then fill
               the rest of the page) — ▼ from the engines, ◀▶ flips it, a click on a half picks it */
            pickOf('VOICE', () => 2, () => monoNow() ? 0 : 1, i => { S.mono[S.engine][S.sound[S.engine]] = 1 - i }, () => [2, VOICE_Y, PW - 4, 17], {stop: true, hit: (x, y) => y < VOICE_Y || y > VOICE_Y + 17 ? -1 : x < PW / 2 ? 0 : 1}),
-           pickOf('SOUND', () => 9, () => S.sound[S.engine], i => { S.sound[S.engine] = i }, () => [2, SND_Y - 5, PW - 4, 4 * SND_ROW + 13], {grid: {rows: 5}, hit: (x, y) => { const r = Math.floor((y - SND_Y + 2.5) / SND_ROW); return r < 0 || r > 4 ? -1 : (x > PW / 2 ? 5 + r : r) > 8 ? -1 : (x > PW / 2 ? 5 + r : r) }})],
+           pickOf('SOUND', () => 9, () => S.sound[S.engine], i => { S.sound[S.engine] = i }, () => [2, SND_Y - 5, PW - 4, 4 * SND_ROW + 17], {grid: {rows: 5},   /* (Build 49, Zac 12-16: the box was choking the bottom row's underline) */ hit: (x, y) => { const r = Math.floor((y - SND_Y + 2.5) / SND_ROW); return r < 0 || r > 4 ? -1 : (x > PW / 2 ? 5 + r : r) > 8 ? -1 : (x > PW / 2 ? 5 + r : r) }})],
 
   SOUND: [pickOf('SOUND', () => 9, () => S.sound[S.engine], i => { S.sound[S.engine] = i }, () => [2, 104, PW - 4, 18]),
           ...['TONE', 'PUNCH', 'ATTACK', 'TAIL'].map((n, k) => Object.assign(macro(n, k), {k: 'value', box: () => [3 + k * 46, 125, 40, 52]}))],
@@ -506,7 +515,7 @@ const CTL = {
 /* a change on the CHORDS page means you want to hear the chords: the source turns back to CHORDS (your notes are kept) */
 CTL.CHORDS.forEach(c => { for (const f of ['put', 'act']) if (c[f]) { const g = c[f]; c[f] = (...a) => { S.src = 0; return g(...a) } } });
 CTL.CHORDS.unshift(CTL.NOTES[0]);
-for (const pg of ['ENGINE', 'SOUND']) for (const c of CTL[pg]) if (c.n === 'ENGINE' || c.n === 'SOUND') { const g = c.put; c.put = i => { S.lab = -1; g(i); loadRange() } }   // (and it loads in its own RANGE)   // a sound or an engine chosen by hand ends a LAB sound   // ARP PLAYS — CHORDS | NOTES — on top of CHORDS too, the very same switch as on NOTES (Zac 12-16)
+for (const pg of ['ENGINE', 'SOUND']) for (const c of CTL[pg]) if (c.n === 'ENGINE' || c.n === 'SOUND') { const g = c.put; c.put = i => { S.lab = -1; g(i); loadRange(); soundSwitch() } }   // (and it loads in its own RANGE)   // a sound or an engine chosen by hand ends a LAB sound   // ARP PLAYS — CHORDS | NOTES — on top of CHORDS too, the very same switch as on NOTES (Zac 12-16)
 const ctlsOf = it => CTL[it.k] || [];
 /* which control of the open page lies under a point of the screen (-1 = none) */
 const ctlAt = (x, y) => { const px = x - PX, py = y - PY; return ctlsOf(MENU[S.menuIdx]).findIndex(c => { const [bx, by, bw, bh] = c.box(); return px >= bx && px <= bx + bw && py >= by && py <= by + bh }) };
@@ -553,11 +562,23 @@ let labRate = (() => { try { const o = JSON.parse(localStorage.getItem(LAB_KEY) 
 const labStore = () => { try { localStorage.setItem(LAB_KEY, JSON.stringify(labRate)) } catch (e) {} };
 const labList = e => (A.LAB || []).filter(x => x.eng === e);
 const labNow = () => S.lab >= 0 && A.LAB && A.LAB[S.lab] && A.LAB[S.lab].eng === S.engine ? A.LAB[S.lab] : null;
-const soundOpt = o => { const L = labNow(), r = Object.assign({}, o, L ? {lab: L, mono: L.mono} : {mono: monoNow()}); if (L && (L.wob || L.chop) && r.t0 === undefined && S.playing && drumT > 0) { r.t0 = drumT - (drumNo % clockGrid) * clockTick; r.bar = clockGrid * clockTick } return r };
+const soundOpt = o => { const L = labNow(), r = Object.assign({}, o, L ? {lab: L, mono: labTweak(L).mono} : {mono: monoNow()}); if (L && (L.wob || L.chop) && r.t0 === undefined && S.playing && drumT > 0) { r.t0 = drumT - (drumNo % clockGrid) * clockTick; r.bar = clockGrid * clockTick } return r };
 function labView() { S.labTop = clamp(clamp(S.labTop || 0, S.labSel[S.labEng] - 8, S.labSel[S.labEng]), 0, Math.max(0, labList(S.labEng).length - 9)) }
-function labPick(i) { const list = labList(S.labEng); if (!list.length) return; i = clamp(i, 0, list.length - 1); S.labSel[S.labEng] = i; S.lab = list[i].id; S.engine = list[i].eng; loadRange(); labView(); if (!S.playing) previewNote() }
+function labPick(i) { const list = labList(S.labEng); if (!list.length) return; i = clamp(i, 0, list.length - 1); S.labSel[S.labEng] = i; S.lab = list[i].id; S.engine = list[i].eng; loadRange(); soundSwitch(); labView(); if (!S.playing) previewNote() }
 if (!/[?&]keep(&|=|$)/.test(location.search)) loadRange();   // a fresh start: the sound it opens on (BASS) in its own range
-function labRateBy(d) { const x = labList(S.labEng)[S.labSel[S.labEng]]; if (!x) return; const r = labRate[x.id]; labRate[x.id] = clamp((r == null ? (d > 0 ? 0 : 1) : r) + d, 0, 10); labStore() }
+function labRateBy(d) { const x = labList(S.labEng)[S.labSel[S.labEng]]; if (!x) return; const r = labRate[x.id]; labRate[x.id] = clamp((r == null ? (d > 0 ? 0 : 1) : r) + d, 0, 10); labStore(); labKeep(x.id) }
+/* TESTING IN THE LAB (Zac 12-16: "in lab only. LB and RB change octave. L and R change MONO/POLY just for testing. if something is rated. those
+   determinations should stick to the instrument"): on the LAB page the shoulders test the chosen patch — LB / RB its octave, L MONO, R POLY. The
+   test lasts the session; once the patch is RATED its octave and voice are kept with it (and every later change to a rated patch is kept too) */
+const LAB_TW_KEY = 'arpcade.lab.tweaks', labTwNow = {};
+let labTwKept = (() => { try { const o = JSON.parse(localStorage.getItem(LAB_TW_KEY) || '{}'); return o && typeof o === 'object' ? o : {} } catch (e) { return {} } })();
+const labTwStore = () => { try { localStorage.setItem(LAB_TW_KEY, JSON.stringify(labTwKept)) } catch (e) {} };
+function labTweak(L) { const t = labTwNow[L.id] || labTwKept[L.id] || {}; return {oct: t.oct || 0, mono: t.mono === undefined ? !!L.mono : !!t.mono} }
+function labKeep(id) { const L = (A.LAB || [])[id]; if (!L || labRate[id] == null) return; labTwKept[id] = labTweak(L); labTwStore() }
+function labShoulder(k) { const x = labList(S.labEng)[S.labSel[S.labEng]]; if (!x) return; if (S.lab !== x.id) labPick(S.labSel[S.labEng]);
+  const t = labTweak(x), lo = Math.min(...x.rng), hi = Math.max(...x.rng);
+  if (k === 'l2' || k === 'r2') t.oct = clamp(t.oct + (k === 'r2' ? 1 : -1), -3 - lo, 3 - hi); else t.mono = k === 'l';
+  labTwNow[x.id] = t; labKeep(x.id); loadRange(); if (!S.playing) previewNote() }
 function previewHold() { previewLetGo(); const before = new Set(au.voices || []); heldSynth = {eng: S.engine, id: ++holdId}; if (S.screen === 'menu' && MENU[S.menuIdx].k === 'CHORDS' && S.engine !== 0) preview(12, heldSynth.id); else previewNote(12, heldSynth.id); heldVoices = (au.voices || []).filter(v => !before.has(v)) }
 function previewLetGo() { if (heldSynth) { au.releaseHeld(heldSynth.eng, heldSynth.id); heldSynth = null }   // the synth engine's notes (they carry the hold); below, the older voices of a device without it
   if (!heldVoices) return; const now = au.now(); heldVoices.forEach(v => { const p = v.amp.gain; if (p.cancelAndHoldAtTime) p.cancelAndHoldAtTime(now); else p.cancelScheduledValues(now);
@@ -623,7 +644,7 @@ function press(k, rep) {
       S.heldWasOn = S.swirl[k] || AU.RACKS[k].fx.some(f => au.wets[f.id] !== 0); S.centerUntil = Infinity; return }
     if (S.held && ['up', 'down', 'left', 'right'].includes(k)) { const r = S.held, f = fxOf(r);   // only the d-pad belongs to a held rack
       if (S.swirl[r]) S.swirl[r] = false;   // the d-pad takes the rack back from the stick
-      if (k === 'up' || k === 'down') { const w0 = au.wets[f.id], up = k === 'up', nx = rep ? w0 + (up ? 1 : -1) : (up ? Math.floor(w0 / 10) * 10 + 10 : Math.ceil(w0 / 10) * 10 - 10); au.setWet(f.id, Math.max(f.bi ? -100 : 0, Math.min(100, nx))); S.heldUsed = true }   // a press snaps to the next 10; held, it glides 1% at a time · the FILTER runs through 0: down = low pass, up = high pass
+      if (k === 'up' || k === 'down') { const w0 = au.wets[f.id], up = k === 'up', nx = rep ? w0 + (up ? 1 : -1) : (up ? Math.floor(w0 / 10) * 10 + 10 : Math.ceil(w0 / 10) * 10 - 10); au.setWet(f.id, Math.max(f.bi ? -100 : 0, Math.min(100, nx)), !rep); S.heldUsed = true }   // a press snaps to the next 10; held, it glides 1% at a time · the FILTER runs through 0: down = low pass, up = high pass
       if ((k === 'left' || k === 'right') && !rep) { S.rackSel[r] = (S.rackSel[r] + (k === 'right' ? 1 : 2)) % 3; S.heldUsed = true }
       return }
     if (S.held && !rep) S.heldUsed = true;   // a rack held while another button is pressed is being HELD, not tapped: letting go of it leaves its effects as they are
@@ -640,6 +661,7 @@ function press(k, rep) {
     if (k === 'esc') { if (rep) return; S.editing = false; if (S.mlv > 0) S.mlv = 0; else resume(); return }   // Esc on a keyboard: straight out to the list, then back to playing
     const it = MENU[S.menuIdx], cs = ctlsOf(it), c = cs[S.ctl], arrow = k === 'up' || k === 'down' || k === 'left' || k === 'right', d = k === 'right' || k === 'down' ? 1 : -1;
     if (k === 'select' && !rep) play(!S.playing);
+    else if (['l', 'r', 'l2', 'r2'].includes(k) && S.mlv === 1 && it.k === 'LAB') { if (!rep) labShoulder(k) }   // the LAB page: the shoulders test the patch
     else if ((k === 'l' || k === 'r') && !rep) chordStep(k === 'r' ? 1 : -1);   // the shoulders do the same job on every screen
     else if ((k === 'l2' || k === 'r2') && !rep) S.pattern = (S.pattern + (k === 'r2' ? 1 : R.PATTERNS.length - 1)) % R.PATTERNS.length;
     else if (k === 'start' && !rep) resume();
@@ -814,7 +836,7 @@ function screenClick(e) { const [x, y] = screenPoint(e), s = S.screen, now = now
       if (hw !== undefined) { if (px < PW / 2 - hw - 2) return applyStep(c, -1); if (px > PW / 2 + hw + 2) return applyStep(c, 1); return }
       if (u < .35) return applyStep(c, -1); if (u > .65) return applyStep(c, 1); return }
     if (c.k === 'lab') { const r = c.hit(px, py); if (r >= 0 && r < labList(S.labEng).length) labPick(r); return }
-    if (c.k === 'rate') { const x = labList(S.labEng)[S.labSel[S.labEng]]; if (x) { labRate[x.id] = c.hit(px, py); labStore() } return }
+    if (c.k === 'rate') { const x = labList(S.labEng)[S.labSel[S.labEng]]; if (x) { labRate[x.id] = c.hit(px, py); labStore(); labKeep(x.id) } return }
     if (c.k === 'saves') { const r = c.hit(px, py); if (r >= 0 && r < NSAVES) { if (r === S.saveSel) saveAct('a'); else { S.saveSel = r; S.replaceUntil = 0 } } return }
     if (c.k === 'value') { dragCtl = {c, y, acc: 0, moved: false, side: u < .5 ? -1 : 1}; return } }   // a dial or the tempo: let go where you pressed = one step that way; drag up or down = turn it
   if (s === 'lib') { const r = Math.floor((y - 36) / 14.5), F = T.FAMILIES, fi = Math.max(0, F.findIndex(f => f.q.includes(S.libQ))); if (y > 216 || r < 0) return;
@@ -919,7 +941,7 @@ function holds() { // hold Y for 0.6 s in the chord editor = delete this chord
 /* a held arrow repeats after a third of a second — precise at first, then (held past 1.4 s) more than twice as fast, the way a controller's d-pad
    should feel on long runs (BPM 40 → 240, an effect from 0 to 100) */
 function repeats() { holds(); const t = nowS(), slots = S.screen === 'menu' && S.mlv === 1 && MENU[S.menuIdx].k === 'SAVES' && !S.naming;
-  for (const [k, d] of down) { if (!['up', 'down', 'left', 'right'].includes(k)) continue; const held = t - d.t, gap = slots ? (held > 1.6 ? .014 : held > .8 ? .03 : .07) : (held > 1.4 ? .035 : .08);   // (on the 99 slots: about 70 a second after a second and a half)
+  for (const [k, d] of down) { if (!['up', 'down', 'left', 'right'].includes(k)) continue; const held = t - d.t, roll = S.screen === 'menu' && (k === 'up' || k === 'down'), gap = slots ? (held > 1.6 ? .014 : held > .8 ? .03 : .07) : roll ? (held > 1.3 ? .02 : held > .7 ? .04 : .07) : (held > 1.4 ? .035 : .08);   // (Build 49, Zac 12-16: "holding up or down on DPAD or joystick should roll through menu options faster") ▲▼ in the menu: ~15, then 25, then 50 a second   // (on the 99 slots: about 70 a second after a second and a half)
     if (held > .33 && t - d.last > gap) { d.last = t; press(k, true) } } }
 
 /* piano hit-testing for touch / mouse in the chord editor */
@@ -1408,6 +1430,9 @@ function pgLab(L) { const fd = S.field, list = labList(S.labEng), sel = S.labSel
     const tw = hi.textW(x.name), k = Math.min(1, (PW - 52) / tw); hi.text(x.name, PX + 26, y + 3.5 * (1 - k), {c: on ? WHITE : LIGHT, sc: k});
     hi.text(r == null ? '-' : String(r), PX + PW - 10, y, {c: r == null ? DIM : r >= 7 ? EMB : i === sel ? WHITE : MID, align: 'r'}) }
   const cur = list[sel], r = cur ? labRate[cur.id] : null, cw = (PW - 46) / 10;
+  if (cur) { const t = labTweak(cur), segs = [[t.mono ? 'MONO' : 'POLY', LIGHT, 5], ['L R', DIM, 16], ['OCTAVE ' + (t.oct > 0 ? '+' + t.oct : t.oct), LIGHT, 5], ['LB RB', DIM, 0]], sc = .55;   // the chosen patch as it is being tested, and the buttons that test it (gaps set by hand: the font's spaces don't measure)
+    const es = hi.css && hi.css < 1.4 ? Math.max(sc, .74) : sc;   // (the size the font really draws at: a small screen never goes below .74)
+    let x = PC - segs.reduce((w, [s, , g]) => w + hi.textW(s, es) + g, 0) / 2; for (const [s, c, g] of segs) { hi.text(s, x, PY + 151.5, {c, sc}); x += hi.textW(s, es) + g } }
   hi.text('RATE', PX + 8, PY + 165, {c: fd === 2 ? WHITE : MID});
   for (let k = 1; k <= 10; k++) { const x = PX + 38 + (k - 1) * cw; if (r != null && k <= r) hi.rect(x, PY + 161, cw - 2, 14, k === r ? EMB : LIGHT); else hi.frame(x, PY + 161, cw - 2, 14, HD) }
 }
