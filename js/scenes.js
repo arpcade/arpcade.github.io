@@ -430,16 +430,21 @@ Saturn.prototype.draw = function (g, c) {
   { const p = v.pen(C.g4); p.beginPath(); for (let i = 0; i < HN; i++) { p.moveTo(cx + hr[i], cy); p.ellipse(cx, cy, hr[i], hr[i] * tilt, 0, 0, TAU) } p.stroke() }
   { const p = v.pen(C.g4); p.setLineDash([.7, 2.6]); p.beginPath();
     p.moveTo(cx, cy - 78); p.lineTo(cx, cy - R - 5); p.moveTo(cx, cy + R + 5); p.lineTo(cx, cy + 78); p.stroke(); p.setLineDash([]) }
-  /* THE OUTERMOST RING IS THE SOUND (Build 53, Zac 12-16: "I want the very outermost ring on saturn to be a reflexive sound wave"): the live waveform
-     wrapped round the orbit, held steady like an oscilloscope (it starts on a rising zero crossing), mirrored left and right; a still line in silence */
-  { const wv = c.m && c.m.wave, rms = (c.m && c.m.rms) || 0, NP = 64, pts = this.wr || (this.wr = new Float32Array(NP + 1));
-    if (wv && wv.length >= 1024 && rms > .002) { let i0 = 0, pk = 1e-4; for (let i = 1; i < 400; i++) if (wv[i - 1] < 0 && wv[i] >= 0) { i0 = i; break }
-      for (let i = i0; i < i0 + 600; i++) pk = Math.max(pk, Math.abs(wv[i])); const A = 7 * Math.min(1, rms * 2.4);
-      for (let q = 0; q <= NP; q++) pts[q] += (wv[i0 + Math.round(q * 600 / NP)] / pk * A - pts[q]) * .55 }
-    else for (let q = 0; q <= NP; q++) pts[q] *= .8;
-    const p = v.pen(rms > .05 ? C.g1 : C.g2, 1); p.beginPath();
-    for (const side of [1, -1]) for (let q = 0; q <= NP; q++) { const a = PI / 2 + side * q / NP * PI, r = SC + pts[q] * (1 - .6 * Math.pow(Math.abs(q / NP * 2 - 1), 8)), X = cx + Math.cos(a) * r, Y = cy + Math.sin(a) * r * tilt; if (!q) p.moveTo(X, Y); else p.lineTo(X, Y) }
-    p.stroke() }
+  /* THE OUTERMOST RING IS THE SOUND (Build 53; Build 61, Zac 12-17: "The sound wave pattern surrounding our geometric lead artwork is amazing. It's much
+     more explosive and reactive and liquid. I want ours on the Saturn ring to be more like that"): the LEAD world's living wave, laid on the orbit — the
+     chord's own wave (each note's whole-number ratio wrapped round one turn, the waves added), sliding round with the bar and meeting again at step 1
+     on every bar line; it swells with the loudness, flashes white on the bar, and every note that plays throws a ripple out of the ring where the moon is */
+  { const pcs = c.pcs || [0, 4, 7], ck = pcs.join(','); if (ck !== this.sck) { this.sck = ck; this.swn = chordWaves(pcs); this.sFade = 0 }   // a new chord: the ring closes flat and opens into the new shape
+    const wn = this.swn; this.sFade = Math.min(1, (this.sFade || 0) + Math.min(1, .12 * (c.steps || 1)));
+    this.senv = (this.senv || 0) + (Math.min(1, ((c.m && c.m.rms) || 0) * 2) - (this.senv || 0)) * .1;
+    if (c.barFresh) this.sfl = 1; this.sfl = (this.sfl || 0) * Math.pow(.9, c.steps || 1);
+    const n0 = lanes[0].n, aNow = c.stepF >= 0 ? PI - (c.stepF % n0) / n0 * TAU : PI, rip = (this.srip || []).filter(q => t - q.t0 < .7);
+    c.hits.forEach(h => { if (h.fresh) rip.push({a: aNow, v: Math.min(1, .55 + (h.vel || .8) * .5), t0: t}) }); this.srip = rip.slice(-8);
+    const bars = c.bars || 0, A = wn.length < 2 ? 0 : (3 + 11 * this.senv) * this.sFade / wn.length, M = 420, p = v.pen(this.sfl > .5 ? C.ink : this.senv > .03 ? C.g1 : C.g2, this.sfl > .5 ? 1.2 : 1); p.beginPath();
+    for (let m = 0; m <= M; m++) { const u = m / M * TAU, a = PI - u; let w = 0; for (let i = 0; i < wn.length; i++) w += Math.cos(wn[i] * u - i * TAU * bars);
+      let bump = 0; for (const q of this.srip) { let d = a - q.a; d = Math.atan2(Math.sin(d), Math.cos(d)); const age = t - q.t0; bump += q.v * (1 - age / .7) * 7 * Math.exp(-d * d / .03) * Math.cos(d * 30 - age * 20) }
+      const dr = A * w + bump, X = cx + Math.cos(a) * (SC + dr), Y = cy + Math.sin(a) * (SC * tilt + dr * .55); if (m) p.lineTo(X, Y); else p.moveTo(X, Y) }
+    p.closePath(); p.stroke() }
   { const n0 = lanes[0].n, NT = n0 * 4, p = v.pen(C.g2); p.beginPath(); for (let k = 0; k < NT; k++) { const a = PI - k / NT * TAU, l = k % 4 ? 2.4 : 5; p.moveTo(cx + Math.cos(a) * SC, cy + Math.sin(a) * SC * tilt); p.lineTo(cx + Math.cos(a) * (SC + l), cy + Math.sin(a) * (SC + l) * tilt) } p.stroke();
     for (let q = 0; q <= 4; q++) { const st = q * n0 / 8, a = PI - q / 8 * TAU; if (st % 1 === 0) v.num(String(st + 1), cx + Math.cos(a) * (SC + 11), cy + Math.sin(a) * (SC + 11) * tilt - 1.6, 3.4, C.g2, 'c') } }   // the scale is ruled for the groove's own bar: 16 steps read 1 · 3 · 5 · 7 · 9 from the left end round the front to the right, 12 read 1 · 4 · 7, 14 read 1 · 8
   { const p = v.pen(C.g2); p.beginPath(); for (const [px, py, dx, dy] of [[8, 24, 1, 1], [W - 8, 24, -1, 1], [8, 206, 1, -1], [W - 8, 206, -1, -1]]) { p.moveTo(px + dx * 7, py); p.lineTo(px, py); p.lineTo(px, py + dy * 7) } p.stroke() }
