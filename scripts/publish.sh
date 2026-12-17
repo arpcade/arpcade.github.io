@@ -26,7 +26,7 @@ node tests/comment_lint.js | grep -q "^comments ok" || { node tests/comment_lint
 for t in theory_test arp_test glyphs_test scenes_test progressions_test; do node tests/$t.js | grep -qE 'fails 0|arp ok|all glyphs present|solids ok|progressions ok' || { node tests/$t.js | tail -5; echo "test $t failed"; exit 1; }; done
 echo "  ok  logic tests · version $V"
 # the behaviour gate: sound, sequencer, inputs and saved settings, run in a hidden muted browser
-gate behaviour "file://$PWD/index.html?skipintro" 600 1000 tests/regress.json
+gate behaviour "file://$PWD/index.html?skipintro" 600 1000 tests/regress.json 420000   # (60 checks, some of them play for seconds: up to 7 minutes)
 # the phone gate: real touches on a phone-sized screen — every button lands on itself, the menu answers the d-pad, CONTROLS, the launch on a locked iPhone-style sound
 gate phone "file://$PWD/index.html" 390 844 tests/phone_gate.json
 # the layout gate: a short phone, a phone on its side, an iPad-sized app — the whole handheld, every button and CONTROLS on the screen; a controller fills the screen and gives it back

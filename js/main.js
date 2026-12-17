@@ -366,7 +366,7 @@ function schedule() {
   { const key = S.rate + '/' + grid + '/' + S.bpm; if (clockKey && key !== clockKey && drumT > 0) { const [r0, g0, b0] = clockKey.split('/').map(Number);
       /* a new TEMPO keeps the place in the bar (2.45.1 — the re-count below, used for a tempo too, dropped a step on nearly every BPM press and a held
          BPM arrow silenced the arp): the next tick stays where it is, the arp keeps its distance from it in ticks, everything after runs at the new speed */
-      if (b0 !== S.bpm) { const nt = 60 / S.bpm / (g0 === 12 ? 3 : 4); nextT = drumT + (nextT - drumT) * nt / clockTick; clockTick = nt }
+      if (b0 !== S.bpm) { const nt = 60 / S.bpm / (g0 === 12 ? 3 : 4), k = nt / clockTick, T0 = Math.min(nextT, drumT); nextT = T0 + (nextT - T0) * k; drumT = T0 + (drumT - T0) * k; clockTick = nt }   // (the pivot is whichever comes first, the arp's next step or the next tick: all before it at the old speed, all after at the new)
       /* a new GRID or RATE: both re-counted from the bar line the drums are in (an arp step that falls just before it stays in the old bar) */
       if (r0 !== S.rate || g0 !== grid) { const bar = drumT - (drumNo % clockGrid) * clockTick, nd = Math.ceil((drumT - bar) / tick - 1e-6); drumNo = nd; drumT = bar + nd * tick;
         let n = Math.ceil((nextT - bar) / step - 1e-6); nextT = bar + n * step; while (n < 0) n += perBar; stepNo = n } }
