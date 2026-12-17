@@ -2,7 +2,7 @@
 (function (A) {
 'use strict';
 const T = A.theory, R = A.arp, AU = A.audio, G = A.gfx, SC = A.scenes;
-const RAMP = G.RAMP, EMB = G.EMBER, W = G.W, H = G.H, VERSION = '2.45.1';   // keep in step with sw.js and the Android / iOS version
+const RAMP = G.RAMP, EMB = G.EMBER, W = G.W, H = G.H, VERSION = '46';   // THE BUILD NUMBER (Zac 12-16: plain numbers from Build 46, after 2.45.1 — one more every LOCK IN ARP) · keep in step with sw.js and the Android / iOS version
 /* THE GAME LOG (Zac 12-15: "are there game logs or anything?"). A short diary kept on the device itself — never sent anywhere: errors, the
    sound system stopping or starting, the audio clock falling behind, every roll, tempo change, effect setting and RESET, and a health line
    every 30 s while playing. The last 400 lines survive a reload. CONTROLS › GAME LOG shows it, with COPY, so it can be pasted to us. */
@@ -1400,7 +1400,7 @@ function pgQuit() {
   label('STOP THE MUSIC', PY + 96, WHITE); hi.text('BACK TO THE TITLE', PC, PY + 110, {c: DIM, align: 'c'});
   // the about lines every store asks an app to carry: what it is, and that nothing about you leaves the device
   hi.uline(PX + 8, PY + 130, PX + PW - 8, PY + 130, HD);
-  hi.text('ARPCADE ' + VERSION, PC, PY + 138, {c: MID, align: 'c'}); hi.text('NOTHING YOU DO IS COLLECTED', PC, PY + 151, {c: DIM, align: 'c'}); hi.text('ARPCADE.GITHUB.IO/PRIVACY', PC, PY + 163, {c: DIM, align: 'c'});
+  hi.text('ARPCADE BUILD ' + VERSION, PC, PY + 138, {c: MID, align: 'c'}); hi.text('NOTHING YOU DO IS COLLECTED', PC, PY + 151, {c: DIM, align: 'c'}); hi.text('ARPCADE.GITHUB.IO/PRIVACY', PC, PY + 163, {c: DIM, align: 'c'});
 }
 function drawChords(t) {
   hi.veil(0, 0, W, H, true);

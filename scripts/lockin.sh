@@ -12,13 +12,13 @@ set -e
 cd "${0:A:h}/.."
 V=$(grep -o "VERSION = 'arpcade-[^']*'" sw.js | cut -d- -f2 | tr -d "'")
 CHRON="$HOME/Desktop/Stella Stone Design/Arpcade Chronicles"
-R="$CHRON/Releases/$(date +%-m:%-d:%y)/$V"
+R="$CHRON/Releases/$(date +%-m:%-d:%y)/Build $V"   # (Zac 12-16: plain build numbers from Build 46 — Android's versionCode = build × 1000, it may only ever go up)
 ADB=~/Library/Android/sdk/platform-tools/adb; NOVA=c8a654ce; IPHONE=CA03814F-6CCE-5E2C-B881-9524DDA78AD7
 export DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer
 git rev-parse -q --verify "refs/tags/v$V" >/dev/null && { echo "v$V is already locked in: bump the version first"; exit 1; }
 [ -z "$(git status --porcelain)" ] || { git status --short; echo "commit everything first: a LOCK IN ships exactly what is committed"; exit 1; }
 PREV=$(git tag -l 'v*' --sort=-creatordate | head -1)
-echo "── LOCK IN ARP $V ──"
+echo "── LOCK IN ARP · BUILD $V ──"
 # 1 + 2: gates, push, tag
 scripts/publish.sh
 git tag -a "v$V" -m "ARPCADE $V — LOCK IN $(date '+%Y-%m-%d %H:%M')" && git push -q origin "v$V" && echo "  ok  tagged v$V"
@@ -32,7 +32,7 @@ git bundle create -q "$R/arpcade-$V-history.bundle" --all
 android/build.sh >/dev/null && cp android/out/ARPCADE-$V.apk "$R/" && cp android/out/ARPCADE-$V.apk "$CHRON/Nova build/"
 { echo "ARPCADE $V — locked in $(date '+%Y-%m-%d %H:%M')"; echo "commit $(git rev-parse --short HEAD) · tag v$V"; echo
   echo "WHAT CHANGED${PREV:+ since $PREV}:"; git log --format='- %s' ${PREV:+$PREV..}HEAD | head -60; } > "$R/WHAT CHANGED.txt"
-echo "  ok  snapshot → Releases/$(date +%-m:%-d:%y)/$V ($(du -sh "$R" | cut -f1))"
+echo "  ok  snapshot → Releases/$(date +%-m:%-d:%y)/Build $V ($(du -sh "$R" | cut -f1))"
 # 5: the Nova
 # (12-16: an install force-stops the game — Zac was playing when 2.42.1 landed and it closed on him) never while ARPCADE is on the Nova's screen:
 # then the APK waits and the game takes the release from the website the next time it opens
@@ -49,4 +49,4 @@ if xcrun devicectl list devices 2>/dev/null | grep "$IPHONE" | grep -q "availabl
     [ $ok = 1 ] && echo "  ok  iPhone: $V installed" || echo "  !!  iPhone: the install did not go through (wake the phone and run the iPhone step again)"
   else echo "  !!  iPhone: the build failed — nothing installed (log: $DD.log)"; fi
 else echo "  --  iPhone not reachable: its web part updates itself from the site"; fi
-echo "LOCKED IN: ARPCADE $V"
+echo "LOCKED IN: ARPCADE BUILD $V"
