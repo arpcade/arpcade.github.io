@@ -36,15 +36,17 @@ echo "  ok  snapshot → Releases/$(date +%-m:%-d:%y)/$V ($(du -sh "$R" | cut -f
 # 5: the Nova
 # (12-16: an install force-stops the game — Zac was playing when 2.42.1 landed and it closed on him) never while ARPCADE is on the Nova's screen:
 # then the APK waits and the game takes the release from the website the next time it opens
-if $ADB devices 2>/dev/null | grep -q "^${NOVA}[[:space:]]*device" && $ADB -s $NOVA shell dumpsys activity activities 2>/dev/null | grep -E "mResumedActivity|topResumedActivity" | grep -q io.github.arpcade; then echo "  --  Nova: ARPCADE is open on it — not installing (it would close the game); it takes $V from the website the next time it opens"
+if $ADB devices 2>/dev/null | grep -q "^${NOVA}[[:space:]]*device" && $ADB -s $NOVA shell dumpsys activity activities 2>/dev/null | grep -E "ResumedActivity" | grep -q io.github.arpcade; then echo "  --  Nova: ARPCADE is open on it — not installing (it would close the game); it takes $V from the website the next time it opens"
 elif $ADB devices 2>/dev/null | grep -q "^${NOVA}[[:space:]]*device"; then $ADB -s $NOVA install -r "$R/ARPCADE-$V.apk" >/dev/null && echo "  ok  Nova: $V installed"
 else echo "  --  Nova not plugged in: the APK waits in Nova build/ (its web part updates itself online)"; fi
 # 6: the iPhone
 if xcrun devicectl list devices 2>/dev/null | grep "$IPHONE" | grep -q "available"; then
   DD=~/Library/Developer/Xcode/DerivedData/arpcade-lockin
-  xcodebuild -project ios/Arpcade.xcodeproj -scheme Arpcade -configuration Release -destination generic/platform=iOS -derivedDataPath $DD -allowProvisioningUpdates DEVELOPMENT_TEAM=L5A63ZBAJS CODE_SIGN_STYLE=Automatic build >$DD.log 2>&1 || { echo "  !!  iPhone: the build failed (log: $DD.log)"; }
-  APP=$(find $DD/Build/Products -maxdepth 2 -name '*.app' | head -1); ok=0
-  for i in 1 2 3 4; do xcrun devicectl device install app --device $IPHONE "$APP" >/dev/null 2>&1 && { ok=1; break; }; sleep 10; done
-  [ $ok = 1 ] && echo "  ok  iPhone: $V installed" || echo "  !!  iPhone: the install did not go through (wake the phone and run the iPhone step again)"
+  rm -rf $DD/Build/Products; built=1   # (a failed build must never install the last LOCK IN's app)
+  xcodebuild -project ios/Arpcade.xcodeproj -scheme Arpcade -configuration Release -destination generic/platform=iOS -derivedDataPath $DD -allowProvisioningUpdates DEVELOPMENT_TEAM=L5A63ZBAJS CODE_SIGN_STYLE=Automatic build >$DD.log 2>&1 || built=0
+  APP=$(find $DD/Build/Products -maxdepth 2 -name '*.app' 2>/dev/null | head -1); ok=0
+  if [ $built = 1 ] && [ -n "$APP" ]; then for i in 1 2 3 4; do xcrun devicectl device install app --device $IPHONE "$APP" >/dev/null 2>&1 && { ok=1; break; }; sleep 10; done
+    [ $ok = 1 ] && echo "  ok  iPhone: $V installed" || echo "  !!  iPhone: the install did not go through (wake the phone and run the iPhone step again)"
+  else echo "  !!  iPhone: the build failed — nothing installed (log: $DD.log)"; fi
 else echo "  --  iPhone not reachable: its web part updates itself from the site"; fi
 echo "LOCKED IN: ARPCADE $V"

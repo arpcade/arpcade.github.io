@@ -91,7 +91,7 @@ function dsp() {
 
   class Voice {
     constructor(ev, sr) {
-      this.ev = ev; this.sr = sr; this.t = 0; this.n = 0; this.lv = ev.lv; this.done = false; this.fade = 1; this.fading = 0;
+      this.ev = ev; this.sr = sr; this.t = 0; this.n = 0; this.lv = ev.lv; this.done = false; this.fade = 1; this.fading = 0; this.fw = 0;
       const sh = ev.sh, tone = (sh[0] - 5) / 5, punch = (sh[1] - 5) / 5, tail = (sh[3] - 5) / 5, P = patchFor(ev, tone, punch, tail);
       this.P = P; this.drift = ev.eng === 0 ? 0 : (ev.rnd - .5) * 6; this.wander = rnd() * 100;
       const p = clamp(ev.pan, -1, 1); this.pl = Math.cos((p + 1) * Math.PI / 4); this.pr = Math.sin((p + 1) * Math.PI / 4);
@@ -104,12 +104,12 @@ function dsp() {
       for (const o of this.osc) if (o.type === 'fm') { o.ie = 1; o.ik = Math.exp(-1 / (Math.max(.001, o.fall) * sr)) }   // an FM index falls from i0 to i1: kept as a running value
       this.fs = [0, 0, 0, 0]; this.G = 0; this.k = 0; this.ft = P.f ? P.f[0] : '';
       this.noise = (P.n || []).map(n => ({hz: n[0], q: n[1], lv: n[2], a: n[3], d: n[4], post: n[5], pre: n[6], ic1: 0, ic2: 0, dv: 1, dk: n[4] ? Math.exp(-1 / (n[4] * sr)) : 1}));
-      this.bv = 1; this.bk = Math.exp(-1 / (.012 * sr)); this.dcz = 0; this.dcc = 1 - Math.exp(-TAU * 10 / sr);   // the bite's decay · a 10 Hz DC blocker for a lopsided drive
+      this.bv = 1; this.bk = Math.exp(-1 / (.012 * sr)); this.dcz = 0; this.dcz2 = 0; this.dcc = 1 - Math.exp(-TAU * 10 / sr);   // the bite's decay · a 10 Hz DC blocker for a lopsided drive
       this.pb = (ev.pb || 0) * .12; this.hph = 0; this.f0inc = ev.f / sr; this.hk = Math.max(2, Math.ceil(260 / ev.f));   // the four overtones start at the first one a small speaker plays (~260 Hz): 2–5 for an A2, 7–10 for an E1
       this.ch = ev.ch; this.gv = 1; this.gk = 1 - Math.exp(-1 / (sr * .004));   // CHOP (LAB): a gate in time with the tempo, its edges softened (4 ms)
       this.env = 0; this.stage = 0; this.E = ev.E; this.off = Math.max(1, Math.round((ev.off - ev.t) * sr)); this.hold = ev.hold;
       this.aInc = 1 / Math.max(1, ev.E.a * sr); this.dK = Math.exp(-1 / Math.max(1, ev.E.d * sr)); this.rK = Math.exp(-1 / Math.max(1, ev.E.r / 3 * sr));
-      this.mul = new Float32Array(this.osc.length).fill(1); this.ctl = 0; this.flr = .75 + rnd() * .5; this.flp = rnd() * TAU;
+      this.mul = new Float32Array(this.osc.length).fill(1); this.ctl = 0; this.flr = .75 + rnd() * .5; this.flp = rnd() * TAU; if (P.fl && P.flT != null) { this.flr = 1; this.flp = TAU * P.fl[0] * P.flT - Math.PI / 2 }   // (a LAB wobble: in time with the bar)
       /* PUNCH, the same gesture on every sound (2.34): above 5 a short, tight transient at the start of the note (the bite); below 5 the start is
          softened. TONE's TILT (sounds marked tilt): the console-style bright/dark control — the top is lifted or lowered around 1.2 kHz, and the
          level is held (it changes the colour, not the volume). */
@@ -168,7 +168,7 @@ function dsp() {
         if (this.stage === 0) { this.au += this.aInc; if (this.au >= 1) { this.env = 1; this.stage = 1 } else this.env = this.aw ? this.au * (1 - this.aw + this.aw * this.au * this.au) : this.au }
         else if (this.stage === 1) this.env = this.E.s + (this.env - this.E.s) * this.dK;
         else if (this.stage === 3) { this.env *= this.rK; if (this.env < 1e-4) { this.done = true; return } }   // a voice is let go at -80 dB (it was held to -100: a fifth more work on long tails for nothing anyone hears)
-        if (this.fading) { this.fade -= this.fading; if (this.fade <= 0) { this.done = true; return } }
+        if (this.fading) { if (this.fw > 0) this.fw--; else { this.fade -= this.fading; if (this.fade <= 0) { this.done = true; return } } }
         let mono = 0, pre = 0, rawSum = 0;
         for (const o of this.osc) { let y; const dt = o.inc;
           if (o.type === 'saw') { y = 2 * o.ph - 1 - blep(o.ph, dt) }
@@ -186,13 +186,14 @@ function dsp() {
         let ym = this.flt(mono + pre, this.fs);
         if (drive) { const b = P.b || 0; ym = (sat(drive * (ym + b)) - sat(drive * b)) / sat(drive); if (b) { this.dcz += (ym - this.dcz) * this.dcc; ym -= this.dcz } }   // (a lopsided curve shifts the wave off centre: the offset is taken back out, so it costs no headroom)
         ym += rawSum;
+        if (this.ev.lab) { this.dcz2 += (ym - this.dcz2) * this.dcc; ym -= this.dcz2 }   // (2.45.1) a LAB voice never carries a DC offset (a narrow pulse sits off centre — the FLANGER's feedback would pile it up)
         if (P.dust) { if (rnd() < 9 / sr) { this.dk = 0; this.da = (rnd() * .8 + .2) * (rnd() < .5 ? -1 : 1) } if (this.dk !== undefined && this.dk < 60) { post += P.dust * this.da * Math.exp(-this.dk / 12) * Math.sin(TAU * 2500 * this.dk / sr); this.dk++ } }   // vinyl dust: a soft, rounded tick around 2.5 kHz, like a real record (not a hard digital edge)
         const trem = P.tr ? 1 - P.tr[1] * .5 * (1 - Math.sin(TAU * P.tr[0] * this.t)) : 1;
         if (this.warm > 1) ym = sat(ym * this.warm) / sat(this.warm * .35) * .35;   // unity at the voice's working level (about 0.35), so warmth adds harmonics, not loss
         if (P.tilt) { const x = ym + post; this.tl += (x - this.tl) * this.tc; ym = (this.tl + (x - this.tl) * this.tk) * this.tn; post = 0 }
         if (this.pb) { this.hph += this.f0inc; if (this.hph >= 1) this.hph -= 1; const q = TAU * this.hph;   // PHONE BASS (2.41): four quiet overtones of the note (see js/audio.js)
           const k = this.hk; ym += this.pb * (Math.sin(k * q) + .8 * Math.sin((k + 1) * q) + .55 * Math.sin((k + 2) * q) + .35 * Math.sin((k + 3) * q)) }
-        if (this.ch) { const x = this.t * this.ch[0], ph = x % 1, pat = this.ch[2], on = pat ? pat[Math.floor(x) % pat.length] && ph < this.ch[1] : ph < this.ch[1]; this.gv += ((on ? 1 : 0) - this.gv) * this.gk }   // a chop pattern: which sixteenths sound, each re-struck
+        if (this.ch) { const x = this.t * this.ch[0] + (this.ch[3] || 0), ph = x % 1, pat = this.ch[2], on = pat ? pat[Math.floor(x) % pat.length] && ph < this.ch[1] : ph < this.ch[1]; this.gv += ((on ? 1 : 0) - this.gv) * this.gk }   // a chop pattern: which sixteenths sound, each re-struck
         const a = this.env * this.lv * this.fade * trem * (this.ch ? this.gv : 1) * (this.bite ? 1 + this.bite * this.bv : 1); this.bv *= this.bk;
         L[i] += (ym + post) * this.pl * a; R[i] += (ym + post) * this.pr * a;
         this.n++; this.t = this.n / sr;
@@ -213,7 +214,7 @@ function dsp() {
         /* MONO (Zac 12-16): one note at a time — a new note takes over from the one before it; POLY lets them ring over each other. The hand-over grows
            with TAIL (Zac 12-16, NEBULA at TAIL 10 "sounds clipped … it should connect all the way into the next START note"): 8 ms at TAIL 5 and below,
            ~80 ms at 10 — the old note's tail flows into the new note's start instead of being chopped */
-        if (ev.mono) { const k = 1 / (sampleRate * (ev.mf || .008)); for (const x of this.v) if (!x.fading && !x.done) x.fading = k }
+        if (ev.mono) { const k = 1 / (sampleRate * (ev.mf || .008)); for (const x of this.v) if (!x.fading && !x.done && Math.abs(x.ev.t - ev.t) >= .003) { x.fading = k; x.fw = Math.max(0, at - (x.at || 0)) } }
         this.v.push(v);
         // voice limit: past 24 the oldest fades out over 10 ms (no click)
         let live = 0, oldest = null; for (const x of this.v) if (!x.fading) { live++; if (!oldest) oldest = x } if (live > 24) oldest.fading = 1 / (sampleRate * .01) }

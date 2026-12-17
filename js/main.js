@@ -2,7 +2,7 @@
 (function (A) {
 'use strict';
 const T = A.theory, R = A.arp, AU = A.audio, G = A.gfx, SC = A.scenes;
-const RAMP = G.RAMP, EMB = G.EMBER, W = G.W, H = G.H, VERSION = '2.45.0';   // keep in step with sw.js and the Android / iOS version
+const RAMP = G.RAMP, EMB = G.EMBER, W = G.W, H = G.H, VERSION = '2.45.1';   // keep in step with sw.js and the Android / iOS version
 /* THE GAME LOG (Zac 12-15: "are there game logs or anything?"). A short diary kept on the device itself — never sent anywhere: errors, the
    sound system stopping or starting, the audio clock falling behind, every roll, tempo change, effect setting and RESET, and a health line
    every 30 s while playing. The last 400 lines survive a reload. CONTROLS › GAME LOG shows it, with COPY, so it can be pasted to us. */
@@ -112,7 +112,7 @@ const NAME_CH = ' ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-', NAME_LEN = 10, cleanNa
 const slotOf = x => { if (!x || typeof x !== 'object' || !x.patch || typeof x.patch !== 'object') return null; const info = patchInfo(x.patch); return info ? {patch: x.patch, info, name: cleanName(x.name) || info.sound} : null };
 let saves = (() => { try { const a = JSON.parse(localStorage.getItem(SAVES_KEY) || 'null'); if (Array.isArray(a)) return Array.from({length: NSAVES}, (_, i) => slotOf(a[i])) } catch (e) {} return Array(NSAVES).fill(null) })();
 function storeSaves() { try { localStorage.setItem(SAVES_KEY, JSON.stringify(saves.map(x => x && {patch: x.patch, name: x.name}))); return true } catch (e) { return false } }
-function loadPatch(p) { try { applySettings(p, true) } catch (e) {} S.field = 0; S.octSel = 0; while (S.octSel < 2 && S.octs[S.octSel] === null) S.octSel++; if (!S.playing) preview() }
+function loadPatch(p) { try { applySettings(p, true) } catch (e) {} if (p && p.src === undefined) S.src = 0; S.lab = -1; S.field = 0; S.octSel = 0; while (S.octSel < 2 && S.octs[S.octSel] === null) S.octSel++; if (!S.playing) preview() }
 /* A on a kept slot loads it — and what you had is held for one step back (X), so a slip can never cost a sound. A on an empty slot, or Y on any
    slot, saves what is playing now; replacing a kept slot asks for Y twice. */
 function saveView() { S.saveTop = clamp(clamp(S.saveTop || 0, S.saveSel - SAVE_ROWS + 1, S.saveSel), 0, NSAVES - SAVE_ROWS) }   // the selected slot always in the nine rows shown
@@ -179,7 +179,7 @@ function titleSound(t) { if (!au.ready() || (S.boot.phase !== 'intro' && S.boot.
     if (t - (at - on) < .25) au.twinkle(ac(Math.max(t, at - on)), !first);
     S.boot.shimNext = first ? HT.shimmer : at + 3.5 } }
 function stopTitleSound(secs) { if (S.boot.bed) au.fadeSfx(S.boot.bed, secs || .6); S.boot.bed = null }
-function nextEngine() { S.engine = (S.engine + 1) % 3; glitch(.7); if (!S.playing) preview() }   // (no pop-up: the corner already says it — Zac 12-15 "NO REDUNDANCY")
+function nextEngine() { S.lab = -1; S.engine = (S.engine + 1) % 3; glitch(.7); if (!S.playing) preview() }   // (no pop-up: the corner already says it — Zac 12-15 "NO REDUNDANCY")
 /* THE RANDOMIZER (Zac 12-15: "anything with that extra middle button, that's a randomizer ... a chord progression, a sound, it shapes it, some
    sprinkling of effects ... measured, calculated" · then: "should change BPMs too. all the ones I randomized did sound bad. we gotta make that
    way better"). It no longer throws dice at every setting separately — that is what sounded bad. It rolls a RECIPE: a whole idea built
@@ -306,17 +306,17 @@ function emitStep(n, t0, step, L, P, order, shape, pk, note, event) { const grid
    twice over and the second time is kept, so the echoes and tails of its end already lie under its start and it loops without a seam. Only the
    instrument's own sound engine is in the render: the intro and menu sound effects never pass through here. */
 const EXPORT_BARS = [1, 2, 4, 8];
-function loopPlan() { const L = R.lanesFor(S.pattern, S.cx), grid = L.grid, step = stepSeconds(grid, true), bars = EXPORT_BARS[S.exportBars], barSec = grid * step; return {L, grid, step, bars, barSec, secs: bars * barSec} }
+function loopPlan() { const L = R.lanesFor(S.pattern, S.cx), grid = L.grid, step = stepSeconds(grid, true), perBar = Math.round(grid / R.RATES[S.rate].mul), bars = EXPORT_BARS[S.exportBars], barSec = perBar * step; return {L, grid, step, perBar, bars, barSec, secs: bars * barSec} }
 function exportName() { const b = EXPORT_BARS[S.exportBars], safe = x => x.replace(/♯/g, '#').replace(/♭/g, 'b').replace(/[^A-Za-z0-9#]+/g, '-').replace(/^-|-$/g, '');
   const tonal = S.auto && S.slots.length > 1 ? T.keyName(S.key, S.mode).split(' ')[0] + (S.mode ? 'm' : '') : chordName();   // chords that step on by themselves: the file is named by the key; one chord: by the chord
-  return 'ARPCADE_' + safe(AU.ENGINES[S.engine].sounds[S.sound[S.engine]].name) + '_' + safe(tonal) + '_' + S.bpm + 'bpm_' + b + (b > 1 ? 'bars' : 'bar') }
-async function renderLoop() { const {L, grid, step, bars, barSec} = loopPlan(), sr = 48000, n = Math.round(bars * barSec * sr), lead = .02, swing = swingNow(L, grid), mul = R.RATES[S.rate].mul, tick0 = 60 / S.bpm / (grid === 12 ? 3 : 4);
+  return 'ARPCADE_' + safe(labNow() ? labNow().name : AU.ENGINES[S.engine].sounds[S.sound[S.engine]].name) + '_' + safe(tonal) + '_' + S.bpm + 'bpm_' + b + (b > 1 ? 'bars' : 'bar') }
+async function renderLoop() { const {L, grid, step, perBar, bars, barSec} = loopPlan(), sr = 48000, n = Math.round(bars * barSec * sr), lead = .02, swing = swingNow(L, grid), mul = R.RATES[S.rate].mul, tick0 = 60 / S.bpm / (grid === 12 ? 3 : 4);
   const OC = window.OfflineAudioContext || window.webkitOfflineAudioContext, oc = new OC(2, Math.round(lead * sr) + n * 2 + Math.round(.013 * sr), sr), oa = new AU.Audio(); oa.tapeSpeed = () => 1; oa.build(oc); await oa.enableSynth(); if (au.limOn) await oa.enableLimiter(); oa.groove(grid === 12 ? 3 : 4, swing > .5); oa.setTempo(S.bpm); for (const id in au.wets) oa.setWet(id, au.wets[id]);
   const slot0 = S.slot, shape = shapeNow(), notes = [], eng = S.engine, snd = S.sound[eng]; let P = pool(), order = drawnOrder();
   for (let pass = 0; pass < 2; pass++) { const pk = new R.Picker(), base = lead + pass * bars * barSec;
-    for (let k = 0; k < bars * grid; k++) { const sw = swingAt(k * mul, swing, tick0), t0 = base + k * step + sw;
-      if (k % grid === 0) { if (S.auto && S.slots.length > 1) { S.slot = (slot0 + Math.floor(k / grid / S.prog)) % S.slots.length; P = pool(); order = drawnOrder() } oa.bar(t0, barSec, barSec / grid, 60 / S.bpm / (grid === 12 ? 3 : 2), swing > .5) }
-      emitStep(k, t0, step, L, P, order, shape, pk, (t, m, v, d, o) => { oa.note(t, m, v, d, eng, snd, soundOpt(o)); if (pass) notes.push({t: t - base, m, v, d: AU.holdFor(d, shape, 440 * Math.pow(2, (m - 69) / 12))}) }) } }
+    for (let k = 0; k < bars * perBar; k++) { const sw = swingAt(k * mul, swing, tick0), t0 = base + k * step + sw;
+      if (k % perBar === 0) { if (S.auto && S.slots.length > 1) { S.slot = (slot0 + Math.floor(k / perBar / S.prog)) % S.slots.length; P = pool(); order = drawnOrder() } oa.bar(t0, barSec, step, 60 / S.bpm / (grid === 12 ? 3 : 2), swing > .5, tick0) }
+      emitStep(k, t0, step, L, P, order, shape, pk, (t, m, v, d, o) => { oa.note(t, m, v, d, eng, snd, soundOpt(Object.assign({t0: base, bar: barSec}, o))); if (pass) notes.push({t: t - base, m, v, d: AU.holdFor(d, shape, 440 * Math.pow(2, (m - 69) / 12))}) }) } }
   S.slot = slot0;   // (the render walked the chords; the instrument is back on the one it was on)
   /* the loop is cut where the sound actually comes OUT (the limiter's look-ahead holds it back a couple of ms): the file starts exactly on its first note, in step with its MIDI */
   const buf = await oc.startRendering(), off = Math.round(lead * sr) + n + Math.round(oa.pathDelay() * sr), F = Math.min(960, n >> 3), ch = [0, 1].map(c => { const d = buf.getChannelData(c), out = d.slice(off, off + n);
@@ -353,9 +353,9 @@ async function exportNow() { if (S.exporting) return; S.exporting = true; S.expo
   S.exporting = false; S.exportMsgUntil = nowS() + 4 }
 function schedule() {
   // the echoes are counted in the groove's own steps (a note you try with Y while stopped echoes in time too)
-  { const G = R.PATTERNS[S.pattern]; au.groove(G.grid === 12 ? 3 : 4, (S.swing ? R.SWINGS[S.swing] : (G.swing || .5)) > .5) }
+  { const G = R.lanesFor(S.pattern, S.cx); au.groove(G.grid === 12 ? 3 : 4, swingNow(G, G.grid) > .5) }
   if (!S.playing) return;
-  const L = R.lanesFor(S.pattern, S.cx), grid = L.grid, step = stepSeconds(grid), swing = swingNow(L, grid), tick = tickSec(grid), mul = R.RATES[S.rate].mul;
+  const L = R.lanesFor(S.pattern, S.cx), grid = L.grid, step = stepSeconds(grid), swing = swingNow(L, grid), tick = tickSec(grid), mul = R.RATES[S.rate].mul, perBar = Math.round(grid / mul);   // perBar: the arp's steps in one bar of the groove (HALF half as many, DOUBLE twice)
   const now = au.now(), horizon = now + .2;   // 200 ms ahead: handheld timers can stall ~100 ms
   diag.calls++; const gap = performance.now() - diag.lastCall; if (diag.lastCall) diag.maxGap = Math.max(diag.maxGap, gap); diag.lastCall = performance.now();
   // a stall (device busy) must never be "caught up" by firing every missed note at once — skip ahead cleanly instead
@@ -363,20 +363,25 @@ function schedule() {
   /* ONE CLOCK (2.26.1, Zac 12-15: "I switch RATE to HALF mid beat, and now the beat sounds off BPM"): the drums' sixteenths are the master clock
      (it runs even with the drums off). When RATE, the groove's grid or the tempo changes, the arp's next step is moved onto that clock: the
      first step of the new length that falls on the master grid counted from the current bar line — so the two can never drift apart. */
-  { const key = S.rate + '/' + grid + '/' + S.bpm; if (clockKey && key !== clockKey && drumT > 0) { let bar = drumT - (drumNo % clockGrid) * clockTick; while (bar > nextT + 1e-6) bar -= clockGrid * clockTick;
-      const nd = Math.ceil((drumT - bar) / tick - 1e-6); drumNo = nd; drumT = bar + nd * tick;   // the drums re-counted in the new grid from this same bar line
-      const n = Math.ceil((nextT - bar) / step - 1e-6); nextT = bar + n * step; stepNo = n } clockKey = key; clockTick = tick; clockGrid = grid }
+  { const key = S.rate + '/' + grid + '/' + S.bpm; if (clockKey && key !== clockKey && drumT > 0) { const [r0, g0, b0] = clockKey.split('/').map(Number);
+      /* a new TEMPO keeps the place in the bar (2.45.1 — the re-count below, used for a tempo too, dropped a step on nearly every BPM press and a held
+         BPM arrow silenced the arp): the next tick stays where it is, the arp keeps its distance from it in ticks, everything after runs at the new speed */
+      if (b0 !== S.bpm) { const nt = 60 / S.bpm / (g0 === 12 ? 3 : 4); nextT = drumT + (nextT - drumT) * nt / clockTick; clockTick = nt }
+      /* a new GRID or RATE: both re-counted from the bar line the drums are in (an arp step that falls just before it stays in the old bar) */
+      if (r0 !== S.rate || g0 !== grid) { const bar = drumT - (drumNo % clockGrid) * clockTick, nd = Math.ceil((drumT - bar) / tick - 1e-6); drumNo = nd; drumT = bar + nd * tick;
+        let n = Math.ceil((nextT - bar) / step - 1e-6); nextT = bar + n * step; while (n < 0) n += perBar; stepNo = n } }
+    clockKey = key; clockTick = tick; clockGrid = grid }
   let P = pool(), order = drawnOrder(); const shape = shapeNow();
   while (nextT < horizon) {
     const sw = swingAt(stepNo * mul, swing, tick), t0 = nextT + sw;   // the arp's swing, read off the shared grid
-    if (stepNo % grid === 0) { if (S.auto && S.slots.length > 1 && barNo > 0 && barNo % S.prog === 0) { S.slot = (S.slot + 1) % S.slots.length; P = pool(); order = drawnOrder() }   // the chords step on by themselves
-      barNo++; barTimes.push(t0); au.bar(t0, grid * step, step, 60 / S.bpm / au.tapeSpeed() / (grid === 12 ? 3 : 2), swing > .5) }   // each bar line: REPEAT and TREMOLO are planned for this bar, on its grid
+    if (stepNo % perBar === 0) { if (S.auto && S.slots.length > 1 && barNo > 0 && barNo % S.prog === 0) { S.slot = (S.slot + 1) % S.slots.length; P = pool(); order = drawnOrder() }   // the chords step on by themselves
+      barNo++; barTimes.push(t0); au.bar(t0, perBar * step, step, 60 / S.bpm / au.tapeSpeed() / (grid === 12 ? 3 : 2), swing > .5, tick) }   // each bar line: REPEAT and TREMOLO are planned for this bar, on its grid
     stepLog.push({t: t0, n: stepNo, grid, dur: step});
     emitStep(stepNo, t0, step, L, P, order, shape, picker, (t, m, v, d, o) => au.note(t, m, v, d, S.engine, S.sound[S.engine], soundOpt(o)), e => events.push(e));
     nextT += step; stepNo++;
   }
   { const ds = 60 / S.bpm / 4 / au.tapeSpeed(), B = S.drums ? BEATS[S.drums].lv[S.drumLv] : null;   // (ds: a sixteenth — how long a swell or a reverse lasts)   // the drums keep the tempo's own sixteenths, whatever RATE the arp is at (and with the drums off this clock still runs, silently)
-    if (drumT < now - .03) { const b0 = barTimes.length ? barTimes[barTimes.length - 1] : now; drumNo = Math.max(0, Math.ceil((now - b0) / tick)); drumT = b0 + drumNo * tick }   // (re)joined on the bar line
+    if (drumT < now - .03) { let b0 = nextT - (stepNo % perBar) * step; while (b0 > now) b0 -= perBar * step; drumNo = Math.max(0, Math.ceil((now - b0) / tick - 1e-6)); drumT = b0 + drumNo * tick }   // (re)joined on the arp's bar line, on the arp's grid
     const sk = !!(S.drums && BEATS[S.drums].soft);   // the soft kit
     while (drumT < horizon) { const qi = drumNo % grid, q = drumStep(grid, qi), t = drumT + swingAt(qi, swing, tick); if (!B) { drumT += tick; drumNo++; continue } if (B.k.includes(q)) au.drum(t, 0, 1, 0, sk); if (B.s.includes(q)) au.drum(t, 1, 1, 0, sk); if (B.g.includes(q)) au.drum(t, 1, .28, 0, sk); if (B.h.includes(q)) au.drum(t, 2, q % 4 === 2 ? 1 : q % 2 === 0 ? .7 : .4, 0, sk);
       if (B.o.includes(q)) au.drum(t, 3, .8, 0, sk); if (B.y.includes(q)) au.drum(t, 4, q % 4 === 0 ? .9 : .65, 0, sk);
@@ -430,7 +435,7 @@ const pickOf = (n, count, get, put, box, more) => Object.assign({n, k: 'pick', c
 const CTL = {
   RESET: [{n: 'RESET', k: 'act', act: () => resetAll(), box: () => [PW / 2 - 36, 18, 72, 70]}],
   LAB: [pickOf('ENGINE', () => 3, () => S.labEng, i => { S.labEng = i; labPick(S.labSel[i]) }, () => [2, 11, PW - 4, 18]),
-        {n: 'PATCHES', k: 'lab', box: () => [2, 32, PW - 4, 120], hit: (x, y) => { const r = Math.floor((y - 34) / 13); return r < 0 || r >= 9 ? -1 : S.labTop + r }},
+        {n: 'PATCHES', k: 'lab', box: () => [2, 32, PW - 4, 120], hit: (x, y) => { const r = Math.floor((y - 31.5) / 13); return r < 0 || r >= 9 ? -1 : S.labTop + r }},
         {n: 'RATE', k: 'rate', box: () => [2, 156, PW - 4, 26], hit: (x, y) => clamp(Math.ceil((x - 38) / ((PW - 46) / 10)), 0, 10)}],
   ENGINE: [pickOf('ENGINE', () => 3, () => S.engine, i => { S.engine = i }, () => [2, 2, PW - 4, 76], {done: () => glitch(.7), hit: (x, y) => y < 80 ? Math.floor((x - 4) / 60.5) : -1}),
            /* VOICE (Zac 12-16): MONO or POLY for this engine, right under the engine cards (12-16: "bad use of space" — the sounds then fill
@@ -468,7 +473,7 @@ const CTL = {
   NOTES: [pickOf('ARP PLAYS', () => 2, () => S.src, i => { S.src = i; if (i && !S.notes.length) toast('LIGHT SOME NOTES') }, () => [2, 2, PW - 4, 18]),
           {n: 'KEYS', k: 'keys', box: () => [2, 25, PW - 4, 93], step: d => { S.ncur = clamp(S.ncur + d, 0, 23) }, hit: (x, y) => notesKeyAt(x, y),
            toggle: i => { const m = NOTES_LO + i, j = S.notes.indexOf(m); if (j >= 0) S.notes.splice(j, 1); else if (S.notes.length < MAX_LIT) { S.notes.push(m); S.src = 1 } else return toast('TWELVE NOTES AT MOST');
-             S.ncur = i; if (!S.notes.length) S.src = 0; au.note(au.now() + .02, fold(m + SHIFT[S.engine]), .7, .35, S.engine, S.sound[S.engine], {shape: shapeNow(), pan: 0}) }},
+             S.ncur = i; if (!S.notes.length) S.src = 0; au.note(au.now() + .02, fold(m + SHIFT[S.engine]), .7, .35, S.engine, S.sound[S.engine], soundOpt({shape: shapeNow(), pan: 0})) }},
           /* BIG CHORDS (2.44, Zac 12-16: "I want this big chunky jazz chord to just arpeggiate for me"): ROOT · FAMILY · CHORD — three families of
              nine, each chord voiced wide across the two octaves; choosing one lights its notes and the arp plays them (single notes can still be
              changed by hand after) */
@@ -535,7 +540,7 @@ let labRate = (() => { try { const o = JSON.parse(localStorage.getItem(LAB_KEY) 
 const labStore = () => { try { localStorage.setItem(LAB_KEY, JSON.stringify(labRate)) } catch (e) {} };
 const labList = e => (A.LAB || []).filter(x => x.eng === e);
 const labNow = () => S.lab >= 0 && A.LAB && A.LAB[S.lab] && A.LAB[S.lab].eng === S.engine ? A.LAB[S.lab] : null;
-const soundOpt = o => { const L = labNow(); return Object.assign({}, o, L ? {lab: L, mono: L.mono} : {mono: monoNow()}) };
+const soundOpt = o => { const L = labNow(), r = Object.assign({}, o, L ? {lab: L, mono: L.mono} : {mono: monoNow()}); if (L && (L.wob || L.chop) && r.t0 === undefined && S.playing && drumT > 0) { r.t0 = drumT - (drumNo % clockGrid) * clockTick; r.bar = clockGrid * clockTick } return r };
 function labView() { S.labTop = clamp(clamp(S.labTop || 0, S.labSel[S.labEng] - 8, S.labSel[S.labEng]), 0, Math.max(0, labList(S.labEng).length - 9)) }
 function labPick(i) { const list = labList(S.labEng); if (!list.length) return; i = clamp(i, 0, list.length - 1); S.labSel[S.labEng] = i; S.lab = list[i].id; S.engine = list[i].eng; labView(); if (!S.playing) previewNote() }
 function labRateBy(d) { const x = labList(S.labEng)[S.labSel[S.labEng]]; if (!x) return; const r = labRate[x.id]; labRate[x.id] = clamp((r == null ? (d > 0 ? 0 : 1) : r) + d, 0, 10); labStore() }
@@ -583,9 +588,9 @@ let taps = [];
 function tapTempo() { const t = nowS(); taps = taps.filter(x => t - x < 2.5); taps.push(t); S.tapFlash = t;
   if (taps.length >= 2) { const iv = []; for (let i = 1; i < taps.length; i++) iv.push(taps[i] - taps[i - 1]); setBpm(60 / (iv.reduce((a, b) => a + b, 0) / iv.length)) } }
 /* START opens the menu; the music keeps playing underneath. */
-function resume() { S.screen = 'play' }
-function pause() { unlatch(); S.held = null; S.centerUntil = 0; S.screen = 'menu'; S.mlv = 0 }
-function quit() { play(false); S.held = null; S.screen = 'boot'; atTitle(); S.menuIdx = 1; saveSettings();
+function resume() { S.screen = 'play'; S.editing = false; S.editOld = null }
+function pause() { unlatch(); S.held = null; au.rptLive(false); S.centerUntil = 0; S.screen = 'menu'; S.mlv = 0; S.editing = false; S.editOld = null }
+function quit() { play(false); S.held = null; au.rptLive(false); S.screen = 'boot'; atTitle(); S.menuIdx = 1; saveSettings();
   try { if (window.ArpNative) window.ArpNative.quit() } catch (e) {} }   // in the Android app, QUIT closes it
 
 function press(k, rep) {
@@ -600,7 +605,7 @@ function press(k, rep) {
   if (s === 'play') {
     /* holding a rack (Zac 12-15): it always opens on the MIDDLE slider, the rack's main effect, and nothing switches on by itself — every level
        starts at zero and only moves when you move it. A plain tap on a rack that has anything on switches that whole rack off. */
-    if (RACKKEYS.includes(k)) { if (rep) return; S.held = k; S.rack = k; S.heldUsed = false; S.rackSel[k] = 1; S.pressT = nowS();
+    if (RACKKEYS.includes(k)) { if (rep) return; S.held = k; au.rptLive(AU.RACKS[k].fx.some(f => f.id === 'rpt')); S.rack = k; S.heldUsed = false; S.rackSel[k] = 1; S.pressT = nowS();
       S.heldWasOn = S.swirl[k] || AU.RACKS[k].fx.some(f => au.wets[f.id] !== 0); S.centerUntil = Infinity; return }
     if (S.held && ['up', 'down', 'left', 'right'].includes(k)) { const r = S.held, f = fxOf(r);   // only the d-pad belongs to a held rack
       if (S.swirl[r]) S.swirl[r] = false;   // the d-pad takes the rack back from the stick
@@ -705,7 +710,7 @@ function release(k) {
     if (!S.heldUsed) { const t = nowS(), dbl = S.latchRel ? t - S.pressT < .4 : S.tapT[k] && t - S.tapT[k] < .45;   // (a mouse latches a rack: there the second click of a quick double click is the let-go itself)
       if (dbl && S.heldWasOn) { clearRack(k); S.tapT[k] = 0 } else S.tapT[k] = S.pressT }
     if (S.heldUsed) A.log('rack ' + AU.RACKS[k].name, AU.RACKS[k].fx.map(f => f.id + ' ' + au.wets[f.id]).join(', ') + (S.swirl[k] ? ' (stick)' : ''));
-    S.held = null; S.centerUntil = nowS() + 1.2;
+    S.held = null; au.rptLive(false); S.centerUntil = nowS() + 1.2;
   }
 }
 
@@ -780,7 +785,7 @@ function screenClick(e) { const [x, y] = screenPoint(e), s = S.screen, now = now
     return tapKey('select') }
   if (s === 'menu' && y < 18 && x > W - 70) return openTempo();   // the BPM in the corner opens TEMPO, wherever you are
   if (s === 'menu') { const it = MENU[S.menuIdx];
-    if (x < LISTW) { for (let i = 0; i < MENU.length; i++) { const ry = menuY(i); if (y >= ry - 2.5 && y < ry + 9.8) { S.menuIdx = i; S.mlv = 0; enterPage(); return } } return }   // one click opens a row
+    if (x < LISTW) { if (S.naming) nameDone(true); for (let i = 0; i < MENU.length; i++) { const ry = menuY(i); if (y >= ry - 2.5 && y < ry + 9.8) { S.menuIdx = i; S.mlv = 0; enterPage(); return } } return }   // one click opens a row
     if (y > 216) return;
     const cs = ctlsOf(it); if (!cs.length) return tapKey('a');
     if (S.mlv === 0) enterPage();
@@ -804,9 +809,11 @@ function screenClick(e) { const [x, y] = screenPoint(e), s = S.screen, now = now
     else if (r < F[fi].q.length) { const q = F[fi].q[r]; if (S.libCol === 2 && q === S.libQ) tapKey('a'); else { S.libCol = 2; S.libQ = q; libApply() } }
     else if (y >= 161) tapKey('a') } }
 /* a choice stepped by ◀▶, the mouse or the wheel is set at once — no confirming. Nothing in the menu sounds by itself: Y hears it (Zac 12-15) */
-function editStart(c) { S.editing = true; S.editOld = c.get ? c.get() : null }
-function editEnd(c, back) { if (back && S.editOld != null && c.get) { const now = c.get(); if (now !== S.editOld) { if (c.k === 'pick') { c.put(S.editOld); if (c.done) c.done(now) } else if (c.k === 'value') c.step(S.editOld - now) } }
-  S.editing = false; S.editOld = null }
+const EDIT_KEEP = ['notes', 'src', 'slots', 'orders', 'ownChords', 'prog', 'auto', 'progIdx', 'progSig', 'lab', 'engine'];   // what a box can change besides its own value (B restores all of it)
+function editStart(c) { S.editing = true; S.editOld = c.get ? c.get() : null; S.editCtl = c; S.editSnap = JSON.stringify(EDIT_KEEP.map(k => S[k])) }
+function editEnd(c, back) { if (back && c === S.editCtl && S.editOld != null && c.get) { const now = c.get(); if (now !== S.editOld) { if (c.k === 'pick') { c.put(S.editOld); if (c.done) c.done(now) } else if (c.k === 'value') c.step(S.editOld - now) }
+    if (S.editSnap) { JSON.parse(S.editSnap).forEach((v, i) => { S[EDIT_KEEP[i]] = v }); S.slot = clamp(S.slot, 0, S.slots.length - 1) } }
+  S.editing = false; S.editOld = null; S.editCtl = null; S.editSnap = null }
 /* the nearest box that way: its centre must lie that way, past this box's middle; the score is the distance along the arrow plus twice the gap
    across it (none when the two overlap across), so a box straight ahead wins over a nearer one off to the side */
 function boxNext(cs, i, k) { const b = cs[i].box(), cx = b[0] + b[2] / 2, cy = b[1] + b[3] / 2; let best = -1, bs = Infinity;
@@ -834,6 +841,7 @@ hiCv.addEventListener('wheel', e => { e.preventDefault(); const [x, y] = screenP
   const tw = nowS(); if (tw - (hiCv._w || 0) < .06) return; hiCv._w = tw;   // one step per notch, even on a fast trackpad
   if (S.screen === 'play') { if (S.held) { const f = fxOf(S.held); au.setWet(f.id, Math.max(f.bi ? -100 : 0, Math.min(100, au.wets[f.id] + d * 2))); S.heldUsed = true } else S.cx = clamp(S.cx + d, 1, 8); return }
   if (S.screen !== 'menu') return;
+  S.editing = false; S.editOld = null;   // (the wheel changes things directly, like a click: no grab survives it)
   if (x < LISTW) { S.menuIdx = clamp(S.menuIdx - d, 0, MENU.length - 1); S.mlv = 0; return }
   /* over the page: the wheel turns the control under it (or the one in focus) at once, exactly as ◀▶ would. It never PRESSES anything: an action
      (RESET, QUIT, EXPORT, TAP, EDIT) answers only to A or a click — a scroll over the RESET page used to reset the instrument */
@@ -1106,7 +1114,7 @@ function pgEngine(L, t) { const pick = S.field === 1;
 function pgDrums(L) { const B = S.drums ? BEATS[S.drums].lv[S.drumLv] : null, x0 = PX + 30, cw = (PW - 40) / 16, has = (a, i) => !!B && a.includes(i);
   /* the playhead (Zac 12-15: "you gotta have them light up as the pattern moves across L to R"): the step you are hearing — the master clock, read at
      the moment the sound leaves the speaker — lights its column; its hits flash orange */
-  const dg = R.lanesFor(S.pattern, S.cx).grid, ds = tickSec(dg), qn = S.playing && B ? drumNo - Math.ceil((drumT - au.heard()) / ds - 1e-6) : -1, q = qn < 0 ? -1 : drumStep(dg, qn % dg);   // (the step lit is the one the shared grid is playing)
+  const dg = R.lanesFor(S.pattern, S.cx).grid, ds = tickSec(dg), hd = au.heard(), dsw = swingNow(R.lanesFor(S.pattern, S.cx), dg); let qn = S.playing && B ? drumNo - Math.ceil((drumT - hd) / ds - 1e-6) : -1; if (qn >= 0 && drumT - (drumNo - qn) * ds + swingAt(qn % dg, dsw, ds) > hd) qn--; const q = qn < 0 ? -1 : drumStep(dg, qn % dg);   // (the step lit is the one the shared grid is playing)
   ['KICK', 'SNARE', 'HAT', 'PERC'].forEach((nm, r) => { const y = PY + 8 + r * 17; hi.text(nm, PX + 6, y + 2.5, {c: B ? LIGHT : DIM, sc: .5});
     for (let i = 0; i < 16; i++) { const x = x0 + i * cw, w = cw - 1.5, beatC = i % 4 === 0 ? WHITE : LIGHT;
       const full = B && (has([B.k, B.s, B.h, B.y][r], i) || (r === 0 && has(B.f, i)) || (r === 3 && (has(B.u, i) || has(B.v, i) || has(B.j, i)))), small = B && ((r === 1 && has(B.g, i)) || (r === 2 && has(B.t, i))), open = r === 2 && B && has(B.o, i), swell = r === 3 && B && has(B.w, i), rev = r === 1 && B && has(B.r, i);
@@ -1284,7 +1292,11 @@ const PCN = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
 /* the chosen big chord, voiced inside the NOTES keyboard's two octaves (anything above folds down an octave), lit in rising order */
 function applyNC() { const iv = NCH[S.ncFam][S.ncType][1], root = NOTES_LO + S.ncRoot;
   S.notes = [...new Set(iv.map(x => { let m = root + x; while (m > NOTES_LO + 23) m -= 12; return m }))].sort((a, b) => a - b).slice(0, MAX_LIT); S.src = 1;
-  if (!S.playing && au.ready()) { const t = au.now() + .02; S.notes.forEach((m, i) => au.note(t + i * .03, fold(m + SHIFT[S.engine]), .6, .6, S.engine, S.sound[S.engine], {shape: shapeNow(), pan: panFor(0, i, S.notes.length)})) } }
+  ncPreview() }
+/* a big chord is heard as it is chosen — at most every .12 s while ◀▶ is held (the last one always plays), so a held arrow never piles up voices */
+let ncT = 0, ncPend = 0;
+function ncPreview() { if (S.playing || !au.ready()) return; const now = nowS(); if (now - ncT < .12) { if (!ncPend) ncPend = setTimeout(() => { ncPend = 0; ncPreview() }, (.12 - (now - ncT)) * 1000 + 5); return }
+  ncT = now; const t = au.now() + .02; S.notes.forEach((m, i) => au.note(t + i * .03, fold(m + SHIFT[S.engine]), .6, .6, S.engine, S.sound[S.engine], Object.assign(soundOpt({shape: shapeNow(), pan: panFor(0, i, S.notes.length)}), {mono: false}))) }
 const NK = {x: 6, y: 28, ww: (PW - 12) / 14, wh: 82, bw: 8, bh: 50};
 function notesKeys() { const out = []; let wi = 0; for (let i = 0; i < 24; i++) { const black = [1, 3, 6, 8, 10].includes(i % 12);
   if (!black) { out.push({i, black, x: NK.x + wi * NK.ww, w: NK.ww, h: NK.wh}); wi++ } else out.push({i, black, x: NK.x + wi * NK.ww - NK.bw / 2, w: NK.bw, h: NK.bh}) } return out }
@@ -1547,7 +1559,7 @@ function rebuildAudio(why) { const was = au.ac && au.ac.state; A.log('SOUND REBU
   try { au.rebuild() } catch (e) { A.log('ERROR rebuild', String(e)); return }
   /* the music comes back ON A BAR LINE: the arp jumps to the start of its next bar and the drums rejoin on that same line, so the two can never
      come back out of step with each other (Zac 12-15: "my clock just got OFF on the nova") */
-  const grid = R.lanesFor(S.pattern, S.cx).grid; stepNo = Math.ceil(stepNo / grid) * grid; nextT = au.now() + .1; drumT = 0; drumNo = 0;
+  const pb = Math.round(R.lanesFor(S.pattern, S.cx).grid / R.RATES[S.rate].mul); stepNo = Math.ceil(stepNo / pb) * pb; nextT = au.now() + .1; drumT = nextT; drumNo = 0; au.rptLive(false);
   barTimes.length = 0; events.length = 0; stepLog.length = 0; watchAc(au.ac);
   if (!au.ready()) toast('TAP TO WAKE THE SOUND') }
 let wd = {wall: 0, ct: 0, frozen: 0};
@@ -1559,5 +1571,5 @@ try { if (navigator.audioSession) navigator.audioSession.type = 'playback' } cat
 try { au.build(); prepIntro().catch(() => {}); const ac = au.ac; A.log('load', {ua: navigator.userAgent.replace(/^Mozilla\/5\.0 /, '').slice(0, 140), sr: ac && ac.sampleRate, screen: innerWidth + 'x' + innerHeight + '@' + (devicePixelRatio || 1)});
   // sound back after the phone took it away (a call, the lock screen): no stutter or chop is left half-way; both rejoin on the next bar line
   watchAc(au.ac) } catch (e) {}   // the launch waits for a press on every device (Zac 12-15: "it needs to launch right on PRESS ANY BUTTON"); it never starts by itself because the browser happens to allow sound
-A.game = {pointing: v => { pointForce = v === undefined ? null : !!v; return pointing() }, S, press, release, au, enterPlay, roll, clock: () => ({steps: stepLog.slice(), drumT, drumNo}), played: () => events.slice(), recipes: RECIPES, bars: () => barsAcc, menu: MENU, menuY, beats: BEATS, bootT: () => bootTime(), saves: () => saves, exportLoop, exportName};
+A.game = {rebuild: why => rebuildAudio(why || 'test'), ctls: k => CTL[k] || [], pointing: v => { pointForce = v === undefined ? null : !!v; return pointing() }, S, press, release, au, enterPlay, roll, clock: () => ({steps: stepLog.slice(), drumT, drumNo}), played: () => events.slice(), recipes: RECIPES, bars: () => barsAcc, menu: MENU, menuY, beats: BEATS, bootT: () => bootTime(), saves: () => saves, exportLoop, exportName};
 })(window.ARP = window.ARP || {});
