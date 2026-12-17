@@ -37,7 +37,7 @@ const S = {
   glitchT0: -9, glitchLen: 0, I: 0,
   shape: [0, 1, 2].map(() => NSOUND.map(() => [5, 5, 5, 5])),   // per sound: TONE, PUNCH, ATTACK, TAIL (2.25.1) (0..10, 5 = as designed)
   rate: 1, gate: 5, swing: 0, field: 0,
-  src: 0, notes: [], ncur: 12, ncRoot: 9, ncFam: 0, ncType: 0, lab: -1, labEng: 0, labSel: [0, 0, 0], labTop: 0,
+  src: 0, notes: [], ncur: 12, ncRoot: 9, ncType: 0, lab: -1, labEng: 0, labSel: [0, 0, 0], labTop: 0,
   mono: monoDefaults(),   // VOICE (2.40.2, Zac 12-16: per INSTRUMENT, "yes please"): [engine][sound] 1 MONO (one note at a time, each cuts the last) or 0 POLY (notes ring over each other) — every BASS and the gliding LEADs (PRISM, SPIRAL, MOBIUS) start MONO, the rest POLY   // NOTES (2.39): what the arp plays — 0 the chords, 1 your own notes (in the order you lit them) · ncur: the NOTES keyboard's cursor
 };
 const RACKKEYS = ['a', 'b', 'x', 'y'], NOTE_LO = 36, NOTE_HI = 84, MAX_NOTES = 8, NOTES_LO = 60, MAX_LIT = 12;   // NOTES: two octaves from middle C, up to twelve lit   // chords live on the editor's four octaves; RANGE moves them anywhere
@@ -474,12 +474,11 @@ const CTL = {
           {n: 'KEYS', k: 'keys', box: () => [2, 25, PW - 4, 93], step: d => { S.ncur = clamp(S.ncur + d, 0, 23) }, hit: (x, y) => notesKeyAt(x, y),
            toggle: i => { const m = NOTES_LO + i, j = S.notes.indexOf(m); if (j >= 0) S.notes.splice(j, 1); else if (S.notes.length < MAX_LIT) { S.notes.push(m); S.src = 1 } else return toast('TWELVE NOTES AT MOST');
              S.ncur = i; if (!S.notes.length) S.src = 0; au.note(au.now() + .02, fold(m + SHIFT[S.engine]), .7, .35, S.engine, S.sound[S.engine], soundOpt({shape: shapeNow(), pan: 0})) }},
-          /* BIG CHORDS (2.44, Zac 12-16: "I want this big chunky jazz chord to just arpeggiate for me"): ROOT · FAMILY · CHORD — three families of
-             nine, each chord voiced wide across the two octaves; choosing one lights its notes and the arp plays them (single notes can still be
-             changed by hand after) */
-          pickOf('ROOT', () => 12, () => S.ncRoot, i => { S.ncRoot = i; applyNC() }, () => [2, 121, 44, 18]),
-          pickOf('FAMILY', () => 3, () => S.ncFam, i => { S.ncFam = i; S.ncType = Math.min(S.ncType, NCH[i].length - 1); applyNC() }, () => [48, 121, 62, 18]),
-          pickOf('CHORD', () => NCH[S.ncFam].length, () => S.ncType, i => { S.ncType = i; applyNC() }, () => [112, 121, PW - 114, 18]),
+          /* KEY · CHORD (Zac 12-16: "pure music theory … every single variation of the A chord … so I can pick very specific variations of chords
+             to just have a meditative arpeggiator rolling"): the key, then any of the theory library's 42 chords on it; choosing one lights its
+             notes inside the two octaves and the arp plays them (single notes can still be changed by hand after) */
+          pickOf('KEY', () => 12, () => S.ncRoot, i => { S.ncRoot = i; applyNC() }, () => [2, 121, 44, 18]),
+          pickOf('CHORD', () => NC_Q.length, () => S.ncType, i => { S.ncType = i; applyNC() }, () => [48, 121, PW - 50, 18]),
           {n: 'CLEAR', k: 'act', act: () => { S.notes = []; S.src = 0 }, box: () => [PW / 2 - 28, 162, 56, 18]}],
   /* 99 SLOTS (2.42, Zac 12-16: "9 save slots but you should be able to … do up to 99 … it just keeps scrolling down, if you hold the button or [the]
      joystick down it should go very fast"): nine rows on the page, the list scrolling under them; a held ▲▼ (or the stick) runs faster and faster,
@@ -1284,15 +1283,14 @@ function pgChords(L) { const ps = T.progsFor(S.mode), pv = S.progIdx >= 0 && ps[
 /* NOTES: the source switch on top, then two octaves of keys from middle C — lit keys are orange, the cursor is the white frame (on a
    controller ◀▶ walk it, A lights or darkens the key; a click or a finger does the same on the key itself) — then the lit notes in the order
    they play (AS DRAWN follows it; UP, DOWN and the rest sort them) */
-const NCF = ['JAZZ', 'DREAMY', 'ABSTRACT'], NCH = [
-  [['MAJ9', [0, 4, 7, 11, 14]], ['MIN9', [0, 3, 7, 10, 14]], ['MIN11', [0, 3, 7, 10, 14, 17]], ['DOM13', [0, 4, 10, 14, 21]], ['13SUS', [0, 5, 10, 14, 21]], ['MAJ7#11', [0, 4, 7, 11, 18]], ['MIN9 B5', [0, 3, 6, 10, 14]], ['7#9', [0, 4, 10, 15]], ['MIN MAJ9', [0, 3, 7, 11, 14]]],
-  [['ADD9', [0, 7, 14, 16, 19]], ['SIX NINE', [0, 7, 9, 14, 16]], ['SUS2', [0, 2, 7, 14, 19]], ['MAJ7 OPEN', [0, 7, 11, 16, 19]], ['MIN7 OPEN', [0, 7, 10, 15, 19]], ['LYDIAN', [0, 7, 14, 18, 23]], ['MU', [0, 2, 4, 7, 14]], ['MAJ13', [0, 4, 11, 14, 21]], ['KENNY', [0, 7, 14, 15, 22]]],
-  [['SO WHAT', [0, 5, 10, 15, 19]], ['QUARTAL', [0, 5, 10, 15, 20]], ['QUINTAL', [0, 7, 14, 21]], ['CLUSTER', [0, 2, 3, 5, 7]], ['POLY II', [0, 4, 7, 14, 18, 21]], ['POLY VII', [0, 4, 7, 10, 14, 17]], ['WHOLE TONE', [0, 2, 4, 6, 8, 10]], ['DIM STACK', [0, 3, 6, 9, 15, 18]], ['AUG STACK', [0, 4, 8, 14, 18]]]];
-const PCN = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
+/* THE CHORD PICKER (Zac 12-16: "real music theory … what is every single variation of the A chord? … none of this made up goofy stuff. Super
+   tight"): every chord of the theory library (theory.js QUALITIES, 42 of them) in chord-book order — triads, sus and power, sixths and adds,
+   sevenths, ninths, elevenths, thirteenths, altered — on any of the 12 keys */
+const NC_Q = T.FAMILIES.flatMap(f => f.q);
 /* the chosen big chord, voiced inside the NOTES keyboard's two octaves (anything above folds down an octave), lit in rising order */
-function applyNC() { const iv = NCH[S.ncFam][S.ncType][1], root = NOTES_LO + S.ncRoot;
-  S.notes = [...new Set(iv.map(x => { let m = root + x; while (m > NOTES_LO + 23) m -= 12; return m }))].sort((a, b) => a - b).slice(0, MAX_LIT); S.src = 1;
-  ncPreview() }
+const ncQ = () => T.QUALITIES[NC_Q[S.ncType]] || T.QUALITIES[0];
+const ncVoice = () => { const root = NOTES_LO + S.ncRoot; return [...new Set(ncQ().iv.map(x => { let m = root + x; while (m > NOTES_LO + 23) m -= 12; return m }))].sort((a, b) => a - b).slice(0, MAX_LIT) };
+function applyNC() { S.notes = ncVoice(); S.src = 1; ncPreview() }
 /* a big chord is heard as it is chosen — at most every .12 s while ◀▶ is held (the last one always plays), so a held arrow never piles up voices */
 let ncT = 0, ncPend = 0;
 function ncPreview() { if (S.playing || !au.ready()) return; const now = nowS(); if (now - ncT < .12) { if (!ncPend) ncPend = setTimeout(() => { ncPend = 0; ncPreview() }, (.12 - (now - ncT)) * 1000 + 5); return }
@@ -1324,11 +1322,14 @@ function pgNotes(L) { const fd = S.field, lit = new Set(S.notes), playing = L.ev
       if (Lb) { hi.uline(Lb.x + Lb.w, y, Lb.x + Lb.w, yk, EMB); hi.uline(x0, yk, Lb.x + Lb.w, yk, EMB) }
       if (Rb) { hi.uline(Rb.x, y, Rb.x, yk, EMB); hi.uline(Rb.x, yk, x1, yk, EMB) } } }
   hi.text('C4', X0 + 1, yb + 3, {c: MID, sc: .5}); hi.text('C5', X0 + 7 * NK.ww + 1, yb + 3, {c: MID, sc: .5});
-  /* the big-chord picker: ROOT · FAMILY · CHORD */
-  [[PCN[S.ncRoot], 2, 44], [NCF[S.ncFam], 48, 62], [NCH[S.ncFam][S.ncType][0], 112, PW - 114]].forEach(([txt, x, w], q) => { const on = fd === 2 + q, bx = PX + x, k = Math.min(1, (w - 16) / hi.textW(txt));
+  /* KEY · CHORD — the chord written the way chord charts write it (C♯m7, D♭maj7, Am7♭5), its root spelled for its quality */
+  const ncq = ncQ(), rn = T.rootName(S.ncRoot, ncq);
+  [[rn, 2, 44], [rn + ncq.sym, 48, PW - 50]].forEach(([txt, x, w], q) => { const on = fd === 2 + q, bx = PX + x, k = Math.min(1, (w - 16) / hi.textW(txt));
     hi.frame(bx, PY + 121, w, 18, HD); hi.text(txt, bx + w / 2, PY + 126 + 3.5 * (1 - k), {c: on ? WHITE : LIGHT, sc: k, align: 'c'}); sideArrows(bx + 4, bx + w - 4, PY + 126, on) });
-  const order = S.notes.map(m => T.fullName(m)).join('  ');
-  if (S.notes.length) { const k = Math.min(1, (PW - 12) / hi.textW(order)); hi.text(order, PC, PY + 147, {c: notesOn() ? WHITE : MID, sc: k, align: 'c'}) }
+  /* the lit notes ARE the picked chord: its name and formula, then its notes spelled the way the chord is written (A♭7 = A♭ C E♭ G♭) */
+  if (S.notes.length && S.notes.join() === ncVoice().join()) { const info = ncq.name.toUpperCase() + '   ' + ncq.deg.join(' '), nm = S.notes.map(m => T.toneName(S.ncRoot, ncq, m) + (Math.floor(m / 12) - 1)).join('  ');
+    hi.text(info, PC, PY + 143, {c: MID, sc: Math.min(.6, (PW - 12) / hi.textW(info)), align: 'c'}); hi.text(nm, PC, PY + 151, {c: notesOn() ? WHITE : MID, sc: Math.min(.9, (PW - 12) / hi.textW(nm)), align: 'c'}) }
+  else if (S.notes.length) { const order = S.notes.map(m => T.fullName(m)).join('  '), k = Math.min(1, (PW - 12) / hi.textW(order)); hi.text(order, PC, PY + 147, {c: notesOn() ? WHITE : MID, sc: k, align: 'c'}) }
   else hi.text('LIGHT THE NOTES OR PICK A CHORD', PC, PY + 147, {c: MID, sc: .8, align: 'c'});
   hi.frame(PX + PW / 2 - 28, PY + 162, 56, 18, HD); hi.text('CLEAR', PC, PY + 167, {c: S.notes.length ? LIGHT : DIM, align: 'c'});
 }
