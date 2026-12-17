@@ -214,7 +214,8 @@ Audio.prototype.wire = function (offline) {   // offline: an OfflineAudioContext
   const clip = ac.createWaveShaper(); clip.curve = curve(x => Math.abs(x) < .7 ? x : Math.sign(x) * (.7 + .28 * Math.tanh((Math.abs(x) - .7) / .28)), 4096);   // no oversampling: with the limiter in front it almost never bends anything, and oversampling would cost on every sample
   const post = g(Math.pow(10, -1.71 / 20));   // the browser's limiter adds 1.71 dB of make-up gain at these settings: taken back out, so every level sits exactly where it was tuned.
   /* LOUDNESS: the +4 dB lift comes from the look-ahead limiter (enableLimiter, 2.6); this browser limiter is the stage it replaces, kept for devices without worklets. */
-  this.master = g(MASTER); this.glue = glue; node.connect(glue); glue.connect(this.master); this.master.connect(lim); lim.connect(post); post.connect(clip); clip.connect(ac.destination);
+  this.dest = ac.createGain(); this.dest.connect(ac.destination);   // (Build 59) THE LAST VOLUME: every sound leaves through it, so a hidden or closed page fades out instead of being cut
+  this.master = g(MASTER); this.glue = glue; node.connect(glue); glue.connect(this.master); this.master.connect(lim); lim.connect(post); post.connect(clip); clip.connect(this.dest);
   this.analyser = ac.createAnalyser(); this.analyser.fftSize = 1024; clip.connect(this.analyser);
   this.tail = {lim};   // (enableLimiter swaps this stage for the look-ahead limiter)
   /* THE DRUM BUS (2.23, Zac 12-15: "4 knobs underneath to twist ... FILTER. DISTORTION ... the master compression I hear in the OP-XY for drums
@@ -242,7 +243,7 @@ Audio.prototype.wire = function (offline) {   // offline: an OfflineAudioContext
      closest match — it catches the +13.7 dB sub boom cleanly instead of letting it slam the synth's soft-clipper. */
   this.sfxBus = g(Math.pow(10, -3 / 20));
   const hard = ac.createDynamicsCompressor(); hard.threshold.value = -0.5; hard.knee.value = 0; hard.ratio.value = 20; hard.attack.value = 0; hard.release.value = .12;
-  this.sfxBus.connect(hard); hard.connect(ac.destination); hard.connect(this.analyser); this.sfxLimiter = hard;
+  this.sfxBus.connect(hard); hard.connect(this.dest); hard.connect(this.analyser); this.sfxLimiter = hard;
   this.abuf = new Float32Array(this.analyser.fftSize); this.fbuf = new Uint8Array(this.analyser.frequencyBinCount);
   for (const id in this.wets) this.setWet(id, this.wets[id]);
   this.dfx.forEach((v, i) => this.setDrumFx(i, v));
@@ -439,7 +440,7 @@ Audio.prototype.enableLimiter = async function () { const ac = this.ac; if (!ac 
     catch (e1) { const url = URL.createObjectURL(new Blob([LIMITER_SRC], {type: 'application/javascript'})); try { await ac.audioWorklet.addModule(url) } finally { URL.revokeObjectURL(url) } }
     if (ac !== this.ac) return false;   // the sound system was rebuilt while this was loading: that one loads its own
     const node = new AudioWorkletNode(ac, 'arp-limiter', {numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [2]}), boost = ac.createGain(); boost.gain.value = Math.pow(10, LOUD_DB / 20);
-    this.master.disconnect(this.tail.lim); this.master.connect(boost); boost.connect(node); node.connect(ac.destination); node.connect(this.analyser); this.limOn = true }
+    this.master.disconnect(this.tail.lim); this.master.connect(boost); boost.connect(node); node.connect(this.dest); node.connect(this.analyser); this.limOn = true }
   catch (e) { if (ac !== this.ac) return false; this.limOn = false; this.limError = String(e && e.message || e) }
   return this.limOn };
 /* THE SYNTH ENGINE (2.27, js/synth.js): loaded into the audio thread like the limiter. Until it is ready (or on a browser without worklets)
@@ -488,6 +489,8 @@ Audio.prototype.synthNodeFor = function (ac, events, offline, eng) { const n = n
 Audio.prototype.releaseHeld = function (eng, id) { const sn = this.synthNodes && this.synthNodes[eng]; if (sn) sn.port.postMessage({cmd: 'release', hold: id});
   const pend = this.synthPend && this.synthPend[eng]; if (pend) for (const q of pend) if (q.hold === id) q.off = Math.min(q.off, q.t + .25) };
 /* A NEW SOUND AT ONCE (Build 49): the old sound's notes fade in ~12 ms, the ones not yet begun are dropped; a new sound never glides in from the old one's last note */
+/* HUSH (Build 59): the last volume to silence in 20 ms (on = true) or back up in 30 ms — so leaving the page never ends on a cut, a click or a buzz */
+Audio.prototype.hush = function (on) { const ac = this.ac, d = this.dest; if (!ac || !d) return; const t = ac.currentTime, p = d.gain; if (p.cancelAndHoldAtTime) p.cancelAndHoldAtTime(t); else { p.cancelScheduledValues(t); p.setValueAtTime(p.value, t) } p.linearRampToValueAtTime(on ? 0 : 1, t + (on ? .02 : .03)) };
 Audio.prototype.cutSynth = function () { if (!this.ac) return; const t = this.ac.currentTime; this.last = [null, null, null];
   if (this.synthOn) { for (const e in this.synthNodes) { const sn = this.synthNodes[e]; if (sn) sn.port.postMessage({cmd: 'cut'}) } for (const e in this.synthPend) this.synthPend[e] = [] }
   for (const v of this.voices || []) { const p = v.amp.gain; holdAt(p, t); p.setTargetAtTime(0, t, .004); v.oscs.forEach(o => { try { o.stop(t + .06) } catch (e) {} }) } this.voices = [] };
@@ -803,13 +806,13 @@ function hardLimit(b, ceilDb, look, rel) {
   for (let i = 0; i < n; i++) { const t = tgt[i]; gn += (t - gn) * (t < gn ? aA : aR); const k = Math.min(gn, need[i]); L[i] *= k; if (R !== L) R[i] *= k }
 }
 Audio.prototype.playBuffer = function (buf, when) { const ac = this.ac; if (!ac || !buf) return null; const src = ac.createBufferSource(), g = ac.createGain();
-  src.buffer = buf; src.connect(g); g.connect(ac.destination); g.connect(this.analyser); src.start(Math.max(ac.currentTime, when || 0)); return {src, g} };
+  src.buffer = buf; src.connect(g); g.connect(this.dest || ac.destination); g.connect(this.analyser); src.start(Math.max(ac.currentTime, when || 0)); return {src, g} };
 /* THE TITLE'S OWN SOUND (Zac 12-16: "the same sounds as in the Cosmic Creatures 81 absorbed — prismatic shimmer and ambience"): its 81/81
    energy bed and its prismatic twinkle, at that game's own mixer dials. The bed plays its opening once and then loops from 4.0 s (the seam
    was built into the file); lingering twinkles sit 6 dB under the first, as there ("the lingering shimmers and energy can be mellow"). */
 Audio.prototype.titleBed = function (when) { const ac = this.ac, buf = this.sfx && this.sfx.energy_loop; if (!ac || !buf) return null;
   const src = ac.createBufferSource(), g = ac.createGain(); src.buffer = buf; src.loop = true; src.loopStart = Math.min(4, buf.duration - .5); src.loopEnd = buf.duration;
-  g.gain.value = Math.pow(10, SFX_DB.energy_loop / 20); src.connect(g); g.connect(ac.destination); if (this.analyser) g.connect(this.analyser); src.start(Math.max(ac.currentTime, when || 0)); return {src, g} };
+  g.gain.value = Math.pow(10, SFX_DB.energy_loop / 20); src.connect(g); g.connect(this.dest || ac.destination); if (this.analyser) g.connect(this.analyser); src.start(Math.max(ac.currentTime, when || 0)); return {src, g} };
 /* how long the shimmer takes to swell in: the first moment it reaches half its strength. The title starts the sound that much early, so the swell
    lands exactly as the orange sweep crosses the word (Zac 12-15: "the shimmering sound effects aren't quite matching up with the orange shimmer") */
 Audio.prototype.twinkleOnset = function () { if (this._tOn != null) return this._tOn; const b = this.sfx && this.sfx.prism_twinkle; if (!b) return 0;
@@ -819,7 +822,7 @@ Audio.prototype.twinkleOnset = function () { if (this._tOn != null) return this.
   return this._tOn = at };
 Audio.prototype.twinkle = function (when, linger) { const ac = this.ac, buf = this.sfx && this.sfx.prism_twinkle; if (!ac || !buf) return;
   const src = ac.createBufferSource(), g = ac.createGain(); src.buffer = buf; g.gain.value = Math.pow(10, (SFX_DB.prism_twinkle + (linger ? -6 : 0)) / 20);
-  src.connect(g); g.connect(ac.destination); if (this.analyser) g.connect(this.analyser); src.start(Math.max(ac.currentTime, when)) };
+  src.connect(g); g.connect(this.dest || ac.destination); if (this.analyser) g.connect(this.analyser); src.start(Math.max(ac.currentTime, when)) };
 Audio.prototype.fadeSfx = function (h, secs) { if (!h || !this.ac) return; const t = this.ac.currentTime;
   h.g.gain.cancelScheduledValues(t); h.g.gain.setValueAtTime(h.g.gain.value, t); h.g.gain.linearRampToValueAtTime(0, t + (secs || .15)); try { h.src.stop(t + (secs || .15) + .05) } catch (e) {} };
 
