@@ -317,7 +317,8 @@ function soundSwitch() { if (!au.ready()) return; const now = au.now() - .002; a
   const i = stepLog.findIndex(e => e.t > now && e.nt !== undefined); if (i < 0) return; const e = stepLog[i];
   nextT = e.nt; stepNo = e.n; picker.i = e.pi; picker.walk = e.pw; picker.seed = e.ps; barNo = e.bar; S.slot = clamp(e.slot, 0, S.slots.length - 1); stepLog.length = i;   // (the chords may have changed since: the slot is clamped)
   for (let k = events.length - 1; k >= 0; k--) if (events[k].t > now) events.splice(k, 1);
-  for (let k = barTimes.length - 1; k >= 0; k--) if (barTimes[k] > now) barTimes.splice(k, 1) }
+  for (let k = barTimes.length - 1; k >= 0; k--) if (barTimes[k] > now) barTimes.splice(k, 1);
+  queueMicrotask(() => { try { if (S.playing) schedule() } catch (e) {} }) }   // (Build 51) the new sound's notes go out the moment this press is done — never a scheduler tick later, when a step due in the next few ms would already be past (and skipped)
 function loadRange() { const r = recRange(); S.octs = [0, 1, 2].map(k => r[k] === undefined ? null : r[k]); S.octSel = 0; S.octMem = [0, 1, 2].map(k => r[k] === undefined ? r[0] + k : r[k]) }
 const shapeNow = () => S.shape[S.engine][S.sound[S.engine]];
 /* one step of the arp, in seconds: the tempo, the groove's grid (16ths, or 8th-note triplets), and the RATE setting */
