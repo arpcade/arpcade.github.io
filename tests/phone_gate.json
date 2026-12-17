@@ -87,7 +87,7 @@
   "eval": "(()=>ARP.game.S.screen==='play'?'ok A on the title starts the instrument':'FAIL title → play')()"
  },
  {
-  "eval": "(()=>{ARP.game.S.menuIdx=0;return 'menu starts on its first row'})()"
+  "eval": "(()=>{const G=ARP.game;G.S.menuIdx=G.menu.findIndex(m=>m.k==='ENGINE')-1;return 'menu starts one row above ENGINE (PRESETS sits under RESET since Build 57)'})()"
  },
  {
   "touch": "[data-k=start]"
