@@ -18,6 +18,14 @@ def main(out):
     body = src[src.index('<body>') + len('<body>'):src.rindex('</body>')]
     head = re.sub(r'\s*<link rel="manifest"[^>]*>', '', head)   # no web manifest inside an artifact
     head = re.sub(r'\s*<meta charset="utf-8">', '', head)        # the artifact's own shell sets the charset
+    # THE ARTIFACT FRAME (Zac 12-17, a note pinned on the shoulder: "Gameboy is too low on the screen - make it fit my phone please"): inside
+    # claude.ai the page sits in a frame whose wrapper pads it top and bottom, so a handheld sized to 100svh slid down and off the bottom. On a
+    # phone the copy measures the frame's real height (--fh) and sizes the handheld to that, with no wrapper padding. The live game is untouched.
+    head += ('\n<style>html:has(body.phone){padding:0 !important}'
+             'body.phone{height:var(--fh,100svh) !important;min-height:var(--fh,100svh) !important}'
+             'body.phone .dev{--dw:min(100vw,calc((var(--fh,100svh) - 64px) * .7156)) !important;--up:max(0px,calc((var(--fh,100svh) - var(--dw) * 1.3975) / 2)) !important}'
+             '@media (orientation:landscape){body.phone .dev{width:calc(var(--fh,100svh) * .86 * .7156) !important;--up:calc(var(--fh,100svh) * .07) !important;margin-top:calc(var(--fh,100svh) * .07) !important}}</style>\n'
+             '<script>(function(){var s=function(){document.documentElement.style.setProperty("--fh",window.innerHeight+"px")};s();addEventListener("resize",s);addEventListener("orientationchange",function(){setTimeout(s,250)})})()</script>\n')
     page = head.strip() + '\n' + body.strip() + '\n'
     assert page.lstrip().startswith('<meta name="viewport"') or '<title>' in page[:8000], 'the title must sit in the first 8 KB'
     if os.path.isdir(out): shutil.rmtree(out)
