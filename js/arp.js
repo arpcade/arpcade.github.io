@@ -82,8 +82,12 @@ const METRIC = {
   1: [0], 2: [0, 1], 4: [0, 2, 1, 3],
 };
 const LANES = {};   // worked out once per groove and level, then reused: the clock and every frame ask for this
-function lanesFor(patternIndex, level /*1..8*/) { const key = patternIndex * 16 + level; return LANES[key] || (LANES[key] = buildLanes(patternIndex, level)) }
-function buildLanes(patternIndex, level) {
+function lanesFor(patternIndex, level /*1..8*/, poly /*0..3*/) { poly = poly | 0; const key = (patternIndex * 16 + level) * 4 + poly; return LANES[key] || (LANES[key] = buildLanes(patternIndex, level, poly)) }
+/* POLYMETER (Build 50, Zac 12-16): the main lane's figure cycles every 3/4, 5/8 or 7/8 of the bar while the bar, the drums and the chords keep
+   theirs — the figure slides against the groove and only comes home after several bars (16 steps against 12: every 3 bars; against 10: every 5;
+   against 14: every 7). The same density of hits, laid out the same most-even-first way, on the new length. */
+const POLY_FRAC = [0, .75, .625, .875];
+function buildLanes(patternIndex, level, poly) {
   const P = PATTERNS[patternIndex], n = P.grid;
   const K = {16: [2,4,6,7,9,10,11,12], 14: [2,4,5,6,8,9,10,11], 12: [2,3,4,5,6,7,8,9]}[n];   // never full: every groove keeps its own rests
   const k = K[level - 1];
@@ -99,7 +103,9 @@ function buildLanes(patternIndex, level) {
   } else pick = order.slice(0, k).map(i => (i + (P.rot || 0)) % n);
   const hits = Array.from({length: n}, (_, i) => pick.includes(i) ? 1 : 0);
   const lanes = [{n, hits, ratchet: level >= 6 ? 3 : 0, leap: level >= 5}];
-  if (level >= 4) lanes.push({n: P.odd ? 7 : (n === 12 ? 16 : 12), hits: euclid(level >= 6 ? 4 : 3, P.odd ? 7 : (n === 12 ? 16 : 12), 0), lane: 1});
+  if (poly) { const m = Math.max(3, Math.round(n * POLY_FRAC[poly])), km = Math.max(2, Math.min(m - 1, Math.round(k * m / n))), ph = nested(m).slice(0, km);
+    lanes[0] = {n: m, hits: Array.from({length: m}, (_, i) => ph.includes(i) ? 1 : 0), ratchet: lanes[0].ratchet, leap: lanes[0].leap, poly: true} }
+  if (level >= 4) { let n1 = P.odd ? 7 : (n === 12 ? 16 : 12); if (n1 === lanes[0].n) n1 += 4; lanes.push({n: n1, hits: euclid(level >= 6 ? 4 : 3, n1, 0), lane: 1}) }   // (never the same length as the main lane: two cycles that drift)
   if (level >= 7) lanes.push({n: 5, hits: euclid(2, 5, 1), lane: 2});
   return {grid: n, swing: P.swing, lanes};
 }

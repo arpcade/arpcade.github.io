@@ -123,12 +123,20 @@ function dsp() {
          rise into a curve that hangs back). Notes used to be held on until a long attack had finished, which ran them into each other. */
       { const a = 1 / this.aInc / sr, hold = this.off / sr; this.au = 0; this.aw = 0; if (a > hold) { this.aInc = 1 / this.off; this.aw = Math.min(1, (a / hold - 1) / 3) } }
     }
+    /* LEGATO (Build 50, Zac 12-16: "long tails connecting into the next beat"): a MONO note that arrives while this one is still HELD does not
+       strike again — this voice glides to the new pitch (the sound's own glide, or a 20 ms slur) and its envelope flows on, as on a real mono synth */
+    legato(ev, at) { const sr = this.sr, dn = Math.max(0, at - (this.at || 0));
+      this.lgFrom = this.ev.f * (this.gNow || 1); this.lgT = (this.n + dn) / sr; this.lgDur = ev.gs > 0 ? ev.gs : .02;
+      this.ev = Object.assign({}, this.ev, {f: ev.f, midi: ev.midi, t: ev.t, off: ev.off, gf: 0, gs: 0}); this.off = this.n + dn + Math.max(1, Math.round((ev.off - ev.t) * sr)); this.hold = ev.hold;
+      this.hk = Math.max(2, Math.ceil(260 / ev.f)) }
     control() {   // every 16 samples: pitch (drift, vibrato, glide), filter coefficients
       const ev = this.ev, t = this.t, P = this.P, sr = this.sr;
       let cents = this.drift + (ev.eng === 0 ? 0 : Math.sin(TAU * .17 * t + this.wander) * 1.2);
       if (P.v) for (const [hz, c, after] of (Array.isArray(P.v[0]) ? P.v : [P.v])) if (t > after) cents += Math.min(1, (t - after) / .25) * c * Math.sin(TAU * hz * (t - after));
-      let g = 1; if (ev.gf && t < ev.gs) g = Math.pow(ev.gf / ev.f, 1 - t / ev.gs);
+      let g = 1; if (this.lgT !== undefined) { const u = t - this.lgT; g = u <= 0 ? this.lgFrom / ev.f : u < this.lgDur ? Math.pow(this.lgFrom / ev.f, 1 - u / this.lgDur) : 1 }   // LEGATO: from the pitch it was sounding to the new note
+      else if (ev.gf && t < ev.gs) g = Math.pow(ev.gf / ev.f, 1 - t / ev.gs);
       else if (!ev.gf && P.pe && t < P.pe[1]) g = Math.pow(P.pe[0], 1 - t / P.pe[1]);   // the pitch envelope (an 808 falling into its note); a glide replaces it
+      this.gNow = g;
       for (let i = 0; i < this.osc.length; i++) { const o = this.osc[i]; o.inc = (ev.f * o.mul * g * Math.pow(2, (cents + o.det) / 1200) + (o.hz || 0)) / sr; o.lvNow = o.ae ? o.lv * (o.ae[1] + (o.ae[0] - o.ae[1]) * Math.exp(-t / o.ae[2])) : o.lv; if (o.type === 'fm') o.minc = o.inc * o.ratio }
       this.fdt = this.osc.length ? this.osc[0].inc : ev.f / sr;
       this.f0inc = ev.f * g * Math.pow(2, cents / 1200) / sr;   // the note's own fundamental, for the phone-bass overtones (osc 0 may sit an octave off)
@@ -212,7 +220,10 @@ function dsp() {
         let i = this.q.length; while (i > 0 && this.q[i - 1].t > ev.t) i--; this.q.splice(i, 0, ev) } }
     process(ins, outs) {
       const out = outs[0], L = out[0], R = out[1] || out[0], N = L.length, f0 = currentFrame;
-      while (this.q.length && Math.round(this.q[0].t * sampleRate) < f0 + N) { const ev = this.q.shift(), at = Math.max(0, Math.round(ev.t * sampleRate) - f0), v = new Voice(ev, sampleRate); v.at = at;
+      while (this.q.length && Math.round(this.q[0].t * sampleRate) < f0 + N) { const ev = this.q.shift(), at = Math.max(0, Math.round(ev.t * sampleRate) - f0);
+        if (ev.mono) { let lg = null; for (const x of this.v) if (!x.done && !x.fading && x.ev.eng === ev.eng && x.ev.snd === ev.snd && x.ev.lid === ev.lid && x.stage < 3 && x.n + Math.max(0, at - (x.at || 0)) < x.off && ev.t - x.ev.t >= .003 && (!lg || x.ev.t > lg.ev.t)) lg = x;   // LEGATO: the newest still-held voice of this sound
+          if (lg) { lg.legato(ev, at); const k = 1 / (sampleRate * (ev.mf || .008)); for (const x of this.v) if (x !== lg && !x.fading && !x.done && Math.abs(x.ev.t - ev.t) >= .003) { x.fading = k; x.fw = Math.max(0, at - (x.at || 0)) } continue } }
+        const v = new Voice(ev, sampleRate); v.at = at;
         /* MONO (Zac 12-16): one note at a time — a new note takes over from the one before it; POLY lets them ring over each other. The hand-over grows
            with TAIL (Zac 12-16, NEBULA at TAIL 10 "sounds clipped … it should connect all the way into the next START note"): 8 ms at TAIL 5 and below,
            ~80 ms at 10 — the old note's tail flows into the new note's start instead of being chopped */
