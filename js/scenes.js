@@ -430,7 +430,16 @@ Saturn.prototype.draw = function (g, c) {
   { const p = v.pen(C.g4); p.beginPath(); for (let i = 0; i < HN; i++) { p.moveTo(cx + hr[i], cy); p.ellipse(cx, cy, hr[i], hr[i] * tilt, 0, 0, TAU) } p.stroke() }
   { const p = v.pen(C.g4); p.setLineDash([.7, 2.6]); p.beginPath();
     p.moveTo(cx, cy - 78); p.lineTo(cx, cy - R - 5); p.moveTo(cx, cy + R + 5); p.lineTo(cx, cy + 78); p.stroke(); p.setLineDash([]) }
-  v.ell(cx, cy, SC, SC * tilt, C.g2);
+  /* THE OUTERMOST RING IS THE SOUND (Build 53, Zac 12-16: "I want the very outermost ring on saturn to be a reflexive sound wave"): the live waveform
+     wrapped round the orbit, held steady like an oscilloscope (it starts on a rising zero crossing), mirrored left and right; a still line in silence */
+  { const wv = c.m && c.m.wave, rms = (c.m && c.m.rms) || 0, NP = 64, pts = this.wr || (this.wr = new Float32Array(NP + 1));
+    if (wv && wv.length >= 1024 && rms > .002) { let i0 = 0, pk = 1e-4; for (let i = 1; i < 400; i++) if (wv[i - 1] < 0 && wv[i] >= 0) { i0 = i; break }
+      for (let i = i0; i < i0 + 600; i++) pk = Math.max(pk, Math.abs(wv[i])); const A = 7 * Math.min(1, rms * 2.4);
+      for (let q = 0; q <= NP; q++) pts[q] += (wv[i0 + Math.round(q * 600 / NP)] / pk * A - pts[q]) * .55 }
+    else for (let q = 0; q <= NP; q++) pts[q] *= .8;
+    const p = v.pen(rms > .05 ? C.g1 : C.g2, 1); p.beginPath();
+    for (const side of [1, -1]) for (let q = 0; q <= NP; q++) { const a = PI / 2 + side * q / NP * PI, r = SC + pts[q] * (1 - .6 * Math.pow(Math.abs(q / NP * 2 - 1), 8)), X = cx + Math.cos(a) * r, Y = cy + Math.sin(a) * r * tilt; if (!q) p.moveTo(X, Y); else p.lineTo(X, Y) }
+    p.stroke() }
   { const n0 = lanes[0].n, NT = n0 * 4, p = v.pen(C.g2); p.beginPath(); for (let k = 0; k < NT; k++) { const a = PI - k / NT * TAU, l = k % 4 ? 2.4 : 5; p.moveTo(cx + Math.cos(a) * SC, cy + Math.sin(a) * SC * tilt); p.lineTo(cx + Math.cos(a) * (SC + l), cy + Math.sin(a) * (SC + l) * tilt) } p.stroke();
     for (let q = 0; q <= 4; q++) { const st = q * n0 / 8, a = PI - q / 8 * TAU; if (st % 1 === 0) v.num(String(st + 1), cx + Math.cos(a) * (SC + 11), cy + Math.sin(a) * (SC + 11) * tilt - 1.6, 3.4, C.g2, 'c') } }   // the scale is ruled for the groove's own bar: 16 steps read 1 · 3 · 5 · 7 · 9 from the left end round the front to the right, 12 read 1 · 4 · 7, 14 read 1 · 8
   { const p = v.pen(C.g2); p.beginPath(); for (const [px, py, dx, dy] of [[8, 24, 1, 1], [W - 8, 24, -1, 1], [8, 206, 1, -1], [W - 8, 206, -1, -1]]) { p.moveTo(px + dx * 7, py); p.lineTo(px, py); p.lineTo(px, py + dy * 7) } p.stroke() }
@@ -503,10 +512,10 @@ Ocean.prototype.draw = function (g, c) {
   x.save(); x.beginPath(); x.rect(0, 0, W, hz); x.clip();
   const wp = wahPulse(c); v.disc(sx, sy, sR + 19, '#000'); v.disc(sx, sy, sR, C.or); v.ell(sx, sy, sR + 5 + 3 * wp, sR + 5 + 3 * wp, pulse > .45 || wp > .5 ? C.ink : C.g2); v.ell(sx, sy, sR + 10 + 5 * wp, sR + 10 + 5 * wp, C.g4);
   /* the ring of ticks is a CLOCK (Zac 12-15: "flowing, circling around like a clock, and bouncing with the beat"): it turns once every four bars, an
-     orange hand sweeps it once a bar, and on every beat it kicks outward and the long ticks stretch, then settle — a note kicks it harder */
+     (the orange hand is gone, Build 53) and on every beat it kicks outward and the long ticks stretch, then settle — a note kicks it harder */
   { const bars = c.bars || 0, spin = bars * TAU / 4, ph = c.phase || 0, bnc = Math.exp(-ph * 7) * (.6 + .8 * Math.min(1, pulse)), R0 = sR + 10 + 1.6 * bnc;
     const p = v.pen(C.g2); p.beginPath(); for (let k = 0; k < 72; k++) { const a = k / 72 * TAU + spin, l = k % 6 ? 1.6 : 4 + 3 * bnc; p.moveTo(sx + Math.cos(a) * R0, sy + Math.sin(a) * R0); p.lineTo(sx + Math.cos(a) * (R0 + l), sy + Math.sin(a) * (R0 + l)) } p.stroke();
-    const ha = -Math.PI / 2 + (bars % 1) * TAU; v.line(sx + Math.cos(ha) * (R0 - 1), sy + Math.sin(ha) * (R0 - 1), sx + Math.cos(ha) * (R0 + 7 + 3 * bnc), sy + Math.sin(ha) * (R0 + 7 + 3 * bnc), C.or, 1.4) }
+  }   // (Build 53, Zac 12-16: "I dont like the one orange dial rotating around our PADS sun" — the hand is gone; the ring still turns and bounces)
   x.restore();
   { const p = v.pen(C.g4); p.setLineDash([1.4, 3]); p.beginPath(); p.moveTo(sx, 26); p.lineTo(sx, Math.max(26, sy - sR - 16)); p.stroke(); p.setLineDash([]) }
   v.line(0, hz, W, hz, C.g1);
@@ -660,5 +669,51 @@ function hudMini(hi, c) { const ln = (c.lanes || [])[0] || {n: 16}, grid = ln.n,
   const cs = hi.css && hi.css < 1.4 ? .74 : .5; hi.rect(8, 198, hi.textW(st, cs) + 4, 7 * cs + 4, [0, 0, 0]); hi.rect(W - 12 - hi.textW(br, cs), 198, hi.textW(br, cs) + 4, 7 * cs + 4, [0, 0, 0]);   // a clear patch behind each, so a line of the world never runs through a reading
   hi.text(st, 10, 200, {c: on ? BP.g1 : BP.g3, sc: .5}); hi.text(br, W - 10, 200, {c: c.note ? BP.g1 : BP.g3, sc: .5, align: 'r'}) }
 
-A.scenes = { Boot, Saturn, Ocean, Sculpture, SOLIDS, hudMini, blockSVG: HOME.blockSVG, HOME_T: HOME.T };
+/* ───────── THE SKY (Build 53, Zac 12-16: "I like added features more than glitching out what we have. more colored planets. more shooting stars,
+   twinkling stars, things of that nature please"). The effects no longer grain, blur, darken or double the picture: they ADD to the sky, crisp line
+   art over every world, mirrored left and right, and every part of it in time:
+     REVERB · TREMOLO   twinkling stars — more of them as the dial climbs; TREMOLO makes them blink on its own eighth notes
+     DELAY              a mirrored pair of shooting stars thrown on a note, and their ECHOES follow the same path every half note, fainter each time
+     PING PONG          one shooting star, and its echoes cross from side to side every quarter note
+     FILTER             coloured planets: low pass brings big deep-red and orange planets up low in the sky, high pass small bright amber ones high up
+     WAVEFOLD           the planets wear rings · PHASER sets them drifting round slow orbits · FLANGER a pair of comets sweeping across once a bar
+   Nothing is drawn in the corners where the readings live. ───────── */
+const SKY = {amber: '#ffb038', deep: '#a8160e', red: '#d6261e', or: '#fb5701', cream: '#ece2c4', hot: '#fff0d2'};
+const skyFree = (x, y) => y > 16 && y < 188 && !(x < 114 && y < 46) && x < 150;
+function Sky() { this.stars = []; this.shots = []; this.last = {delay: -9, ping: -9}; this.n = 0;
+  for (let k = 0; k < 90 && this.stars.length < 26; k++) { const x = 8 + hash(k, 301) * 142, y = 18 + hash(k, 302) * 170; if (skyFree(x, y)) this.stars.push({x, y, ph: hash(k, 303) * TAU, sp: 1.1 + hash(k, 304) * 2.6, c: hash(k, 305)}) } }
+const smooth01 = u => { u = Math.max(0, Math.min(1, u)); return u * u * (3 - 2 * u) };
+/* behind the world: the stars and the planets */
+Sky.prototype.back = function (v, c) { const x = v.ctx, f = c.fx || {}, t = c.t || 0, beat = c.beat || 2, bars = c.bars || 0, PI = Math.PI;
+  const st = Math.max(f.verb || 0, (f.trem || 0) * .9);
+  if (st > .02) { const n = Math.max(2, Math.round(this.stars.length * Math.min(1, st * 1.25))), gate = f.trem > .02 ? ((t * beat * 2) % 1 < .5 ? 1 : 1 - .85 * f.trem) : 1;
+    for (let i = 0; i < n; i++) { const s = this.stars[i], tw = .5 + .5 * Math.sin(t * s.sp + s.ph), a = Math.min(1, st * 2.2) * (.35 + .65 * tw) * gate, arm = 1 + 1.9 * tw, col = s.c < .62 ? SKY.cream : s.c < .86 ? SKY.amber : SKY.or;
+      x.globalAlpha = a; for (const X of [s.x, W - s.x]) { const p = v.pen(col, .9); p.beginPath(); p.moveTo(X - arm, s.y); p.lineTo(X + arm, s.y); p.moveTo(X, s.y - arm); p.lineTo(X, s.y + arm); p.stroke(); v.disc(X, s.y, .7 + .5 * tw, col) } }
+    x.globalAlpha = 1 }
+  const lp = f.lp || 0, hp = f.hp || 0, fold = f.fold || 0, pl = Math.max(lp, hp, fold * .8);
+  if (pl > .02) { const low = lp >= hp, pairs = 1 + Math.min(2, Math.floor(pl * 3)), cols = low ? [SKY.deep, SKY.or, SKY.red] : hp > .02 ? [SKY.amber, SKY.cream, SKY.or] : [SKY.or, SKY.amber, SKY.red];
+    for (let j = 0; j < pairs; j++) { const rise = smooth01((pl - j / 3) * 3), r = (low ? 7.5 + 3.5 * hash(j, 311) : 3.2 + 2.6 * hash(j, 311)) * (.4 + .6 * rise), orb = (f.phase || 0) * 6,
+        oa = t * beat / 8 * TAU + j * 2.1, px = (low ? 26 : 30) + j * 15 + hash(j, 312) * 10 + Math.cos(oa) * orb, py = (low ? 150 - j * 17 : 60 + j * 14) + Math.sin(bars * PI / 2 + j) * 1.5 + Math.sin(oa) * orb * .5;
+      if (!skyFree(px - r, py) && !skyFree(px + r, py)) continue; x.globalAlpha = Math.min(1, rise * 1.5);
+      for (const side of [-1, 1]) { const X = side < 0 ? px : W - px, col = cols[j % cols.length];
+        if (fold > .02) v.ell(X, py, r * 2, r * .55, col, .9, PI, TAU);   // its ring: the far half behind it…
+        v.disc(X, py, r + 1.2, '#000'); v.disc(X, py, r, col); x.save(); x.beginPath(); x.arc(X, py, r, 0, TAU); x.clip(); v.disc(X - side * r * .55, py - r * .2, r * 1.02, 'rgba(8,7,7,.62)'); x.restore();   // lit from the middle of the sky
+        if (fold > .02) v.ell(X, py, r * 2, r * .55, col, .9, 0, PI) } }   // …and the near half in front
+    x.globalAlpha = 1 } };
+/* in front of the world: the shooting stars and the comets */
+Sky.prototype.front = function (v, c) { const x = v.ctx, f = c.fx || {}, t = c.t || 0, beat = c.beat || 2, bl = 1 / beat, [dT, pT] = c.echo || [2 * bl, bl], h0 = c.hits && c.hits[0];
+  if (h0 && h0.fresh && c.playing) { this.n++;
+    if (f.delay > .02 && t - this.last.delay > dT * .95 && hash(this.n, 321) < .45 + .55 * f.delay) { this.last.delay = t; const s = {x0: 34 + hash(this.n, 322) * 52, y0: 22 + hash(this.n, 323) * 30, a: .42 + .3 * hash(this.n, 324), L: 30 + 22 * hash(this.n, 325)}, fb = .3 + .3 * f.delay, E = 2 + Math.round(4 * f.delay);
+      for (let k = 0; k <= E; k++) this.shots.push(Object.assign({t0: t + k * dT, dur: .6, al: Math.pow(fb, k) * (.55 + .45 * f.delay), pair: true, side: 1}, s)) }   // the star, then its echoes on the same path every half note
+    if (f.ping > .02 && t - this.last.ping > pT * .95 && hash(this.n, 331) < .45 + .55 * f.ping) { this.last.ping = t; const s = {x0: 30 + hash(this.n, 332) * 56, y0: 24 + hash(this.n, 333) * 34, a: .38 + .3 * hash(this.n, 334), L: 26 + 20 * hash(this.n, 335)}, fb = .4 + .25 * f.ping, E = 3 + Math.round(4 * f.ping), s0 = hash(this.n, 336) < .5 ? -1 : 1;
+      for (let k = 0; k <= E; k++) this.shots.push(Object.assign({t0: t + k * pT, dur: .45, al: Math.pow(fb, k) * (.55 + .45 * f.ping), pair: false, side: k % 2 ? -s0 : s0}, s)) } }   // left, right, left… every quarter note
+  if (this.shots.length > 80) this.shots.splice(0, this.shots.length - 80);
+  this.shots = this.shots.filter(s => t < s.t0 + s.dur);
+  const streak = (hx, hy, dx, dy, len, a, col) => { const g = x.createLinearGradient(hx, hy, hx - dx * len, hy - dy * len); g.addColorStop(0, col); g.addColorStop(1, 'rgba(251,87,1,0)'); x.globalAlpha = a; x.strokeStyle = g; x.lineWidth = 1.1; x.beginPath(); x.moveTo(hx, hy); x.lineTo(hx - dx * len, hy - dy * len); x.stroke(); v.disc(hx, hy, 1.1, SKY.hot) };
+  for (const s of this.shots) { if (t < s.t0) continue; const u = (t - s.t0) / s.dur, e = 1 - Math.pow(1 - u, 2), fade = u < .7 ? 1 : 1 - (u - .7) / .3, dx = Math.cos(s.a), dy = Math.sin(s.a), len = s.L * .55 * Math.min(1, u * 4);
+    for (const side of s.pair ? [-1, 1] : [s.side]) { const hx0 = s.x0 + dx * s.L * e, X = side < 0 ? hx0 : W - hx0; if (!skyFree(side < 0 ? hx0 : hx0, s.y0 + dy * s.L * e) && s.y0 + dy * s.L * e > 188) continue; streak(X, s.y0 + dy * s.L * e, side < 0 ? dx : -dx, dy, len, s.al * fade, SKY.cream) } }
+  x.globalAlpha = 1;
+  if (f.flang > .02) { const ph = ((c.bars || 0) % 1), tri = ph < .5 ? ph * 2 : 2 - ph * 2, hx = 20 + 118 * smooth01(ph), hy = 56 + 26 * Math.sin(ph * Math.PI);   // the jet you can see: two comets meet in the middle and part again, once a bar
+    for (const side of [-1, 1]) streak(side < 0 ? hx : W - hx, hy, side < 0 ? 1 : -1, .18, 20 + 26 * f.flang, f.flang * (.45 + .55 * tri), SKY.amber) ; x.globalAlpha = 1 } };
+A.scenes = { Boot, Saturn, Ocean, Sculpture, Sky, SOLIDS, hudMini, blockSVG: HOME.blockSVG, HOME_T: HOME.T };
 })(typeof window !== 'undefined' ? (window.ARP = window.ARP || {}) : (globalThis.ARP = globalThis.ARP || {}));

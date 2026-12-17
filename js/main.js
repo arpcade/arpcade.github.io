@@ -2,7 +2,7 @@
 (function (A) {
 'use strict';
 const T = A.theory, R = A.arp, AU = A.audio, G = A.gfx, SC = A.scenes;
-const RAMP = G.RAMP, EMB = G.EMBER, W = G.W, H = G.H, VERSION = '52';   // THE BUILD NUMBER (Zac 12-16: plain numbers from Build 46, after 2.45.1 — one more every LOCK IN ARP) · keep in step with sw.js and the Android / iOS version
+const RAMP = G.RAMP, EMB = G.EMBER, W = G.W, H = G.H, VERSION = '53';   // THE BUILD NUMBER (Zac 12-16: plain numbers from Build 46, after 2.45.1 — one more every LOCK IN ARP) · keep in step with sw.js and the Android / iOS version
 /* THE GAME LOG (Zac 12-15: "are there game logs or anything?"). A short diary kept on the device itself — never sent anywhere: errors, the
    sound system stopping or starting, the audio clock falling behind, every roll, tempo change, effect setting and RESET, and a health line
    every 30 s while playing. The last 400 lines survive a reload. CONTROLS › GAME LOG shows it, with COPY, so it can be pasted to us. */
@@ -21,7 +21,7 @@ const hi = new G.Hi(hiCv), vec = new G.Vec(document.getElementById('world')), au
 /* every effect's level as the picture sees it (0..1): present() bends the worlds with these, and the worlds read them too */
 const fxPost = {crush: 0, fold: 0, drive: 0, lp: 0, hp: 0, wah: 0, flang: 0, phase: 0, chor: 0, trem: 0, delay: 0, ping: 0, verb: 0, t: 0, beat: 0};
 addEventListener('resize', () => { vec.fit(); hi.fit() });
-const worlds = [new SC.Saturn(), new SC.Ocean(), new SC.Sculpture()], boot = new SC.Boot();
+const worlds = [new SC.Saturn(), new SC.Ocean(), new SC.Sculpture()], boot = new SC.Boot(), sky = new SC.Sky();
 
 /* ───────── state ───────── */
 const NSOUND = [0, 1, 2, 3, 4, 5, 6, 7, 8];   // nine sounds in every engine (2.26)
@@ -63,7 +63,7 @@ function applySettings(o, live) {
     // direction and groove are saved by name, so adding a new one to the list can never shift an old save (older saves stored the position)
     const di = R.DIRECTIONS.findIndex(d => d.id === o.dirId), pi = R.PATTERNS.findIndex(d => d.id === o.patId);
     S.dir = di >= 0 ? di : int(o.dir, 0, R.DIRECTIONS.length - 1, 0); S.pattern = pi >= 0 ? pi : int(o.pattern, 0, R.PATTERNS.length - 1, 0);
-    S.cx = int(o.cx, 1, 8, 1); S.bpm = int(o.bpm, 40, 240, 112); S.rate = int(o.rate, 0, 2, 1); S.gate = int(o.gate, 0, 10, 5); S.swing = int(o.swing, 0, 7, 0); S.poly = int(o.poly, 0, 3, 0); S.chance = int(o.chance, 0, 10, 0); S.ghost = int(o.ghost, 0, 3, 0); S.drift = int(o.drift, 0, 10, 0); S.machSeed = int(o.machSeed, 1, 2e9, 1); S.presetName = String(o.presetName || '').toUpperCase().replace(/[^A-Z0-9 \-]/g, '').slice(0, 20).trim();
+    S.cx = int(o.cx, 1, 8, 1); S.bpm = int(o.bpm, 40, 240, 112); S.rate = int(o.rate, 0, 2, 1); S.gate = int(o.gate, 0, 10, 5); S.swing = int(o.swing, 0, 7, 0); S.poly = int(o.poly, 0, 3, 0); S.chance = int(o.chance, 0, 10, 0); S.ghost = int(o.ghost, 0, GHOSTS.length - 1, 0); S.drift = int(o.drift, 0, 10, 0); S.machSeed = int(o.machSeed, 1, 2e9, 1); S.presetName = String(o.presetName || '').toUpperCase().replace(/[^A-Z0-9 \-]/g, '').slice(0, 20).trim();
     { const cc = cleanChords(o.slots, o.orders); if (cc) { S.slots = cc.slots; S.orders = cc.orders } }
     if (o.ownChords !== undefined) S.ownChords = o.ownChords && typeof o.ownChords === 'object' ? cleanChords(o.ownChords.slots, o.ownChords.orders) : null;   // (a SAVE carries no tucked-away chords: loading one leaves yours where they are)
     S.slot = int(o.slot, 0, S.slots.length - 1, 0);
@@ -365,8 +365,16 @@ function machStep(id, n, pos, P, L) { const st = machState(id), d = S.drift || 0
   if (id === 'phase') { const L = PHASE_FIG.length; if (n % L === 0 && n > 0 && st.lastCyc !== n) { st.lastCyc = n; st.cyc++; if (d && st.cyc % Math.max(1, 11 - d) === 0) st.off = (st.off + 1) % L }
     const a = PHASE_FIG[n % L] % P.length, b = PHASE_FIG[(n + st.off) % L] % P.length; return {notes: [P[a]], idx: a, vel: .9, second: P[b]} }
   return null }
-const GHOSTS = ['OFF', 'ECHO', 'CANON', 'HALO'], GHOST_PLAN = [[], [[2, 'oct', .42]], [[3, 'up2', .44]], [[2, 'oct', .3], [3, 'up2', .34], [5, 'up1', .26]]];
-const ghostNote = (m, P, how) => { if (how === 'oct') return fold(m + 12); const i = P.indexOf(m); if (i < 0) return fold(m + 12); const j = i + (how === 'up2' ? 2 : 1); return j < P.length ? P[j] : fold(P[j - P.length] + 12) };
+/* (Build 53, Zac 12-16: "ghosts are cool can you do more variations in there?") nine ghosts, every one of them still a chord tone, on the other side:
+   ECHO an octave up 2 steps later · CANON 2 chord tones up 3 later · HALO both + one more · SHADOW an octave below, on the note · MIRROR the figure
+   upside down, a step later · ROUND the same melody coming in again 4 and 8 steps later (a round, like a choir in a hall) · RIPPLE a falling cascade
+   of the chord tones below · SPARKLE a glint two octaves up, 4 steps later · CHOIR two chord tones stacked on each note */
+const GHOSTS = ['OFF', 'ECHO', 'CANON', 'HALO', 'SHADOW', 'MIRROR', 'ROUND', 'RIPPLE', 'SPARKLE', 'CHOIR'], GHOST_PLAN = [[], [[2, 'oct', .42]], [[3, 'up2', .44]], [[2, 'oct', .3], [3, 'up2', .34], [5, 'up1', .26]],
+  [[0, 'dn', .4]], [[1, 'mir', .38]], [[4, 'same', .36], [8, 'same', .26]], [[1, 'dn1', .34], [2, 'dn2', .27], [3, 'dn3', .21]], [[4, 'oct2', .28]], [[0, 'up1', .26], [0, 'up2', .22]]];
+const ghostNote = (m, P, how) => { if (how === 'oct') return fold(m + 12); if (how === 'oct2') return fold(m + 24); if (how === 'dn') return fold(m - 12); if (how === 'same') return m;
+  const i = P.indexOf(m); if (i < 0) return fold(m + 12); if (how === 'mir') return P[P.length - 1 - i];
+  if (how[0] === 'd') { const j = i - +how.slice(2); return j >= 0 ? P[j] : fold(P[j + P.length] - 12) }   // dn1 · dn2 · dn3: the chord tones below
+  const j = i + (how === 'up2' ? 2 : 1); return j < P.length ? P[j] : fold(P[j - P.length] + 12) };
 function emitStep(n, t0, step, L, P, order, shape, pk, note, event, tAt) { const grid = L.grid, ch = S.chance || 0;
   L.lanes.forEach((ln, li) => { const pos = n % ln.n; if (!ln.hits[pos]) return; if (ch && li === 0 && pos !== 0 && hashU(pos * 3 + 1 + S.machSeed % 997) < ch * .035) return;   // (Build 51: by the step's place in the figure — so the loop you like comes round again)
     const accent = R.accent(grid, n % grid); let notes, idx, pi = -1;
@@ -538,10 +546,10 @@ const CTL = {
               /* (Build 50) how the figure lives over time: POLYMETER · CHANCE · GHOSTS, the same three boxes as RATE · GATE · SWING */
               pickOf('POLYMETER', () => 4, () => S.poly, i => { S.poly = i }, () => [2, 108, 61, 40]),
               pickOf('CHANCE', () => 11, () => S.chance, i => { S.chance = i }, () => [61.5, 108, 61, 40]),
-              pickOf('GHOSTS', () => 4, () => S.ghost, i => { S.ghost = i }, () => [121, 108, 61, 40]),
+              pickOf('GHOSTS', () => GHOSTS.length, () => S.ghost, i => { S.ghost = i }, () => [121, 108, 61, 40]),
               /* (Build 51) DRIFT, the one big knob: 0 = LOCKED, up = it evolves */
               pickOf('DRIFT', () => 11, () => S.drift, i => { S.drift = i }, () => [PW * .62 + 3, 160, PW * .38 - 5, 18])],
-  RANGE: [0, 1, 2].map(r => pickOf('KEYBOARD ' + (r + 1), () => 8, () => OCTS.indexOf(S.octs[r]), i => { S.octs[r] = OCTS[i] }, () => [2, 2 + r * 38, PW - 4, 34],
+  RANGE: [0, 1, 2].map(r => pickOf('KEYBOARD ' + (r + 1), () => 8, () => OCTS.indexOf(S.octs[r]), i => { S.octs[r] = S.octs[r] === null && OCTS[i] !== null ? 0 : OCTS[i] },   // switched on, it comes in at 0 (Build 53) () => [2, 2 + r * 38, PW - 4, 34],
           {ok: i => OCTS[i] !== null || S.octs.some((o, k) => k !== r && o !== null), upIsMore: true})),   // at least one keyboard stays on · ▲ = an octave up (Zac 12-15: they were the wrong way round)
   TEMPO: [Object.assign({n: 'BPM', k: 'value', get: () => S.bpm, step: (d, rep) => setBpm(rep === false ? (d > 0 ? Math.floor(S.bpm / 10) * 10 + 10 : Math.ceil(S.bpm / 10) * 10 - 10) : S.bpm + d), repeat: true},   /* (Build 50, Zac 12-16: "clicks on the DPAD for tempo changes should move in intervals of 10") a click jumps to the next ten, a held arrow glides one at a time */ {box: () => [2, 2, PW - 4, 133]}), {n: 'TAP', k: 'act', act: () => tapTempo(), box: () => [PW - 40, 137, 38, 16]}],
   DRUMS: [pickOf('BEAT', () => BEATS.length, () => S.drums, i => { S.drums = i }, () => [2, 78, PW - 4, 18]), pickOf('LEVEL', () => 3, () => S.drumLv, i => { S.drumLv = i }, () => [2, 110, PW - 4, 18]),
@@ -622,7 +630,7 @@ let heldVoices = null, heldSynth = null, holdId = 0;
 /* RANGE: Y turns the keyboard in focus ON or OFF (Zac 12-16) — back on, it returns to the octave it had; the last keyboard that is on stays on */
 function octToggle(r) { if (r < 0 || r > 2) return; S.octMem = S.octMem || [0, 1, 2];
   if (S.octs[r] !== null) { if (!S.octs.some((o, k) => k !== r && o !== null)) return toast('ONE KEYBOARD STAYS ON'); S.octMem[r] = S.octs[r]; S.octs[r] = null }
-  else S.octs[r] = S.octMem[r]; S.octSel = r; if (!S.playing) preview() }
+  else S.octs[r] = 0; S.octSel = r; if (!S.playing) preview() }   // (Build 53, Zac 12-16: "when you first activate to turn on another RANGE synth, bring it in at 0")
 /* ── THE SOUND LAB (2.45) ── 99 experiments (js/lab.js), 33 per engine. Choosing one makes it the sound its engine plays (any other sound choice
    ends it); ◀▶ rates it 0–10; the ratings stay on the device (and Stella reads them to pick the keepers). */
 const LAB_KEY = 'arpcade.lab.ratings';
@@ -653,7 +661,9 @@ function labShoulder(k) { const x = labList(S.labEng)[S.labSel[S.labEng]]; if (!
   const t = labTweak(x), lo = Math.min(...x.rng), hi = Math.max(...x.rng);
   if (k === 'l2' || k === 'r2') t.oct = clamp(t.oct + (k === 'r2' ? 1 : -1), -3 - lo, 3 - hi); else t.mono = k === 'l';
   labTwNow[x.id] = t; labKeep(x.id); loadRange(); if (!S.playing) previewNote() }
-function previewHold() { previewLetGo(); const before = new Set(au.voices || []); heldSynth = {eng: S.engine, id: ++holdId}; if (S.screen === 'menu' && MENU[S.menuIdx].k === 'CHORDS' && S.engine !== 0) preview(12, heldSynth.id); else previewNote(12, heldSynth.id); heldVoices = (au.voices || []).filter(v => !before.has(v)) }
+function previewHold() { previewLetGo(); const before = new Set(au.voices || []); heldSynth = {eng: S.engine, id: ++holdId};
+  if (S.screen === 'menu' && MENU[S.menuIdx].k === 'NOTES') { if (au.ready()) au.note(au.now() + .02, fold(NOTES_LO + S.ncur - 12 + regAdd()), .7, 12, S.engine, S.sound[S.engine], soundOpt({shape: shapeNow(), pan: 0, hold: heldSynth.id})) }   // (Build 53, Zac 12-16: "on the notes page I would like to press Y and test a tone out") the key under the cursor, lit or not, for as long as Y is held
+  else if (S.screen === 'menu' && MENU[S.menuIdx].k === 'CHORDS' && S.engine !== 0) preview(12, heldSynth.id); else previewNote(12, heldSynth.id); heldVoices = (au.voices || []).filter(v => !before.has(v)) }
 function previewLetGo() { if (heldSynth) { au.releaseHeld(heldSynth.eng, heldSynth.id); heldSynth = null }   // the synth engine's notes (they carry the hold); below, the older voices of a device without it
   if (!heldVoices) return; const now = au.now(); heldVoices.forEach(v => { const p = v.amp.gain; if (p.cancelAndHoldAtTime) p.cancelAndHoldAtTime(now); else p.cancelScheduledValues(now);
   p.setTargetAtTime(0, now, .05); v.oscs.forEach(x => { try { x.stop(now + .5) } catch (e) {} }) }); heldVoices = null }
@@ -681,8 +691,8 @@ const hintOf = it => { const cs = ctlsOf(it), c = cs[S.ctl];
   if (c.k === 'saves' && S.bank) return '▲▼ PRESET · A LOAD' + (S.undo ? ' · X UNDO' : '') + ' · B BACK';
   if (c.k === 'saves') return '▲▼ SLOT · A ' + (saves[S.saveSel] ? 'LOAD · Y SAVE' : 'SAVE') + (S.undo ? ' · X UNDO' : '') + ' · B BACK';
   /* (2.43) moving: the arrows go from box to box and change nothing · A grabs the box (orange) · then the arrows change it · A sets it · B puts it back */
-  const hear = it.k === 'ENGINE' || it.k === 'SOUND' || it.k === 'LAB' ? ' · Y HEAR' : it.k === 'RANGE' ? ' · Y ON / OFF' : '';
-  if (S.editing) { if (c.k === 'keys') return '◀▶ KEY · ▲▼ OCTAVE · A NOTE ON / OFF · B DONE'; if (c.k === 'lab') return '▲▼ PATCH · ◀▶ RATE · A DONE · Y HEAR'; if (c.k === 'rate') return '◀▶ RATE · A DONE'; return '▲▼◀▶ CHANGE · A SET · B CANCEL' + hear }
+  const hear = it.k === 'ENGINE' || it.k === 'SOUND' || it.k === 'LAB' || it.k === 'NOTES' ? ' · Y HEAR' : it.k === 'RANGE' ? ' · Y ON / OFF' : '';
+  if (S.editing) { if (c.k === 'keys') return '◀▶ KEY · ▲▼ OCTAVE · A ON / OFF · Y HEAR · B DONE'; if (c.k === 'lab') return '▲▼ PATCH · ◀▶ RATE · A DONE · Y HEAR'; if (c.k === 'rate') return '◀▶ RATE · A DONE'; return '▲▼◀▶ CHANGE · A SET · B CANCEL' + hear }
   const mv = cs.length > 1 ? '▲▼◀▶ MOVE · ' : '';
   if (c.k === 'act') return mv + 'A ' + c.n + ' · B BACK';
   return mv + 'A EDIT' + hear + ' · B BACK' };   // the same words on every page
@@ -1666,8 +1676,8 @@ function drawFrame() {
     const half = S.screen !== 'play' || artMs > (artHalf ? 8 : 10); artHalf = half; frameNo++;
     hi.clear(); hints.length = 0; if (frameNo % 60 === 0) { vec.fit(); hi.fit() }
     if (!half || frameNo % 2 === 0 || !vec.shown) { const a0 = performance.now();
-      vec.begin(live ? Math.min(.8, wet('delay') * .7 + wet('ping') * .5 + wet('verb') * .45) : 0);   // echo and reverb leave trails behind everything that moves
-      ctx.steps = half ? 2 : 1; worlds[S.engine].draw(null, ctx); seenArt = at; if (gl > 0) vec.glitch(gl, t);
+      vec.begin(0);   // (Build 53: the echoes show as shooting stars now, not as trails smeared behind everything)
+      ctx.steps = half ? 2 : 1; ctx.echo = au.echoTimes(); ctx.playing = S.playing; if (live) sky.back(vec, ctx); worlds[S.engine].draw(null, ctx); if (live) sky.front(vec, ctx); seenArt = at; if (gl > 0) vec.glitch(gl, t);
       artMs = artMs * .9 + (performance.now() - a0) * .1 }   // a held frame simply leaves the world's canvas as it is
     const rp = au.fx && au.fx.rpt, stutter = !!(live && rp && rp.fbk.gain.value > .5);   // REPEAT is stuttering right now
     vec.present(live ? P : {}, m, t, beat, false); if (stutter) vec.glitchOut(.25 + .35 * au.wets.rpt / 100, Math.floor(t * 16) / 16);   // REPEAT: the worlds keep moving; the stutter shows as a quick clean glitch in time with it (2.25.1)

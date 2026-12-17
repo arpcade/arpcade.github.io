@@ -138,10 +138,9 @@ Vec.prototype.present = function (P, m, t, beat, freeze) {
   let img = src;
   // BITCRUSH: the world shown on a PIXEL DISPLAY (see mosaic below) — all pixels from the first percent
   if (P.crush > .004) img = this.mosaic(src, P.crush, P, m, t, beat);
-  // LOW PASS: a soft blur (drawn small and stretched back, smoothed)
-  if (P.lp > .02) { const f = 1 + P.lp * 5, sw = Math.max(8, Math.round(w / f)), sh = Math.max(6, Math.round(h / f));
-    if (img !== tm) { tx.setTransform(1, 0, 0, 1, 0, 0); tx.clearRect(0, 0, w, h); tx.drawImage(img, 0, 0, sw, sh); tx.drawImage(tm, 0, 0, sw, sh, 0, 0, w, h); img = tm }
-    else { tx.drawImage(tm, 0, 0, w, h, 0, 0, sw, sh); tx.drawImage(tm, 0, 0, sw, sh, 0, 0, w, h) } }
+  /* (Build 53, Zac 12-16: "when it just grits and grains up the design it looks sloppy and unintentional" · "I like added features more than glitching
+     out what we have"): FILTER, FLANGER, WAVEFOLD and TREMOLO no longer blur, darken, hollow, double or black out the picture — they ADD to the sky
+     (js/scenes.js Sky). BITCRUSH and DISTORT, designed to his notes, still bend it here. */
   o.fillStyle = '#000'; o.fillRect(0, 0, w, h); o.save();
   // whole-picture motion: wah breathes (zoom on its own sweep), phaser swings, distort shakes
   const wz = 1, ang = 0;   // (2.25.1: no whole-picture zoom for WAH or swing for PHASER — cheesy; WAH moves elements inside the worlds instead)
@@ -169,17 +168,13 @@ Vec.prototype.present = function (P, m, t, beat, freeze) {
     const sp = Math.max(3, Math.round(2 * k)); if (!this.scan || this.scan.sp !== sp) { const pc = document.createElement('canvas'); pc.width = 2; pc.height = sp; const px = pc.getContext('2d'); px.fillStyle = '#000'; px.fillRect(0, sp - Math.max(1, Math.round(sp * .34)), 2, Math.max(1, Math.round(sp * .34))); this.scan = {sp, pat: o.createPattern(pc, 'repeat')} }
     o.globalAlpha = .42 * d; o.fillStyle = this.scan.pat; o.fillRect(0, 0, w, h); o.globalAlpha = 1 }
   else o.drawImage(img, 0, 0);
-  /* FLANGER: the jet you can see — two faint copies of the world slide apart and back together, mirrored left and right, once a bar, in time with
-     the sweep (a triangle, as the sound's); further apart and brighter as the dial climbs */
-  if (P.flang > .02) { const f = P.flang, ph = (t * beat / 4) % 1, tri = 1 - Math.abs(2 * ph - 1), dx = (1.5 + 9 * f) * tri * k;
-    o.globalCompositeOperation = 'lighter'; o.globalAlpha = .32 * f; o.drawImage(img, dx, 0); o.drawImage(img, -dx, 0); o.globalAlpha = 1; o.globalCompositeOperation = 'source-over' }
-  if (P.fold > .02) { o.globalAlpha = .55 * P.fold; o.globalCompositeOperation = 'lighter'; o.translate(w, 0); o.scale(-1, 1); o.drawImage(img, 0, 0); o.globalAlpha = 1; o.globalCompositeOperation = 'source-over' }   // WAVEFOLD: the world folded onto its mirror
+  if (false) { o.globalAlpha = .55 * P.fold; o.globalCompositeOperation = 'lighter'; o.translate(w, 0); o.scale(-1, 1); o.drawImage(img, 0, 0); o.globalAlpha = 1; o.globalCompositeOperation = 'source-over' }   // WAVEFOLD: the world folded onto its mirror
   o.restore();
   // HIGH PASS: the middle hollows out
-  if (P.hp > .02) { const g = o.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w * .55); g.addColorStop(0, 'rgba(0,0,0,' + (.75 * P.hp) + ')'); g.addColorStop(1, 'rgba(0,0,0,0)'); o.fillStyle = g; o.fillRect(0, 0, w, h) }
-  if (P.lp > .02) { o.fillStyle = 'rgba(0,0,0,' + (.35 * P.lp) + ')'; o.fillRect(0, 0, w, h) }   // and low pass darkens a little as it closes
+  if (false) { const g = o.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w * .55); g.addColorStop(0, 'rgba(0,0,0,' + (.75 * P.hp) + ')'); g.addColorStop(1, 'rgba(0,0,0,0)'); o.fillStyle = g; o.fillRect(0, 0, w, h) }
+  /* (the low pass no longer darkens the picture) */   // and low pass darkens a little as it closes
   // TREMOLO: the same eighth-note gate as the sound (loud on the beat, dipped in the second half)
-  if (P.trem > .02) { const q = (t * beat * 2) % 1; if (q > .5) { o.fillStyle = 'rgba(0,0,0,' + (.7 * P.trem) + ')'; o.fillRect(0, 0, w, h) } }
+  if (false) { const q = (t * beat * 2) % 1; if (q > .5) { o.fillStyle = 'rgba(0,0,0,' + (.7 * P.trem) + ')'; o.fillRect(0, 0, w, h) } }
 };
 /* BITCRUSH = THE WORLD ON A PIXEL DISPLAY (Zac 12-16: "its gotta be all pixels even on 1%" · "way more color movement ... tons of movement on
    screen"). From the first percent the whole picture is shown on a grid of square pixels — fine at 1% (160 across), huge at 100% (14 across) —

@@ -171,12 +171,24 @@ Audio.prototype.wire = function (offline) {   // offline: an OfflineAudioContext
   { const gate = g(1), dl = ac.createDelay(2), fbk = g(0); gate.connect(dl); dl.connect(fbk); fx.rpt = slot(gate, dl, {gate, dl, fbk, loop: fbk, loopTo: dl}); }
   { const vca = g(1); fx.trem = slot(vca, vca, {vca}); }   // the chop is drawn on the gain bar by bar (trem below), always on the beat
   // SPACE
-  { const inp = g(1), d = ac.createDelay(4), fb = g(.48), lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 3200;
-    d.delayTime.value = this.step() * 3; inp.connect(d); d.connect(lp); lp.connect(fb); fb.connect(d); fx.delay = slot(inp, lp, {d}); }
-  { const inp = g(1), out = g(1), dl = ac.createDelay(4), dr = ac.createDelay(4), fl = g(.55), fr = g(.55), pl = ac.createStereoPanner(), pr = ac.createStereoPanner();
-    pl.pan.value = -1; pr.pan.value = 1; dl.delayTime.value = this.step() * 2; dr.delayTime.value = this.step() * 2;
-    inp.connect(dl); dl.connect(fl); fl.connect(dr); dr.connect(fr); fr.connect(dl); dl.connect(pl); dr.connect(pr); pl.connect(out); pr.connect(out);
-    fx.ping = slot(inp, out, {dl, dr}); }
+  /* THE ECHOES, rebuilt (Build 53, Zac 12-16: "PNG is better than DLY but we gotta make them better - start from scratch ... quarter and half note
+     repeats"): PING PONG = QUARTER NOTES bouncing hard left and right · DELAY = HALF NOTES in the middle, a little wide. Whole beats land in time on
+     every groove — straight, swung, triplet, odd. Each repeat goes round a warm loop: the lows thin (250 Hz), the highs darken, a soft saturation
+     rounds the peaks — so the echoes sit behind the arp and fade like a real machine, with no wobble in their timing. And they DUCK: while you play
+     they step back (up to 6 dB) and they bloom in the gaps, so a busy arp never turns to mush. (Built from the browser's own nodes: sample-exact,
+     and the same in an EXPORT.) */
+  const SOFT = new Float32Array(2049).map((_, i) => Math.tanh(1.4 * (i / 1024 - 1)) / 1.4), ABS = new Float32Array([1, 0, 1]), DUCK = new Float32Array(1025).map((_, i) => -.5 * Math.tanh(8 * Math.max(0, i / 512 - 1)));
+  const warm = hz => { const hp = ac.createBiquadFilter(), lp = ac.createBiquadFilter(), sh = ac.createWaveShaper(); hp.type = 'highpass'; hp.frequency.value = 250; hp.Q.value = .5; lp.type = 'lowpass'; lp.frequency.value = hz; lp.Q.value = .5; sh.curve = SOFT; hp.connect(lp); lp.connect(sh); return {i: hp, o: sh, lp} };
+  const duck = () => { const ab = ac.createWaveShaper(), env = ac.createBiquadFilter(), dk = ac.createWaveShaper(), gn = g(1); ab.curve = ABS; env.type = 'lowpass'; env.frequency.value = 6; env.Q.value = .5; dk.curve = DUCK; ab.connect(env); env.connect(dk); dk.connect(gn.gain); return {key: ab, gn} };   // the dry sound's level, smoothed, pulls the echoes' gain down
+  { const inp = g(1), d = ac.createDelay(4), w = warm(3400), fb = g(.45), du = duck(), wide = ac.createDelay(.05), pl = ac.createStereoPanner(), pr = ac.createStereoPanner(), out = g(1);
+    d.delayTime.value = this.step() * 8; inp.connect(d); d.connect(w.i); w.o.connect(fb); fb.connect(d);
+    w.o.connect(du.gn); du.gn.connect(pl); du.gn.connect(wide); wide.delayTime.value = .011; wide.connect(pr); pl.pan.value = -.35; pr.pan.value = .35; pl.connect(out); pr.connect(out);
+    fx.delay = slot(inp, out, {d, fb}); fx.delay.inp.connect(du.key) }
+  { const inp = g(1), out = g(1), dl = ac.createDelay(4), dr = ac.createDelay(4), wl = warm(4200), wr = warm(4200), fl = g(.55), fr = g(.55), du = duck(), pl = ac.createStereoPanner(), pr = ac.createStereoPanner();
+    pl.pan.value = -1; pr.pan.value = 1; dl.delayTime.value = this.step() * 4; dr.delayTime.value = this.step() * 4;
+    inp.connect(dl); dl.connect(wl.i); wl.o.connect(fl); fl.connect(dr); dr.connect(wr.i); wr.o.connect(fr); fr.connect(dl);   // left on the beat after, right on the next, left again…
+    wl.o.connect(pl); wr.o.connect(pr); pl.connect(du.gn); pr.connect(du.gn); du.gn.connect(out);
+    fx.ping = slot(inp, out, {dl, dr, fl, fr}); fx.ping.inp.connect(du.key) }
   /* the reverb: a hall drawn by hand — a few early reflections, then a tail that grows darker as it fades (highs die first,
      as they do in a real room), different in each ear so it sits wide */
   { const conv = ac.createConvolver(), sr = ac.sampleRate, len = Math.floor(sr * 2.4), ir = ac.createBuffer(2, len, sr);
@@ -480,7 +492,7 @@ Audio.prototype.flushSynth = function () { if (!this.synthOn) return; for (const
    two steps, so only an even count puts each echo back on a note's own place). The game tells the engine the groove (groove()) as it plays.
    ⭐ 2.41.1 (Zac 12-16, the very original pattern and vibe): back to straight sixteenths on every groove — the groove is still reported, the echoes no longer follow it. */
 Audio.prototype.groove = function (div, swung) { div = div === 3 ? 3 : 4; swung = !!swung; if (div === this.eDiv && swung === this.eSw) return; this.eDiv = div; this.eSw = swung; this.setTempo(this.bpm) };
-Audio.prototype.echoTimes = function () { const e = 60 / this.bpm / 4; return [e * 3, e * 2] };   // the original pattern (2.41.1): a dotted eighth and an eighth, whatever the groove
+Audio.prototype.echoTimes = function () { const b = 60 / this.bpm; return [b * 2, b] };   // (Build 53, Zac 12-16) DELAY = a half note, PING PONG = a quarter note — whole beats, in time on every groove
 Audio.prototype.setTempo = function (bpm) {
   this.bpm = bpm; if (!this.ac || !this.fx.delay) return; const t = this.ac.currentTime, fx = this.fx, [dT, pT] = this.echoTimes();
   // (a new time is glided to, like a tape echo changing speed — except at the very start of a render, where it is simply set)
@@ -527,7 +539,8 @@ Audio.prototype.setWet = function (id, w, hit) {   // (hit: a d-pad press on REP
     case 'phase': mix(x, 1 - x * .35); break;
     case 'rpt': if (this.rptHeld && w > 0) this.punch(w, hit); else { this.rptLast = 0; this.repeatOff(); if (w > 0) this.repeat(w) } break;   // held: a punch, right on the beat (bounded by the level); otherwise the bar plan   // held: played by hand (a new level only re-cuts the slice if its length changes)   // re-planned for the bar that is playing (from the next grid step), so the dial answers at once
     case 'trem': mix(w ? 1 : 0, w ? 0 : 1); this.trem(); break;   // 10% = a gentle pulse, 100% = a full chop, never louder than dry
-    case 'delay': case 'ping': mix(x * .75, 1); break;
+    case 'delay': mix(x * .8, 1); if (s.fb) s.fb.gain.setTargetAtTime(.3 + .3 * x, t, .05); break;   // more dial = louder AND longer: 3 to 7 audible repeats
+    case 'ping': mix(x * .8, 1); if (s.fl) { s.fl.gain.setTargetAtTime(.4 + .25 * x, t, .05); s.fr.gain.setTargetAtTime(.4 + .25 * x, t, .05) } break;
     case 'verb': mix(x * .9, 1 - x * .25); if (s.node) s.node.parameters.get('size').setTargetAtTime(2.4 + 2 * x, t, .1); break;   // (2.30) more reverb = a bigger room, 2.4 s → 4.4 s
   }
 };
@@ -810,7 +823,7 @@ Audio.prototype.meter = function () {
   if (!this.analyser) return {rms: 0, low: 0, mid: 0, high: 0};
   this.analyser.getFloatTimeDomainData(this.abuf); let s = 0; for (const v of this.abuf) s += v * v;
   this.analyser.getByteFrequencyData(this.fbuf); const fb = this.fbuf, band = (a, b) => { let t = 0; for (let i = a; i < b; i++) t += fb[i]; return t / ((b - a) * 255) };
-  return {rms: Math.min(1, Math.sqrt(s / this.abuf.length) * 3.2), low: band(1, 8), mid: band(8, 60), high: band(60, 260)};
+  return {rms: Math.min(1, Math.sqrt(s / this.abuf.length) * 3.2), low: band(1, 8), mid: band(8, 60), high: band(60, 260), wave: this.abuf};
 };
 
 A.audio = { ENGINES, RACKS, CHAIN, Audio, ENV, shaped, holdFor, DEF_SHAPE, TRIM, PHONE_BASS, loopExtra: () => LOOP_EXTRA };
