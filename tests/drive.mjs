@@ -1,9 +1,9 @@
 // Headless, muted Chrome driver: loads the game, runs a script of key presses, screenshots, reports console errors.
-import { spawn } from 'node:child_process'; import fs from 'node:fs'; import path from 'node:path';
+import { spawn } from 'node:child_process'; import fs from 'node:fs'; import path from 'node:path'; import net from 'node:net';
 const CH = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
 const [,, url, outDir, w = '600', h = '1000', planFile] = process.argv;
 fs.mkdirSync(outDir, {recursive: true});
-const prof = path.join(outDir, '.prof'); const port = 9300 + Math.floor(Math.random() * 500);
+const prof = path.join(outDir, '.prof'); const port = await new Promise((ok, no) => { const sv = net.createServer(); sv.on('error', no); sv.listen(0, '127.0.0.1', () => { const q = sv.address().port; sv.close(() => ok(q)) }) });   // a port the system says is free (a random one once landed on a stray Chrome's: LOCK IN 51)
 fs.rmSync(prof, {recursive: true, force: true});   // every run is a first visit: nothing saved, cached or installed by an earlier run can help it pass
 const ch = spawn(CH, ['--headless=new', '--mute-audio', '--autoplay-policy=no-user-gesture-required', `--remote-debugging-port=${port}`, `--user-data-dir=${prof}`, `--window-size=${w},${h}`, '--hide-scrollbars', 'about:blank'], {stdio: 'ignore'});
 const kill = () => { try { ch.kill('SIGKILL') } catch {} }; process.on('exit', kill); setTimeout(() => { console.log('TIMEOUT'); process.exit(2) }, +(process.env.DRIVE_TIMEOUT || 120000));
