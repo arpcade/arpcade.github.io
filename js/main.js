@@ -2,7 +2,7 @@
 (function (A) {
 'use strict';
 const T = A.theory, R = A.arp, AU = A.audio, G = A.gfx, SC = A.scenes;
-const RAMP = G.RAMP, EMB = G.EMBER, W = G.W, H = G.H, VERSION = '47';   // THE BUILD NUMBER (Zac 12-16: plain numbers from Build 46, after 2.45.1 — one more every LOCK IN ARP) · keep in step with sw.js and the Android / iOS version
+const RAMP = G.RAMP, EMB = G.EMBER, W = G.W, H = G.H, VERSION = '48';   // THE BUILD NUMBER (Zac 12-16: plain numbers from Build 46, after 2.45.1 — one more every LOCK IN ARP) · keep in step with sw.js and the Android / iOS version
 /* THE GAME LOG (Zac 12-15: "are there game logs or anything?"). A short diary kept on the device itself — never sent anywhere: errors, the
    sound system stopping or starting, the audio clock falling behind, every roll, tempo change, effect setting and RESET, and a health line
    every 30 s while playing. The last 400 lines survive a reload. CONTROLS › GAME LOG shows it, with COPY, so it can be pasted to us. */
@@ -179,7 +179,7 @@ function titleSound(t) { if (!au.ready() || (S.boot.phase !== 'intro' && S.boot.
     if (t - (at - on) < .25) au.twinkle(ac(Math.max(t, at - on)), !first);
     S.boot.shimNext = first ? HT.shimmer : at + 3.5 } }
 function stopTitleSound(secs) { if (S.boot.bed) au.fadeSfx(S.boot.bed, secs || .6); S.boot.bed = null }
-function nextEngine() { S.lab = -1; S.engine = (S.engine + 1) % 3; glitch(.7); if (!S.playing) preview() }   // (no pop-up: the corner already says it — Zac 12-15 "NO REDUNDANCY")
+function nextEngine() { S.lab = -1; S.engine = (S.engine + 1) % 3; loadRange(); glitch(.7); if (!S.playing) preview() }   // (no pop-up: the corner already says it — Zac 12-15 "NO REDUNDANCY")
 /* THE RANDOMIZER (Zac 12-15: "anything with that extra middle button, that's a randomizer ... a chord progression, a sound, it shapes it, some
    sprinkling of effects ... measured, calculated" · then: "should change BPMs too. all the ones I randomized did sound bad. we gotta make that
    way better"). It no longer throws dice at every setting separately — that is what sounded bad. It rolls a RECIPE: a whole idea built
@@ -222,7 +222,7 @@ function roll(rnd, force) { rnd = rnd || Math.random; S.src = 0; S.lab = -1;   /
   const fit = order.filter(([d]) => d <= .12), pool = (fit.length ? fit : order.slice(0, 3)).map(([, i]) => i);
   const ri = force != null ? force : pool[Math.floor(rnd() * pool.length)]; lastRecipe = ri; const rc = RECIPES[ri];
   const ps = T.progsFor(S.mode), progName = pick(S.mode ? rc.min : rc.maj), pi = ps.findIndex(p => p.name === progName); stashOwn(); S.progIdx = pi >= 0 ? pi : 0; applyProg();
-  S.engine = rc.eng; S.sound[S.engine] = pick(rc.snd); S.shape[S.engine][S.sound[S.engine]] = [5, 5, 5, 5];   // the sound exactly as designed
+  S.engine = rc.eng; S.sound[S.engine] = pick(rc.snd); S.shape[S.engine][S.sound[S.engine]] = [5, 5, 5, 5]; loadRange();   // the sound exactly as designed
   S.cx = within(rc.cx); S.rate = rc.rate === undefined ? 1 : rc.rate; S.gate = 5; S.swing = 0;
   const dirId = pick(rc.dir), patId = pick(rc.pat); S.dir = Math.max(0, R.DIRECTIONS.findIndex(d => d.id === dirId)); S.pattern = Math.max(0, R.PATTERNS.findIndex(p => p.id === patId));
   for (const r in AU.RACKS) { S.swirl[r] = false; AU.RACKS[r].fx.forEach(f => { if (au.wets[f.id] !== 0) au.setWet(f.id, 0) }) }   // what was on rings out
@@ -284,8 +284,20 @@ const SHIFT = [-12, 0, 12];   // bass sits an octave down, lead an octave up
    a custom arp" · "you would either have CHORDS or NOTES selected"): the arp plays ONE source. NOTES = only the notes you lit, no progression;
    CHORDS = the chords. Whichever page you changed last is the one you hear, and both are kept. */
 const notesOn = () => S.src === 1 && S.notes.length > 0;
-const chordNow = () => notesOn() ? S.notes.slice().sort((a, b) => a - b) : S.slots[S.slot];
+/* (Build 48) NOTES lights its keys from middle C; the arp plays them an octave down, where a progression's chords sit (roots G2–F♯3) — so a RANGE
+   means the same register whichever source plays */
+const chordNow = () => notesOn() ? S.notes.slice().sort((a, b) => a - b).map(n => n - 12) : S.slots[S.slot];
 function pool() { return octPool(chordNow(), SHIFT[S.engine]) }
+const regAdd = () => SHIFT[S.engine] + 12 * Math.min(...S.octs.filter(o => o !== null));   // where a preview plays: the engine's shift and the lowest keyboard on
+/* RECOMMENDED RANGE (Zac 12-16: "all lab presets should be loaded with their recommended RANGE. that goes for all synths in the game … every bass
+   engine needs to load as bass. every pad should load in an acceptable range, same with leads"): each sound's own keyboards, loaded whenever the
+   sound is chosen — by hand, by engine, from the LAB, by the randomizer, by RESET (a save keeps the range it was saved with). With the engine's
+   shift: BASS 1 octave at 0 ≈ G1–A♭3 · BEDS at 0 ≈ G2–A♭4, at +1 ≈ G3–A♭5 · LEAD at 0 ≈ G3–A♭5, 2 octaves up to A♭6 */
+const REC_RANGE = [[[0], [0], [0], [0], [0], [0], [0], [0], [0]],   // every bass: one octave at 0
+  [[0, 1], [1], [0, 1], [0, 1], [0, 1], [0], [0, 1], [0, 1], [1]],      // TIDAL PAD · SEA GLASS · CHOIR HAZE · NORTHERN LIGHTS · RAIN KEYS · WIND ORGAN · MORNING FOG · FIREFLIES · DRIFTWOOD
+  [[0, 1], [0, 1], [0], [0], [0, 1], [0], [0], [0], [0]]];             // WINGBEAT · STAR PLUCK · PRISM · SQUARE ROOT · CRYSTAL BELL · KALEIDOSCOPE · CIRCLE · SPIRAL · MOBIUS
+const recRange = () => { const L = labNow(); return (L && L.rng) || REC_RANGE[S.engine][S.sound[S.engine]] || [0] };
+function loadRange() { const r = recRange(); S.octs = [0, 1, 2].map(k => r[k] === undefined ? null : r[k]); S.octSel = 0; S.octMem = [0, 1, 2].map(k => r[k] === undefined ? r[0] + k : r[k]) }
 const shapeNow = () => S.shape[S.engine][S.sound[S.engine]];
 /* one step of the arp, in seconds: the tempo, the groove's grid (16ths, or 8th-note triplets), and the RATE setting */
 function stepSeconds(grid, nominal) { return 60 / S.bpm / (grid === 12 ? 3 : 4) * R.RATES[S.rate].mul / (nominal ? 1 : au.tapeSpeed()) }   // TAPE STOP slows the clock itself (EXPORT renders at the real tempo)
@@ -420,7 +432,7 @@ const fold = n => { while (n < 21) n += 12; while (n > 108) n -= 12; return n };
 function octPool(chord, shift) { const out = []; for (const o of S.octs) if (o !== null) for (const n of chord) out.push(fold(n + 12 * o + (shift || 0)));
   return [...new Set(out)].sort((a, b) => a - b) }
 /* AS DRAWN: the chord in the order its notes were placed, through every keyboard that's on (keyboard 1's octave first) */
-function drawnOrder() { const ord = notesOn() ? S.notes : S.orders[S.slot]; if (!ord.length) return []; const out = [];
+function drawnOrder() { const ord = notesOn() ? S.notes.map(n => n - 12) : S.orders[S.slot]; if (!ord.length) return []; const out = [];   // (NOTES an octave down, like chordNow)
   for (const o of S.octs) if (o !== null) for (const n of ord) out.push(fold(n + 12 * o + SHIFT[S.engine])); return out }
 const octName = o => o === null ? 'OFF' : (o > 0 ? '+' + o : String(o));
 function octStep(d) { const i = S.octSel, cur = S.octs[i]; let nx;
@@ -475,7 +487,7 @@ const CTL = {
   NOTES: [pickOf('ARP PLAYS', () => 2, () => S.src, i => { S.src = i; if (i && !S.notes.length) toast('LIGHT SOME NOTES') }, () => [2, 2, PW - 4, 18]),
           {n: 'KEYS', k: 'keys', box: () => [2, 25, PW - 4, 93], step: d => { S.ncur = clamp(S.ncur + d, 0, 23) }, hit: (x, y) => notesKeyAt(x, y),
            toggle: i => { const m = NOTES_LO + i, j = S.notes.indexOf(m); if (j >= 0) S.notes.splice(j, 1); else if (S.notes.length < MAX_LIT) { S.notes.push(m); S.src = 1 } else return toast('TWELVE NOTES AT MOST');
-             S.ncur = i; if (!S.notes.length) S.src = 0; au.note(au.now() + .02, fold(m + SHIFT[S.engine]), .7, .35, S.engine, S.sound[S.engine], soundOpt({shape: shapeNow(), pan: 0})) }},
+             S.ncur = i; if (!S.notes.length) S.src = 0; au.note(au.now() + .02, fold(m - 12 + regAdd()), .7, .35, S.engine, S.sound[S.engine], soundOpt({shape: shapeNow(), pan: 0})) }},
           /* KEY · CHORD (Zac 12-16: "pure music theory … every single variation of the A chord … so I can pick very specific variations of chords
              to just have a meditative arpeggiator rolling"): the key, then any of the theory library's 42 chords on it; choosing one lights its
              notes inside the two octaves and the arp plays them (single notes can still be changed by hand after) */
@@ -494,7 +506,7 @@ const CTL = {
 /* a change on the CHORDS page means you want to hear the chords: the source turns back to CHORDS (your notes are kept) */
 CTL.CHORDS.forEach(c => { for (const f of ['put', 'act']) if (c[f]) { const g = c[f]; c[f] = (...a) => { S.src = 0; return g(...a) } } });
 CTL.CHORDS.unshift(CTL.NOTES[0]);
-for (const pg of ['ENGINE', 'SOUND']) for (const c of CTL[pg]) if (c.n === 'ENGINE' || c.n === 'SOUND') { const g = c.put; c.put = i => { S.lab = -1; g(i) } }   // a sound or an engine chosen by hand ends a LAB sound   // ARP PLAYS — CHORDS | NOTES — on top of CHORDS too, the very same switch as on NOTES (Zac 12-16)
+for (const pg of ['ENGINE', 'SOUND']) for (const c of CTL[pg]) if (c.n === 'ENGINE' || c.n === 'SOUND') { const g = c.put; c.put = i => { S.lab = -1; g(i); loadRange() } }   // (and it loads in its own RANGE)   // a sound or an engine chosen by hand ends a LAB sound   // ARP PLAYS — CHORDS | NOTES — on top of CHORDS too, the very same switch as on NOTES (Zac 12-16)
 const ctlsOf = it => CTL[it.k] || [];
 /* which control of the open page lies under a point of the screen (-1 = none) */
 const ctlAt = (x, y) => { const px = x - PX, py = y - PY; return ctlsOf(MENU[S.menuIdx]).findIndex(c => { const [bx, by, bw, bh] = c.box(); return px >= bx && px <= bx + bw && py >= by && py <= by + bh }) };
@@ -543,7 +555,8 @@ const labList = e => (A.LAB || []).filter(x => x.eng === e);
 const labNow = () => S.lab >= 0 && A.LAB && A.LAB[S.lab] && A.LAB[S.lab].eng === S.engine ? A.LAB[S.lab] : null;
 const soundOpt = o => { const L = labNow(), r = Object.assign({}, o, L ? {lab: L, mono: L.mono} : {mono: monoNow()}); if (L && (L.wob || L.chop) && r.t0 === undefined && S.playing && drumT > 0) { r.t0 = drumT - (drumNo % clockGrid) * clockTick; r.bar = clockGrid * clockTick } return r };
 function labView() { S.labTop = clamp(clamp(S.labTop || 0, S.labSel[S.labEng] - 8, S.labSel[S.labEng]), 0, Math.max(0, labList(S.labEng).length - 9)) }
-function labPick(i) { const list = labList(S.labEng); if (!list.length) return; i = clamp(i, 0, list.length - 1); S.labSel[S.labEng] = i; S.lab = list[i].id; S.engine = list[i].eng; labView(); if (!S.playing) previewNote() }
+function labPick(i) { const list = labList(S.labEng); if (!list.length) return; i = clamp(i, 0, list.length - 1); S.labSel[S.labEng] = i; S.lab = list[i].id; S.engine = list[i].eng; loadRange(); labView(); if (!S.playing) previewNote() }
+if (!/[?&]keep(&|=|$)/.test(location.search)) loadRange();   // a fresh start: the sound it opens on (BASS) in its own range
 function labRateBy(d) { const x = labList(S.labEng)[S.labSel[S.labEng]]; if (!x) return; const r = labRate[x.id]; labRate[x.id] = clamp((r == null ? (d > 0 ? 0 : 1) : r) + d, 0, 10); labStore() }
 function previewHold() { previewLetGo(); const before = new Set(au.voices || []); heldSynth = {eng: S.engine, id: ++holdId}; if (S.screen === 'menu' && MENU[S.menuIdx].k === 'CHORDS' && S.engine !== 0) preview(12, heldSynth.id); else previewNote(12, heldSynth.id); heldVoices = (au.voices || []).filter(v => !before.has(v)) }
 function previewLetGo() { if (heldSynth) { au.releaseHeld(heldSynth.eng, heldSynth.id); heldSynth = null }   // the synth engine's notes (they carry the hold); below, the older voices of a device without it
@@ -552,10 +565,10 @@ function previewLetGo() { if (heldSynth) { au.releaseHeld(heldSynth.eng, heldSyn
 /* Y TO HEAR plays ONE note (Zac 12-16: "it sounds like 2 ranges are happening at once, it should be single notes for ANY sound test"): the chord's
    root, in the engine's own register — the sound itself, nothing else. (A chord change still sounds the whole chord: that is what changed.) */
 function previewNote(dur, hold) { if (!au.ready()) return; const n = Math.min(...chordNow());
-  au.note(au.now() + .02, fold(n + SHIFT[S.engine]), .7, dur || .45, S.engine, S.sound[S.engine], soundOpt({shape: shapeNow(), pan: 0, hold})) }
+  au.note(au.now() + .02, fold(n + regAdd()), .7, dur || .45, S.engine, S.sound[S.engine], soundOpt({shape: shapeNow(), pan: 0, hold})) }
 function preview(dur, hold) { // a short stab of the current chord, even while paused (dur: how long it holds; Y held asks for a long one, and tags it so it can be let go)
   if (!au.ready()) return; const t = au.now() + .02;
-  const c = chordNow(); c.forEach((n, i) => au.note(t, fold(n + SHIFT[S.engine]), .7, dur || .45, S.engine, S.sound[S.engine], soundOpt({shape: shapeNow(), pan: panFor(0, i, c.length), hold})));
+  const c = chordNow(); c.forEach((n, i) => au.note(t, fold(n + regAdd()), .7, dur || .45, S.engine, S.sound[S.engine], soundOpt({shape: shapeNow(), pan: panFor(0, i, c.length), hold})));
 }
 
 /* ───────── controls ───────── */
@@ -582,7 +595,7 @@ const hintOf = it => { const cs = ctlsOf(it), c = cs[S.ctl];
    chords, the key, the tempo and the sound you are on. */
 function resetAll() { A.log('RESET'); S.cx = 1; for (const r in AU.RACKS) { S.swirl[r] = false; AU.RACKS[r].fx.forEach(f => au.setWet(f.id, 0)) }
   S.dfx = [0, 0, 0, 0]; S.dfx.forEach((v, i) => au.setDrumFx(i, v)); S.drums = 0; S.drumLv = 1; S.pattern = 0; S.dir = 0; S.rate = 1; S.gate = 5; S.swing = 0;
-  S.shape = [0, 1, 2].map(() => NSOUND.map(() => [5, 5, 5, 5])); S.octs = [0, 1, null]; S.octSel = 0; S.rackSel = {a: 0, b: 0, x: 0, y: 0}; S.mono = monoDefaults();
+  S.shape = [0, 1, 2].map(() => NSOUND.map(() => [5, 5, 5, 5])); loadRange(); S.rackSel = {a: 0, b: 0, x: 0, y: 0}; S.mono = monoDefaults();
   S.resetFlash = nowS(); glitch(.35); saveSettings() }
 function setBpm(b) { S.bpm = Math.max(40, Math.min(240, Math.round(b))); au.setTempo(S.bpm); A.log('tempo', S.bpm) }
 let taps = [];
@@ -810,7 +823,7 @@ function screenClick(e) { const [x, y] = screenPoint(e), s = S.screen, now = now
     else if (r < F[fi].q.length) { const q = F[fi].q[r]; if (S.libCol === 2 && q === S.libQ) tapKey('a'); else { S.libCol = 2; S.libQ = q; libApply() } }
     else if (y >= 161) tapKey('a') } }
 /* a choice stepped by ◀▶, the mouse or the wheel is set at once — no confirming. Nothing in the menu sounds by itself: Y hears it (Zac 12-15) */
-const EDIT_KEEP = ['notes', 'src', 'slots', 'orders', 'ownChords', 'prog', 'auto', 'progIdx', 'progSig', 'lab', 'engine'];   // what a box can change besides its own value (B restores all of it)
+const EDIT_KEEP = ['notes', 'src', 'slots', 'orders', 'ownChords', 'prog', 'auto', 'progIdx', 'progSig', 'lab', 'engine', 'octs', 'octSel', 'octMem'];   // what a box can change besides its own value (B restores all of it)
 function editStart(c) { S.editing = true; S.editOld = c.get ? c.get() : null; S.editCtl = c; S.editSnap = JSON.stringify(EDIT_KEEP.map(k => S[k])) }
 function editEnd(c, back) { if (back && c === S.editCtl && S.editOld != null && c.get) { const now = c.get(); if (now !== S.editOld) { if (c.k === 'pick') { c.put(S.editOld); if (c.done) c.done(now) } else if (c.k === 'value') c.step(S.editOld - now) }
     if (S.editSnap) { JSON.parse(S.editSnap).forEach((v, i) => { S[EDIT_KEEP[i]] = v }); S.slot = clamp(S.slot, 0, S.slots.length - 1) } }
@@ -1296,7 +1309,7 @@ function applyNC() { S.notes = ncVoice(); S.src = 1; ncPreview() }
 /* a big chord is heard as it is chosen — at most every .12 s while ◀▶ is held (the last one always plays), so a held arrow never piles up voices */
 let ncT = 0, ncPend = 0;
 function ncPreview() { if (S.playing || !au.ready()) return; const now = nowS(); if (now - ncT < .12) { if (!ncPend) ncPend = setTimeout(() => { ncPend = 0; ncPreview() }, (.12 - (now - ncT)) * 1000 + 5); return }
-  ncT = now; const t = au.now() + .02; S.notes.forEach((m, i) => au.note(t + i * .03, fold(m + SHIFT[S.engine]), .6, .6, S.engine, S.sound[S.engine], Object.assign(soundOpt({shape: shapeNow(), pan: panFor(0, i, S.notes.length)}), {mono: false}))) }
+  ncT = now; const t = au.now() + .02; S.notes.forEach((m, i) => au.note(t + i * .03, fold(m - 12 + regAdd()), .6, .6, S.engine, S.sound[S.engine], Object.assign(soundOpt({shape: shapeNow(), pan: panFor(0, i, S.notes.length)}), {mono: false}))) }
 const NK = {x: 6, y: 28, ww: (PW - 12) / 14, wh: 82, bw: 8, bh: 50};
 function notesKeys() { const out = []; let wi = 0; for (let i = 0; i < 24; i++) { const black = [1, 3, 6, 8, 10].includes(i % 12);
   if (!black) { out.push({i, black, x: NK.x + wi * NK.ww, w: NK.ww, h: NK.wh}); wi++ } else out.push({i, black, x: NK.x + wi * NK.ww - NK.bw / 2, w: NK.bw, h: NK.bh}) } return out }
@@ -1312,7 +1325,7 @@ function pgNotes(L) { const fd = S.field, lit = new Set(S.notes), playing = L.ev
   hi.uline(X0, y, X1, y, HG); hi.uline(X0, yb, X1, yb, HG);
   for (let i = 0; i <= wk.length; i++) { const xx = X0 + i * NK.ww; hi.uline(xx, blackAt(xx) ? yk : y, xx, yb, HG) }
   bk.forEach(b => { hi.uline(b.x, y, b.x, yk, HG); hi.uline(b.x + b.w, y, b.x + b.w, yk, HG); hi.uline(b.x, yk, b.x + b.w, yk, HG) });
-  const dotC = m => playing >= 0 && playing % 12 === m % 12 && Math.abs(playing - m) < 1 ? WHITE : EMB;
+  const back = new Set(playing >= 0 ? S.octs.filter(o => o !== null).map(o => playing + 12 - 12 * o) : []), dotC = m => back.has(m) ? WHITE : EMB;   // (the key a sounding note came from, whichever RANGE keyboard played it)
   wk.forEach(k => { const m = NOTES_LO + k.i; if (lit.has(m)) hi.udisc(k.x + k.w / 2, yb - 9, 3, dotC(m)) });
   bk.forEach(b => { const m = NOTES_LO + b.i; if (lit.has(m)) hi.udisc(b.x + b.w / 2, yk - 8, 2.6, dotC(m)) });
   const ck = ks.find(k => k.i === S.ncur);
@@ -1574,5 +1587,5 @@ try { if (navigator.audioSession) navigator.audioSession.type = 'playback' } cat
 try { au.build(); prepIntro().catch(() => {}); const ac = au.ac; A.log('load', {ua: navigator.userAgent.replace(/^Mozilla\/5\.0 /, '').slice(0, 140), sr: ac && ac.sampleRate, screen: innerWidth + 'x' + innerHeight + '@' + (devicePixelRatio || 1)});
   // sound back after the phone took it away (a call, the lock screen): no stutter or chop is left half-way; both rejoin on the next bar line
   watchAc(au.ac) } catch (e) {}   // the launch waits for a press on every device (Zac 12-15: "it needs to launch right on PRESS ANY BUTTON"); it never starts by itself because the browser happens to allow sound
-A.game = {rebuild: why => rebuildAudio(why || 'test'), ctls: k => CTL[k] || [], pointing: v => { pointForce = v === undefined ? null : !!v; return pointing() }, S, press, release, au, enterPlay, roll, clock: () => ({steps: stepLog.slice(), drumT, drumNo}), played: () => events.slice(), recipes: RECIPES, bars: () => barsAcc, menu: MENU, menuY, beats: BEATS, bootT: () => bootTime(), saves: () => saves, exportLoop, exportName};
+A.game = {recRange: () => recRange().slice(), loadRange, rebuild: why => rebuildAudio(why || 'test'), ctls: k => CTL[k] || [], pointing: v => { pointForce = v === undefined ? null : !!v; return pointing() }, S, press, release, au, enterPlay, roll, clock: () => ({steps: stepLog.slice(), drumT, drumNo}), played: () => events.slice(), recipes: RECIPES, bars: () => barsAcc, menu: MENU, menuY, beats: BEATS, bootT: () => bootTime(), saves: () => saves, exportLoop, exportName};
 })(window.ARP = window.ARP || {});
