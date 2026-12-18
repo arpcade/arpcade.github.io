@@ -217,7 +217,7 @@ body.phone,body.appmode{touch-action:none}
     <div class="row"><span class="keys"><kbd class="w">ENTER</kbd></span><span>Start: the menu. In the menu, Enter opens and sets</span></div>
     <div class="row"><span class="keys"><kbd class="w">ESC</kbd></span><span>In the menu, back. From the list, back to playing</span></div>
     <div class="row"><span class="keys"><kbd>H</kbd></span><span>● the randomizer</span></div>
-    <div class="row"><span class="keys"><kbd>F</kbd></span><span>Screen only, on and off</span></div>
+    <div class="row"><span class="keys"><kbd>F</kbd></span><span>The handheld or full screen (VISUAL in the menu)</span></div>
   </div>
   <div class="grp kbd"><h2>Shortcuts</h2>
     <div class="row"><span class="keys"><kbd class="w">1 - 8</kbd></span><span>Complexity, straight to that level</span></div>
@@ -227,7 +227,7 @@ body.phone,body.appmode{touch-action:none}
     <div class="row"><span class="keys"><kbd>M</kbd></span><span>Menu, and back</span></div>
   </div>
   <div class="grp"><h2>Controller</h2>
-    <div class="row"><span class="keys"><kbd class="w">PLUG</kbd></span><span>Plug one in and the page shows the game screen only</span></div>
+    <div class="row"><span class="keys"><kbd class="w">PLUG</kbd></span><span>Plug one in and play. The handheld stays in view; VISUAL in the menu takes it full screen</span></div>
     <div class="row"><span class="keys"><kbd class="w">STICK</kbd></span><span>While holding a rack: swirl its three effects together. Touch the d-pad to go back to buttons</span></div>
   </div>
   <p class="sfoot">TAP CONTROLS TO CLOSE</p>
@@ -255,19 +255,14 @@ body.phone,body.appmode{touch-action:none}
 <script>
 (function(){
   const q = new URLSearchParams(location.search);
-  const full = on => document.body.classList.toggle('full', on);
-  if (q.has('nova') || q.has('full')) full(true);
   if (q.has('ios')) document.body.classList.add('appmode');
-  // installed as an app on a landscape screen (the Nova and friends): screen only
-  if (q.has('app') && innerWidth > innerHeight) full(true);
+  // full screen or the handheld = VISUAL in the menu (Build 61, js/main.js: the Nova and a landscape app start full screen until one is picked)
   if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) navigator.serviceWorker.register('sw.js').catch(() => {});
-  let padFull = false;   // screen-only because a controller came: it goes back to the handheld when the controller goes (a phone would be left with no buttons)
-  addEventListener('gamepadconnected', () => { if (!document.body.classList.contains('full')) { padFull = true; full(true) } });
-  addEventListener('gamepaddisconnected', () => { if (!padFull) return; const pads = navigator.getGamepads ? [...navigator.getGamepads()].filter(p => p && p.connected) : []; if (!pads.length) { padFull = false; full(false) } });
+  // (Build 61, Zac 12-17 "i always want to see the gameboy": a controller arriving no longer hides the handheld)
   // the fine layer stays pixel-sharp when shown at its size or bigger; smaller than that it's smoothed so hairlines never drop out
   const hiC = document.getElementById('hi'), fit = () => hiC.classList.toggle('soft', hiC.clientWidth < 600);
   addEventListener('resize', fit); new MutationObserver(fit).observe(document.body, {attributes: true}); setTimeout(fit, 0);
-  addEventListener('keydown', e => { if ((e.key === 'f' || e.key === 'F') && !e.metaKey && !e.ctrlKey && !e.altKey && !e.repeat) { padFull = false; full(!document.body.classList.contains('full')) } });   // (not Cmd / Ctrl + F: that is the browser's own Find)
+  addEventListener('keydown', e => { if ((e.key === 'f' || e.key === 'F') && !e.metaKey && !e.ctrlKey && !e.altKey && !e.repeat) { if (window.ARP && ARP.game && ARP.game.toggleView) ARP.game.toggleView() } });   // (not Cmd / Ctrl + F: that is the browser's own Find)
 })();
 </script>
 

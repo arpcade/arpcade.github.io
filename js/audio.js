@@ -493,6 +493,10 @@ Audio.prototype.releaseHeld = function (eng, id) { const sn = this.synthNodes &&
 /* LEVEL (Build 60): the preset's volume in dB, -12 … +6, glided so a change never clicks */
 Audio.prototype.setLevel = function (db) { this.levelDb = db || 0; const m = this.master; if (!m || !this.ac) return; m.gain.setTargetAtTime(MASTER * Math.pow(10, this.levelDb / 20), this.ac.currentTime, .03) };
 Audio.prototype.hush = function (on) { const ac = this.ac, d = this.dest; if (!ac || !d) return; const t = ac.currentTime, p = d.gain; if (p.cancelAndHoldAtTime) p.cancelAndHoldAtTime(t); else { p.cancelScheduledValues(t); p.setValueAtTime(p.value, t) } p.linearRampToValueAtTime(on ? 0 : 1, t + (on ? .02 : .03)) };
+/* THE PAGE IS GOING (Build 61): no time for a fade — the output goes silent on the very next block, leaves the speakers, and the sound system is
+   closed, so the last sliver of sound can never be left repeating as a buzz (Zac 12-17, closing the ARPCADE artifact: "a loud high buzz") */
+Audio.prototype.silence = function () { const ac = this.ac, d = this.dest; if (!ac) return; if (d) { const p = d.gain; p.cancelScheduledValues(0); p.setValueAtTime(0, ac.currentTime); p.value = 0; try { d.disconnect() } catch (e) {} }
+  try { const c = ac.close(); if (c && c.catch) c.catch(() => {}) } catch (e) {} };
 Audio.prototype.cutSynth = function () { if (!this.ac) return; const t = this.ac.currentTime; this.last = [null, null, null];
   if (this.synthOn) { for (const e in this.synthNodes) { const sn = this.synthNodes[e]; if (sn) sn.port.postMessage({cmd: 'cut'}) } for (const e in this.synthPend) this.synthPend[e] = [] }
   for (const v of this.voices || []) { const p = v.amp.gain; holdAt(p, t); p.setTargetAtTime(0, t, .004); v.oscs.forEach(o => { try { o.stop(t + .06) } catch (e) {} }) } this.voices = [] };
