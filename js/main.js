@@ -1169,8 +1169,11 @@ const menuY = i => (PY - 1.6) + i * ((PH + 8 - 11.6) / (MENU.length - 1));
 const hintOf = it => { const cs = ctlsOf(it), c = cs[S.ctl];
   if (S.mlv === 0 || !c) return cs.length ? '▲▼ CHOOSE · A OPEN' : '▲▼ CHOOSE · A PLAY';
   if (c.k === 'saves' && S.naming) return '▲▼ LETTER · ◀▶ MOVE · X DELETE · A DONE';
-  if (c.k === 'saves' && S.bank) return '▲▼ PRESET · A LOAD' + (S.undo ? ' · X UNDO' : '') + ' · B BACK';
-  if (c.k === 'saves') return '▲▼ SLOT · A ' + (saves[S.saveSel] ? 'LOAD · Y SAVE' : 'SAVE') + (S.undo ? ' · X UNDO' : '') + ' · B BACK';
+  /* (Build 62, Zac 12-17: "if Y is a HEAR at that on the bottom please" · "do we need UNDO and BACK here? maybe just BACK" · "that knowledge could be
+     applied to other screens") the bottom line names the essential buttons only — X still takes a load back, unspoken */
+  if (c.k === 'saves' && S.bank && S.recipe) return '▲▼ LINE · A OPEN · B CLOSE';
+  if (c.k === 'saves' && S.bank) return '▲▼ PRESET · A LOAD · Y RECIPE · B BACK';
+  if (c.k === 'saves') return '▲▼ SLOT · A ' + (saves[S.saveSel] ? 'LOAD · Y SAVE' : 'SAVE') + ' · B BACK';
   /* (2.43) moving: the arrows go from box to box and change nothing · A grabs the box (orange) · then the arrows change it · A sets it · B puts it back */
   const hear = it.k === 'ENGINE' || it.k === 'SOUND' || it.k === 'LAB' || it.k === 'NOTES' ? ' · Y HEAR' : it.k === 'RANGE' ? ' · Y ON / OFF' : '';
   if (S.editing && c.k === 'cbars') return '◀▶ CHORD · ▲▼ BARS · A SET · B CANCEL';
@@ -1941,7 +1944,7 @@ function pgDirection(L) {
     hi.text(val, x + w / 2, y + 25, {c: on ? EMB : LIGHT, align: 'c'}) });
   /* the brain and its big knob, side by side */
   { const w1 = PW * .62, on0 = S.field === 0, on4 = S.field === 4, mo = machOn(), nm = R.DIRECTIONS[mo ? (S.dirSimple || 0) : S.dir].name, c0 = PX + 2 + w1 / 2, tw = hi.textW(nm);
-    if (mo) hi.text(machName(mo) + ' PICKS THE NOTES', c0, PY + 152, {c: EMB, sc: .74, align: 'c'});   // (Build 60) taken over, never broken: the box dims and names who is driving
+      // (Build 60) taken over, never broken: the box dims and names who is driving
     hi.text(nm, c0, PY + 164, {c: mo ? DIM : on0 ? WHITE : LIGHT, align: 'c'}); if (on0) hi.uline(c0 - tw / 2, PY + 173.5, c0 + tw / 2, PY + 173.5, EMB); sideArrows(PX + 7, PX + w1 - 3, PY + 164, on0);
     const x4 = PX + w1 + 3, w4 = PW - w1 - 5, val = S.drift ? 'DRIFT ' + S.drift : 'LOCKED'; hi.frame(x4, PY + 160, w4, 18, HD);
     const k4 = Math.min(1, (w4 - 26) / hi.textW(val)); hi.text(val, x4 + w4 / 2, PY + 164 + 3.5 * (1 - k4), {c: on4 ? EMB : LIGHT, align: 'c', sc: k4}); sideArrows(x4 + 4, x4 + w4 - 4, PY + 164, on4) }
@@ -2057,7 +2060,6 @@ function pgNotes(L) { const fd = S.field, lit = new Set(S.notes), playing = L.ev
   if (S.notes.length && S.notes.join() === ncVoice().join()) { const info = ncq.name.toUpperCase() + '   ' + ncq.deg.join(' '), nm = S.notes.map(m => T.withOctave(T.toneName(S.ncRoot, ncq, m), m)).join('  ');
     hi.text(info, PC, PY + 143, {c: MID, sc: Math.min(.6, (PW - 12) / hi.textW(info)), align: 'c'}); hi.text(nm, PC, PY + 151, {c: notesOn() ? WHITE : MID, sc: Math.min(.9, (PW - 12) / hi.textW(nm)), align: 'c'}) }
   else if (S.notes.length) { const order = S.notes.map(m => T.fullName(m)).join('  '), k = Math.min(1, (PW - 12) / hi.textW(order)); hi.text(order, PC, PY + 147, {c: notesOn() ? WHITE : MID, sc: k, align: 'c'}) }
-  else hi.text('LIGHT THE NOTES OR PICK A CHORD', PC, PY + 147, {c: MID, sc: .8, align: 'c'});
   hi.frame(PX + PW / 2 - 28, PY + 162, 56, 18, HD); hi.text('CLEAR', PC, PY + 167, {c: S.notes.length ? LIGHT : DIM, align: 'c'});
 }
 /* SAVES: the chosen slot's card on top (its world, sound, chords, feel, effects), the eight slots as a ledger below */
@@ -2081,7 +2083,6 @@ function pgSaves(L, t) {
   else if (!S.naming) { hi.frame(PX + 12, PY + 20, 40, 40, HD); hi.dash(PX + 18, PY + 40, PX + 46, PY + 40, HD, 255, 2, 3);
     hi.text('EMPTY', tx, PY + 20, {c: LIGHT}) }
   hi.uline(PX + 8, PY + 84, PX + PW - 8, PY + 84, HD);
-  if (S.bank && !S.naming && !S.recipe) hi.text('Y  RECIPE', PX + PW - 8, PY + 76, {c: DIM, sc: .66, align: 'r'});   // (Build 60) every ingredient is in the open
   if (S.bank) return S.recipe ? recipeRows() : facRows();
   saveView();
   /* where the nine rows sit in the 99: a hairline track on the right and its thumb */
@@ -2139,7 +2140,7 @@ function pgButtons() {
   for (const k in pos) { const x = cx + pos[k][0] * d, y = cy + pos[k][1] * d, isA = k === 'a';
     if (isA) hi.udisc(x, y, 7, EMB); hi.ucirc(x, y, 7, isA ? EMB : HL); hi.text(k.toUpperCase(), x + .5, y - 3, {c: isA ? INK : WHITE, align: 'c'}) }
   label(bottom ? 'A ON THE BOTTOM' : 'A ON THE RIGHT', PY + 60, WHITE);
-  { const nm = padActive ? padProfile(padActive.id, padActive.mapping, padActive === nativePad).name.toUpperCase() : ''; const t = nm ? (hi.textW(nm) > PW - 16 ? nm.slice(0, 22) + '…' : nm) : 'MATCH YOUR CONTROLLER'; hi.text(t, PC, PY + 72, {c: nm ? MID : DIM, align: 'c'}) }   // (Build 62) the controller in hand, by name
+  { const nm = padActive ? padProfile(padActive.id, padActive.mapping, padActive === nativePad).name.toUpperCase() : ''; if (nm) hi.text(hi.textW(nm) > PW - 16 ? nm.slice(0, 22) + '…' : nm, PC, PY + 72, {c: MID, align: 'c'}) }   // (Build 62) only while a controller is in hand   // (Build 62) the controller in hand, by name
   hi.uline(PX + 8, PY + 86, PX + PW - 8, PY + 86, HD);
   // the whole instrument on one card
   [['▲▼', 'COMPLEXITY'], ['◀▶', 'DIRECTION'], ['L · R', 'CHORD'], ['LB · RB', 'GROOVE'], ['HOLD A B X Y', 'EFFECTS'], ['SELECT', 'PLAY · STOP'], ['START', 'MENU'], ['●', 'RANDOMIZE']].forEach(([k, v], i) => ledger(k, v, PY + 93 + i * 11.5, true));
@@ -2152,7 +2153,6 @@ function pgResume(L) {
 }
 /* LAB: ACTIVE EXPERIMENTS FOR NEW PRESETS — BASS | BEDS | LEAD, the engine's 33 patches (each plays as you land on it), and its rating */
 function pgLab(L) { const fd = S.field, list = labList(S.labEng), sel = S.labSel[S.labEng]; labView();
-  hi.text('ACTIVE EXPERIMENTS FOR NEW PRESETS', PC, PY + 2.5, {c: DIM, sc: .55, align: 'c'});
   chips(['BASS', 'BEDS', 'LEAD'], S.labEng, PY + 15, fd === 0);
   { const ty = PY + 31.5, th = 9 * 13, bh = Math.max(6, th * 9 / Math.max(9, list.length)), by = ty + (th - bh) * S.labTop / Math.max(1, list.length - 9);
     hi.uline(PX + PW - 2.5, ty, PX + PW - 2.5, ty + th, HD); hi.rect(PX + PW - 3.25, by, 1.5, bh, HL) }
@@ -2174,10 +2174,7 @@ function pgVisual() {
   if (full) { const w = 44, h = 33; hi.frame(cx - w / 2, cy - h / 2, w, h, EMB); for (const [sx, sy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { const x = cx + sx * (w / 2 + 3), y = cy + sy * (h / 2 + 3); hi.uline(x, y, x - sx * 6, y, c); hi.uline(x, y, x, y - sy * 6, c) } }
   else { const w = 30, h = 42, x0 = cx - w / 2, y0 = cy - h / 2; hi.frame(x0, y0, w, h, c); hi.frame(x0 + 4, y0 + 4, w - 8, 15, EMB);
     hi.uline(x0 + 7, y0 + 29, x0 + 13, y0 + 29, c); hi.uline(x0 + 10, y0 + 26, x0 + 10, y0 + 32, c); hi.ucirc(x0 + 20, y0 + 30, 1.8, c); hi.udisc(x0 + 25, y0 + 27, 1.8, EMB) }
-  label(full ? '4:3 FULL SCREEN' : 'THE HANDHELD', PY + 60, WHITE);
-  hi.text(full ? 'THE SCREEN ALONE' : 'THE BUTTONS AROUND IT', PC, PY + 72, {c: DIM, align: 'c'});
-  hi.uline(PX + 8, PY + 86, PX + PW - 8, PY + 86, HD);
-  [['THE HANDHELD', 'ALWAYS IN VIEW'], ['FULL SCREEN', '4:3 ONLY'], ['F', 'SWITCHES ON A KEYBOARD']].forEach(([k, v], i) => ledger(k, v, PY + 93 + i * 11.5, true));
+  label(full ? '4:3 FULL SCREEN' : 'THE HANDHELD', PY + 60, WHITE);   // (Build 62) essentials only: the picture and its name
 }
 function pgQuit() {
   const cx = PC, cy = PY + 50; hi.ucirc(cx, cy + 1.5, 15, HL, 255, -Math.PI * .3, Math.PI * 1.3); hi.rect(cx - .75, cy - 17, 1.5, 17, HL); hi.ucirc(cx, cy, 30, HD);   // the power mark
