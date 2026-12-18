@@ -44,22 +44,54 @@ public class MainActivity extends Activity {
             if ((pad || stick) && d.hasKeys(KeyEvent.KEYCODE_BUTTON_A)[0]) return true; }   // (it must really have face buttons: some phones list a sensor as a "joystick")
         return false;
     }
+    private boolean hasBuiltInPad() {   // (Build 62) the device's own controls, not a pad that happens to be connected
+        for (int id : InputDevice.getDeviceIds()) { InputDevice d = InputDevice.getDevice(id); if (d == null || d.isVirtual()) continue; int s = d.getSources();
+            if ((s & InputDevice.SOURCE_GAMEPAD) != InputDevice.SOURCE_GAMEPAD || !d.hasKeys(KeyEvent.KEYCODE_BUTTON_A)[0]) continue;
+            if (android.os.Build.VERSION.SDK_INT < 29 || !d.isExternal()) return true; }
+        return false;
+    }
     private void applyPad() {   // a controller came or went (phones only): the screen alone and on its side with one, the handheld upright without
         boolean pad = hasPad(); if (!phone || pad == padNow || web == null) return; padNow = pad;
         setRequestedOrientation(pad ? android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE : android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT);
-        web.evaluateJavascript("document.body.classList.toggle('full'," + pad + ")", null); if (!pad) js("ARP.native.reset()");
+        web.evaluateJavascript("window.ARP&&ARP.game&&ARP.game.padView?ARP.game.padView(" + pad + "):document.body.classList.toggle('full'," + pad + ")", null); if (!pad) js("ARP.native.reset()");   // (Build 62) unless VISUAL was picked by hand
     }
     /* A STORE BUILD NEEDS NO CONNECTION (Zac 12-16: like Cosmic Creatures — nothing sent, nothing received; fixes come as new builds through the store).
        ./build.sh store leaves the internet permission out of the app altogether, so the system itself guarantees it; LIVE UPDATES below then never run. */
     private boolean live() { return getPackageManager().checkPermission(android.Manifest.permission.INTERNET, getPackageName()) == android.content.pm.PackageManager.PERMISSION_GRANTED; }
     private float hatX = 0, hatY = 0;
     private boolean trigL = false, trigR = false;
+    /* EVERY HANDHELD BY ITS OWN LETTERS (Build 62, the deep dive: Arpcade-private/research_notes/ARPCADE controller mapping/handhelds_and_phones.md).
+       Android means BUTTON_A = the BOTTOM face button — but Retroid, AYN and Anbernic ship in their own mode, where the button PRINTED A sends
+       BUTTON_A (on a Nintendo-printed device, the right one). Each device is sorted once: does it number by place or by letter, and where is its A
+       printed. A by-letter device is turned back into places here, and the game is told where A is printed (ARP.native.pad), so its LAYOUT is
+       right by itself. The devices' own Xbox / Nintendo switch (Settings.System flip_button_layout, abxy_mode) is read and watched. */
+    private final android.util.SparseBooleanArray sorted = new android.util.SparseBooleanArray(), byLetter = new android.util.SparseBooleanArray();
+    private final android.util.SparseArray<String> printOf = new android.util.SparseArray<>(), nameOf = new android.util.SparseArray<>();
+    private int lastPad = Integer.MIN_VALUE;
+    private int sysInt(String k) { try { return android.provider.Settings.System.getInt(getContentResolver(), k, -1); } catch (Exception e) { return -1; } }
+    private void sortPad(int id) {
+        sorted.put(id, true); InputDevice d = InputDevice.getDevice(id); boolean letter = false; String print = "", n = "";
+        if (d != null) {
+            n = d.getName() == null ? "" : d.getName(); String mm = (android.os.Build.MANUFACTURER + " " + android.os.Build.MODEL).toLowerCase(java.util.Locale.ROOT);
+            int v = d.getVendorId(), p = d.getProductId();
+            boolean moore = (v == 0x2022 || v == 0x2020) && (n.contains("Retroid") || n.contains("Odin") || n.contains("Retro Station") || n.equals("Xbox Wireless Controller") || n.equals("X-Box Controller"));
+            if (moore) { int flip = sysInt("flip_button_layout"); boolean xbox = flip == 1 || (flip < 0 && (p == 0x3002 || p == 0x0112 || n.startsWith("X")));   // Retroid / AYN built-in controls
+                letter = !xbox; print = mm.matches(".*(odin ?2 ?mini|odin ?3 ?portal).*") ? "bottom" : "right"; }
+            else if (v == 0x484b) { letter = sysInt("abxy_mode") != 1; print = "right"; }                                       // Anbernic
+            else if (v == 0x057e) print = "right";                                                                                // Nintendo pads (numbered by place)
+            else if (v == 0x045e || v == 0x054c || v == 0x358a || v == 0x27f8 || v == 0x3537) print = "bottom";                  // Microsoft, Sony, Backbone, Razer, GameSir
+            else if (mm.contains("mangmi")) print = "right";                                                                    // Mangmi Air X: Nintendo print (how it numbers: measured on the device)
+            else if (mm.contains("logitech") || mm.contains("razer")) print = "bottom";                                          // G Cloud, Edge
+        }
+        byLetter.put(id, letter && print.equals("right")); printOf.put(id, print); nameOf.put(id, n.replaceAll("[^A-Za-z0-9 ._:()-]", ""));
+        Log.i("ARPCADE", "pad " + n + " byLetter=" + letter + " print=" + print);
+    }
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
         // (a test build can be started as a phone on any device, to check that layout: adb shell am start -n io.github.arpcade/.MainActivity --ez phone true)
         final boolean testPhone = (getApplicationInfo().flags & android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0 && getIntent() != null && getIntent().getBooleanExtra("phone", false);
-        padNow = hasPad() && !testPhone; phone = !padNow;
+        phone = testPhone || !hasBuiltInPad(); padNow = !phone;
         setRequestedOrientation(phone ? android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT : android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         // test builds (./build.sh) let the Mac inspect and time the game on the device; store builds (./build.sh store) switch that off by themselves
@@ -99,10 +131,15 @@ public class MainActivity extends Activity {
         // a handheld: the screen alone (?nova). a phone: the drawn handheld fitted to the screen (the same page mode the iPhone app uses, ?ios)
         web.loadUrl("file:///android_asset/www/index.html?" + (phone ? "native&ios" : "nova&native"));
         ((android.hardware.input.InputManager) getSystemService(INPUT_SERVICE)).registerInputDeviceListener(new android.hardware.input.InputManager.InputDeviceListener() {
-            @Override public void onInputDeviceAdded(int id) { applyPad(); }
-            @Override public void onInputDeviceRemoved(int id) { applyPad(); }
-            @Override public void onInputDeviceChanged(int id) { applyPad(); }
+            @Override public void onInputDeviceAdded(int id) { sorted.delete(id); applyPad(); }
+            @Override public void onInputDeviceRemoved(int id) { sorted.delete(id); applyPad(); }
+            @Override public void onInputDeviceChanged(int id) { sorted.delete(id); lastPad = Integer.MIN_VALUE; applyPad(); }
         }, null);
+        android.database.ContentObserver flip = new android.database.ContentObserver(new android.os.Handler(android.os.Looper.getMainLooper())) {
+            @Override public void onChange(boolean self) { sorted.clear(); lastPad = Integer.MIN_VALUE; for (int i = 0; i < 4; i++) js("ARP.native.button(" + i + ",false)"); }   // the player flipped the device's Xbox / Nintendo switch
+        };
+        for (String k : new String[]{"flip_button_layout", "abxy_mode"}) try { getContentResolver().registerContentObserver(android.provider.Settings.System.getUriFor(k), false, flip); } catch (Exception e) { Log.i("ARPCADE", "no " + k); }
+        web.postDelayed(this::applyPad, 2500);   // (Build 62) a phone launched with a controller already connected: console mode once the page is up
     }
 
     /* LIVE UPDATES (Zac 12-15: update the Nova "without it plugged in"). Each launch, in the background: read the website's release list
@@ -181,6 +218,8 @@ public class MainActivity extends Activity {
             case KeyEvent.KEYCODE_DPAD_LEFT: return 14;
             case KeyEvent.KEYCODE_DPAD_RIGHT: return 15;
             case KeyEvent.KEYCODE_BUTTON_MODE: return 16;
+            case KeyEvent.KEYCODE_BUTTON_THUMBL: return 10;   // (Build 62) the stick clicks: the game rolls the randomizer on them while no rack is held
+            case KeyEvent.KEYCODE_BUTTON_THUMBR: return 11;
             // the Nova's M1 / M2 back buttons (Zac 12-15: "make those the randomizers") — back buttons on handhelds send one of these
             case KeyEvent.KEYCODE_BUTTON_C: case KeyEvent.KEYCODE_BUTTON_Z: case KeyEvent.KEYCODE_BUTTON_1: case KeyEvent.KEYCODE_BUTTON_2: return 16;
             default: return -1;
@@ -201,6 +240,12 @@ public class MainActivity extends Activity {
             return super.dispatchKeyEvent(e);
         }
         if (e.getRepeatCount() > 0) return true;           // the game does its own key repeat
+        int dev = e.getDeviceId();
+        if (e.getDevice() != null) {   // (Build 62) a by-letter device is turned back into places; the game learns where this device prints A
+            if (!sorted.get(dev, false)) sortPad(dev);
+            if (s <= 3 && byLetter.get(dev, false)) s = new int[]{1, 0, 3, 2}[s];
+            if (dev != lastPad) { lastPad = dev; js("ARP.native.pad&&ARP.native.pad('" + printOf.get(dev, "") + "','" + nameOf.get(dev, "") + "')"); }
+        }
         int a = e.getAction();
         if (a == KeyEvent.ACTION_DOWN) js("ARP.native.button(" + s + ",true)");
         else if (a == KeyEvent.ACTION_UP) js("ARP.native.button(" + s + ",false)");

@@ -26,6 +26,24 @@ def main(out):
              'body.phone .dev{--dw:min(100vw,calc((var(--fh,100svh) - 64px) * .7156)) !important;--up:max(0px,calc((var(--fh,100svh) - var(--dw) * 1.3975) / 2)) !important}'
              '@media (orientation:landscape){body.phone .dev{width:calc(var(--fh,100svh) * .86 * .7156) !important;--up:calc(var(--fh,100svh) * .07) !important;margin-top:calc(var(--fh,100svh) * .07) !important}}</style>\n'
              '<script>(function(){var s=function(){document.documentElement.style.setProperty("--fh",window.innerHeight+"px")};s();addEventListener("resize",s);addEventListener("orientationchange",function(){setTimeout(s,250)})})()</script>\n')
+    # THE REFRESH BUTTON (Zac 12-17: "can you build a refresh button instead?"): an open artifact never moves to a newer version by itself, and
+    # the frame may not reload claude.ai around it. After every publish Stella writes the new version's id to this artifact's own database
+    # (meta/latest); the button reads it and moves the game's frame to that version — and turns orange (NEW VERSION) the moment one is waiting.
+    # Needs the db capability on the publish. Artifact only: the website and the apps update themselves.
+    body += ('\n<button id="arp-refresh" class="arp-refresh" hidden>CURRENT</button>\n'
+             # in the orange strip, at its right end (Zac 12-17: "put that refresh button higher right in the orange strip"); with no strip
+             # (full screen, a phone) it keeps to a corner
+             '<style>.arp-refresh{position:absolute;top:5px;right:12px;z-index:60;font:700 10px/1 ui-monospace,Menlo,monospace;letter-spacing:.16em;'
+             'color:#ff5c22;background:#140600;border:0;border-radius:999px;padding:5px 11px;cursor:pointer}'
+             '.arp-refresh:hover{color:#fff}.arp-refresh.new{background:#fff;color:#140600}'
+             'body.full .arp-refresh{position:fixed;top:6px;right:8px;opacity:.6}body.phone .arp-refresh{position:fixed;top:auto;bottom:8px;right:8px}</style>\n'
+             '<script type="module">(async () => { const btn = document.getElementById("arp-refresh"); if (!btn || !window.claude || !window.claude.use) return;'
+             ' const mine = (location.pathname.match(/\\/_f\\/([^/]+)\\//) || [])[1] || ""; let latest = "";'
+             ' const show = () => { const isNew = !!latest && latest !== mine; btn.classList.toggle("new", isNew); btn.textContent = isNew ? "NEW VERSION \u00b7 REFRESH" : "CURRENT"; btn.style.cursor = isNew ? "pointer" : "default" };'   # (Zac 12-17: "just tells me to refresh when there is a new version. if im up to date, just say CURRENT")
+             ' btn.addEventListener("click", e => { btn.blur(); e.preventDefault(); e.stopPropagation(); if (latest && latest !== mine && mine) { btn.textContent = "LOADING"; location.href = location.pathname.replace(/\\/_f\\/[^/]+\\//, "/_f/" + latest + "/") } });'
+             ' btn.addEventListener("pointerdown", e => e.stopPropagation()); btn.addEventListener("keydown", e => e.preventDefault());'
+             ' let db = null; try { db = await window.claude.use("db") } catch (e) {} if (!db) return; btn.hidden = false;'
+             ' db.doc("meta/latest").onSnapshot(s => { const d = s && s.exists ? s.data() : null; latest = (d && d.version) || ""; show() }, () => {}) })()</script>\n')
     page = head.strip() + '\n' + body.strip() + '\n'
     assert page.lstrip().startswith('<meta name="viewport"') or '<title>' in page[:8000], 'the title must sit in the first 8 KB'
     if os.path.isdir(out): shutil.rmtree(out)

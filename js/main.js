@@ -43,7 +43,7 @@ const S = {
 const RACKKEYS = ['a', 'b', 'x', 'y'], NOTE_LO = 36, NOTE_HI = 84, MAX_NOTES = 8, NOTES_LO = 60, MAX_LIT = 12;   // NOTES: two octaves from middle C, up to twelve lit   // chords live on the editor's four octaves; RANGE moves them anywhere
 /* settings survive between visits (this browser only); a blocked or empty store just means defaults */
 const DRUM_KNOBS = ['FILTER', 'DRIVE', 'SMASH', 'RANDOM'];   // (2.25.1: REPEAT → RANDOM, a chance per bar of a musical variation)   // the DRUMS page's four knobs (2.23)
-const SAVE_KEY = 'arpcade.v1', SAVED = ['view', 'dfx', 'engine', 'sound', 'pattern', 'dir', 'cx', 'octs', 'bpm', 'slots', 'orders', 'slot', 'layout', 'rackSel', 'rack', 'shape', 'rate', 'gate', 'swing', 'prog', 'drums', 'drumLv', 'key', 'mode', 'progIdx', 'progSig', 'auto', 'ownChords', 'src', 'notes', 'mono', 'poly', 'chance', 'ghost', 'drift', 'machSeed', 'presetName', 'cbars', 'level'];
+const SAVE_KEY = 'arpcade.v1', SAVED = ['view', 'padLay', 'dfx', 'engine', 'sound', 'pattern', 'dir', 'cx', 'octs', 'bpm', 'slots', 'orders', 'slot', 'layout', 'rackSel', 'rack', 'shape', 'rate', 'gate', 'swing', 'prog', 'drums', 'drumLv', 'key', 'mode', 'progIdx', 'progSig', 'auto', 'ownChords', 'src', 'notes', 'mono', 'poly', 'chance', 'ghost', 'drift', 'machSeed', 'presetName', 'cbars', 'level'];
 /* every saved value is checked on the way in: a damaged or older save can change a setting back to its default, never break the game */
 const int = (v, lo, hi, d) => { if (typeof v !== 'number' && (typeof v !== 'string' || v.trim() === '')) return d; v = Math.round(+v); return Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : d };
 /* a list of chords as it comes out of storage, made safe: real notes only, each chord brought home by whole octaves (an older version let a chord
@@ -75,6 +75,7 @@ function applySettings(o, live) {
     if (S.octs.every(v => v === null)) S.octs = [0, 1, null];
     if (o.layout === 'bottom' || o.layout === 'right') S.layout = o.layout;
     if (o.view === 'hand' || o.view === 'full') S.view = o.view;   // VISUAL (Build 61)
+    if (o.padLay && typeof o.padLay === 'object' && !Array.isArray(o.padLay)) { S.padLay = {}; for (const k in o.padLay) if (o.padLay[k] === 'right' || o.padLay[k] === 'bottom') S.padLay[String(k).slice(0, 200)] = o.padLay[k] }   // (Build 62) LAYOUT per controller
     if (o.rackSel && typeof o.rackSel === 'object') for (const r of RACKKEYS) S.rackSel[r] = int(o.rackSel[r], 0, 2, 0);
     if (RACKKEYS.includes(o.rack)) S.rack = o.rack;
     if (Array.isArray(o.shape)) S.shape = [0, 1, 2].map(e => NSOUND.map(n => [0, 1, 2, 3].map(k => int(((o.shape[e] || [])[n] || [])[k], 0, 10, 5))));
@@ -322,7 +323,7 @@ function applyFactory(f) { S.src = 0; S.lab = -1; S.presetName = f.name; setBpm(
   S.auto = false; S.slot = 0 }   // ONE chord (Zac 12-16: "dont AUTOMATICALLY do chord progressions unless people choose that"); AUTO is yours to turn on
 /* SUMMON (the randomizer): a FACTORY preset that suits your tempo (within 12% of its range, or of half or double it — drum and bass lives at 86 as well
    as 172; if nothing fits, the three nearest), never the one before, the machine scenes twice as likely. No glitch, no name: the new world arrives */
-function roll(rnd, force) { rnd = rnd || Math.random;
+function roll(rnd, force) { rnd = rnd || Math.random; try { if (S.screen === 'play' || S.screen === 'menu') S.undo = capture() } catch (e) {}   // (Build 62) a roll can be taken back: PRESETS › X UNDO
   const order = FACTORY.map((f, i) => [0, i]).filter(([, i]) => i !== lastRecipe);   // (Build 58) any preset but the one before; it brings its own tempo
   const fit = order.filter(([d]) => d <= .12), cand = (fit.length ? fit : order.slice(0, 3)).map(([, i]) => i), bag = cand.flatMap(i => FACTORY[i].scene ? [i, i] : [i]);
   const fi = force != null ? force : bag[Math.floor(rnd() * bag.length)]; lastRecipe = fi; applyFactory(FACTORY[fi]);
@@ -987,18 +988,20 @@ function octStep(d) { const i = S.octSel, cur = S.octs[i]; let nx;
    box = where it sits on the page [x, y, w, h], from the page's corner — the white frame, and what a finger or the mouse hits. */
 const macro = (n, k) => ({n, get: () => shapeNow()[k], step: d => { const sh = shapeNow(), v = clamp(sh[k] + d, 0, 10); if (v === sh[k]) return; sh[k] = v }, repeat: true});
 const OCTS = [-3, -2, -1, 0, 1, 2, 3, null];
-const VOICE_Y = 81, SND_Y = 106, SND_ROW = 16;   // ENGINE page (2.40.1): MONO | POLY under the cards, then the nine sounds spread down the page
+/* ENGINE page (Build 62, Zac 12-17: "line up the engines screen left. then a list of all 9 engine sounds top to bottom. MONO/POLY on the bottom"):
+   the three worlds stacked down the left, the nine sounds in one column beside them, MONO | POLY across the bottom */
+const ENG_X = 4, ENG_W = 56, ENG_H = 49, ENG_GAP = 3, SND_X = 66, SND_Y = 7, SND_ROW = 17, VOICE_Y = 163;
 const pickOf = (n, count, get, put, box, more) => Object.assign({n, k: 'pick', count, get, put, box}, more || {});
 const CTL = {
   RESET: [{n: 'RESET', k: 'act', act: () => resetAll(), box: () => [PW / 2 - 36, 18, 72, 70]}],
   LAB: [pickOf('ENGINE', () => 3, () => S.labEng, i => { S.labEng = i; labPick(S.labSel[i]) }, () => [2, 11, PW - 4, 18]),
         {n: 'PATCHES', k: 'lab', box: () => [2, 32, PW - 4, 117], hit: (x, y) => { const r = Math.floor((y - 31.5) / 13); return r < 0 || r >= 9 ? -1 : S.labTop + r }},
         {n: 'RATE', k: 'rate', box: () => [2, 156, PW - 4, 26], hit: (x, y) => clamp(Math.ceil((x - 38) / ((PW - 46) / 10)), 0, 10)}],
-  ENGINE: [pickOf('ENGINE', () => 3, () => S.engine, i => { S.engine = i }, () => [2, 2, PW - 4, 76], {done: () => glitch(.7), hit: (x, y) => y < 80 ? Math.floor((x - 4) / 60.5) : -1}),
+  ENGINE: [pickOf('ENGINE', () => 3, () => S.engine, i => { S.engine = i }, () => [2, 2, ENG_W + 4, 3 * ENG_H + 2 * ENG_GAP + 4], {done: () => glitch(.7), grid: {rows: 3}, hit: (x, y) => x > ENG_X + ENG_W + 2 || y > VOICE_Y - 3 ? -1 : clamp(Math.floor((y - ENG_X) / (ENG_H + ENG_GAP)), 0, 2)}),
            /* VOICE (Zac 12-16): MONO or POLY for this engine, right under the engine cards (12-16: "bad use of space" — the sounds then fill
               the rest of the page) — ▼ from the engines, ◀▶ flips it, a click on a half picks it */
            pickOf('VOICE', () => 2, () => monoNow() ? 0 : 1, i => { S.mono[S.engine][S.sound[S.engine]] = 1 - i }, () => [2, VOICE_Y, PW - 4, 17], {stop: true, hit: (x, y) => y < VOICE_Y || y > VOICE_Y + 17 ? -1 : x < PW / 2 ? 0 : 1}),
-           pickOf('SOUND', () => 9, () => S.sound[S.engine], i => { S.sound[S.engine] = i }, () => [2, SND_Y - 5, PW - 4, 4 * SND_ROW + 17], {grid: {rows: 5},   /* (Build 49, Zac 12-16: the box was choking the bottom row's underline) */ hit: (x, y) => { const r = Math.floor((y - SND_Y + 2.5) / SND_ROW); return r < 0 || r > 4 ? -1 : (x > PW / 2 ? 5 + r : r) > 8 ? -1 : (x > PW / 2 ? 5 + r : r) }})],
+           pickOf('SOUND', () => 9, () => S.sound[S.engine], i => { S.sound[S.engine] = i }, () => [SND_X - 4, SND_Y - 4, PW - SND_X + 2, 8 * SND_ROW + 17], {grid: {rows: 9}, hit: (x, y) => { if (x < SND_X - 4) return -1; const r = Math.floor((y - SND_Y + 2.5) / SND_ROW); return r < 0 || r > 8 ? -1 : r }})],
 
   SOUND: [pickOf('SOUND', () => 9, () => S.sound[S.engine], i => { S.sound[S.engine] = i }, () => [2, 104, PW * .68 - 1, 18], {word: () => AU.ENGINES[S.engine].sounds[S.sound[S.engine]].name}),
           ...['TONE', 'PUNCH', 'ATTACK', 'TAIL'].map((n, k) => Object.assign(macro(n, k), {k: 'value', box: () => [3 + k * 46, 125, 40, 52]})),
@@ -1057,7 +1060,7 @@ const CTL = {
            box: () => [2, 86, PW - 4, 96], hit: (x, y) => { const r = Math.floor((y - SAVE_Y + 2.5) / SAVE_ROW); return r < 0 || r >= SAVE_ROWS ? -1 : (S.bank ? S.facTop : S.saveTop) + r }},
           pickOf('BANK', () => 2, () => 1 - S.bank, i => { S.bank = 1 - i; S.replaceUntil = 0 }, () => [2, 2, PW - 4, 16])],   // ◀ FACTORY ▶ / ◀ USER ▶ (S.bank 1 = FACTORY)
   EXPORT: [{n: 'EXPORT', k: 'act', act: () => exportNow(), box: () => [PW / 2 - 28, 18, 56, 46]}, pickOf('BARS', () => EXPORT_BARS.length, () => S.exportBars, i => { S.exportBars = i }, () => [2, 87, PW - 4, 18])],   // in reading order: ▼ goes down the page
-  BUTTONS: [pickOf('LAYOUT', () => 2, () => S.layout === 'bottom' ? 1 : 0, i => { S.layout = i ? 'bottom' : 'right' }, () => [2, 6, PW - 4, 76])],
+  BUTTONS: [pickOf('LAYOUT', () => 2, () => layNow() === 'bottom' ? 1 : 0, i => setLay(i ? 'bottom' : 'right'), () => [2, 6, PW - 4, 76])],   // (Build 62) for the controller in hand
   VISUAL: [pickOf('VIEW', () => 2, () => viewNow() === 'full' ? 1 : 0, i => setView(i ? 'full' : 'hand'), () => [2, 6, PW - 4, 76])],   // (Build 61) ◀ THE HANDHELD ▶ / ◀ 4:3 FULL SCREEN ▶
   QUIT: [{n: 'QUIT', k: 'act', act: () => quit(), box: () => [PW / 2 - 36, 15, 72, 70]}],
 };
@@ -1122,7 +1125,7 @@ function labPick(i) { const list = labList(S.labEng); if (!list.length) return; 
 if (!/[?&]keep(&|=|$)/.test(location.search)) loadRange();   // a fresh start: the sound it opens on (BASS) in its own range
 /* EVERY OPEN STARTS ON A FACTORY PRESET (Build 52, Zac 12-16: "every time you boot up the game a FACTORY PRESET should already be loaded at random"): it replaces the
    12-15 fresh start's BASS / level 1 / no effects. Any preset (the machine scenes twice as likely), exactly as made; your key stays, your own chords wait in
-   PROGRESSIONS, the drums start off, nothing plays until you press PLAY; a tempo that doesn't suit it moves to its own. PRESETS › FACTORY opens on it.
+   CHANGES, the drums start off, nothing plays until you press PLAY; a tempo that doesn't suit it moves to its own. PRESETS › FACTORY opens on it.
    Tests keep the plain fresh start: ?skipintro, ?keep or ?nopreset. */
 function bootPreset() { const bag = FACTORY.flatMap((f, i) => f.scene ? [i, i] : [i]), i = bag[Math.floor(Math.random() * bag.length)], f = FACTORY[i];
   applyFactory(f); lastRecipe = i; S.facSel = i; facView() }
@@ -1157,7 +1160,7 @@ function preview(dur, hold) { // a short stab of the current chord, even while p
 /* ───────── controls ───────── */
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 /* the menu's rows, top to bottom. What each page holds is in CTL; RESUME has no page — A on it goes straight back to the music. */
-const MENU_NAME = {CHORDS: 'PROGRESSIONS', SAVES: 'PRESETS'};   // (Build 52, Zac 12-16: "SAVES becomes presets? with the same icon? USER vs. FACTORY?")   // (2.44, Zac 12-16: "instead of CHORDS we call that category in the MENU PROGRESSIONS")
+const MENU_NAME = {CHORDS: 'CHANGES', SAVES: 'PRESETS'};   // (Build 62, Zac 12-17: "do CHANGES instead please" — the musician's word for a chord progression)   // (Build 52, Zac 12-16: "SAVES becomes presets? with the same icon? USER vs. FACTORY?")   // (2.44, Zac 12-16: "instead of CHORDS we call that category in the MENU PROGRESSIONS")
 /* (2.45, Zac 12-16: "remove RESUME of MENUS and add LAB" — B or START already go back to playing) */
 const MENU = ['RESET', 'SAVES', 'ENGINE', 'CHORDS', 'NOTES', 'SOUND', 'PATTERN', 'DIRECTION', 'RANGE', 'TEMPO', 'DRUMS', 'EXPORT', 'BUTTONS', 'VISUAL', 'LAB', 'QUIT'].map(k => ({k}));   // (Build 57, Zac 12-17: "move PRESETS top below RESET")
 /* (2.36, Zac 12-15: "a clean line all the way down the side ... even length as this bar next to it") one even column, its first row level with the
@@ -1321,36 +1324,41 @@ function release(k) {
 /* THE KEYBOARD (2.25.1, Zac 12-15: "instead of ABXY on keyboard it should be ZSXD because it's the same shape"): the face buttons are the diamond
    S (top = X) · Z (left = Y) · D (right = A) · X (bottom = B), and the four shoulders are the top row in order: Q W E R = LB L R RB. */
 const KEYS = {ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', s: 'x', z: 'y', d: 'a', x: 'b', q: 'l2', w: 'l', e: 'r', r: 'r2', h: 'home', ' ': 'select', Enter: 'start', Escape: 'start'};
+/* (Build 62) by the key's PLACE first (e.code), so the diamond and the shoulders sit in the same spots on a German, French, Russian or Greek
+   keyboard; the letter is the fallback */
+const CODES = {ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', KeyS: 'x', KeyZ: 'y', KeyD: 'a', KeyX: 'b', KeyQ: 'l2', KeyW: 'l', KeyE: 'r', KeyR: 'r2', KeyH: 'home', Space: 'select', Enter: 'start', NumpadEnter: 'start', Escape: 'start'};
+const keyHeld = new Map();   // the button each physical key pressed, so its release lets go of that same button even if the screen changed in between
 const down = new Map(), padPrev = {}; let latched = null;
 const nativePad = {connected: false, id: 'native', index: 0, mapping: 'standard', buttons: Array.from({length: 17}, () => ({pressed: false, value: 0})), axes: [0, 0, 0, 0]};
 /* let go of everything: the window lost focus, the page was hidden, or the controller vanished (a key-up that never arrives must not leave a rack open or an arrow repeating) */
 function releaseAll() { S.yDeleted = true; S.heldUsed = true;   // losing the window is not a tap: it never switches a rack off
-  for (const k of [...down.keys()]) { down.delete(k); release(k) } for (const k in padPrev) padPrev[k] = false;
+  for (const k of [...down.keys()]) { down.delete(k); release(k) } for (const k in padPrev) padPrev[k] = false; keyHeld.clear();
   nativePad.buttons.forEach(b => { b.pressed = false; b.value = 0; b.pending = false }); nativePad.axes = [0, 0, 0, 0]; padKey = null;   // (padKey: a controller button still physically down is treated as 'held at connect', not pressed again)
   unlatch(); if (S.held) release(S.held) }
 addEventListener('blur', releaseAll);
 /* in the menus a keyboard works like a keyboard (Zac 12-15: "clicking through everything on a mouse and keyboard feels kinda unusable"): Enter = A (open,
    set), Esc or Backspace = B (back; from the menu list, back to playing). On the play screen Enter and Esc still open the menu. */
-function keyFor(e) { if (S.screen === 'menu' || S.screen === 'chords' || S.screen === 'lib') { if (e.key === 'Enter') return 'a'; if (e.key === 'Escape') return S.screen === 'menu' ? 'esc' : 'b'; if (e.key === 'Backspace') return 'b' }
-  return KEYS[e.key] || KEYS[e.key.length === 1 ? e.key.toLowerCase() : ''] }
+function keyFor(e) { const c = e.code || '', k = e.key || ''; if (S.screen === 'menu' || S.screen === 'chords' || S.screen === 'lib') { if (k === 'Enter' || c === 'NumpadEnter') return 'a'; if (k === 'Escape') return S.screen === 'menu' ? 'esc' : 'b'; if (k === 'Backspace') return 'b' }
+  return CODES[c] || KEYS[k] || KEYS[k.length === 1 ? k.toLowerCase() : ''] }
 /* COMPUTER SHORTCUTS (Zac 12-15), on top of the handheld's buttons: 1–8 complexity · (H = the centre button = randomize) · Tab next engine · − / = tempo (Shift: by 5) ·
    T tap tempo · M menu. (Naming a save, or the CONTROLS sheet being open, takes the keys first.) */
 addEventListener('keydown', e => { if (e.metaKey || e.ctrlKey || e.altKey || e.repeat && !['-', '=', '_', '+'].includes(e.key) || S.naming || S.screen === 'boot') return;
-  const play = S.screen === 'play', k = e.key; let did = true;
-  if (/^[1-8]$/.test(k) && play) S.cx = +k;
+  const play = S.screen === 'play', k = e.key, c = e.code || '', dig = /^(Digit|Numpad)([1-8])$/.exec(c); let did = true;   // (Build 62) by place: the number row and the keypad, on any keyboard
+  if ((dig || /^[1-8]$/.test(k)) && play) S.cx = dig ? +dig[2] : +k;
   else if (k === 'Tab') { if (play) nextEngine() }
-  else if (k === '-' || k === '_' || k === '=' || k === '+') { setBpm(S.bpm + (k === '-' || k === '_' ? -1 : 1) * (e.shiftKey ? 5 : 1)) }
-  else if (k === 't' || k === 'T') { tapTempo() }
-  else if ((k === 'm' || k === 'M') && !e.repeat) { if (play) pause(); else if (S.screen === 'menu') resume() }
+  else if (c === 'Minus' || c === 'Equal' || c === 'NumpadSubtract' || c === 'NumpadAdd' || k === '-' || k === '_' || k === '=' || k === '+') { setBpm(S.bpm + (c === 'Minus' || c === 'NumpadSubtract' || k === '-' || k === '_' ? -1 : 1) * (e.shiftKey ? 5 : 1)) }
+  else if (c === 'KeyT' || k === 't' || k === 'T') { tapTempo() }
+  else if ((c === 'KeyM' || k === 'm' || k === 'M') && !e.repeat) { if (play) pause(); else if (S.screen === 'menu') resume() }
   else did = false;
   if (did) { e.preventDefault(); e.stopImmediatePropagation() } });
 addEventListener('keydown', e => { if (e.metaKey || e.ctrlKey || e.altKey) return; const k = keyFor(e); if (!k) return; e.preventDefault();
-  au.unlock();
+  if (e.repeat) return;   // (Build 62) a held key is one press — the game repeats held arrows itself; a held Esc no longer reopens the menu
+  au.unlock(); keyHeld.set(e.code || e.key, k);
   if (down.has(k)) return; down.set(k, {t: nowS(), last: nowS()}); press(k) });
-addEventListener('keyup', e => { const k = keyFor(e); if (!k) return; down.delete(k); release(k) });
+addEventListener('keyup', e => { const id = e.code || e.key, k = keyHeld.has(id) ? keyHeld.get(id) : keyFor(e); keyHeld.delete(id); if (!k) return; down.delete(k); release(k) });   // (Build 62) let go of the button this key pressed
 document.querySelectorAll('[data-k]').forEach(b => {
   const k = b.dataset.k;
-  b.addEventListener('pointerdown', e => { e.preventDefault(); try { b.setPointerCapture(e.pointerId) } catch (x) {} au.unlock();
+  b.addEventListener('pointerdown', e => { if (e.pointerType === 'mouse' && e.button !== 0) return; e.preventDefault(); try { b.setPointerCapture(e.pointerId) } catch (x) {} au.unlock();   // (Build 62) right and middle clicks press nothing
     if (RACKKEYS.includes(k) && S.screen === 'play' && e.pointerType === 'mouse') {   // a mouse can't hold a rack and press the arrows at once, so with a mouse a rack button latches — click = held down, click again = let go. A FINGER holds it, like the real button (Zac 12-16: "HOLD A or HOLD B and do sound effects, not toggle them")
       const was = latched; if (was) unlatch(was === k); if (was === k) return;
       latched = k; b.classList.add('down'); press(k); return }
@@ -1430,6 +1438,7 @@ function boxNext(cs, i, k) { const b = cs[i].box(), cx = b[0] + b[2] / 2, cy = b
     const sc = (gap > 0 ? 1000 : 0) + ahead + 2 * gap + .01 * Math.abs(vert ? ox - cx : oy - cy); if (sc < bs) { bs = sc; best = j } });   // (Build 51) a box in the same row / column wins first (RIGHT from DIRECTION = DRIFT beside it, not CHANCE up a row)
   return best }
 function gridMove(c, k) { const g = c.grid, i = c.get(), col = i < g.rows ? 0 : 1, row = col ? i - g.rows : i, last = c.count() - 1; let nx = i;
+  if (last < g.rows && (k === 'left' || k === 'right')) return;   // (Build 62) one column: ▲▼ walk it, ◀▶ stay put
   if (k === 'down') nx = Math.min(col ? last : g.rows - 1, i + 1); else if (k === 'up') nx = row === 0 ? i : i - 1; else nx = k === 'right' ? (col ? i : Math.min(last, g.rows + row)) : (col ? row : i);
   if (nx !== i) { c.put(nx); if (c.done) c.done(i) } }
 function applyStep(c, d) { const n = c.count(), old = c.get(), nx = c.stop ? clamp(old + d, 0, n - 1) : ((old < 0 ? 0 : old) + d + n) % n; if (nx === old && c.stop) return; if (c.ok && !c.ok(nx)) { toast('ONE KEYBOARD STAYS ON'); return }
@@ -1437,7 +1446,8 @@ function applyStep(c, d) { const n = c.count(), old = c.get(), nx = c.stop ? cla
 /* THE MOUSE, COMPUTER-STYLE (2.25.1): hover a menu row to see its page, one click opens it · the scroll wheel moves through the menu list, turns
    the control under it (or the one that is open), and changes the complexity on the play screen · a dial can be dragged up and down */
 let dragCtl = null;
-hiCv.addEventListener('pointerdown', e => { au.unlock(); dragCtl = null; screenClick(e); if (dragCtl) { try { hiCv.setPointerCapture(e.pointerId) } catch (x) {} } });
+hiCv.addEventListener('contextmenu', e => e.preventDefault());   // (Build 62) no "Save image as" over the game
+hiCv.addEventListener('pointerdown', e => { if (e.pointerType === 'mouse' && e.button !== 0) return; au.unlock(); dragCtl = null; screenClick(e); if (dragCtl) { try { hiCv.setPointerCapture(e.pointerId) } catch (x) {} } });
 addEventListener('pointerup', () => { const g = dragCtl; dragCtl = null; if (g && !g.moved && S.screen === 'menu') g.c.step(g.side) });
 addEventListener('pointercancel', () => { dragCtl = null });
 hiCv.addEventListener('pointermove', e => { const [x, y] = screenPoint(e);
@@ -1463,31 +1473,79 @@ A.native = {
     if (on) { au.unlock() } },
   axes(x, y, z, rz) { nativePad.connected = true; nativePad.axes = [+x || 0, +y || 0, +z || 0, +rz || 0] },
   reset() { releaseAll() },   // the app went to the background
+  pad(print, name) { nativePad.print = print === 'right' || print === 'bottom' ? print : null; nativePad.name = String(name || '').slice(0, 60); padTold = {} },   // (Build 62) the app names the device and where its A is printed
 };
-const padLayout = id => /xbox|xinput|microsoft|(^|[^0-9a-f])0*45e([^0-9a-f]|$)|playstation|dualsense|dualshock|wireless controller.*054c|(^|[^0-9a-f])0*54c([^0-9a-f]|$)/i.test(id) ? 'bottom' : /nintendo|pro controller|joy-?con|(^|[^0-9a-f])0*57e([^0-9a-f]|$)/i.test(id) ? 'right' : null;   // (Build 61) which face button is A, by the controller's own name
+/* EVERY CONTROLLER BY ITS OWN LETTERS (Build 61, Zac 12-17: "youve got my xbox controllers backways"; Build 62: the deep dive into every controller,
+   browser and handheld — Arpcade-private/research_notes/ARPCADE controller mapping). Which button is A, in this order:
+   1. the player's own choice for THIS controller (BUTTONS → LAYOUT while it is plugged in), kept per controller — a guess never overwrites it;
+   2. how the browser numbers the face buttons: Chrome, Edge and Firefox by PLACE (0 = the bottom button), Safari and every iPhone / iPad browser
+      (and the iPhone app) by LETTER (0 = the button printed A, whatever the brand);
+   3. who made it: Xbox and PlayStation print A at the bottom; Nintendo, SNES-style pads and most 8BitDo pads on the right; a Retroid or AYN
+      handheld names itself "Xbox Wireless Controller" in its Xbox mode but is printed like a Nintendo pad, and in its own mode it sends by letter;
+   4. anything else: LAYOUT on BUTTONS.
+   A controller with no standard layout (mapping '') is read through its maker's raw table, its d-pad from the hat axis. The pad that plays is the
+   one touched last (Steam and DS4Windows add copies of a pad). The randomizer: the middle buttons (16, 17 — not 17 on Windows Xbox pads, where
+   it is an Elite paddle), and with no rack held either stick click. */
+const UA = navigator.userAgent || '', WEBKIT_GC = /iPhone|iPad|iPod/.test(UA) || (/Macintosh/.test(UA) && /Apple/.test(navigator.vendor || '') && !/Chrome|Chromium|Edg|Firefox/.test(UA));
+const IOS_APP = /[?&]ios(&|=|$)/.test(location.search) && !/[?&]native(&|=|$)/.test(location.search);   // the iPhone app (the Android app on a phone also says ?ios, with ?native)
+const RAW = {   // printed letters → raw button numbers, for pads the browser does not recognise (mapping '')
+  sony: {a: 1, b: 2, x: 0, y: 3, l: 4, r: 5, l2: 6, r2: 7, select: 8, start: 9, l3: 10, r3: 11, home: [12, 13]},
+  nintendo: {a: 1, b: 0, x: 3, y: 2, l: 4, r: 5, l2: 6, r2: 7, select: 8, start: 9, l3: 10, r3: 11, home: [12, 13]},
+  '8bitdo': {a: 0, b: 1, x: 3, y: 4, l: 6, r: 7, l2: 8, r2: 9, select: 10, start: 11, l3: 13, r3: 14, home: [12]},
+  snes: {a: 1, b: 2, x: 0, y: 3, l: 4, r: 5, l2: 6, r2: 7, select: 8, start: 9, home: []}};
+const hexIn = (id, re) => { const m = id.match(re); return m ? parseInt(m[1], 16) : null };
+function padProfile(id, mapping, native) { id = id || ''; const low = id.toLowerCase();
+  let vid = hexIn(id, /vendor:\s*([0-9a-f]{1,4})/i), pid = hexIn(id, /product:\s*([0-9a-f]{1,4})/i);
+  { const m = id.match(/^([0-9a-f]{1,4})-([0-9a-f]{1,4})-/i); if (m && vid === null) { vid = parseInt(m[1], 16); pid = parseInt(m[2], 16) } }
+  const hh = vid === 0x2022 || vid === 0x2020 || vid === 0x484b || /retroid|odin controller|retrogame_joypad/.test(low);
+  const fam = hh ? 'handheld' : vid === 0x057e || /pro controller|joy-?con|nintendo|switch/.test(low) ? 'nintendo' : vid === 0x2dc8 || /8bitdo/.test(low) ? '8bitdo'
+    : vid === 0x054c || /dualsense|dualshock|playstation|^wireless controller/.test(low) ? 'sony' : vid === 0x045e || /xinput|xbox|x-box|microsoft/.test(low) ? 'xbox'
+    : vid === 0x0079 || /snes|usb gamepad/.test(low) ? 'snes' : 'other';
+  const print = fam === 'xbox' || fam === 'sony' ? 'bottom' : fam === '8bitdo' ? (/ultimate c|ultimate 2c|xbox/.test(low) ? 'bottom' : 'right') : fam === 'other' ? null : 'right';
+  const xboxMode = /xbox/.test(low) || pid === 0x3002 || pid === 0x0112;   // a handheld in its Xbox mode sends by place; in its own mode, by letter
+  const codes = native ? (IOS_APP ? 'letters' : 'place') : WEBKIT_GC && mapping === 'standard' ? 'letters' : fam === 'handheld' && mapping === 'standard' && !xboxMode ? 'letters' : mapping === 'standard' ? 'place' : 'raw';
+  const name = id.replace(/\s*\((?:xinput )?standard gamepad[^)]*\)|\s*\(vendor:[^)]*\)/ig, '').replace(/^[0-9a-f]{1,4}-[0-9a-f]{1,4}-/i, '').replace(/ (extended )?gamepad$/i, '').trim() || 'CONTROLLER';
+  return {fam, print, codes, raw: codes === 'raw' ? RAW[fam] || null : null, name, xinput: /xinput/.test(low)} }
+const padKeyOf = p => (p === nativePad ? 'app|' + (nativePad.name || '') : p.id || '');
+/* where A is on the controller in hand: the player's own choice for it, else what its maker prints, else LAYOUT */
+function layOf(p, pr) { const own = (S.padLay || {})[padKeyOf(p)]; if (own) return own; if (p === nativePad && nativePad.print) return nativePad.print; return pr.print || S.layout }
+function faceOf(p, pr) { const lay = layOf(p, pr);
+  if (pr.raw) return {a: pr.raw.a, b: pr.raw.b, x: pr.raw.x, y: pr.raw.y};
+  if (pr.codes === 'letters') { const swap = (S.padLay || {})[padKeyOf(p)] && lay !== (pr.print || 'bottom'); return swap ? {a: 1, b: 0, x: 3, y: 2} : {a: 0, b: 1, x: 2, y: 3} }
+  return lay === 'bottom' ? {a: 0, b: 1, x: 2, y: 3} : {a: 1, b: 0, x: 3, y: 2} }
+let padActive = null, padTold = {}; const padLast = {};
+const padTouched = p => p.buttons.some(b => b && (b.pressed || b.value > .5)) || [0, 1, 2, 3].some(k => Math.abs(p.axes[k] || 0) > .5 && Math.abs(p.axes[k] || 0) <= 1.01);
+function pickPad() { let pads = []; try { pads = navigator.getGamepads ? [...navigator.getGamepads()].filter(x => x && x.connected) : [] } catch (e) { pads = [] }   // (a browser that forbids the controller here simply has none)
+  const t = nowS(); for (const x of pads) if (padTouched(x)) padLast[x.index] = t;
+  if (!pads.length) return null;
+  return pads.slice().sort((a, b) => (padLast[b.index] || 0) - (padLast[a.index] || 0) || (b.mapping === 'standard') - (a.mapping === 'standard') || a.index - b.index)[0] }
+const hatDirs = v => { if (!(Math.abs(v) <= 1.05)) return []; const i = ((Math.round((v + 1) * 3.5) % 8) + 8) % 8; return [['up'], ['up', 'right'], ['right'], ['down', 'right'], ['down'], ['down', 'left'], ['left'], ['up', 'left']][i] };
+let stickDir = null;
 function pollPad() {
-  let p = null;
-  if (nativePad.connected) p = nativePad;   // inside the Android app: its buttons, not the browser's gamepad list
-  else { const pads = navigator.getGamepads ? navigator.getGamepads() : []; for (const x of pads) if (x && x.connected) { p = x; break } }
-  padHere = !!p;
-  if (!p) { if (padKey !== null) for (const k in padPrev) if (padPrev[k]) { padPrev[k] = false; down.delete(k); release(k) }   // the controller dropped out: its buttons are let go
-    padKey = null; return }
-  const id = (p.index || 0) + ':' + (p.id || ''), fresh = padKey !== id && p !== nativePad; padKey = id;   // the app sends real press/release edges, so nothing to guard
-  /* EVERY CONTROLLER BY ITS OWN LETTERS (Build 61, Zac 12-17 with an Xbox controller: "youve got my xbox controllers backways"): the browser numbers
-     the face buttons by place (0 = bottom, 1 = right), so the letters printed on them depend on the maker. Plugged in, a controller that names
-     its maker sets LAYOUT for itself — Xbox (Microsoft 045e) and PlayStation (Sony 054c, Cross confirms) have A at the bottom, Nintendo (057e)
-     on the right, like the handheld; any other keeps the LAYOUT chosen on BUTTONS (and BUTTONS can still change it) */
-  if (fresh) { const lay = padLayout(p.id || ''); if (lay && lay !== S.layout) { S.layout = lay; toast(lay === 'bottom' ? 'A ON THE BOTTOM, LIKE YOUR CONTROLLER' : 'A ON THE RIGHT, LIKE YOUR CONTROLLER') } }
-  const nin = S.layout !== 'bottom';
-  const map = {12: 'up', 13: 'down', 14: 'left', 15: 'right', 4: 'l', 5: 'r', 6: 'l2', 7: 'r2', 8: 'select', 9: 'start', 16: 'home', 17: 'home',   // (Build 61, Zac 12-17: "a middle like UPLOAD pic ... on my xbox controller - please make that the RANDOMIZER": 17 = Xbox Share, PlayStation touchpad)
-    0: nin ? 'b' : 'a', 1: nin ? 'a' : 'b', 2: nin ? 'y' : 'x', 3: nin ? 'x' : 'y'};
+  const p = nativePad.connected ? nativePad : pickPad();   // inside the apps: their buttons, not the browser's gamepad list
+  padHere = !!p; padActive = p;
+  const key = p ? (p === nativePad ? 'app' : p.index + ':' + (p.id || '')) : null;
+  if (padKey !== null && key !== padKey) { for (const k in padPrev) if (padPrev[k]) { padPrev[k] = false; down.delete(k); release(k) } }   // the controller dropped out or another took over: its buttons are let go
+  if (!p) { padKey = null; return }
+  const fresh = padKey !== key && p !== nativePad; padKey = key;   // (the apps send real press/release edges, so nothing to guard)
+  const pr = padProfile(p.id, p.mapping, p === nativePad), F = faceOf(p, pr), R = pr.raw;
+  if (fresh && !padTold[padKeyOf(p)]) { padTold[padKeyOf(p)] = true; const lay = layOf(p, pr); if (pr.print || (S.padLay || {})[padKeyOf(p)]) toast(lay === 'bottom' ? 'A ON THE BOTTOM, LIKE YOUR CONTROLLER' : 'A ON THE RIGHT, LIKE YOUR CONTROLLER') }
+  const map = {}; map[F.a] = 'a'; map[F.b] = 'b'; map[F.x] = 'x'; map[F.y] = 'y';
+  const sh = R || {l: 4, r: 5, l2: 6, r2: 7, select: 8, start: 9, l3: 10, r3: 11};
+  for (const k of ['l', 'r', 'l2', 'r2', 'select', 'start']) if (sh[k] != null) map[sh[k]] = k;
+  const homes = R ? R.home : [16].concat(pr.xinput ? [] : [17]);   // the middle buttons (Build 61, Zac 12-17: Share = the randomizer)
+  for (const h of homes) map[h] = 'home';
+  if (!S.held && sh.l3 != null) { map[sh.l3] = 'home'; map[sh.r3] = 'home' }   // a stick click rolls too — never while a rack is held (the sticks are swirling it)
+  if (!R) { map[12] = 'up'; map[13] = 'down'; map[14] = 'left'; map[15] = 'right' }
   const axes = p.axes || [];
-  swirlSticks(axes);
-  const sx = axes[0] || 0, sy = axes[1] || 0, free = !S.held && !stickLock;   // with no rack held, the left stick is arrows too
-  const virt = {up: free && sy < -.6, down: free && sy > .6, left: free && sx < -.6, right: free && sx > .6};
+  swirlSticks(axes.length > 9 && R ? [axes[0], axes[1], axes[2], axes[5]] : axes);
+  /* the left stick is arrows too while no rack is held: one direction at a time (the stronger one), pressed past 0.6 and let go under 0.4 */
+  const sx = axes[0] || 0, sy = axes[1] || 0, free = !S.held && !stickLock, big = Math.max(Math.abs(sx), Math.abs(sy));
+  stickDir = !free || big < (stickDir ? .4 : .6) ? null : Math.abs(sx) > Math.abs(sy) ? (sx < 0 ? 'left' : 'right') : (sy < 0 ? 'up' : 'down');
   const state = {};
   for (const i in map) { const b = p.buttons[i]; if (b && (b.pressed || b.value > .5 || b.pending)) { state[map[i]] = true; b.pending = false } }
-  for (const k in virt) if (virt[k]) state[k] = true;
+  if (stickDir) state[stickDir] = true;
+  if (R) { const h = axes.length > 9 ? axes[9] : null; if (h != null) for (const d of hatDirs(h)) state[d] = true }   // a raw pad's d-pad is its hat
   for (const k of ['up', 'down', 'left', 'right', 'a', 'b', 'x', 'y', 'l', 'r', 'l2', 'r2', 'select', 'start', 'home']) {
     if (fresh) { padPrev[k] = !!state[k]; continue }   // just connected: whatever is already held must be released first
     if (state[k] && !padPrev[k]) { down.set(k, {t: nowS(), last: nowS()}); press(k) }
@@ -1495,6 +1553,9 @@ function pollPad() {
     padPrev[k] = !!state[k];
   }
 }
+/* LAYOUT on BUTTONS: with a controller in hand it is set for that controller (and becomes the default for unknown ones) */
+const layNow = () => padActive ? layOf(padActive, padProfile(padActive.id, padActive.mapping, padActive === nativePad)) : S.layout;
+function setLay(v) { if (padActive) { S.padLay = Object.assign({}, S.padLay || {}, {[padKeyOf(padActive)]: v}) } S.layout = v }
 /* ── SWIRL: hold a rack button and move either stick. The first move wipes that rack's three levels and hands them to the stick.
    Direction blends the three effects (left = 1st, up or down = 2nd, right = 3rd, equal-power in between); distance = how wet.
    The stick springs to center = all three back to zero. Let go of the rack button first and the blend stays. D-pad = back to buttons. */
@@ -1664,6 +1725,7 @@ function label(s, y, c) { hi.text(s, PC, y, {c: c || WHITE, align: 'c', track: 1
    chipHalf remembers how wide the word is, so a click or a finger anywhere left of the word steps back and anywhere right of it steps on. */
 const OWN_BUTTONS = /[?&]nova(&|=|$)/.test(location.search), IN_APP = /[?&]native(&|=|$)/.test(location.search);
 let padHere = false, pointForce = null;
+A.game_pad = {padProfile, faceOf, layOf, hatDirs};   // (tests)
 const pointing = () => pointForce !== null ? pointForce : !(OWN_BUTTONS || (document.body.classList.contains('full') && (padHere || IN_APP)));
 const chipHalf = {};
 function sideArrows(x0, x1, y, on) { if (!(on && S.editing) && !pointing()) return; hi.text('◀', x0, y, {c: EMB}); hi.text('▶', x1, y, {c: EMB, align: 'r'}) }
@@ -1680,7 +1742,11 @@ function dial(x, y, r, v10, name, on, shown, mode) { const a0 = Math.PI * .75, a
   hi.uline(x, y, x + Math.cos(av) * (r - 2.5), y + Math.sin(av) * (r - 2.5), on ? WHITE : HG); hi.udisc(x, y, .8, on ? WHITE : HG);
   hi.text(name, x, y + r + 3, {c: on ? WHITE : MID, align: 'c'}); hi.text(shown != null ? String(shown) : String(v10), x, y + r + 14, {c: on ? EMB : DIM, align: 'c'}) }
 /* small hairline pictures of the three worlds */
-function iconWorld(e, cx, cy, t, L, lit) {
+/* the dodecahedron's twenty corners and thirty edges (the LEAD icon, Build 62) */
+const DODECA_V = (() => { const f = (1 + Math.sqrt(5)) / 2, g = 1 / f, v = []; for (const x of [-1, 1]) for (const y of [-1, 1]) for (const z of [-1, 1]) v.push([x, y, z]);
+  for (const a of [-1, 1]) for (const b of [-1, 1]) { v.push([0, a * g, b * f]); v.push([a * g, b * f, 0]); v.push([a * f, 0, b * g]) } return v })();
+const DODECA_E = (() => { const e = [], d = 2 / ((1 + Math.sqrt(5)) / 2); for (let i = 0; i < 20; i++) for (let j = i + 1; j < 20; j++) if (Math.abs(Math.hypot(DODECA_V[i][0] - DODECA_V[j][0], DODECA_V[i][1] - DODECA_V[j][1], DODECA_V[i][2] - DODECA_V[j][2]) - d) < 1e-6) e.push([i, j]); return e })();
+function iconWorld(e, cx, cy, t, L, lit, k) { k = k || 1;   // k: smaller in a tight spot (the ENGINE page's stacked cards)
   const c1 = lit ? HL : HG, c2 = lit ? HG : HD;
   if (e === 0) { hi.uellipse(cx, cy, 19, 5, c2, 'back'); hi.udisc(cx, cy, 9, [0, 0, 0]); hi.ucirc(cx, cy, 9, c1);
     for (const dy of [-4, 0, 4]) { const hw = Math.sqrt(81 - dy * dy) - 1; hi.uline(cx - hw, cy + dy, cx + hw, cy + dy, c2) }
@@ -1691,8 +1757,12 @@ function iconWorld(e, cx, cy, t, L, lit) {
     for (let k = 0; k < 9; k++) { const a = t * .7 + k * .7 + Math.sin(k * 2.1) * .3, r = 15 + Math.sin(k * 1.7 + t) * 3, bx = cx + Math.cos(a) * r * 1.2, by = Y - 6 + Math.sin(a) * r * .55, w = Math.sin(t * 9 + k) > 0 ? -1 : 0;
       if (Math.sin(a) > 0 && Math.abs(bx - cx) < R) continue;   // behind the sun
       hi.uline(bx - 2, by + w, bx, by + 1, lit ? HL : c2); hi.uline(bx, by + 1, bx + 2, by + w, lit ? HL : c2) } }
-  else { hi.ucirc(cx, cy, 20, lit ? HL : c2); hi.rect(cx - .25, cy - 23, .5, 3, lit ? EMB : c2); const a = t * .8, P = [[0, -13], [Math.cos(a) * 11, 0], [-Math.cos(a) * 11, 0], [0, 13], [Math.sin(a) * 6, -1], [-Math.sin(a) * 6, 1]];   // the orange octahedron in its ring
-    for (const [i0, i1] of [[0, 1], [0, 2], [0, 4], [0, 5], [3, 1], [3, 2], [3, 4], [3, 5], [1, 4], [4, 2], [2, 5], [5, 1]]) hi.uline(cx + P[i0][0], cy + P[i0][1], cx + P[i1][0], cy + P[i1][1], lit ? EMB : c1) }
+  else { const r = 20 * k; hi.ucirc(cx, cy, r, lit ? HL : c2); hi.rect(cx - .25, cy - r - 3, .5, 3, lit ? EMB : c2);
+    /* THE DODECAHEDRON (Build 62, Zac 12-17 on the artifact: "maybe more like a dodecahedron or something simpler octahedron" — the tesseract
+       came first and did not land): twelve pentagons turning in the ring, the edges facing you orange, the far ones dim, so it reads as a solid */
+    const a = t * .5, ca = Math.cos(a), sa = Math.sin(a), ct = Math.cos(.5), st = Math.sin(.5), s = 8 * k;
+    const V = DODECA_V.map(([x, y, z]) => { const x1 = x * ca + z * sa, z1 = -x * sa + z * ca, y1 = y * ct - z1 * st, z2 = y * st + z1 * ct; return [cx + x1 * s, cy + y1 * s, z2] });
+    for (const back of [true, false]) for (const [i0, i1] of DODECA_E) { const far = V[i0][2] + V[i1][2] < 0; if (far === back) hi.uline(V[i0][0], V[i0][1], V[i1][0], V[i1][1], far ? (lit ? HG : c2) : (lit ? EMB : c1)) } }
 }
 /* a ledger row: label ········· value */
 function ledger(k, v, y, hot) { hi.text(k, PX + 8, y, {c: MID}); const lw = hi.textW(k) + 4, vw = hi.textW(v) + 4; hi.dash(PX + 8 + lw, y + 5, PX + PW - 8 - vw, y + 5, HD, 255, 1, 3); hi.text(v, PX + PW - 8, y, {c: hot ? WHITE : DIM, align: 'r'}) }
@@ -1710,13 +1780,13 @@ function pgReset() {
 /* ENGINE: three worlds on top, the chosen one's nine sounds below. Choosing: the engine you are on wears a white frame. A locks it in — the
    frame turns orange — and the white frame drops to the sounds; A again locks the sound in and both show orange for a moment. */
 function pgEngine(L, t) { const pick = S.field === 1;
-  for (let e = 0; e < 3; e++) { const x = PX + 4 + e * 60.5, sel = e === S.engine;
-    hi.frame(x, PY + 4, 55, 72, sel ? HL : HD);
-    iconWorld(e, x + 27.5, PY + 34, t, L, sel); hi.text(AU.ENGINES[e].name, x + 27.5, PY + 62, {c: sel ? WHITE : MID, align: 'c'}) }
-  /* nine sounds (2.26) in two columns, five and four; a name too long for its column is drawn a little narrower */
-  AU.ENGINES[S.engine].sounds.forEach((sd, i) => { const col = i < 5 ? 0 : 1, y = PY + SND_Y + (i % 5) * SND_ROW, x = PX + 8 + col * (PW / 2), sel = i === S.sound[S.engine], shaped = S.shape[S.engine][i].some(v => v !== 5);
+  for (let e = 0; e < 3; e++) { const x = PX + ENG_X, y = PY + ENG_X + e * (ENG_H + ENG_GAP), sel = e === S.engine;
+    hi.frame(x, y, ENG_W, ENG_H, sel ? HL : HD);
+    iconWorld(e, x + ENG_W / 2, y + 20, t, L, sel, .8); hi.text(AU.ENGINES[e].name, x + ENG_W / 2, y + 37, {c: sel ? WHITE : MID, align: 'c'}) }
+  /* the nine sounds (2.26) in one column, top to bottom (Build 62); a name too long for the column is drawn a little narrower */
+  AU.ENGINES[S.engine].sounds.forEach((sd, i) => { const y = PY + SND_Y + i * SND_ROW, x = PX + SND_X, sel = i === S.sound[S.engine], shaped = S.shape[S.engine][i].some(v => v !== 5);
     if (sel) hi.rect(x, y + 2, 2, 2, EMB); else hi.frame(x, y + 2, 2, 2, shaped ? HL : HD);   // a sound you have shaped wears a brighter box
-    const tw = hi.textW(sd.name), avail = col ? PW / 2 - 23 : PW / 2 - 11; hi.text(sd.name, x + 7, y + (tw > avail ? 3.5 * (1 - avail / tw) : 0), {c: sel ? WHITE : MID, sc: tw > avail ? avail / tw : 1});
+    const tw = hi.textW(sd.name), avail = PW - SND_X - 11; hi.text(sd.name, x + 7, y + (tw > avail ? 3.5 * (1 - avail / tw) : 0), {c: sel ? WHITE : MID, sc: tw > avail ? avail / tw : 1});
     if (sel) hi.uline(x + 7, y + 9.5, x + 7 + Math.min(tw, avail) - 1, y + 9.5, EMB) });   // the chosen sound wears the orange underline: MONO | POLY above belongs to it (Zac 12-16)
   /* VOICE: MONO | POLY for this engine — the one in use bright and underlined in orange */
   const mo = monoNow(), vy = PY + VOICE_Y + 5, vOn = S.mlv === 1 && S.ctl === 1;
@@ -1908,7 +1978,7 @@ function pgTempo(L) {
    numeral in the key — and AUTO at the foot. While a choice is open the cards show what it would give. */
 const chordsY = () => S.slots.length > 4 ? 96 : 112;   // the chord cards' box: one row sits centred between PROGRESSION and BARS PER CHORD, two rows fill it
 function pgChords(L) { const ps = T.progsFor(S.mode), pv = S.progIdx >= 0 && ps[S.progIdx], playing = L.ev ? L.ev.slot : -1;
-  chips(['PROGRESSIONS', 'NOTES'], S.src, PY + 6, S.field === 0);   // ARP PLAYS, the same switch as on NOTES
+  chips(['CHANGES', 'NOTES'], S.src, PY + 6, S.field === 0);   // ARP PLAYS, the same switch as on NOTES
   hi.text('KEY', PX + 6, PY + 27, {c: DIM, sc: .5, track: 1}); hi.text(T.keyName(S.key, S.mode).split(' ')[0], PX + PW / 4, PY + 33, {c: WHITE, sc: 2, align: 'c'});
   hi.text('SCALE', PX + PW / 2 + 5, PY + 27, {c: DIM, sc: .5, track: 1}); hi.text(T.MODES[S.mode], PX + PW * 3 / 4, PY + 36, {c: WHITE, align: 'c'});
   hi.text('PROGRESSION', PX + 6, PY + 59, {c: DIM, sc: .5, track: 1});
@@ -1947,7 +2017,7 @@ function notesKeys() { const out = []; let wi = 0; for (let i = 0; i < 24; i++) 
 function notesKeyAt(x, y) { const ks = notesKeys(), inK = k => x >= k.x && x < k.x + k.w && y >= NK.y && y < NK.y + k.h;
   const k = ks.filter(k => k.black).find(inK) || ks.filter(k => !k.black).find(inK); return k ? k.i : -1 }
 function pgNotes(L) { const fd = S.field, lit = new Set(S.notes), playing = L.ev && notesOn() ? L.ev.midi - SHIFT[S.engine] : -1;
-  chips(['PROGRESSIONS', 'NOTES'], S.src, PY + 6, fd === 0);
+  chips(['CHANGES', 'NOTES'], S.src, PY + 6, fd === 0);
   /* drawn as the chord editor draws its keys (one line per edge, Zac 12-15): dark black keys, a dot on every lit note (orange = lit; the note
      sounding right now flashes white), the cursor key's own edges in orange while the keyboard is in focus */
   const ks = notesKeys().map(k => Object.assign({}, k, {x: PX + k.x})), y = PY + NK.y, wk = ks.filter(k => !k.black), bk = ks.filter(k => k.black);
@@ -2053,12 +2123,12 @@ function facRows() { facView(); const N = FACTORY.length, i = S.facSel, fit = (s
     const right = f.bpm + ' BPM', rw = hi.textW(right), nm = fit(f.name, PW - 44 - rw), nw = hi.textW(nm);
     hi.text(nm, PX + 24, y, {c: sel ? WHITE : LIGHT}); hi.dash(PX + 28 + nw, y + 5, PX + PW - 14 - rw, y + 5, HD, 255, 1, 3); hi.text(right, PX + PW - 10, y, {c: sel ? LIGHT : MID, align: 'r'}) } }
 function pgButtons() {
-  const cx = PC, cy = PY + 30, d = 15, bottom = S.layout === 'bottom';
+  const cx = PC, cy = PY + 30, d = 15, bottom = layNow() === 'bottom';
   const pos = bottom ? {y: [0, -1], b: [1, 0], a: [0, 1], x: [-1, 0]} : {x: [0, -1], a: [1, 0], b: [0, 1], y: [-1, 0]};
   for (const k in pos) { const x = cx + pos[k][0] * d, y = cy + pos[k][1] * d, isA = k === 'a';
     if (isA) hi.udisc(x, y, 7, EMB); hi.ucirc(x, y, 7, isA ? EMB : HL); hi.text(k.toUpperCase(), x + .5, y - 3, {c: isA ? INK : WHITE, align: 'c'}) }
   label(bottom ? 'A ON THE BOTTOM' : 'A ON THE RIGHT', PY + 60, WHITE);
-  hi.text('MATCH YOUR CONTROLLER', PC, PY + 72, {c: DIM, align: 'c'});
+  { const nm = padActive ? padProfile(padActive.id, padActive.mapping, padActive === nativePad).name.toUpperCase() : ''; const t = nm ? (hi.textW(nm) > PW - 16 ? nm.slice(0, 22) + '…' : nm) : 'MATCH YOUR CONTROLLER'; hi.text(t, PC, PY + 72, {c: nm ? MID : DIM, align: 'c'}) }   // (Build 62) the controller in hand, by name
   hi.uline(PX + 8, PY + 86, PX + PW - 8, PY + 86, HD);
   // the whole instrument on one card
   [['▲▼', 'COMPLEXITY'], ['◀▶', 'DIRECTION'], ['L · R', 'CHORD'], ['LB · RB', 'GROOVE'], ['HOLD A B X Y', 'EFFECTS'], ['SELECT', 'PLAY · STOP'], ['START', 'MENU'], ['●', 'RANDOMIZE']].forEach(([k, v], i) => ledger(k, v, PY + 93 + i * 11.5, true));
@@ -2276,5 +2346,6 @@ try { if (navigator.audioSession) navigator.audioSession.type = 'playback' } cat
 try { au.build(); prepIntro().catch(() => {}); const ac = au.ac; A.log('load', {ua: navigator.userAgent.replace(/^Mozilla\/5\.0 /, '').slice(0, 140), sr: ac && ac.sampleRate, screen: innerWidth + 'x' + innerHeight + '@' + (devicePixelRatio || 1)});
   // sound back after the phone took it away (a call, the lock screen): no stutter or chop is left half-way; both rejoin on the next bar line
   watchAc(au.ac) } catch (e) {}   // the launch waits for a press on every device (Zac 12-15: "it needs to launch right on PRESS ANY BUTTON"); it never starts by itself because the browser happens to allow sound
-A.game = {setView, viewNow, toggleView: () => setView(viewNow() === 'full' ? 'hand' : 'full'), capture, loadPatch, simNotes, applyFactory, recipeLines, recipeGo, machIds: MACH_IDS, machOn, nSimple, barsOf, kickVel, swingNow: () => swingNow(R.lanesFor(S.pattern, S.cx, S.poly), R.lanesFor(S.pattern, S.cx, S.poly).grid), factory: FACTORY, loadFactory, lastPreset: () => lastRecipe, mach: {step: machStep, state: () => mst, seq: dirSequence}, recRange: () => recRange().slice(), loadRange, rebuild: why => rebuildAudio(why || 'test'), ctls: k => CTL[k] || [], pointing: v => { pointForce = v === undefined ? null : !!v; return pointing() }, S, press, release, au, enterPlay, roll, clock: () => ({steps: stepLog.slice(), drumT, drumNo}), played: () => events.slice(), recipes: RECIPES, bars: () => barsAcc, menu: MENU, menuY, beats: BEATS, bootT: () => bootTime(), saves: () => saves, exportLoop, exportName};
+A.game = {setView, viewNow, toggleView: () => setView(viewNow() === 'full' ? 'hand' : 'full'), padView: has => { if (!S.view) document.body.classList.toggle('full', !!has) },   // (Build 62) the apps: a controller = the screen alone, unless VISUAL was picked by hand
+   capture, loadPatch, simNotes, applyFactory, recipeLines, recipeGo, machIds: MACH_IDS, machOn, nSimple, barsOf, kickVel, swingNow: () => swingNow(R.lanesFor(S.pattern, S.cx, S.poly), R.lanesFor(S.pattern, S.cx, S.poly).grid), factory: FACTORY, loadFactory, lastPreset: () => lastRecipe, mach: {step: machStep, state: () => mst, seq: dirSequence}, recRange: () => recRange().slice(), loadRange, rebuild: why => rebuildAudio(why || 'test'), ctls: k => CTL[k] || [], pointing: v => { pointForce = v === undefined ? null : !!v; return pointing() }, S, press, release, au, enterPlay, roll, clock: () => ({steps: stepLog.slice(), drumT, drumNo}), played: () => events.slice(), recipes: RECIPES, bars: () => barsAcc, menu: MENU, menuY, beats: BEATS, bootT: () => bootTime(), saves: () => saves, exportLoop, exportName};
 })(window.ARP = window.ARP || {});

@@ -170,10 +170,16 @@ final class GameViewController: UIViewController, WKNavigationDelegate, WKScript
 
     @objc private func padsChanged() {
         if #available(iOS 16.0, *) { setNeedsUpdateOfSupportedInterfaceOrientations() }
-        web.evaluateJavaScript("document.body.classList.toggle('full', \(hasPad))", completionHandler: nil)   // with a controller: the screen alone, like a console
+        // with a controller: the screen alone, like a console — unless VISUAL was picked by hand in the menu (Build 62: the game decides, ARP.game.padView)
+        web.evaluateJavaScript("window.ARP&&ARP.game&&ARP.game.padView?ARP.game.padView(\(hasPad)):document.body.classList.toggle('full', \(hasPad))", completionHandler: nil)
         if !hasPad { letGo(); return }
         for c in GCController.controllers() {
             guard let p = c.extendedGamepad else { continue }
+            /* (Build 62) the game is told what the controller is and where its A is printed — Apple numbers buttonA by its LETTER for every brand,
+               so the letters are always right; this only names it on MENU › BUTTONS */
+            let cat = c.productCategory.lowercased(), print = (cat.contains("xbox") || cat.contains("dualshock") || cat.contains("dualsense")) ? "bottom" : (cat.contains("switch") || cat.contains("joy-con") || cat.contains("nintendo")) ? "right" : ""
+            let name = String((c.vendorName ?? c.productCategory).unicodeScalars.filter { CharacterSet.alphanumerics.contains($0) || $0 == " " || $0 == "-" }).prefix(40)
+            js("ARP.native.pad&&ARP.native.pad('\(print)','\(name)')")
             p.valueChangedHandler = { [weak self] pad, _ in
                 guard let s = self else { return }
                 s.button(0, pad.buttonA.isPressed); s.button(1, pad.buttonB.isPressed); s.button(2, pad.buttonX.isPressed); s.button(3, pad.buttonY.isPressed)
@@ -182,6 +188,7 @@ final class GameViewController: UIViewController, WKNavigationDelegate, WKScript
                 s.button(8, pad.buttonOptions?.isPressed ?? false); s.button(9, pad.buttonMenu.isPressed)
                 s.button(12, pad.dpad.up.isPressed); s.button(13, pad.dpad.down.isPressed); s.button(14, pad.dpad.left.isPressed); s.button(15, pad.dpad.right.isPressed)
                 s.button(16, pad.buttonHome?.isPressed ?? false)
+                s.button(10, pad.leftThumbstickButton?.isPressed ?? false); s.button(11, pad.rightThumbstickButton?.isPressed ?? false)   // (Build 62) a stick click rolls the randomizer when no rack is held
                 let l = pad.leftThumbstick, r = pad.rightThumbstick   // the game expects "down" as positive, like the web does
                 s.js("ARP.native.axes(\(l.xAxis.value),\(-l.yAxis.value),\(r.xAxis.value),\(-r.yAxis.value))")
             }
