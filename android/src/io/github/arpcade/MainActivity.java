@@ -50,6 +50,12 @@ public class MainActivity extends Activity {
             if (android.os.Build.VERSION.SDK_INT < 29 || !d.isExternal()) return true; }
         return false;
     }
+    /* (Build 62 fix, Zac 12-17: "no gameboy graphic on an actual handheld") a gaming handheld often wires its own controls in over USB, so Android calls
+       them EXTERNAL (the Retroid Pocket Nova's show up as an external "Xbox Wireless Controller"). So a device is a handheld when its controls are built in,
+       OR when it has a controller and its maker or model is a known gaming handheld. A phone with a controller still starts as the drawn handheld. */
+    private static final java.util.regex.Pattern HANDHELD = java.util.regex.Pattern.compile("retroid|moorechip|\\bayn\\b|odin|anbernic|mangmi|air ?x|ayaneo|\\bgpd\\b|g cloud|razer edge|powkiddy|trimui|\\bthor\\b|miyoo");
+    private boolean isHandheld() { String id = (android.os.Build.MANUFACTURER + " " + android.os.Build.BRAND + " " + android.os.Build.MODEL + " " + android.os.Build.DEVICE + " " + android.os.Build.PRODUCT).toLowerCase(java.util.Locale.ROOT);
+        return hasBuiltInPad() || (hasPad() && HANDHELD.matcher(id).find()); }
     private void applyPad() {   // a controller came or went (phones only): the screen alone and on its side with one, the handheld upright without
         boolean pad = hasPad(); if (!phone || pad == padNow || web == null) return; padNow = pad;
         setRequestedOrientation(pad ? android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE : android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT);
@@ -91,7 +97,7 @@ public class MainActivity extends Activity {
         super.onCreate(b);
         // (a test build can be started as a phone on any device, to check that layout: adb shell am start -n io.github.arpcade/.MainActivity --ez phone true)
         final boolean testPhone = (getApplicationInfo().flags & android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0 && getIntent() != null && getIntent().getBooleanExtra("phone", false);
-        phone = testPhone || !hasBuiltInPad(); padNow = !phone;
+        phone = testPhone || !isHandheld(); padNow = !phone;
         setRequestedOrientation(phone ? android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT : android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         // test builds (./build.sh) let the Mac inspect and time the game on the device; store builds (./build.sh store) switch that off by themselves
