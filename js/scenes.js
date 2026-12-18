@@ -507,9 +507,15 @@ Saturn.prototype.draw = function (g, c) {
   /* THE ECLIPSE TURNS WITH THE RHYTHM (Build 62, Zac 12-17: "it wasn't just a one-time change with the complexity. The eclipse continues to rotate with the
      rhythm"): one whole round of phases every four bars — new, crescent, half, full, and back down the other side — the shadow stepping on with every beat */
   const bt = bars * 4, b0 = Math.floor(bt), lun = ((((b0 + easeQ((bt - b0) / .45)) / 16) % 1) + 1) % 1, th = PI * Math.abs(1 - 2 * lun), cth = Math.cos(th), spin = bars * PI / 2, o = lun >= .5 ? PI : 0;
-  const lit = () => { x.beginPath(); x.arc(cx, cy, R, -PI / 2 + o, PI / 2 + o); x.ellipse(cx, cy, Math.max(.01, R * Math.abs(cth)), R, o, PI / 2, PI * 1.5, cth < 0) }, globe = col => { const p = v.pen(col); p.beginPath();
-    for (const k of [-.62, -.31, 0, .31, .62]) { const wk = R * Math.sqrt(1 - k * k), y = cy + k * R * .94; p.moveTo(cx - wk, y); p.quadraticCurveTo(cx, y + R * .2, cx + wk, y) }   // lines of latitude, bowed because we look down on it a little
-    for (const off of [0, PI / 2, PI, PI * 1.5]) { const sl = Math.sin(spin + off); if (Math.cos(spin + off) < 0) continue; p.moveTo(cx, cy - R); p.ellipse(cx, cy, Math.max(.01, R * Math.abs(sl)), R, 0, -PI / 2, PI / 2, sl < 0) } p.stroke() };   // meridians turning with the tempo
+  const lit = () => { x.beginPath(); x.arc(cx, cy, R, -PI / 2 + o, PI / 2 + o); x.ellipse(cx, cy, Math.max(.01, R * Math.abs(cth)), R, o, PI / 2, PI * 1.5, cth < 0) }, globe = col => {
+    /* THE GRATICULE (Build 63, Zac 12-17: "can they be improved somehow to really get that longitude, latitude kind of feeling?"): a true globe — latitudes at
+       ±60°, ±30° and the equator, eight meridians 45° apart — each line drawn only where it faces us. The globe is tipped toward us by the ring plane's own
+       tilt, so its equator lies in the plane of the rings and the latitudes run parallel to the orbits; the meridians turn with the music. */
+    const tb = Math.asin(tilt), cb = Math.cos(tb), sb = Math.sin(tb), p = v.pen(col, .9); p.beginPath();
+    const path = (f, n) => { let on = false; for (let q = 0; q <= n; q++) { const u = q / n, [lx, ly, lz] = f(u), Z = ly * sb + lz * cb; if (Z > .015) { const X = cx + R * lx, Y = cy - R * (ly * cb - lz * sb); if (on) p.lineTo(X, Y); else { p.moveTo(X, Y); on = true } } else on = false } };
+    for (const la of [-60, -30, 0, 30, 60]) { const f = la * PI / 180, cf = Math.cos(f), sf = Math.sin(f); path(u => [cf * Math.cos(u * TAU), sf, cf * Math.sin(u * TAU)], 72) }
+    for (let m = 0; m < 8; m++) { const lo = spin + m * PI / 4; path(u => { const f = -PI / 2 + u * PI, cf = Math.cos(f); return [cf * Math.sin(lo), Math.sin(f), cf * Math.cos(lo)] }, 40) }
+    p.stroke() };
   const kal = kaleido(this, c, bm), gA = kal ? 1 - Math.min(1, kal.s * 1.6) : 1;   // with the kaleidoscope up, the planet's own engraving gives way to it
   v.disc(cx, cy, R, '#000'); x.save(); x.beginPath(); x.arc(cx, cy, R, 0, TAU); x.clip();
   x.globalAlpha = gA; { const p = v.pen(C.g4); p.beginPath(); for (let y = cy - R; y <= cy + R; y += 1.5) { p.moveTo(cx - R, y); p.lineTo(cx + R, y) } p.stroke() } globe(C.g3); x.globalAlpha = 1;
