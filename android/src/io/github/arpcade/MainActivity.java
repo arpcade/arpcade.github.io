@@ -81,7 +81,9 @@ public class MainActivity extends Activity {
             n = d.getName() == null ? "" : d.getName(); String mm = (android.os.Build.MANUFACTURER + " " + android.os.Build.MODEL).toLowerCase(java.util.Locale.ROOT);
             int v = d.getVendorId(), p = d.getProductId();
             boolean moore = (v == 0x2022 || v == 0x2020) && (n.contains("Retroid") || n.contains("Odin") || n.contains("Retro Station") || n.equals("Xbox Wireless Controller") || n.equals("X-Box Controller"));
-            if (moore) { int flip = sysInt("flip_button_layout"); boolean xbox = flip == 1 || (flip < 0 && (p == 0x3002 || p == 0x0112 || n.startsWith("X")));   // Retroid / AYN built-in controls
+            /* (Build 63, measured on the Retroid Pocket Nova 12-17: with its switch at flip_button_layout=1 it sends each button by its PRINTED letter —
+               Zac pressed the printed Y and Android said BUTTON_Y — so 1 = by letter, 0 = by place, Xbox style) */
+            if (moore) { int flip = sysInt("flip_button_layout"); boolean xbox = flip == 0 || (flip < 0 && (p == 0x3002 || p == 0x0112 || n.startsWith("X")));   // Retroid / AYN built-in controls
                 letter = !xbox; print = mm.matches(".*(odin ?2 ?mini|odin ?3 ?portal).*") ? "bottom" : "right"; }
             else if (v == 0x484b) { letter = sysInt("abxy_mode") != 1; print = "right"; }                                       // Anbernic
             else if (v == 0x057e) print = "right";                                                                                // Nintendo pads (numbered by place)

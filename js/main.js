@@ -132,8 +132,8 @@ function loadPatch(p) { try { applySettings(p, true) } catch (e) {} if (p && p.m
 function facView() { S.facTop = clamp(clamp(S.facTop || 0, S.facSel - SAVE_ROWS + 1, S.facSel), 0, Math.max(0, FACTORY.length - SAVE_ROWS)) }
 function saveView() { S.saveTop = clamp(clamp(S.saveTop || 0, S.saveSel - SAVE_ROWS + 1, S.saveSel), 0, NSAVES - SAVE_ROWS) }   // the selected slot always in the nine rows shown
 function saveAct(k) { const i = S.saveSel, has = !!saves[i], t = nowS(), say = text => { S.saveMsg = text; S.saveMsgUntil = t + 1.8 };
-  if (k === 'x') { if (S.undo) { const back = S.undo; S.undo = null; loadPatch(back); S.replaceUntil = 0; say('UNDONE') } return }
-  if (S.bank) { if (k === 'a') { S.undo = capture(); loadFactory(S.facSel); say('LOADED') } else if (k === 'y') { S.recipe = true; S.recSel = 0 } return }   // Y: OPEN RECIPE   // FACTORY: A loads it (X takes you back); nothing here can be written over
+  if (k === 'y') { play(!S.playing); return }   // (Build 63, Zac 12-17: "X recipe and Y is play ... I like Y as mute or play")
+  if (S.bank) { if (k === 'a') { S.undo = capture(); loadFactory(S.facSel); say('LOADED') } else if (k === 'x') { S.recipe = true; S.recSel = 0 } return }   // Y: OPEN RECIPE   // FACTORY: A loads it (X takes you back); nothing here can be written over
   if (k === 'a' && has) { S.undo = capture(); loadPatch(saves[i].patch); S.presetName = saves[i].name; S.replaceUntil = 0; say('LOADED'); return }
   if (has && t > S.replaceUntil) { S.replaceUntil = t + 2.5; return }
   const was = saves[i]; saves[i] = slotOf({patch: capture(), name: was && was.name}); S.replaceUntil = 0;
@@ -1179,9 +1179,10 @@ const hintOf = it => { const cs = ctlsOf(it), c = cs[S.ctl];
   if (c.k === 'saves' && S.naming) return '▲▼ LETTER · ◀▶ MOVE · X DELETE · A DONE';
   /* (Build 62, Zac 12-17: "if Y is a HEAR at that on the bottom please" · "do we need UNDO and BACK here? maybe just BACK" · "that knowledge could be
      applied to other screens") the bottom line names the essential buttons only — X still takes a load back, unspoken */
-  if (c.k === 'saves' && S.bank && S.recipe) return '▲▼ LINE · A OPEN · B CLOSE';
-  if (c.k === 'saves' && S.bank) return '▲▼ PRESET · A LOAD · Y RECIPE · B BACK';
-  if (c.k === 'saves') return '▲▼ SLOT · A ' + (saves[S.saveSel] ? 'LOAD · Y SAVE' : 'SAVE') + ' · B BACK';
+  const yP = ' · Y ' + (S.playing ? 'STOP' : 'PLAY');   // (Build 63) Y plays on PRESETS
+  if (c.k === 'saves' && S.bank && S.recipe) return '▲▼ LINE · A OPEN' + yP + ' · B CLOSE';
+  if (c.k === 'saves' && S.bank) return '▲▼ PRESET · A LOAD · X RECIPE' + yP + ' · B BACK';
+  if (c.k === 'saves') return '▲▼ SLOT · A ' + (saves[S.saveSel] ? 'LOAD · X SAVE' : 'SAVE') + yP + ' · B BACK';
   /* (2.43) moving: the arrows go from box to box and change nothing · A grabs the box (orange) · then the arrows change it · A sets it · B puts it back */
   const hear = yHint(it);
   if (S.editing && c.k === 'cbars') return '◀▶ CHORD · ▲▼ BARS · A SET · B CANCEL';
@@ -1643,10 +1644,10 @@ function drawPlay(t, c) {
       hi.text(f.bi ? (w > 0 ? 'HI PASS' : w < 0 ? 'LO PASS' : 'FILTER') : f.name, cx, y0 + 124, {c: LIGHT, sc: .61, track: .9, align: 'c'});
       hi.text(w ? Math.abs(w) + '%' : 'OFF', cx, y0 + 134, {c: w ? EMB : MID, sc: 1.93, track: .8, align: 'c'});
       hi.text('◀', x0 + 10, y0 + 63, {c: EMB, sc: .6}); hi.text('▶', x0 + 170, y0 + 63, {c: EMB, sc: .6, align: 'r'}) }
-  } else if (!S.playing && Math.floor(t * 2) % 2 === 0) {   // (Build 62, the menu law) the hint bar's SELECT key and its word, in a panel that reads over any world
-    const kw = hi.textW('SELECT', .7) + 2.5 + 8, pw = hi.textW('PLAY', 1) + 3, tot = kw + 7 + pw, x = W / 2 - tot / 2, cy = 113.5;
-    hi.rect(x - 9, cy - 11, tot + 18, 22, BG); hi.frame(x - 9, cy - 11, tot + 18, 22, HD);
-    hi.frame(x, cy - 5.5, kw, 11, LIGHT); hi.text('SELECT', x + kw / 2, cy - 2.45, {c: LIGHT, sc: .7, track: .5, align: 'c'}); hi.text('PLAY', x + kw + 7, cy - 3.5, {c: WHITE, sc: 1, track: 1}) }
+  } else if (!S.playing && Math.floor(t * 2) % 2 === 0) { const s = 'SELECT ▶ PLAY';   // (Build 63, Zac 12-17: "I miss our old VHS looking SELECT - PLAY") outlined in black all round, so it reads over the lit planet, the sun and the solid alike
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if (dx || dy) hi.text(s, W / 2 + dx, 110 + dy * .5, {c: [0, 0, 0], sc: 1, align: 'c', track: 1});
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if (dx || dy) hi.text(s, W / 2 + dx * .5, 110 + dy, {c: [0, 0, 0], sc: 1, align: 'c', track: 1});
+    hi.text(s, W / 2, 110, {c: WHITE, sc: 1, align: 'c', shadow: INK, track: 1}) }
   // bottom strip
   hi.veil(0, 210, W, 30);
   /* (Build 62, the Claude Design layout) BOTTOM LEFT: the chord's dots and AUTO small, the chord big under them (Zac 12-17: switch them). BOTTOM RIGHT: the
@@ -1660,7 +1661,7 @@ function drawPlay(t, c) {
     hi.text('NOTE ' + ((c && c.note) || '--'), W / 2 + 46.2, 213.8, {c: c && c.note ? LIGHT : DIM, sc: .5, track: .5, align: 'r'});
     for (let i = 0; i < 8; i++) { const h = i % 2 ? 2.5 : 4; hi.rect(x0 + i * 11.7, 229.5 - h, 10.5, h, i === c8 ? EMB : i < c8 ? [90, 87, 80] : [42, 42, 42]) } }
   hi.text(cornerTxt(), W - 8, 213.8, {c: machOn() ? EMB : LIGHT, sc: .55, track: .5, align: 'r'});   // (Build 60) a machine driving says so, in orange
-  big('CX ' + S.cx + ' · ' + R.LEVEL_NAMES[S.cx - 1], W - 8, 222.5, 'r', 104);   // (Build 62) as the PATTERN page writes it
+  big('CX' + S.cx + ' · ' + R.LEVEL_NAMES[S.cx - 1], W - 8, 222.5, 'r', 92);   // (Zac 12-17: CX8 with no space, clear of the step meter)   // (Build 62) as the PATTERN page writes it
 }
 /* ───────── the menu: the list on the left, a live drawing on the right for whatever row you're on — every line a hairline ───────── */
 const PX = 104, PY = 30, PW = 200, PH = 180, PC = PX + PW / 2, LISTW = 96;   // (Build 62, the menu law) panel frame x 100–308 × y 26–214, content 4 inside it; the rail left of LISTW   // the list lives left of LISTW, the workstation right of it; both keep an 8-unit margin to the screen's edge
@@ -2155,7 +2156,7 @@ function pgNotes(L) { const fd = S.field, lit = new Set(S.notes), playing = L.ev
 /* SAVES: the chosen slot's card on top (its world, sound, chords, feel, effects), the eight slots as a ledger below */
 function pgSaves(L, t) {
   const i = S.saveSel, sv = saves[i], now = nowS(), tx = PX + 56, tw = PW - 62;
-  const msg = now < S.saveMsgUntil ? S.saveMsg : now < S.replaceUntil ? 'Y AGAIN TO REPLACE' : '';   // a message takes the header's place for a moment, so the two never collide
+  const msg = now < S.saveMsgUntil ? S.saveMsg : now < S.replaceUntil ? 'X AGAIN TO REPLACE' : '';   // a message takes the header's place for a moment, so the two never collide
   if (S.naming) { const N = S.naming, bw = 15, x0 = PC - NAME_LEN * bw / 2;   // the name, letter by letter, the place being set in orange
     hi.text('NAME THIS PRESET', PC, PY + 2.5, TX(EMB, {align: 'c', track: 1.1})); hi.uline(PX + 6.5, PY + 14, PX + PW - 6.5, PY + 14, HAIR);
     for (let q = 0; q < NAME_LEN; q++) { const x = x0 + q * bw, on = q === N.pos; hi.frame(x + 1, PY + 30, bw - 2, 20, on ? EMB : HD); if (N.ch[q] !== ' ') hi.text(N.ch[q], x + bw / 2, PY + 34, {c: on ? WHITE : LIGHT, sc: 1.6, align: 'c'});
@@ -2205,7 +2206,7 @@ function recipeLines(i) { const f = FACTORY[i]; if (!f) return []; const dir = R
 const RECIPE_PAGE = {ENGINE: 'ENGINE', SOUND: 'SOUND', CHORDS: 'CHORDS', PATTERN: 'PATTERN', DIRECTION: 'DIRECTION', RANGE: 'RANGE', TEMPO: 'TEMPO', PLAY: 'EFFECTS'};
 const recTop = n => clamp(S.recSel - 4, 0, Math.max(0, n - SAVE_ROWS));   // the recipe scrolls: its line stays in view
 function recipeKey(k, rep) { const n = recipeLines(S.facSel).length;
-  if ((k === 'up' || k === 'down') && !rep) S.recSel = clamp(S.recSel + (k === 'down' ? 1 : -1), 0, n - 1); else if (k === 'a' && !rep) recipeGo(); else if ((k === 'b' || k === 'y') && !rep) S.recipe = false }
+  if ((k === 'up' || k === 'down') && !rep) S.recSel = clamp(S.recSel + (k === 'down' ? 1 : -1), 0, n - 1); else if (k === 'a' && !rep) recipeGo(); else if ((k === 'b' || k === 'x') && !rep) S.recipe = false; else if (k === 'y' && !rep) play(!S.playing) }
 function recipeGo() { const ln = recipeLines(S.facSel)[S.recSel]; if (!ln) return; if (lastRecipe !== S.facSel || S.presetName !== FACTORY[S.facSel].name) { S.undo = capture(); loadFactory(S.facSel) } S.recipe = false;
   if (ln[0] === 'PLAY') { S.mlv = 0; S.screen = 'play'; return } const mi = MENU.findIndex(m => m.k === ln[0]); if (mi >= 0) { S.menuIdx = mi; S.mlv = 0; enterPage(); if (ln[0] === 'PATTERN' && /· NO \d|COMPLEX/.test(ln[1])) { S.ctl = 1; S.field = 1 } } }
 function recipeRows() { const L = recipeLines(S.facSel), top = recTop(L.length); scrollBar(top, L.length);
