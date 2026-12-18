@@ -1603,35 +1603,36 @@ function drawPlay(t, c) {
   hi.text(AU.ENGINES[S.engine].name, 8, 5, {c: WHITE, shadow: INK}); hi.text(labNow() ? 'LAB · ' + labNow().name : AU.ENGINES[S.engine].sounds[S.sound[S.engine]].name, 8, 16, {c: LIGHT, shadow: INK});   // a stack of two, like the bottom-right corner (Zac 12-15)
   if (S.presetName) hi.text(S.presetName, W - 8, 5, {c: WHITE, shadow: INK, align: 'r'});   // (Build 52, Zac 12-16: "top right is reserved for a PRESET NAME DESIGN and BPM") the preset's name; its tempo sits under it (js/scenes.js hudMini), NOTE moved to the bottom right
   // which racks are on: four small lights, centered in the top bar
-  ['a', 'b', 'x', 'y'].forEach((k, i) => { const on = AU.RACKS[k].fx.some(f => au.wets[f.id] !== 0); hi.text(k.toUpperCase(), W / 2 - 17.5 + i * 10, 7, {c: on ? (k === S.held ? EMB : WHITE) : DIM, shadow: INK}) });
+  ['a', 'b', 'x', 'y'].forEach((k, i) => { const on = AU.RACKS[k].fx.some(f => au.wets[f.id] !== 0), held = k === S.held, x = W / 2 - 15 + i * 10, c = held ? EMB : on ? WHITE : DIM;   // (Build 62, the menu law) the menu's button glyphs
+    hi.udisc(x, 9.5, 3.75, held ? EMB : INK); if (!held) hi.ucirc(x, 9.5, 3.75, c); hi.text(k.toUpperCase(), x + .1, 7.75, {c: held ? INK : c, sc: .5, align: 'c'}) });
   // holding A / B / X / Y: one panel, dead center, perfectly symmetrical. Let go and it's straight back to the art.
   const r = S.rack, RK = AU.RACKS[r];
   if (S.held) {
     const cx = W / 2, x0 = cx - 90, y0 = 36, sw = S.swirl[r], sel = S.rackSel[r];
-    hi.veil(x0, y0, 180, 166, true);
-    hi.frame(x0, y0, 180, 166, HD);
-    const title = r.toUpperCase() + ' · ' + (sw ? 'SWIRL' : RK.name), tw = hi.textW(title);
-    hi.text(title, cx, y0 + 9, {c: WHITE, align: 'c', track: 0}); hi.text(r.toUpperCase(), cx - tw / 2, y0 + 9, {c: EMB});
+    hi.veil(x0, y0, 180, 166, true); hi.frame(x0, y0, 180, 166, HD);   // (Build 62, the menu law) the menu's panel: a border and its corner brackets
+    for (const [bx, by, dx, dy] of [[x0 - 2, y0 - 2, 1, 1], [x0 + 182, y0 - 2, -1, 1], [x0 - 2, y0 + 168, 1, -1], [x0 + 182, y0 + 168, -1, -1]]) { hi.uline(bx, by, bx + dx * 4.5, by, BRK); hi.uline(bx, by, bx, by + dy * 4.5, BRK) }
+    const name = sw ? 'SWIRL' : RK.name, L1 = r.toUpperCase() + ' · ', tw = hi.textW(L1 + name, .714) + (L1.length + name.length - 1) * 1.1;
+    hi.text(L1, cx - tw / 2, y0 + 7, TX(EMB, {track: 1.1})); hi.text(name, cx + tw / 2, y0 + 7, TX(WHITE, {track: 1.1, align: 'r'}));
+    hi.rect(cx - 5, y0 + 15, 10, 1, EMB); hi.uline(x0 + 6.5, y0 + 19.5, x0 + 173.5, y0 + 19.5, HAIR);
     RK.fx.forEach((f, i) => {
       const bx = cx - 7 + (i - 1) * 44, by = y0 + 26, bh = 80, w = au.wets[f.id], on = sw || i === sel;
-      hi.rect(bx, by, 14, bh, RAMP[1]);
-      for (let k = 1; k < 10; k++) hi.rect(bx - 3, by + Math.round(bh * k / 10), 2, 1, RAMP[3]);
-      for (let k = 1; k < 10; k++) hi.rect(bx + 15, by + Math.round(bh * k / 10), 2, 1, RAMP[3]);
-      if (f.bi) { const mid = by + bh / 2, fh = Math.round(bh / 2 * Math.abs(w) / 100); hi.rect(bx - 1, mid, 16, .5, HL); if (fh) hi.rect(bx + 1, w > 0 ? mid - fh : mid, 12, fh, on ? WHITE : MID) }   // centre-zero: up from the middle = high pass, down = low pass
-      else { const fh = Math.round(bh * w / 100); if (fh) hi.rect(bx + 1, by + bh - fh, 12, fh, on ? (w ? WHITE : LIGHT) : MID) }
+      hi.frame(bx, by, 14, bh, HD);
+      for (let k = 1; k < 10; k++) { const ty = by + bh * k / 10, l = k === 5 ? 2.5 : 1.5; hi.uline(bx - 1.5 - l, ty, bx - 1.5, ty, DIM); hi.uline(bx + 15.5, ty, bx + 15.5 + l, ty, DIM) }
+      if (f.bi) { const mid = by + bh / 2, fh = bh / 2 * Math.abs(w) / 100; hi.uline(bx - 1, mid, bx + 15, mid, MID); if (fh > .2) hi.rect(bx + 2, w > 0 ? mid - fh : mid, 10, fh, on ? WHITE : LIGHT) }   // centre-zero: up from the middle = high pass, down = low pass
+      else { const fh = (bh - 4) * w / 100; if (fh > .2) hi.rect(bx + 2, by + bh - 2 - fh, 10, fh, on ? WHITE : LIGHT) }
       if (on) hi.frame(bx - 5, by - 3, 24, bh + 6, sw ? MID : EMB);   // (outside the tick marks, not through them)
-      hi.text(f.short, bx + 7, by + bh + 7, {c: on ? WHITE : MID, align: 'c'});
-      if (sw) hi.text(w ? (f.bi ? (w > 0 ? 'HI ' : 'LO ') + Math.abs(w) : w + '%') : '0', bx + 7, by + bh + 19, {c: w ? EMB : DIM, align: 'c'});
+      hi.text(f.short, bx + 7, by + bh + 6, TX(on ? WHITE : LIGHT, {align: 'c', track: .45}));
+      if (sw) hi.text(w ? (f.bi ? (w > 0 ? 'HI ' : 'LO ') + Math.abs(w) : w + '%') : '0', bx + 7, by + bh + 16, TX(w ? EMB : DIM, {align: 'c', track: .45}));
     });
-    if (sw) hi.text('STICK BLENDS · D-PAD: BUTTONS', cx, y0 + 150, {c: MID, align: 'c'});
+    if (sw) hi.text('STICK BLENDS · D-PAD: BUTTONS', cx, y0 + 150, {c: MID, sc: .55, track: .6, align: 'c'});
     else { const f = fxOf(r), w = au.wets[f.id];
-      hi.text(f.bi ? (w > 0 ? 'HI PASS' : w < 0 ? 'LO PASS' : 'FILTER') : f.name, cx, y0 + 128, {c: LIGHT, align: 'c'});
-      hi.text(w ? Math.abs(w) + '%' : 'OFF', cx, y0 + 142, {c: w ? EMB : MID, sc: 2, align: 'c'});
-      hi.text('◀', x0 + 10, y0 + 62, {c: MID}); hi.text('▶', x0 + 165, y0 + 62, {c: MID}) }
-  } else if (!S.playing && Math.floor(t * 2) % 2 === 0) { const s = 'SELECT ▶ PLAY';   // outlined in black all round, so it reads over the lit planet, the sun and the solid alike
-    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if (dx || dy) hi.text(s, W / 2 + dx, 110 + dy * .5, {c: [0, 0, 0], sc: 1, align: 'c', track: 1});
-    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if (dx || dy) hi.text(s, W / 2 + dx * .5, 110 + dy, {c: [0, 0, 0], sc: 1, align: 'c', track: 1});
-    hi.text(s, W / 2, 110, {c: WHITE, sc: 1, align: 'c', shadow: INK, track: 1}) }
+      hi.text(f.bi ? (w > 0 ? 'HI PASS' : w < 0 ? 'LO PASS' : 'FILTER') : f.name, cx, y0 + 124, {c: LIGHT, sc: .61, track: .9, align: 'c'});
+      hi.text(w ? Math.abs(w) + '%' : 'OFF', cx, y0 + 134, {c: w ? EMB : MID, sc: 1.93, track: .8, align: 'c'});
+      hi.text('◀', x0 + 10, y0 + 63, {c: EMB, sc: .6}); hi.text('▶', x0 + 170, y0 + 63, {c: EMB, sc: .6, align: 'r'}) }
+  } else if (!S.playing && Math.floor(t * 2) % 2 === 0) {   // (Build 62, the menu law) the hint bar's SELECT key and its word, in a panel that reads over any world
+    const kw = hi.textW('SELECT', .7) + 2.5 + 8, pw = hi.textW('PLAY', 1) + 3, tot = kw + 7 + pw, x = W / 2 - tot / 2, cy = 113.5;
+    hi.rect(x - 9, cy - 11, tot + 18, 22, BG); hi.frame(x - 9, cy - 11, tot + 18, 22, HD);
+    hi.frame(x, cy - 5.5, kw, 11, LIGHT); hi.text('SELECT', x + kw / 2, cy - 2.45, {c: LIGHT, sc: .7, track: .5, align: 'c'}); hi.text('PLAY', x + kw + 7, cy - 3.5, {c: WHITE, sc: 1, track: 1}) }
   // bottom strip
   hi.veil(0, 210, W, 30);
   { const nm = chordName(), right = hi.textW(cornerTxt()) + 16, big = hi.textW(nm, 2) <= W - right - 16;
@@ -1640,7 +1641,7 @@ function drawPlay(t, c) {
   if (notesOn()) hi.text(T.spellNotes(chordNow()).join(' '), 8, 232, {c: EMB, sc: .69, track: .5});
   else { hi.text('AUTO', 8 + S.slots.length * 8 + 2, 232.9, {c: S.auto ? EMB : DIM, sc: .69, track: .5});   // exactly the dots' height, centred on them (Zac 12-15)
     for (let i = 0; i < S.slots.length; i++) hi.text(i === S.slot ? '●' : '○', 8 + i * 8, 234 - 2, {c: i === S.slot ? EMB : MID}) }
-  hi.text('CX' + S.cx + ' ' + R.LEVEL_NAMES[S.cx - 1], W - 8, 217, {c: WHITE, align: 'r'});
+  hi.text('CX ' + S.cx + ' · ' + R.LEVEL_NAMES[S.cx - 1], W - 8, 217, {c: WHITE, align: 'r'});   // (Build 62) as the PATTERN page writes it
   hi.text(cornerTxt(), W - 8, 228, {c: machOn() ? EMB : LIGHT, align: 'r'});   // (Build 60) a machine driving says so, in orange
 }
 /* ───────── the menu: the list on the left, a live drawing on the right for whatever row you're on — every line a hairline ───────── */
