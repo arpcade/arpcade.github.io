@@ -2273,15 +2273,14 @@ function pgAbout() {
   logoMark(PC, PY + 10, 2.4);
   ctr('ARPCADE', 19.5, WHITE, 1, 1.8); ctr('BUILD ' + VERSION, 29.5, LIGHT, .55, .9);
   ctr('CREATED + COMPOSED BY', 38, LIGHT, .55, .6); ctr('BAZOOKA ZAC', 45, WHITE, .714, .6);
-  rule(56);
-  ctr('WHAT YOU MAKE IS YOURS', 61, LIGHT, .55, .9);
-  ctr('ARPCADE IS AN INSTRUMENT. WHAT YOU', 69, WHITE); ctr('MAKE WITH IT IS YOURS, NOT MINE.', 77, WHITE); ctr('PLAY IT AND USE IT HOWEVER YOU WANT.', 85, WHITE);
-  rule(94);
-  ctr('PRIVACY', 99, LIGHT, .55, .9);
-  ctr('NOTHING YOU DO IS COLLECTED.', 107, WHITE); ctr('NO ACCOUNTS, NO ADS, NO TRACKING.', 115, WHITE); ctr('ARPCADE.GITHUB.IO/PRIVACY', 123, EMB);
-  rule(132);
-  ctr('CONTACT', 137, LIGHT, .55, .9); ctr('BAZOOKAZAC@GMAIL.COM', 144.5, WHITE);
-  ctr('COPYRIGHT 2026 BAZOOKA ZAC', 156, MID, .55, .6) }
+  rule(56);   // (Zac 12-17: no heading and no "NOT MINE" — it said "yours" twice)
+  ctr('ARPCADE IS AN INSTRUMENT. WHAT YOU', 63, WHITE); ctr('MAKE WITH IT IS YOURS.', 71, WHITE); ctr('PLAY IT AND USE IT HOWEVER YOU WANT.', 79, WHITE);
+  rule(89);
+  ctr('PRIVACY', 95, LIGHT, .55, .9);
+  ctr('NOTHING YOU DO IS COLLECTED.', 103, WHITE); ctr('NO ACCOUNTS, NO ADS, NO TRACKING.', 111, WHITE); ctr('ARPCADE.GITHUB.IO/PRIVACY', 119, EMB);
+  rule(129);
+  ctr('CONTACT', 135, LIGHT, .55, .9); ctr('BAZOOKAZAC@GMAIL.COM', 142.5, WHITE);
+  ctr('COPYRIGHT 2026 BAZOOKA ZAC', 155, MID, .55, .6) }
 /* the ARPCADE mark: three white blocks climbing to an orange one (the logo), u = one block */
 function logoMark(cx, cy, u) { const x0 = cx - 2 * u, y0 = cy + u; hi.rect(x0, y0, u, u, WHITE); hi.rect(x0 + u, y0 - u, u, u, WHITE); hi.rect(x0 + 2 * u, y0 - 2 * u, u, u, WHITE); hi.rect(x0 + 3 * u, y0 - 3 * u, u, u, EMB) }
 function pgQuit() {   // (Build 62, the menu law · 17-Quit)
