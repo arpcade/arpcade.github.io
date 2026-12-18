@@ -990,23 +990,23 @@ const macro = (n, k) => ({n, get: () => shapeNow()[k], step: d => { const sh = s
 const OCTS = [-3, -2, -1, 0, 1, 2, 3, null];
 /* ENGINE page (Build 62, Zac 12-17: "line up the engines screen left. then a list of all 9 engine sounds top to bottom. MONO/POLY on the bottom"):
    the three worlds stacked down the left, the nine sounds in one column beside them, MONO | POLY across the bottom */
-const ENG_X = 4, ENG_W = 56, ENG_H = 49, ENG_GAP = 3, SND_X = 66, SND_Y = 7, SND_ROW = 17, VOICE_Y = 163;
+const ENG_X = 6.5, ENG_Y = 18.9, ENG_W = 56, ENG_H = 41.5, ENG_GAP = 4.6, SND_X = 69.75, SND_W = 123.5, SND_Y = 18.9, SND_ROW = 12.86, VOICE_Y = 140.5, VOICE_H = 11.3;   // (Build 62, the menu law · 03-Engine)
 const pickOf = (n, count, get, put, box, more) => Object.assign({n, k: 'pick', count, get, put, box}, more || {});
 const CTL = {
   RESET: [{n: 'RESET', k: 'act', act: () => resetAll(), box: () => [PW / 2 - 36, 18, 72, 70]}],
   LAB: [pickOf('ENGINE', () => 3, () => S.labEng, i => { S.labEng = i; labPick(S.labSel[i]) }, () => [2, 11, PW - 4, 18]),
         {n: 'PATCHES', k: 'lab', box: () => [2, 32, PW - 4, 117], hit: (x, y) => { const r = Math.floor((y - 31.5) / 13); return r < 0 || r >= 9 ? -1 : S.labTop + r }},
         {n: 'RATE', k: 'rate', box: () => [2, 156, PW - 4, 26], hit: (x, y) => clamp(Math.ceil((x - 38) / ((PW - 46) / 10)), 0, 10)}],
-  ENGINE: [pickOf('ENGINE', () => 3, () => S.engine, i => { S.engine = i }, () => [2, 2, ENG_W + 4, 3 * ENG_H + 2 * ENG_GAP + 4], {done: () => glitch(.7), grid: {rows: 3}, hit: (x, y) => x > ENG_X + ENG_W + 2 || y > VOICE_Y - 3 ? -1 : clamp(Math.floor((y - ENG_X) / (ENG_H + ENG_GAP)), 0, 2)}),
+  ENGINE: [pickOf('ENGINE', () => 3, () => S.engine, i => { S.engine = i }, () => [ENG_X - 2, ENG_Y - 2, ENG_W + 4, 3 * ENG_H + 2 * ENG_GAP + 4], {done: () => glitch(.7), grid: {rows: 3}, hit: (x, y) => x > ENG_X + ENG_W + 2 ? -1 : clamp(Math.floor((y - ENG_Y) / (ENG_H + ENG_GAP)), 0, 2)}),
            /* VOICE (Zac 12-16): MONO or POLY for this engine, right under the engine cards (12-16: "bad use of space" — the sounds then fill
               the rest of the page) — ▼ from the engines, ◀▶ flips it, a click on a half picks it */
-           pickOf('VOICE', () => 2, () => monoNow() ? 0 : 1, i => { S.mono[S.engine][S.sound[S.engine]] = 1 - i }, () => [2, VOICE_Y, PW - 4, 17], {stop: true, hit: (x, y) => y < VOICE_Y || y > VOICE_Y + 17 ? -1 : x < PW / 2 ? 0 : 1}),
-           pickOf('SOUND', () => 9, () => S.sound[S.engine], i => { S.sound[S.engine] = i }, () => [SND_X - 4, SND_Y - 4, PW - SND_X + 2, 8 * SND_ROW + 17], {grid: {rows: 9}, hit: (x, y) => { if (x < SND_X - 4) return -1; const r = Math.floor((y - SND_Y + 2.5) / SND_ROW); return r < 0 || r > 8 ? -1 : r }})],
+           pickOf('VOICE', () => 2, () => monoNow() ? 0 : 1, i => { S.mono[S.engine][S.sound[S.engine]] = 1 - i }, () => [SND_X, VOICE_Y, SND_W, VOICE_H], {stop: true, hit: (x, y) => y < VOICE_Y || y > VOICE_Y + VOICE_H || x < SND_X ? -1 : x < SND_X + SND_W / 2 ? 0 : 1}),
+           pickOf('SOUND', () => 9, () => S.sound[S.engine], i => { S.sound[S.engine] = i }, () => [SND_X, SND_Y, SND_W, 9 * SND_ROW], {grid: {rows: 9}, hit: (x, y) => { if (x < SND_X) return -1; const r = Math.floor((y - SND_Y) / SND_ROW); return r < 0 || r > 8 ? -1 : r }})],
 
-  SOUND: [pickOf('SOUND', () => 9, () => S.sound[S.engine], i => { S.sound[S.engine] = i }, () => [2, 104, PW * .68 - 1, 18], {word: () => AU.ENGINES[S.engine].sounds[S.sound[S.engine]].name}),
-          ...['TONE', 'PUNCH', 'ATTACK', 'TAIL'].map((n, k) => Object.assign(macro(n, k), {k: 'value', box: () => [3 + k * 46, 125, 40, 52]})),
+  SOUND: [pickOf('SOUND', () => 9, () => S.sound[S.engine], i => { S.sound[S.engine] = i }, () => [6.5, 82.9, 186.75, 19.7], {word: () => AU.ENGINES[S.engine].sounds[S.sound[S.engine]].name}),
+          ...['TONE', 'PUNCH', 'ATTACK', 'TAIL'].map((n, k) => Object.assign(macro(n, k), {k: 'value', box: () => [[19.5, 50, 146.5, 180][k] - 15, 108, 30, 44]})),   // (Build 62) mirrored round LEVEL
           /* (Build 60) LEVEL: how loud this preset sits, -12 … +6 dB — the FACTORY presets use it to sit at one loudness, and it is saved with yours */
-          pickOf('LEVEL', () => 19, () => S.level + 12, i => { S.level = i - 12; au.setLevel(S.level) }, () => [PW * .68 + 3, 100, PW * .32 - 5, 24], {word: () => lvTxt(S.level), stop: true})],
+          pickOf('LEVEL', () => 19, () => S.level + 12, i => { S.level = i - 12; au.setLevel(S.level) }, () => [83, 108, 34, 44], {word: () => lvTxt(S.level), stop: true})],
   PATTERN: [pickOf('GROOVE', () => R.PATTERNS.length, () => S.pattern, i => { S.pattern = i }, () => [2, -2, PW - 4, 15]),   // SIMPLE (the header)
             pickOf('COMPLEX', () => MACH_IDS.length + 1, () => { const m = machOn(); return m ? MACH_IDS.indexOf(m) + 1 : 0 }, i => { const m = machOn(); if (i === 0) { if (m) S.dir = S.dirSimple || 0 } else { if (!m) S.dirSimple = S.dir; S.dir = R.DIRECTIONS.findIndex(d => d.id === MACH_IDS[i - 1]) } mst.key = '' }, () => [6.5, 36, 122.5, 17.5]),
             pickOf('PATTERN', () => 99, () => (S.machSeed - 1) % 99, i => { S.machSeed = i + 1; mst.key = '' },   /* (Build 62, Zac 12-17: "1 to 9999 is way too many numbers. do 1-99") */ () => [134.5, 36, 58.5, 17.5]),   // (Build 60) the machine's pattern number: no hidden ingredient
@@ -1776,10 +1776,10 @@ function chips(names, sel, y, on, dim) { const n = names.length, w = hi.textW(na
 /* a dial: a 270° sweep, 5 straight up (the detent tick), the value in orange when it's the one being turned */
 // shown: what to print under it (the drum FILTER prints LO 4 / HI 3 / 0)
 function dial(x, y, r, v10, name, on, shown, mode) { const a0 = Math.PI * .75, a1 = a0 + Math.PI * 1.5, av = a0 + (a1 - a0) * v10 / 10, top = Math.PI * 1.5;
-  hi.ucirc(x, y, r, HD, 255, a0, a1); if (mode === 'bi') { if (Math.abs(av - top) > .01) hi.ucirc(x, y, r, on ? EMB : HL, 255, Math.min(top, av), Math.max(top, av)) } else if (av > a0 + .01) hi.ucirc(x, y, r, on ? EMB : HL, 255, a0, av);
-  if (mode) hi.uline(x, y - r - 3, x, y - r - 1.5, HG);
-  hi.uline(x, y, x + Math.cos(av) * (r - 2.5), y + Math.sin(av) * (r - 2.5), on ? WHITE : HG); hi.udisc(x, y, .8, on ? WHITE : HG);
-  hi.text(name, x, y + r + 3, {c: on ? WHITE : MID, align: 'c'}); hi.text(shown != null ? String(shown) : String(v10), x, y + r + 14, {c: on ? EMB : DIM, align: 'c'}) }
+  hi.ucirc(x, y, r, HD, 255, a0, a1); if (mode === 'bi') { if (Math.abs(av - top) > .01) hi.ucirc(x, y, r, EMB, 255, Math.min(top, av), Math.max(top, av)) } else if (av > a0 + .01) hi.ucirc(x, y, r, EMB, 255, a0, av);   // the value arc: the one accent (the design)
+  if (mode) hi.uline(x, y - r - 2.5, x, y - r - 1, MID);
+  hi.uline(x, y, x + Math.cos(av) * (r - 2), y + Math.sin(av) * (r - 2), WHITE);
+  hi.text(name, x, y + r + 6.5, TX(on ? WHITE : LIGHT, {align: 'c'})); hi.text(shown != null ? String(shown) : String(v10), x, y + r + 16.5, TX(on && S.editing ? EMB : WHITE, {align: 'c'})) }   // (Build 62) name and value one style
 /* small hairline pictures of the three worlds */
 /* the dodecahedron's twenty corners and thirty edges (the LEAD icon, Build 62) */
 const DODECA_V = (() => { const f = (1 + Math.sqrt(5)) / 2, g = 1 / f, v = []; for (const x of [-1, 1]) for (const y of [-1, 1]) for (const z of [-1, 1]) v.push([x, y, z]);
@@ -1818,21 +1818,20 @@ function pgReset() {
 }
 /* ENGINE: three worlds on top, the chosen one's nine sounds below. Choosing: the engine you are on wears a white frame. A locks it in — the
    frame turns orange — and the white frame drops to the sounds; A again locks the sound in and both show orange for a moment. */
-function pgEngine(L, t) { const pick = S.field === 1;
-  for (let e = 0; e < 3; e++) { const x = PX + ENG_X, y = PY + ENG_X + e * (ENG_H + ENG_GAP), sel = e === S.engine;
-    hi.frame(x, y, ENG_W, ENG_H, sel ? HL : HD);
-    iconWorld(e, x + ENG_W / 2, y + 20, t, L, sel, .8); hi.text(AU.ENGINES[e].name, x + ENG_W / 2, y + 37, {c: sel ? WHITE : MID, align: 'c'}) }
-  /* the nine sounds (2.26) in one column, top to bottom (Build 62); a name too long for the column is drawn a little narrower */
+function pgEngine(L, t) {
+  /* (Build 62, the menu law · 03-Engine) the engine you are on: an orange outline and a warm ground; the others asleep */
+  for (let e = 0; e < 3; e++) { const x = PX + ENG_X, y = PY + ENG_Y + e * (ENG_H + ENG_GAP), sel = e === S.engine;
+    if (sel) hi.rect(x, y, ENG_W, ENG_H, GLOW); hi.frame(x, y, ENG_W, ENG_H, sel ? EMB : HD);
+    { const g = hi.ctx, cx = x + ENG_W / 2, cy = y + 15.5, k = .5, lw = hi.lw; g.save(); g.translate(cx, cy); g.scale(k, k); g.translate(-cx, -cy); hi.lw = lw / k; iconWorld(e, cx, cy, t, L, sel); hi.lw = lw; g.restore() }   /* the world's icon, small (the design) */ hi.text(AU.ENGINES[e].name, x + ENG_W / 2, y + 30.5, TX(sel ? WHITE : LIGHT, {align: 'c', track: .9})) }
+  /* the nine sounds, a ruled list: the chosen one lit with an orange edge and dot; a sound you have shaped wears a white dot */
   AU.ENGINES[S.engine].sounds.forEach((sd, i) => { const y = PY + SND_Y + i * SND_ROW, x = PX + SND_X, sel = i === S.sound[S.engine], shaped = S.shape[S.engine][i].some(v => v !== 5);
-    if (sel) hi.rect(x, y + 2, 2, 2, EMB); else hi.frame(x, y + 2, 2, 2, shaped ? HL : HD);   // a sound you have shaped wears a brighter box
-    const tw = hi.textW(sd.name), avail = PW - SND_X - 11; hi.text(sd.name, x + 7, y + (tw > avail ? 3.5 * (1 - avail / tw) : 0), {c: sel ? WHITE : MID, sc: tw > avail ? avail / tw : 1});
-    if (sel) hi.uline(x + 7, y + 9.5, x + 7 + Math.min(tw, avail) - 1, y + 9.5, EMB) });   // the chosen sound wears the orange underline: MONO | POLY above belongs to it (Zac 12-16)
-  /* VOICE: MONO | POLY for this engine — the one in use bright and underlined in orange */
-  const mo = monoNow(), vy = PY + VOICE_Y + 5, vOn = S.mlv === 1 && S.ctl === 1;
-  if (!vOn) hi.frame(PX + 2, PY + VOICE_Y, PW - 4, 17, HD);
-  [['MONO', mo], ['POLY', !mo]].forEach(([nm, on], k) => { const cx = PX + PW / 4 + k * PW / 2, w = hi.textW(nm) + nm.length - 1;
-    hi.text(nm, cx, vy, {c: on ? WHITE : DIM, align: 'c'}); if (on) hi.uline(cx - w / 2, vy + 9.5, cx + w / 2, vy + 9.5, EMB) });
-  hi.uline(PX + PW / 2, PY + VOICE_Y + 3, PX + PW / 2, PY + VOICE_Y + 14, HD);
+    if (sel) { hi.rect(x, y, SND_W, SND_ROW, SELF); hi.rect(x, y, 1, SND_ROW, EMB) }
+    hi.uline(x, y + SND_ROW, x + SND_W, y + SND_ROW, HAIR);
+    hi.udisc(x + 6, y + SND_ROW / 2, .9, sel ? EMB : shaped ? WHITE : MID);
+    const tw = hi.textW(sd.name, .714) + (sd.name.length - 1) * .45, avail = SND_W - 16, k = tw > avail ? .714 * avail / tw : .714; hi.text(sd.name, x + 12, y + SND_ROW / 2 - 2.5 * k / .714, TX(sel ? WHITE : LIGHT, {sc: k, track: .45})) });
+  /* VOICE: MONO | POLY for this sound — the one in use lit orange */
+  const mo = monoNow(), y = PY + VOICE_Y, h = VOICE_H, x = PX + SND_X, w = SND_W / 2;
+  [['MONO', mo], ['POLY', !mo]].forEach(([nm, on], k) => { const xx = x + k * (w - .5); if (on) hi.rect(xx, y, w + .5, h, TINT); hi.frame(xx, y, w + .5, h, on ? EMB : HD); hi.text(nm, xx + w / 2, y + h / 2 - 2.5, TX(on ? EMB : LIGHT, {align: 'c'})) });
 }
 /* DRUMS: the beat as four rows of sixteen steps, its name between its neighbours, and its level: simple, layered, full */
 function pgDrums(L) { const B = S.drums ? BEATS[S.drums].lv[S.drumLv] : null, x0 = PX + 30, cw = (PW - 40) / 16, has = (a, i) => !!B && a.includes(i);
@@ -1862,14 +1861,13 @@ function pgExport() { const p = loopPlan(), now = nowS(), busy = S.exporting, sa
    (Zac 12-15: "the SCOPE and ENVELOPE boxes in SOUNDS could have a good deal more sophistication and fine design") */
 let scopeBuf = null, scopePk = 0;   // the scope reads the output into scopeBuf; scopePk = the level reading, held a moment so the number is calm
 const fmtT = x => x < .0995 ? Math.round(x * 1000) + ' MS' : (x < .995 ? x.toFixed(2).replace(/^0/, '') : x.toFixed(1)) + ' S';
-function pgSound(L) {
-  const e = S.engine, sd = S.sound[e], sh = shapeNow(), fd = S.field, bx = PX + 4, by = PY + 6, bw = PW - 8, bh = 44, g = hi.ctx;
+function pgSound(L) {   // (Build 62, the menu law · 06-Sound)
+  const e = S.engine, sd = S.sound[e], sh = shapeNow(), fd = S.field, bx = PX + 6.5, by = PY + 22.5, bw = 90.5, bh = 53, g = hi.ctx;
+  const dots = (x, y, w, h) => { for (let gx = x + 6; gx < x + w - 2; gx += 6) for (let gy = y + 6; gy < y + h - 2; gy += 6) hi.rect(gx, gy, .4, .4, DIM) };
   /* THE SCOPE. A bench oscilloscope's glass: a centre cross ruled with fine ticks. The time base follows the note — two whole waves across the
      glass, locked to a rising edge — so the wave stands still and you see its SHAPE (what TONE turns). Two readings: its pitch and its level. */
   const my = by + bh / 2, mx = bx + bw / 2;
-  hi.frame(bx, by, bw, bh, HD); hi.uline(bx, my, bx + bw - .5, my, HD); hi.uline(mx, by, mx, by + bh - .5, HD);
-  for (let k = 1; k < 20; k++) { if (k === 10) continue; const x = bx + bw * k / 20, l = k % 5 ? 1 : 2; hi.uline(x, my - l, x, my + l, HD) }
-  for (let k = 1; k < 8; k++) { if (k === 4) continue; const y = by + bh * k / 8, l = k % 2 ? 1 : 2; hi.uline(mx - l, y, mx + l, y, HD) }
+  hi.frame(bx, by, bw, bh, HD); dots(bx, by, bw, bh); hi.uline(bx, my, bx + bw - .5, my, HAIR); hi.uline(mx, by, mx, by + bh - .5, HAIR);
   let hz = 0;
   if (au.analyser && au.ac) { const N = au.analyser.fftSize, sr = au.ac.sampleRate; if (!scopeBuf || scopeBuf.length !== N) scopeBuf = new Float32Array(N); au.analyser.getFloatTimeDomainData(scopeBuf);
     let peak = 0, z = 0, z2 = 0; for (let i = 0; i < N; i++) { const a = Math.abs(scopeBuf[i]); if (a > peak) peak = a } scopePk = Math.max(peak, scopePk * .94);
@@ -1883,26 +1881,28 @@ function pgSound(L) {
   /* THE ENVELOPE. Its four stages — attack, decay, sustain, release — each drawn in its true shape (a straight rise, then curves that settle), each
      as wide as its time allows on a gentle scale, so a 4 ms attack and a 2 s tail share one drawing. The dashed line is the peak as designed:
      PUNCH lifts the peak above it or eases it below. A dot rides the curve with every note that plays. */
-  const E = AU.shaped(e, sd, sh), ey = PY + 54, eh = 42, x0 = bx + 6, x1 = bx + bw - 6, base = ey + eh - 12, topY = ey + 10, pk = 1 + .18 * (sh[1] - 5) / 5, yOf = v => base - v / 1.18 * (base - topY);
+  const E = AU.shaped(e, sd, sh), ex = PX + 102.5, ew = 90.75, ey = by, eh = bh, x0 = ex + 5, x1 = ex + ew - 5, base = ey + eh - 11, topY = ey + 11, pk = 1 + .18 * (sh[1] - 5) / 5, yOf = v => base - v / 1.18 * (base - topY);
   /* the note's real length on this pattern (TAIL below 5 shortens the note itself) · an attack longer than the note is fitted inside it and blooms late */
   const gate0 = [.85, 2.6, .7][e] * stepSeconds(R.PATTERNS[S.pattern].grid) * R.GATES[S.gate], gate = AU.holdFor(gate0, sh, hz || 220), ea = Math.min(E.a, gate), aw = E.a > gate ? Math.min(1, (E.a / gate - 1) / 3) : 0;
   const wr = x => Math.pow(Math.max(.002, x), .45), ws = [wr(E.a), wr(E.d), wr(.25 * gate / gate0), wr(E.r)], wt = ws[0] + ws[1] + ws[2] + ws[3], W4 = ws.map(w => w / wt * (x1 - x0)), X = [x0, x0 + W4[0], x0 + W4[0] + W4[1], x0 + W4[0] + W4[1] + W4[2], x1];
   const dk = u => (Math.exp(-4 * u) - Math.exp(-4)) / (1 - Math.exp(-4)), lev = [u => pk * u * (1 - aw + aw * u * u), u => E.s + (pk - E.s) * dk(u), () => E.s, u => E.s * dk(u)];
-  hi.frame(bx, ey, bw, eh, HD); hi.uline(x0, base, x1, base, HD); hi.dash(x0, yOf(1), x1, yOf(1), HD, 255, 1, 3);
+  hi.frame(ex, ey, ew, eh, HD); dots(ex, ey, ew, eh); hi.uline(x0, base, x1, base, HD); hi.dash(x0, yOf(E.s), x1, yOf(E.s), MID, 255, 1, 2);
   for (let k = 0; k < 4; k++) { const p = hi.pen((k === 0 && fd === 3) || (k === 3 && fd === 4) ? EMB : HL, 255, hi.lw * 1.15); p.beginPath();
     for (let q = 0; q <= 24; q++) { const u = q / 24, x = X[k] + u * W4[k] + .25, y = yOf(lev[k](u)) + .25; if (q) p.lineTo(x, y); else p.moveTo(x, y) } p.stroke();
     if (k) hi.uline(X[k], base, X[k], base + 2, HG);
     hi.text('ADSR'[k], (X[k] + X[k + 1]) / 2, base + 4, {c: (k === 0 && fd === 3) || (k === 3 && fd === 4) ? EMB : HG, sc: .5, align: 'c'}) }
-  hi.udisc(X[2], yOf(E.s), .9, HG); hi.udisc(X[3], yOf(E.s), .9, HG); hi.udisc(X[1], yOf(pk), fd === 2 ? 1.6 : 1.1, fd === 2 ? EMB : HL); if (fd === 2) hi.uline(X[1] - 5, yOf(pk), X[1] + 5, yOf(pk), EMB);
-  hi.text('A ' + fmtT(E.a), bx + 4, ey + 3.5, {c: fd === 3 ? EMB : HG, sc: .5, track: .5}); hi.text('R ' + fmtT(E.r), bx + bw - 4, ey + 3.5, {c: fd === 4 ? EMB : HG, sc: .5, track: .5, align: 'r'});
+  const node = (x, y, c) => { hi.rect(x - 1.1, y - 1.1, 2.2, 2.2, BG); hi.frame(x - 1.1, y - 1.1, 2.2, 2.2, c) }   // square nodes, the attack's orange
+  node(X[1], yOf(pk), EMB); node(X[2], yOf(E.s), fd === 2 ? EMB : HL); node(X[3], yOf(E.s), HL); node(X[4], base, HL);
+  hi.text('A ' + fmtT(E.a), ex + 4, ey + 3.5, {c: fd === 3 ? EMB : LIGHT, sc: .55, track: .5}); hi.text('R ' + fmtT(E.r), ex + ew - 4, ey + 3.5, {c: fd === 4 ? EMB : LIGHT, sc: .55, track: .5, align: 'r'});
   if (L.ev) { const el = au.heard() - L.ev.t, td = E.d * 3; let st = -1, u = 0;
     if (el < 0) st = -1; else if (el < ea) { st = 0; u = el / ea } else if (el < gate) { if (el - ea < td) { st = 1; u = (el - ea) / td } else { st = 2; u = Math.min(1, (el - ea - td) / Math.max(.001, gate - ea - td)) } } else if (el - gate < E.r) { st = 3; u = (el - gate) / E.r }
     if (st >= 0) hi.udisc(X[st] + u * W4[st], yOf(lev[st](u)), 1.5, EMB) }
-  { const w0 = PW * .68, c0 = PX + 2 + w0 / 2, nm = AU.ENGINES[e].sounds[sd].name, on0 = fd === 0, tw = hi.textW(nm) + nm.length - 1;   // the sound's name in its box, LEVEL beside it
-    hi.text(nm, c0, PY + 108, {c: on0 ? WHITE : LIGHT, align: 'c', track: 1}); if (on0) hi.uline(c0 - tw / 2, PY + 117.5, c0 + tw / 2, PY + 117.5, EMB); sideArrows(PX + 7, PX + w0 - 5, PY + 108, on0);
-    const x = PX + w0 + 4, w = PW - w0 - 8, on = fd === 5, cx = x + w / 2; hi.frame(x, PY + 100, w, 24, HD); if (on) hi.uline(x + 6, PY + 123.5, x + w - 6, PY + 123.5, EMB);
-    hi.text('LEVEL', cx, PY + 103, {c: MID, sc: .74, align: 'c'}); hi.text(lvTxt(S.level), cx, PY + 113, {c: on ? EMB : S.level ? WHITE : LIGHT, align: 'c'}); sideArrows(x + 3, x + w - 3, PY + 113, on) }
-  ['TONE', 'PUNCH', 'ATTACK', 'TAIL'].forEach((nm, k) => dial(PX + 23 + k * 46, PY + 142, 10, sh[k], nm, fd === k + 1, null, 'detent'));
+  /* the sound's name across the width; under it TONE · PUNCH | LEVEL | ATTACK · TAIL, mirrored round LEVEL */
+  { const nm = AU.ENGINES[e].sounds[sd].name, on0 = fd === 0, x = PX + 6.5, y = PY + 82.9, w = 186.75, h = 19.7; hi.frame(x, y, w, h, HD); hi.text(nm, x + w / 2, y + h / 2 - 3.4, TX(WHITE, {align: 'c', sc: .96, track: .8})); sideArrows(x + 6, x + w - 6, y + 7.4, on0) }
+  [19.5, 50, 146.5, 180].forEach((cx, k) => dial(PX + cx, PY + 119.5, 7.5, sh[k], ['TONE', 'PUNCH', 'ATTACK', 'TAIL'][k], fd === k + 1, null, 'detent'));
+  for (const sx of [82, 118]) hi.uline(PX + sx, PY + 110, PX + sx, PY + 151, HAIR);
+  { const on = fd === 5, cx = PX + 100; hi.text((S.level > 0 ? '+' : '') + S.level, cx, PY + 116, TX(on && S.editing ? EMB : WHITE, {align: 'c', sc: .96})); sideArrows(cx - 11, cx + 11, PY + 117, on);
+    hi.text('LEVEL', cx, PY + 133.5, TX(on ? WHITE : LIGHT, {align: 'c'})); hi.text('DB', cx, PY + 143.5, TX(MID, {align: 'c'})) }
 }
 function pgPattern(L) {
   const LF = R.lanesFor(S.pattern, S.cx, S.poly), swing = S.swing ? R.SWINGS[S.swing] : (LF.swing || .5), fd = S.field, mo = machOn(), own = mo && machOwn(mo, LF.lanes[0].n);
