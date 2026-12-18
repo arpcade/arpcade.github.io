@@ -2364,6 +2364,12 @@ function drawBoot(t) {
   if (t >= SC.HOME_T.start) { hi.text('BUILD ' + VERSION, W / 2, 230, {c: MID, sc: .6, align: 'c', track: 1}) }
 }
 
+/* THE WAVE the BASS world floats (Build 63): two cycles of what you hear, locked to a rising edge so it stands still; flat while nothing sounds */
+let waveBuf = null; const WAVE = new Float32Array(96);
+function waveShot() { const an = au.analyser; if (!an || !au.ac || !S.playing) { WAVE.fill(0); return WAVE } const N = an.fftSize; if (!waveBuf || waveBuf.length !== N) waveBuf = new Float32Array(N); an.getFloatTimeDomainData(waveBuf);
+  let z = 0, z2 = 0; for (let i = 1; i < N / 2; i++) if (waveBuf[i - 1] < 0 && waveBuf[i] >= 0) { if (!z) z = i; else if (i - z > 8) { z2 = i; break } }
+  const per = z2 ? z2 - z : 0, span = per ? Math.min(N - z - 2, per * 2) : Math.min(N - z - 2, 512);
+  for (let q = 0; q < 96; q++) { const f = z + q / 95 * span, i0 = Math.floor(f), a = waveBuf[i0] || 0, b = waveBuf[Math.min(N - 1, i0 + 1)] || 0; WAVE[q] = a + (b - a) * (f - i0) } return WAVE }
 /* ───────── the loop ───────── */
 let barsAcc = 4, lastStepF = -1;   // starts on a phrase line: the flock a full rosette, the moons on the centre line, the solid square-on
 let lastT = nowS(), seen = 0, seenArt = 0, lastBar = 0, chordKey = '', chordPcs = [0], chordRoot = 0;
@@ -2396,7 +2402,7 @@ function drawFrame() {
   if (stepF >= 0) { const frac = (stepF % LN.grid) / LN.grid, est = barsAcc + (lastStepF >= 0 && stepF > lastStepF && stepF - lastStepF < 8 ? (stepF - lastStepF) / LN.grid : 0), base = Math.floor(est);
     let best = base + frac; for (const cand of [base - 1 + frac, base + 1 + frac]) if (Math.abs(cand - est) < Math.abs(best - est)) best = cand; barsAcc = Math.max(0, est + (best - est) * .2); lastStepF = stepF }   // (a change of groove length glides, it never jumps)
   else { lastStepF = -1; barsAcc += (Math.round(barsAcc) - barsAcc) * .06 }   // stopped: everything glides to rest on the nearest bar line, where the figures are symmetric
-  const ctx = {hi, vx: vec, bars: barsAcc, barN: heardBars, hud: S.screen === 'play', bpmTxt: (S.playing ? '▶ ' : '❚ ') + S.bpm, playingNow: S.playing, stepMem, poolN, stepNow, stepF, stepDur: stepSeconds(LN.grid), slot: S.slot, dir: S.dir, pcs, note: S.playing ? noteNow : '', bpm: S.bpm, t, beat, phase: ph, bar: bar % 1, cx: S.cx, I: S.I, tier: tierOf(S.cx), hits, m, barFresh, lanes: LN.lanes};
+  const ctx = {hi, vx: vec, wave: S.engine === 0 ? waveShot() : null, bars: barsAcc, barN: heardBars, hud: S.screen === 'play', bpmTxt: (S.playing ? '▶ ' : '❚ ') + S.bpm, playingNow: S.playing, stepMem, poolN, stepNow, stepF, stepDur: stepSeconds(LN.grid), slot: S.slot, dir: S.dir, pcs, note: S.playing ? noteNow : '', bpm: S.bpm, t, beat, phase: ph, bar: bar % 1, cx: S.cx, I: S.I, tier: tierOf(S.cx), hits, m, barFresh, lanes: LN.lanes};
   const P = fxPost; P.t = t; P.beat = beat; P.bars = barsAcc; P.play = S.playing; ctx.fx = P;   // the worlds see the effects too (WAH breathes elements inside them)
   const wet = id => au.wets[id] / 100;
   const live = S.screen === 'play' || S.screen === 'menu' || S.screen === 'chords' || S.screen === 'lib';
