@@ -114,7 +114,7 @@ function loadFactory(i) { const f = FACTORY[i]; if (!f) return;   // chosen by h
 /* SAVES (Zac 12-15): eight slots that each keep a whole sound exactly as it was when it was saved — engine, sound and its four dials, groove, rate,
    gate, swing, direction, level, range, tempo, every chord and every effect level. They live in their own store, apart from the settings, and every
    value is checked again on the way back in, so a damaged slot can never break the instrument. */
-const SAVES_KEY = 'arpcade.saves.v1', NSAVES = 99, SAVE_ROWS = 9, SAVE_Y = 89, SAVE_ROW = 10.4, PATCH = ['rackSel', 'dfx', 'engine', 'sound', 'pattern', 'dir', 'cx', 'octs', 'bpm', 'slots', 'orders', 'slot', 'shape', 'rate', 'gate', 'swing', 'prog', 'drums', 'drumLv', 'key', 'mode', 'progIdx', 'progSig', 'auto', 'mono', 'src', 'notes', 'poly', 'chance', 'ghost', 'drift', 'machSeed', 'presetName', 'cbars', 'level'];   // (2.42.2: a save keeps each sound's MONO / POLY, and the NOTES you lit)
+const SAVES_KEY = 'arpcade.saves.v1', NSAVES = 99, SAVE_ROWS = 9, SAVE_Y = 77.5, SAVE_ROW = 10, PATCH = ['rackSel', 'dfx', 'engine', 'sound', 'pattern', 'dir', 'cx', 'octs', 'bpm', 'slots', 'orders', 'slot', 'shape', 'rate', 'gate', 'swing', 'prog', 'drums', 'drumLv', 'key', 'mode', 'progIdx', 'progSig', 'auto', 'mono', 'src', 'notes', 'poly', 'chance', 'ghost', 'drift', 'machSeed', 'presetName', 'cbars', 'level'];   // (2.42.2: a save keeps each sound's MONO / POLY, and the NOTES you lit)
 function capture() { const o = {}; PATCH.forEach(k => o[k] = S[k]); o.dirId = R.DIRECTIONS[S.dir].id; o.patId = R.PATTERNS[S.pattern].id; o.wets = au.wets; o.swirl = S.swirl; if (machOn() && mst.key && mst.r) o.mach = {key: mst.key, r: mst.r}; return JSON.parse(JSON.stringify(o)) }   // (Build 60) a machine's grown loop is part of the save
 /* what a slot's card and row show, worked out once when the slot is read or written */
 function patchInfo(p) { try { const e = int(p.engine, 0, 2, 0), sn = int((p.sound || [])[e], 0, 8, 0), pat = R.PATTERNS.find(d => d.id === p.patId), dir = R.DIRECTIONS.find(d => d.id === p.dirId), cx = int(p.cx, 1, 8, 1);
@@ -993,10 +993,10 @@ const OCTS = [-3, -2, -1, 0, 1, 2, 3, null];
 const ENG_X = 6.5, ENG_Y = 18.9, ENG_W = 56, ENG_H = 41.5, ENG_GAP = 4.6, SND_X = 69.75, SND_W = 123.5, SND_Y = 18.9, SND_ROW = 12.86, VOICE_Y = 140.5, VOICE_H = 11.3;   // (Build 62, the menu law · 03-Engine)
 const pickOf = (n, count, get, put, box, more) => Object.assign({n, k: 'pick', count, get, put, box}, more || {});
 const CTL = {
-  RESET: [{n: 'RESET', k: 'act', act: () => resetAll(), box: () => [PW / 2 - 36, 18, 72, 70]}],
-  LAB: [pickOf('ENGINE', () => 3, () => S.labEng, i => { S.labEng = i; labPick(S.labSel[i]) }, () => [2, 11, PW - 4, 18]),
-        {n: 'PATCHES', k: 'lab', box: () => [2, 32, PW - 4, 117], hit: (x, y) => { const r = Math.floor((y - 31.5) / 13); return r < 0 || r >= 9 ? -1 : S.labTop + r }},
-        {n: 'RATE', k: 'rate', box: () => [2, 156, PW - 4, 26], hit: (x, y) => clamp(Math.ceil((x - 38) / ((PW - 46) / 10)), 0, 10)}],
+  RESET: [{n: 'RESET', k: 'act', act: () => resetAll(), box: () => [48, 0, 104, 106], noFrame: true}],   // (Build 62, the menu law · 01-Reset) the radar
+  LAB: [pickOf('ENGINE', () => 3, () => S.labEng, i => { S.labEng = i; labPick(S.labSel[i]) }, () => [2, -2, PW - 4, 15]),
+        {n: 'PATCHES', k: 'lab', box: () => [4.5, 25, PW - 9, 98.5], hit: (x, y) => { const r = Math.floor((y - 27.1) / 10.5); return r < 0 || r >= 9 ? -1 : S.labTop + r }},
+        {n: 'RATE', k: 'rate', box: () => [4.5, 152, PW - 9, 12], hit: (x, y) => clamp(Math.ceil((x - 28.9) / 16.4), 0, 10)}],
   ENGINE: [pickOf('ENGINE', () => 3, () => S.engine, i => { S.engine = i }, () => [ENG_X - 2, ENG_Y - 2, ENG_W + 4, 3 * ENG_H + 2 * ENG_GAP + 4], {done: () => glitch(.7), grid: {rows: 3}, hit: (x, y) => x > ENG_X + ENG_W + 2 ? -1 : clamp(Math.floor((y - ENG_Y) / (ENG_H + ENG_GAP)), 0, 2)}),
            /* VOICE (Zac 12-16): MONO or POLY for this engine, right under the engine cards (12-16: "bad use of space" — the sounds then fill
               the rest of the page) — ▼ from the engines, ◀▶ flips it, a click on a half picks it */
@@ -1021,48 +1021,48 @@ const CTL = {
               pickOf('GHOSTS', () => GHOSTS.length, () => S.ghost, i => { S.ghost = i }, () => [134.5, 92, 58.5, 37.5]),
               /* (Build 51) DRIFT, the one big knob: 0 = LOCKED, up = it evolves */
               pickOf('DRIFT', () => 11, () => S.drift, i => { S.drift = i }, () => [134.5, 137, 58.5, 18])],
-  RANGE: [0, 1, 2].map(r => pickOf('KEYBOARD ' + (r + 1), () => 8, () => OCTS.indexOf(S.octs[r]), i => { S.octs[r] = S.octs[r] === null && OCTS[i] !== null ? 0 : OCTS[i] }, () => [2, 2 + r * 38, PW - 4, 34],   // (Build 53) a keyboard switched on comes in at 0
+  RANGE: [0, 1, 2].map(r => pickOf('KEYBOARD ' + (r + 1), () => 8, () => OCTS.indexOf(S.octs[r]), i => { S.octs[r] = S.octs[r] === null && OCTS[i] !== null ? 0 : OCTS[i] }, () => [6.5, 12.25 + r * 31, 186.5, 26.6],   // (Build 62, the menu law · 09-Range)   // (Build 53) a keyboard switched on comes in at 0
           {ok: i => OCTS[i] !== null || S.octs.some((o, k) => k !== r && o !== null), upIsMore: true})),   // at least one keyboard stays on · ▲ = an octave up (Zac 12-15: they were the wrong way round)
-  TEMPO: [Object.assign({n: 'BPM', k: 'value', get: () => S.bpm, step: (d, rep) => setBpm(rep === false ? (d > 0 ? Math.floor(S.bpm / 10) * 10 + 10 : Math.ceil(S.bpm / 10) * 10 - 10) : S.bpm + d), repeat: true},   /* (Build 50, Zac 12-16: "clicks on the DPAD for tempo changes should move in intervals of 10") a click jumps to the next ten, a held arrow glides one at a time */ {box: () => [2, 2, PW - 4, 133]}), {n: 'TAP', k: 'act', act: () => tapTempo(), box: () => [PW - 40, 137, 38, 16]}],
-  DRUMS: [pickOf('BEAT', () => BEATS.length, () => S.drums, i => { S.drums = i }, () => [2, 78, PW - 4, 18]), pickOf('LEVEL', () => 3, () => S.drumLv, i => { S.drumLv = i }, () => [2, 110, PW - 4, 18]),
-          ...DRUM_KNOBS.map((n, k) => ({n, k: 'value', repeat: true, get: () => S.dfx[k], step: d => { const v = clamp(S.dfx[k] + d, k ? 0 : -10, 10); if (v !== S.dfx[k]) { S.dfx[k] = v; au.setDrumFx(k, v) } }, box: () => [3 + k * 46, 137, 40, 46]}))],
+  TEMPO: [Object.assign({n: 'BPM', k: 'value', get: () => S.bpm, step: (d, rep) => setBpm(rep === false ? (d > 0 ? Math.floor(S.bpm / 10) * 10 + 10 : Math.ceil(S.bpm / 10) * 10 - 10) : S.bpm + d), repeat: true},   /* (Build 50, Zac 12-16: "clicks on the DPAD for tempo changes should move in intervals of 10") a click jumps to the next ten, a held arrow glides one at a time */ {box: () => [6.5, 24, 187, 86]}), {n: 'TAP', k: 'act', act: () => tapTempo(), box: () => [81, 133.2, 37.7, 16]}],
+  DRUMS: [pickOf('BEAT', () => BEATS.length, () => S.drums, i => { S.drums = i }, () => [6.5, 86, 90.5, 17.5]), pickOf('LEVEL', () => 3, () => S.drumLv, i => { S.drumLv = i }, () => [103, 86, 90.5, 17.5]),   // (Build 62, the menu law · 11-Drums)
+          ...DRUM_KNOBS.map((n, k) => ({n, k: 'value', repeat: true, get: () => S.dfx[k], step: d => { const v = clamp(S.dfx[k] + d, k ? 0 : -10, 10); if (v !== S.dfx[k]) { S.dfx[k] = v; au.setDrumFx(k, v) } }, box: () => [100 + (k - 1.5) * 46 - 15, 108, 30, 44]}))],
   /* a new key: everything moves with it — a progression is built again in the new key, your own chords shift by the same distance (and so do the
      ones tucked away). A new scale: a progression becomes the one in the same place of the other list (POP ↔ EPIC); your own chords stay as written. */
-  CHORDS: [pickOf('KEY', () => 12, () => S.key, i => { S.key = i }, () => [2, 24, PW / 2 - 3, 28], {done: old => { if (S.key === old) return; const dk = ((S.key - old + 18) % 12) - 6;
+  CHORDS: [pickOf('KEY', () => 12, () => S.key, i => { S.key = i }, () => [6.5, 26, 87, 36], {done: old => { if (S.key === old) return; const dk = ((S.key - old + 18) % 12) - 6;
               if (S.ownChords) S.ownChords = moveChords(S.ownChords.slots, S.ownChords.orders, dk);
               if (progActive()) applyProg(true); else { const mv = moveChords(S.slots, S.orders, dk); S.slots = mv.slots; S.orders = mv.orders } }}),
-           pickOf('MODE', () => 2, () => S.mode, i => { S.mode = i }, () => [PW / 2 + 1, 24, PW / 2 - 3, 28], {done: old => { if (S.mode === old) return;
+           pickOf('MODE', () => 2, () => S.mode, i => { S.mode = i }, () => [106.5, 26, 87, 36], {done: old => { if (S.mode === old) return;
               if (progActive()) { const au0 = S.auto; S.progIdx = Math.min(S.progIdx, T.progsFor(S.mode).length - 1); applyProg(); S.auto = au0 } else S.progIdx = -1 }}),
            /* PROGRESSION (2.36): the first entry is YOUR OWN CHORDS. Turning onto a preset tucks your own chords away; turning back to the first
               entry brings them back exactly — so browsing presets can never lose what you wrote */
            pickOf('PROGRESSION', () => T.progsFor(S.mode).length + 1, () => progActive() ? S.progIdx + 1 : 0, i => {
              if (i === 0) { S.cbars = []; if (S.ownChords) { S.slots = S.ownChords.slots.map(c => c.slice()); S.orders = S.ownChords.orders.map(o => o.slice()); S.slot = 0; S.ownChords = null } S.progIdx = -1 }
-             else { stashOwn(); S.progIdx = i - 1; applyProg() } }, () => [2, 56, PW - 4, 36]),
-           {n: 'EDIT', k: 'act', act: () => { S.screen = 'chords'; S.cursor = S.slots[S.slot][0] || 60 }, box: () => [2, chordsY(), PW - 4, Math.ceil(S.slots.length / 4) * 30 + 4],
-            tap: (x, y) => { if (!cbShown) return false; const tw = (PW - 20) / 4; for (let i = 0; i < S.slots.length; i++) { const cx = 4 + (i % 4) * (tw + 4), cy = chordsY() + 4 + Math.floor(i / 4) * 30;
-              if (x >= cx + tw - 14 && x <= cx + tw && y >= cy && y <= cy + 12) { cbFill(); S.cbars[i] = S.auto ? S.cbars[i] % 8 + 1 : S.cbars[i]; S.auto = true; chordBars = 0; S.ctl = CTL.CHORDS.findIndex(q => q.k === 'cbars'); return true } } return false }},
-           {n: 'BARS PER CHORD', k: 'cbars', get: () => JSON.stringify([S.auto, S.cbars]), box: () => [2, PH - 18, PW - 4, 16], hit: (x, y) => { const u = x - (PW - 101); return u < 0 ? -1 : u < 24 ? 0 : Math.max(1, Math.min(4, 1 + Math.floor((u - 26) / 18))) },
+             else { stashOwn(); S.progIdx = i - 1; applyProg() } }, () => [6.5, 78, 187, 20]),
+           {n: 'EDIT', k: 'act', act: () => { S.screen = 'chords'; S.cursor = S.slots[S.slot][0] || 60 }, box: () => { const a = chordRect(0), b = chordRect(S.slots.length - 1); return [6.5, a[1] - 2, 187, b[1] + b[3] - a[1] + 4] },
+            tap: (x, y) => { if (!cbShown) return false; for (let i = 0; i < S.slots.length; i++) { const [cx, cy, w] = chordRect(i);
+              if (x >= cx + w - 12 && x <= cx + w && y >= cy && y <= cy + 9) { cbFill(); S.cbars[i] = S.auto ? S.cbars[i] % 8 + 1 : S.cbars[i]; S.auto = true; chordBars = 0; S.ctl = CTL.CHORDS.findIndex(q => q.k === 'cbars'); return true } } return false }},
+           {n: 'BARS PER CHORD', k: 'cbars', get: () => JSON.stringify([S.auto, S.cbars]), box: () => [6.5, 143, 187, 26], hit: (x, y) => { const u = x - 45.75; return u < 0 || u >= 108.5 || y < 152 ? -1 : Math.floor(u / 21.7) },
             put: h => { chordBars = 0; if (h === 0) S.auto = false; else { const v = [1, 2, 4, 8][h - 1]; S.auto = true; S.prog = v; S.cbars = S.slots.map(() => v) } }}],   // (Build 54) the chips: every chord at once · grabbed: ◀▶ a chord, ▲▼ its bars   // BARS PER CHORD (Zac 12-15: "a BARS TO TRANSITION box"): OFF · 1 · 2 · 4 · 8
-  NOTES: [pickOf('ARP PLAYS', () => 2, () => S.src, i => { S.src = i; if (i && !S.notes.length) toast('LIGHT SOME NOTES') }, () => [2, 2, PW - 4, 18]),
-          {n: 'KEYS', k: 'keys', box: () => [2, 25, PW - 4, 93], step: d => { S.ncur = clamp(S.ncur + d, 0, 23) }, hit: (x, y) => notesKeyAt(x, y),
+  NOTES: [pickOf('ARP PLAYS', () => 2, () => S.src, i => { S.src = i; if (i && !S.notes.length) toast('LIGHT SOME NOTES') }, () => [2, -2, PW - 4, 15]),
+          {n: 'KEYS', k: 'keys', box: () => [4.5, 24, PW - 9, 66], step: d => { S.ncur = clamp(S.ncur + d, 0, 23) }, hit: (x, y) => notesKeyAt(x, y),
            toggle: i => { const m = NOTES_LO + i, j = S.notes.indexOf(m); if (j >= 0) S.notes.splice(j, 1); else if (S.notes.length < MAX_LIT) { S.notes.push(m); S.src = 1 } else return toast('TWELVE NOTES AT MOST');
              S.ncur = i; if (!S.notes.length) S.src = 0; au.note(au.now() + .02, fold(m - 12 + regAdd()), .7, .35, S.engine, S.sound[S.engine], soundOpt({shape: shapeNow(), pan: 0})) }},
           /* KEY · CHORD (Zac 12-16: "pure music theory … every single variation of the A chord … so I can pick very specific variations of chords
              to just have a meditative arpeggiator rolling"): the key, then any of the theory library's 42 chords on it; choosing one lights its
              notes inside the two octaves and the arp plays them (single notes can still be changed by hand after) */
-          pickOf('KEY', () => 12, () => S.ncRoot, i => { S.ncRoot = i; applyNC() }, () => [2, 121, 44, 18]),
-          pickOf('CHORD', () => NC_Q.length, () => S.ncType, i => { S.ncType = i; applyNC() }, () => [48, 121, PW - 50, 18]),
-          {n: 'CLEAR', k: 'act', act: () => { S.notes = []; S.src = 0 }, box: () => [PW / 2 - 28, 162, 56, 18]}],
+          pickOf('KEY', () => 12, () => S.ncRoot, i => { S.ncRoot = i; applyNC() }, () => [6.5, 104, 91, 18.5]),
+          pickOf('CHORD', () => NC_Q.length, () => S.ncType, i => { S.ncType = i; applyNC() }, () => [103.5, 104, 90, 18.5]),
+          {n: 'CLEAR', k: 'act', act: () => { S.notes = []; S.src = 0 }, box: () => [70, 150, 60, 14.5]}],
   /* 99 SLOTS (2.42, Zac 12-16: "9 save slots but you should be able to … do up to 99 … it just keeps scrolling down, if you hold the button or [the]
      joystick down it should go very fast"): nine rows on the page, the list scrolling under them; a held ▲▼ (or the stick) runs faster and faster,
      and stops at either end (a single press still wraps round) */
   SAVES: [{n: 'SLOT', k: 'saves', step: (d, rep) => { if (S.bank) { const N = FACTORY.length, m = S.facSel + d; S.facSel = rep ? clamp(m, 0, N - 1) : (m + N) % N; facView(); return } const n = S.saveSel + d; S.saveSel = rep ? clamp(n, 0, NSAVES - 1) : (n + NSAVES) % NSAVES; S.replaceUntil = 0; saveView() },
-           box: () => [2, 86, PW - 4, 96], hit: (x, y) => { const r = Math.floor((y - SAVE_Y + 2.5) / SAVE_ROW); return r < 0 || r >= SAVE_ROWS ? -1 : (S.bank ? S.facTop : S.saveTop) + r }},
-          pickOf('BANK', () => 2, () => 1 - S.bank, i => { S.bank = 1 - i; S.replaceUntil = 0 }, () => [2, 2, PW - 4, 16])],   // ◀ FACTORY ▶ / ◀ USER ▶ (S.bank 1 = FACTORY)
-  EXPORT: [{n: 'EXPORT', k: 'act', act: () => exportNow(), box: () => [PW / 2 - 28, 18, 56, 46]}, pickOf('BARS', () => EXPORT_BARS.length, () => S.exportBars, i => { S.exportBars = i }, () => [2, 87, PW - 4, 18])],   // in reading order: ▼ goes down the page
-  BUTTONS: [pickOf('LAYOUT', () => 2, () => layNow() === 'bottom' ? 1 : 0, i => setLay(i ? 'bottom' : 'right'), () => [2, 6, PW - 4, 76])],   // (Build 62) for the controller in hand
+           box: () => [4.5, 73, PW - 9, 94], hit: (x, y) => { const r = Math.floor((y - SAVE_Y + 2.5) / SAVE_ROW); return r < 0 || r >= SAVE_ROWS ? -1 : (S.bank ? S.facTop : S.saveTop) + r }},
+          pickOf('BANK', () => 2, () => 1 - S.bank, i => { S.bank = 1 - i; S.replaceUntil = 0 }, () => [2, -2, PW - 4, 15])],   // ◀ FACTORY ▶ / ◀ USER ▶ (S.bank 1 = FACTORY)
+  EXPORT: [{n: 'EXPORT', k: 'act', act: () => exportNow(), box: () => [82.2, 24.4, 35.6, 36]}, pickOf('BARS', () => EXPORT_BARS.length, () => S.exportBars, i => { S.exportBars = i }, () => [45.3, 86.8, 109.4, 19.7])],   // in reading order: ▼ goes down the page
+  BUTTONS: [pickOf('LAYOUT', () => 2, () => layNow() === 'bottom' ? 1 : 0, i => setLay(i ? 'bottom' : 'right'), () => [48, 12, 104, 69])],   // (Build 62) for the controller in hand
   VISUAL: [pickOf('VIEW', () => 2, () => viewNow() === 'full' ? 1 : 0, i => setView(i ? 'full' : 'hand'), () => [35, 126, 130, 20])],   // (Build 62) the selector under the picture   // (Build 61) ◀ THE HANDHELD ▶ / ◀ 4:3 FULL SCREEN ▶
-  QUIT: [{n: 'QUIT', k: 'act', act: () => quit(), box: () => [PW / 2 - 36, 15, 72, 70]}],
+  QUIT: [{n: 'QUIT', k: 'act', act: () => quit(), box: () => [40, 46, 120, 78], noFrame: true}],   // (Build 62) the icon and both lines are one big button; the icon's frame lights instead
 };
 /* a change on the CHORDS page means you want to hear the chords: the source turns back to CHORDS (your notes are kept) */
 CTL.CHORDS.forEach(c => { for (const f of ['put', 'act']) if (c[f]) { const g = c[f]; c[f] = (...a) => { S.src = 0; return g(...a) } } });
@@ -1185,7 +1185,7 @@ const hintOf = it => { const cs = ctlsOf(it), c = cs[S.ctl];
 /* RESET (Zac 12-15: "takes everything back to 0 baseline"): every effect and stick blend off, the drum knobs to 0, the drums OFF, complexity 1, the
    groove, direction, rate, gate and swing to default, every sound's dials home (5), RANGE to its default keyboards. What you WROTE stays: the
    chords, the key, the tempo and the sound you are on. */
-function resetAll() { A.log('RESET'); S.cx = 1; for (const r in AU.RACKS) { S.swirl[r] = false; AU.RACKS[r].fx.forEach(f => au.setWet(f.id, 0)) }
+function resetAll() { A.log('RESET'); S.resetFrom = resetAngles(); S.cx = 1; for (const r in AU.RACKS) { S.swirl[r] = false; AU.RACKS[r].fx.forEach(f => au.setWet(f.id, 0)) }
   S.dfx = [0, 0, 0, 0]; S.dfx.forEach((v, i) => au.setDrumFx(i, v)); S.drums = 0; S.drumLv = 1; S.pattern = 0; S.dir = 0; S.rate = 1; S.gate = 5; S.swing = 0;
   S.shape = [0, 1, 2].map(() => NSOUND.map(() => [5, 5, 5, 5])); loadRange(); S.rackSel = {a: 0, b: 0, x: 0, y: 0}; S.mono = monoDefaults();
   S.resetFlash = nowS(); glitch(.35); saveSettings() }
@@ -1413,7 +1413,7 @@ function screenClick(e) { const [x, y] = screenPoint(e), s = S.screen, now = now
     if (c.k === 'keys') { const h = c.hit(px, py); if (h >= 0) c.toggle(h); return }
     if (c.k === 'pick') { const h = c.hit ? c.hit(px, py) : -1; if (h >= 0 && h < c.count()) { if (c.ok && !c.ok(h)) { toast('ONE KEYBOARD STAYS ON'); return } const old = c.get(); c.put(h); if (c.done) c.done(old); return }
       if (c.word) { const cx0 = bx + bw / 2, hw0 = hi.textW(c.word()) / 2; if (px < cx0 - hw0 - 2) return applyStep(c, -1); if (px > cx0 + hw0 + 2) return applyStep(c, 1); return }   // a word in its own box (DIRECTION beside DRIFT)
-      const hw = c.hit ? undefined : chipHalf[Math.round(c.box()[1] + 4)];
+      const hw = c.hit ? undefined : c.box()[1] < 0 ? chipHalf.hdr : chipHalf[Math.round(c.box()[1] + 4)];   // (Build 62) a header's box sits at y -2
       if (hw !== undefined) { if (px < PW / 2 - hw - 2) return applyStep(c, -1); if (px > PW / 2 + hw + 2) return applyStep(c, 1); return }
       if (u < .35) return applyStep(c, -1); if (u > .65) return applyStep(c, 1); return }
     if (c.k === 'lab') { const r = c.hit(px, py); if (r >= 0 && r < labList(S.labEng).length) labPick(r); return }
@@ -1679,10 +1679,10 @@ function drawMenu(t) {
     for (const [x, y, dx, dy] of [[x0, y0, 1, 1], [x1 - .5, y0, -1, 1], [x0, y1 - .5, 1, -1], [x1 - .5, y1 - .5, -1, -1]]) { hi.uline(x, y, x + dx * k, y, BRK); hi.uline(x, y, x, y + dy * k, BRK) } }
   S.field = inPage && cc ? S.ctl : -1; if (MENU[it].k === 'RANGE' && inPage) S.octSel = S.ctl;
   if (MENU[it].k === 'SAVES' && !inPage) { S.bank = 1; S.recipe = false }   // (Build 61, Zac 12-17: "when you hover over presets [it] should always show and lead with FACTORY, not USER")
-  for (const q in chipHalf) delete chipHalf[q];
+  for (const q in chipHalf) delete chipHalf[q]; legends.length = 0;
   ({RESET: pgReset, ENGINE: pgEngine, CHORDS: pgChords, NOTES: pgNotes, SOUND: pgSound, PATTERN: pgPattern, DIRECTION: pgDirection, RANGE: pgRange, TEMPO: pgTempo, DRUMS: pgDrums, SAVES: pgSaves, EXPORT: pgExport, BUTTONS: pgButtons, VISUAL: pgVisual, LAB: pgLab, ABOUT: pgAbout, QUIT: pgQuit})[MENU[it].k](L, t);
   /* the control you are on: a white frame (BOX GLOW); a chooser box wears ◀ ▶ at its ends (see chips); the hint below says what ◀▶ and A do */
-  if (inPage && cc) { const [bx, by, bw, bh] = cc.box(); hi.frame(PX + bx, PY + by, bw, bh, S.editing ? EMB : WHITE); }   // (Zac 12-16: one neat line — white while moving, orange while grabbed)   // (2.43) moving = white · grabbed = orange
+  if (inPage && cc && !cc.noFrame) { const [bx, by, bw, bh] = cc.box(); hi.frame(PX + bx, PY + by, bw, bh, S.editing ? EMB : WHITE); const lg = legends.find(q => Math.abs(q.x - PX - bx) < .5 && Math.abs(q.y - PY - by) < .5); if (lg) lg.draw(true) }   // (Build 62) a legend keeps its gap in the focus frame   // (Zac 12-16: one neat line — white while moving, orange while grabbed)   // (2.43) moving = white · grabbed = orange
   hi.uline(0, 220, W, 220, HAIR);
   { const say = t < S.toastUntil && !!S.toast; if (say) hi.text(S.toast, 160, 227.6, {c: EMB, sc: .67, track: .5, align: 'c'}); else hintBar(hintOf(MENU[it]), 230) }
 }
@@ -1763,11 +1763,18 @@ const TX = (c, more) => Object.assign({c: c || WHITE, sc: .714, track: .65}, mor
 function header(names, sel, on, dim) { const nm = names[sel], y = PY + 2.5, w = hi.text(nm, PC, y, TX(dim ? DIM : WHITE, {align: 'c', track: 1.1}));
   if (!dim) hi.rect(PC - 5, y + 8, 10, 1, EMB);
   if ((on && S.editing) || pointing()) { hi.text('◀', PC - w / 2 - 8, y + .5, {c: EMB, sc: .6, align: 'r'}); hi.text('▶', PC + w / 2 + 8, y + .5, {c: EMB, sc: .6}) }
-  hi.uline(PX + 6.5, PY + 14, PX + PW - 6.5, PY + 14, HAIR); chipHalf[Math.round(y - PY)] = w / 2 }
+  hi.uline(PX + 6.5, PY + 14, PX + PW - 6.5, PY + 14, HAIR); chipHalf.hdr = w / 2 }
 /* a box whose name sits in a gap in its top border (the PATTERN number, the knobs) */
-function legendBox(x, y, w, h, name, c) { hi.frame(x, y, w, h, HD); const tw = hi.textW(name, .61) + (name.length - 1) * .65; hi.rect(x + w / 2 - tw / 2 - 2.5, y - 1, tw + 5, 2, BG); hi.text(name, x + w / 2, y - 1.8, {c: c || LIGHT, sc: .61, track: .65, align: 'c'}) }
+const legends = [];   // this frame's legend boxes, so the focus frame can leave their gaps open
+function legendBox(x, y, w, h, name, c) { hi.frame(x, y, w, h, HD); const tw = hi.textW(name, .61) + (name.length - 1) * .65, draw = on => { hi.rect(x + w / 2 - tw / 2 - 2.5, y - 1, tw + 5, 2, BG); hi.text(name, x + w / 2, y - 1.8, {c: on ? WHITE : c || LIGHT, sc: .61, track: .65, align: 'c'}) }; draw(); legends.push({x, y, draw}) }
 /* a card: a hairline box, its name on top, a small picture in the middle (drawn by the caller), its value underneath — name and value one style */
 function card(x, y, w, h, name, val, on, valC) { hi.frame(x, y, w, h, HD); hi.text(name, x + w / 2, y + 5.5, TX(WHITE, {align: 'c'})); hi.text(val, x + w / 2, y + h - 10.5, TX(valC || WHITE, {align: 'c'})); sideArrows(x + 4, x + w - 4, y + 5.5, on) }
+/* (Build 62, the menu law · 02-Presets) a ruled list's pieces: the chosen row, its number, a tempo on the right, the scroll track */
+function rowSel(y, sel) { if (sel) { hi.rect(PX + 6.5, y - 2.5, 181.5, SAVE_ROW, SELF); hi.rect(PX + 6.5, y - 2.5, 1, SAVE_ROW, EMB) } }
+function rowNum(y, s, c) { hi.text(s, PX + 25, y + .6, {c, sc: .55, track: .3, align: 'r'}) }
+function rowBpm(y, bpm, sel, pre) { const w = hi.text(String(bpm), PX + 171.5, y, TX(sel ? WHITE : LIGHT, {align: 'r', track: .45})); hi.text('BPM', PX + 173, y + 1.5, {c: MID, sc: .5, track: .3}); if (pre) hi.text(pre, PX + 166 - w, y, TX(MID, {align: 'r', track: .45})); return w + (pre ? hi.textW(pre, .714) + pre.length * .45 + 5 : 0) }
+function scrollBar(top, n) { const ty = PY + SAVE_Y - 2.5, th = SAVE_ROWS * SAVE_ROW, bh = Math.max(6, th * SAVE_ROWS / Math.max(n, SAVE_ROWS)), by = ty + (th - bh) * top / Math.max(1, n - SAVE_ROWS); hi.uline(PX + 193, ty, PX + 193, ty + th, HAIR); hi.rect(PX + 192.5, by, 1, bh, LIGHT) }
+const fitW = (s, w, sc, tr) => { sc = sc || .714; tr = tr == null ? .45 : tr; while (s.length > 1 && hi.textW(s, sc) + (s.length - 1) * tr > w) s = s.slice(0, -1); return s };
 function chips(names, sel, y, on, dim) { const n = names.length, w = hi.textW(names[sel]) + names[sel].length - 1; label(names[sel], y, dim ? DIM : on === false ? LIGHT : WHITE);
   if (on !== false && !dim) { hi.uline(PC - w / 2, y + 9.5, PC + w / 2, y + 9.5, EMB) }
   sideArrows(PX + 7, PX + PW - 7, y, on !== false && !dim);
@@ -1805,16 +1812,34 @@ function iconWorld(e, cx, cy, t, L, lit, k) { k = k || 1;   // k: smaller in a t
 }
 /* a ledger row: label ········· value */
 function ledger(k, v, y, hot) { hi.text(k, PX + 8, y, {c: MID}); const lw = hi.textW(k) + 4, vw = hi.textW(v) + 4; hi.dash(PX + 8 + lw, y + 5, PX + PW - 8 - vw, y + 5, HD, 255, 1, 3); hi.text(v, PX + PW - 8, y, {c: hot ? WHITE : DIM, align: 'r'}) }
+/* (Build 62, the menu law · 01-Reset) how far each thing RESET touches is from home, as an angle from 12 o'clock */
+const grooveDirty = () => S.pattern !== 0 || S.dir !== 0 || S.rate !== 1 || S.gate !== 5 || S.swing !== 0 || S.shape.some(en => en.some(sh => sh.some(v => v !== 5)));
+const fxCount = () => Object.values(au.wets).filter(w => w !== 0).length + S.dfx.filter(v => v).length;
+function resetAngles() { const far = f => f > 0 ? (.12 + .7 * Math.min(1, f)) * Math.PI * 2 : 0, gd = [S.pattern !== 0, S.dir !== 0, S.rate !== 1, S.gate !== 5, S.swing !== 0, S.shape.some(en => en.some(sh => sh.some(v => v !== 5)))].filter(Boolean).length;
+  return {fx: far(fxCount() / 8), cx: far((S.cx - 1) / 7), gr: far(gd / 6), dr: S.drums ? far((S.drumLv + 1) / 3) : 0} }
 function pgReset() {
-  const cx = PC, cy = PY + 53, fl = nowS() - (S.resetFlash || 0) < .5, c = fl ? EMB : HL;
-  hi.ucirc(cx, cy, 24, c, 255, -Math.PI * .3, Math.PI * 1.45); hi.ucirc(cx, cy, 20, HD);
-  { const ae = Math.PI * 1.45, px = cx + Math.cos(ae) * 24, py = cy + Math.sin(ae) * 24, tx = -Math.sin(ae), ty = Math.cos(ae), nx = Math.cos(ae), ny = Math.sin(ae);   // a true arrowhead, on the arc's end, pointing along it
-    const g = hi.pen(c); g.fillStyle = g.strokeStyle; g.beginPath(); g.moveTo(px + tx * 5 + .25, py + ty * 5 + .25); g.lineTo(px + nx * 3.5 + .25, py + ny * 3.5 + .25); g.lineTo(px - nx * 3.5 + .25, py - ny * 3.5 + .25); g.closePath(); g.fill() }
-  hi.udisc(cx, cy, 1.2, c);
-  const fxOn = Object.values(au.wets).filter(w => w !== 0).length + S.dfx.filter(v => v).length;
-  ledger('EFFECTS + KNOBS', fxOn + ' ▶ 0', PY + 95, fxOn > 0); ledger('DRUMS', S.drums ? BEATS[S.drums].name + ' ▶ OFF' : 'OFF', PY + 111, S.drums > 0); ledger('COMPLEXITY', S.cx + ' ▶ 1', PY + 127, S.cx > 1);
-  ledger('GROOVE + DIALS', 'DEFAULT', PY + 143, S.pattern !== 0 || S.dir !== 0 || S.rate !== 1 || S.gate !== 5 || S.swing !== 0 || S.shape.some(en => en.some(sh => sh.some(v => v !== 5)))); ledger('CHORDS KEY TEMPO', 'STAY', PY + 159, false);
-  if (fl) label('RESET', PY + 173, EMB);
+  const now = nowS(), u = Math.min(1, (now - (S.resetFlash || -9)) / .6), sweep = u < 1 && S.resetFrom, ease = 1 - Math.pow(1 - u, 3), a = resetAngles(), cx = PC, cy = PY + 54.8;
+  const ang = k => sweep ? S.resetFrom[k] * (1 - ease) : a[k], dirty = a.fx || a.cx || a.gr || a.dr, ring = dirty ? [96, 38, 16] : HD;
+  /* the dial: rings, a tick every 6°, longer every 30°, the home mark on top */
+  for (const r of [10.8, 19, 27.2, 35.4, 43.6]) hi.ucirc(cx, cy, r, ring);
+  for (let k = 0; k < 60; k++) { const t = k / 60 * Math.PI * 2 - Math.PI / 2, mj = k % 5 === 0, r0 = mj ? 47 : 48; hi.uline(cx + Math.cos(t) * r0, cy + Math.sin(t) * r0, cx + Math.cos(t) * 49.8, cy + Math.sin(t) * 49.8, mj ? (dirty ? EMB : LIGHT) : DIM) }
+  { const g = hi.pen(dirty ? EMB : WHITE); g.fillStyle = g.strokeStyle; g.beginPath(); g.moveTo(cx - 2, PY + 1.2); g.lineTo(cx + 2, PY + 1.2); g.lineTo(cx, PY + 4); g.closePath(); g.fill() }
+  /* the needles, each to its symbol: ● effects · ■ complexity · ◆ groove · ○ the key (stays) · ▲ drums */
+  const sym = (k, x, y, c) => { const g = hi.pen(c); g.fillStyle = g.strokeStyle; g.beginPath();
+    if (k === 'fx') { g.arc(x + .25, y + .25, 1.5, 0, Math.PI * 2); g.fill() } else if (k === 'cx') { g.rect(x - 1.4, y - 1.4, 2.8, 2.8); g.fill() } else if (k === 'gr') { g.moveTo(x, y - 1.9); g.lineTo(x + 1.9, y); g.lineTo(x, y + 1.9); g.lineTo(x - 1.9, y); g.closePath(); g.fill() }
+    else if (k === 'dr') { g.moveTo(x, y - 1.8); g.lineTo(x + 1.8, y + 1.4); g.lineTo(x - 1.8, y + 1.4); g.closePath(); g.fill() } else { hi.udisc(x, y, 1.5, BG); hi.ucirc(x, y, 1.5, c) } };
+  const keyA = S.key / 12 * Math.PI * 2, at = (t, r) => [cx + Math.sin(t) * r, cy - Math.cos(t) * r];
+  { const [x, y] = at(keyA, 19); hi.dash(cx, cy, x, y, MID, 255, 1, 1.5); sym('key', x, y, MID) }
+  [['dr', 10.8], ['gr', 27.2], ['cx', 35.4], ['fx', 43.6]].forEach(([k, r]) => { const t = ang(k), [x, y] = at(t, r), c = a[k] && !sweep ? EMB : t > .01 ? EMB : sweep || !dirty ? WHITE : MID; hi.uline(cx, cy, x, y, c); sym(k, x, y, c) });
+  hi.udisc(cx, cy, 2, BG); hi.ucirc(cx, cy, 2, WHITE);
+  /* the legend: what each symbol is, where it is now ▶ where RESET takes it */
+  const rows = [['fx', 'EFFECTS + KNOBS', a.fx ? fxCount() + ' ▶' : '', '0'], ['cx', 'COMPLEXITY', a.cx ? S.cx + ' ▶' : '', '1'], ['gr', 'GROOVE + DIALS', '', 'DEFAULT'], ['key', 'CHORDS KEY TEMPO', '', 'STAY'], ['dr', 'DRUMS', a.dr ? fitW(BEATS[S.drums].name, 50) + ' ▶' : '', 'OFF']];
+  rows.forEach(([k, nm, from, to], i) => { const y = PY + 116.4 + i * 11.5, hot = k !== 'key' && a[k] > 0, stay = k === 'key', nc = stay ? LIGHT : hot || !dirty ? WHITE : LIGHT;
+    sym(k, PX + 28.5, y, stay ? MID : hot ? EMB : nc); hi.text(nm, PX + 34, y - 2.5, TX(nc, {track: .45}));
+    if (from) hi.text(from, PX + 133, y - 2.5, TX(LIGHT, {align: 'r', track: .45}));
+    hi.text(to, PX + 175, y - 2.5, TX(stay ? MID : hot ? EMB : nc, {align: 'r', track: .45})); hi.uline(PX + 25, y + 5.75, PX + 175, y + 5.75, HAIR) });
+  hi.uline(PX + 25, PY + 110.65, PX + 175, PY + 110.65, HAIR);
+
 }
 /* ENGINE: three worlds on top, the chosen one's nine sounds below. Choosing: the engine you are on wears a white frame. A locks it in — the
    frame turns orange — and the white frame drops to the sounds; A again locks the sound in and both show orange for a moment. */
@@ -1834,28 +1859,33 @@ function pgEngine(L, t) {
   [['MONO', mo], ['POLY', !mo]].forEach(([nm, on], k) => { const xx = x + k * (w - .5); if (on) hi.rect(xx, y, w + .5, h, TINT); hi.frame(xx, y, w + .5, h, on ? EMB : HD); hi.text(nm, xx + w / 2, y + h / 2 - 2.5, TX(on ? EMB : LIGHT, {align: 'c'})) });
 }
 /* DRUMS: the beat as four rows of sixteen steps, its name between its neighbours, and its level: simple, layered, full */
-function pgDrums(L) { const B = S.drums ? BEATS[S.drums].lv[S.drumLv] : null, x0 = PX + 30, cw = (PW - 40) / 16, has = (a, i) => !!B && a.includes(i);
+function pgDrums(L) { const B = S.drums ? BEATS[S.drums].lv[S.drumLv] : null, sx = i => PX + 42 + Math.floor(i / 4) * 38.4 + (i % 4) * 8, cw = 7.2, has = (a, i) => !!B && a.includes(i);   // (Build 62, the menu law · 11-Drums) steps in fours
   /* the playhead (Zac 12-15: "you gotta have them light up as the pattern moves across L to R"): the step you are hearing — the master clock, read at
      the moment the sound leaves the speaker — lights its column; its hits flash orange */
   const dg = R.lanesFor(S.pattern, S.cx, S.poly).grid, ds = tickSec(dg), hd = au.heard(), dsw = swingNow(R.lanesFor(S.pattern, S.cx, S.poly), dg); let qn = S.playing && B ? drumNo - Math.ceil((drumT - hd) / ds - 1e-6) : -1; if (qn >= 0 && drumT - (drumNo - qn) * ds + swingAt(qn % dg, dsw, ds) > hd) qn--; const q = qn < 0 ? -1 : drumStep(dg, qn % dg);   // (the step lit is the one the shared grid is playing)
-  ['KICK', 'SNARE', 'HAT', 'PERC'].forEach((nm, r) => { const y = PY + 8 + r * 17; hi.text(nm, PX + 6, y + 2.5, {c: B ? LIGHT : DIM, sc: .5});
-    for (let i = 0; i < 16; i++) { const x = x0 + i * cw, w = cw - 1.5, beatC = i % 4 === 0 ? WHITE : LIGHT;
+  hi.frame(PX + 6.5, PY + 19, 186.5, 56.4, HD);
+  ['KICK', 'SNARE', 'HAT', 'PERC'].forEach((nm, r) => { const y = PY + 26.5 + r * 11.4; hi.text(nm, PX + 11.9, y + 1.5, {c: B ? LIGHT : DIM, sc: .61, track: .65});
+    for (let i = 0; i < 16; i++) { const x = sx(i), w = cw, beatC = i % 4 === 0 ? WHITE : LIGHT;
       const full = B && (has([B.k, B.s, B.h, B.y][r], i) || (r === 1 && has(B.c, i)) || (r === 0 && has(B.f, i)) || (r === 3 && (has(B.u, i) || has(B.v, i) || has(B.j, i)))), small = B && ((r === 1 && has(B.g, i)) || (r === 2 && has(B.t, i))), open = r === 2 && B && has(B.o, i), swell = r === 3 && B && has(B.w, i), rev = r === 1 && B && has(B.r, i);
-      const on = i === q; if (full) hi.rect(x, y, w, 9, on ? EMB : beatC); else if (small) hi.rect(x, y + 5.5, w, 3.5, on ? EMB : MID); else hi.frame(x, y, w, 9, on ? LIGHT : i % 4 === 0 ? HL : HD);
-      if (open) hi.rect(x, y - 2.5, w, 1.5, EMB); if (swell) hi.rect(x, y + 3.5, cw * 4 - 1.5, 2, EMB); if (rev) hi.rect(x - cw * 2, y + 3.5, cw * 2 - 1.5, 2, EMB) } });   // a reverse: an orange bar over the two steps it rises through · the PERC row holds the ride and the toms   // a swell: an orange bar across the beat it rises over · ticks show as small blocks on the hat row, felt kicks as kicks   // an open hat wears a mark above its step; small blocks are ghost snares
-  chips(BEATS.map(b => b.name), S.drums, PY + 82, S.field === 0);
-  chips(LEVELS, S.drumLv, PY + 114, S.field === 1);
+      const on = i === q; if (full) hi.rect(x, y, w, w, on ? EMB : beatC); else if (small) hi.rect(x, y + 4.5, w, 2.7, on ? EMB : MID); else hi.frame(x, y, w, w, on ? LIGHT : i % 4 === 0 ? DIM : HD);
+      if (open) hi.rect(x, y - 1.7, w, 1, EMB); if (swell) hi.rect(x, y + 2.6, sx(Math.min(15, i + 3)) + w - x, 2, EMB); if (rev && i >= 2) hi.rect(sx(i - 2), y + 2.6, sx(i - 1) + w - sx(i - 2), 2, EMB) } });   // a reverse: an orange bar over the two steps it rises through · the PERC row holds the ride and the toms   // a swell: an orange bar across the beat it rises over · ticks show as small blocks on the hat row, felt kicks as kicks   // an open hat wears a mark above its step; small blocks are ghost snares
+  [['BEAT', BEATS[S.drums].name, 6.5], ['LEVEL', LEVELS[S.drumLv], 103]].forEach(([nm, v, x], k) => { const bx = PX + x, on = S.field === k, sc = Math.min(.714, 68 / (hi.textW(v) + (v.length - 1) * .65));
+    legendBox(bx, PY + 86, 90.5, 17.5, nm, on ? WHITE : LIGHT); hi.text(v, bx + 45.25, PY + 94.75 - 3.5 * sc, TX(k && !B ? DIM : on && S.editing ? EMB : WHITE, {align: 'c', sc})); sideArrows(bx + 5, bx + 85.5, PY + 92, on) });
   /* the four drum knobs (Zac 12-15): FILTER is centre-zero (− low pass, + high pass), the others 0..10 */
   DRUM_KNOBS.forEach((nm, k) => { const v = S.dfx[k], on = S.field === k + 2, v10 = k ? v : (v + 10) / 2, shown = k === 0 ? (v ? (v < 0 ? 'LO ' : 'HI ') + Math.abs(v) : '0') : v;
-    dial(PX + 23 + k * 46, PY + 151, 8, v10, nm, on, shown, k ? '' : 'bi') }) }
+    dial(PX + 100 + (k - 1.5) * 46, PY + 119.5, 7.5, v10, nm, on, shown, k ? '' : 'bi') }) }
 /* EXPORT: what will be written, how long it is, and the one thing to choose — how many bars */
-function pgExport() { const p = loopPlan(), now = nowS(), busy = S.exporting, said = busy || now < S.exportMsgUntil, g = hi.pen(said ? EMB : HL, 255, hi.lw * 1.3), x = PC, y = PY + 41, lift = busy ? (now * 2 % 1) * 5 : 0;
-  g.beginPath(); g.moveTo(x - 15, y + 4); g.lineTo(x - 15, y + 15); g.lineTo(x + 15, y + 15); g.lineTo(x + 15, y + 4); g.moveTo(x, y + 8 - lift); g.lineTo(x, y - 15 - lift); g.moveTo(x - 8, y - 7 - lift); g.lineTo(x, y - 15 - lift); g.lineTo(x + 8, y - 7 - lift); g.stroke();   // a tray, and an arrow rising out of it
-  label(said ? S.exportMsg : 'THE LOOP YOU HEAR', PY + 71, said ? EMB : WHITE);
-  chips(EXPORT_BARS.map(b => b + (b > 1 ? ' BARS' : ' BAR')), S.exportBars, PY + 91, S.field === 1);
-  hi.uline(PX + 8, PY + 123, PX + PW - 8, PY + 123, HD);
-  ledger('LENGTH', p.secs.toFixed(2) + ' S', PY + 135, true); ledger('AUDIO', 'WAV · 24 BIT', PY + 146.5, true); ledger('NOTES', 'MIDI', PY + 158, true);   // (no TEMPO row, no file name: the corner shows the tempo — Zac 12-15 "NO REDUNDANCY")
- }
+function pgExport() {   // (Build 62, the menu law · 12-Export)
+  const p = loopPlan(), now = nowS(), busy = S.exporting, said = busy || now < S.exportMsgUntil, c = said ? EMB : WHITE, g = hi.pen(c, 255, hi.lw * 1.15), x = PC, y = PY + 42.4, lift = busy ? (now * 2 % 1) * 3 : 0;
+  hi.frame(PX + 82.2, PY + 24.4, 35.6, 36, LIGHT);
+  g.beginPath(); g.moveTo(x - 6.5, y + 1.5); g.lineTo(x - 6.5, y + 6.5); g.lineTo(x + 6.5, y + 6.5); g.lineTo(x + 6.5, y + 1.5); g.moveTo(x, y + 3 - lift); g.lineTo(x, y - 7 - lift); g.moveTo(x - 4, y - 3 - lift); g.lineTo(x, y - 7 - lift); g.lineTo(x + 4, y - 3 - lift); g.stroke();   // a tray, and an arrow rising out of it
+  hi.text(said ? S.exportMsg : 'THE LOOP YOU HEAR', PC, PY + 68.3, TX(c, {align: 'c', track: 1.6}));
+  { const v = EXPORT_BARS[S.exportBars] + (EXPORT_BARS[S.exportBars] > 1 ? ' BARS' : ' BAR'), on = S.field === 1; hi.frame(PX + 45.3, PY + 86.8, 109.4, 19.7, HD); hi.text(v, PC, PY + 93.3, TX(on && S.editing ? EMB : WHITE, {align: 'c', sc: .96, track: 1})); sideArrows(PX + 51, PX + 148.7, PY + 94, on) }
+  hi.uline(PX + 6.5, PY + 119.5, PX + PW - 6.5, PY + 119.5, HAIR);
+  /* what will be written: three columns, mirrored about the centre */
+  [['LENGTH', p.secs.toFixed(2) + ' S', 37.7], ['AUDIO', 'WAV · 24 BIT', 100], ['NOTES', 'MIDI', 162.3]].forEach(([k, v, cx]) => { hi.text(k, PX + cx, PY + 129.5, {c: LIGHT, sc: .61, track: .65, align: 'c'}); hi.text(v, PX + cx, PY + 140.2, TX(WHITE, {align: 'c', track: .45})) });   // (no TEMPO row, no file name: the corner shows the tempo — Zac 12-15 "NO REDUNDANCY")
+  for (const dx of [68.9, 131.1]) hi.uline(PX + dx, PY + 128, PX + dx, PY + 147, HAIR);
+}
 /* SOUND: two instruments and four dials. Every dial has a home on the page, and its home lights orange while that dial is the one in focus:
    TONE the wave on the scope · PUNCH the peak of the envelope · ATTACK its rise · TAIL its fall.
    (Zac 12-15: "the SCOPE and ENVELOPE boxes in SOUNDS could have a good deal more sophistication and fine design") */
@@ -1976,65 +2006,80 @@ function pgDirection(L) {
     const k4 = Math.min(.714, (w4 - 22) / hi.textW(val)); hi.text(val, x4 + w4 / 2, y + 9 - 3.5 * k4, TX(S.drift ? (on4 && S.editing ? EMB : WHITE) : MID, {align: 'c', sc: k4})); sideArrows(x4 + 4, x4 + w4 - 4, y + 6.3, on4) }
 }
 function keyboard(x, y, wk, hgt, lo, on, play, act, octs) {   // a hairline keyboard, 7 white keys to the octave, every edge between two keys ONE line (Zac 12-15: "don't have 2 lines competing")
-  const span = 12 * (octs || 1), BLK = [1, 3, 6, 8, 10], c = act ? HG : HD, bw = wk * .64, bh = hgt * .6, yb = y + hgt, whites = [], blacks = []; let wi = 0;
+  const span = 12 * (octs || 1), BLK = [1, 3, 6, 8, 10], c = act ? DIM : HD, bw = wk * .64, bh = hgt * .6, yb = y + hgt, whites = [], blacks = []; let wi = 0;
   for (let m = lo; m < lo + span; m++) { if (BLK.includes(m % 12)) blacks.push([m, x + wi * wk - bw / 2]); else { whites.push([m, x + wi * wk]); wi++ } }
   const X1 = x + wi * wk;
-  for (const [, kx] of blacks) hi.rect(kx, y, bw, bh, [10, 9, 9]);
+  for (const [, kx] of blacks) hi.rect(kx, y, bw, bh, act ? SELF : [10, 9, 9]);
   hi.uline(x, y, X1, y, c); hi.uline(x, yb, X1, yb, c);
   for (let i = 0; i <= wi; i++) { const xx = x + i * wk, b = blacks.find(q => q[1] < xx && q[1] + bw > xx); hi.uline(xx, b ? y + bh : y, xx, yb, c) }
   for (const [, kx] of blacks) { hi.uline(kx, y, kx, y + bh, c); hi.uline(kx + bw, y, kx + bw, y + bh, c); hi.uline(kx, y + bh, kx + bw, y + bh, c) }
-  for (const [m, kx] of whites) if (on.has(m)) hi.rect(kx + wk / 2 - 1, yb - 5, 2, 2, m === play ? EMB : (act ? HL : HG));
-  for (const [m, kx] of blacks) if (on.has(m)) hi.rect(kx + bw / 2 - 1, y + bh - 5, 2, 2, m === play ? EMB : (act ? HL : HG));
+  for (const [m, kx] of whites) if (on.has(m)) hi.udisc(kx + wk / 2, yb - 3.2, .95, m === play ? EMB : (act ? WHITE : HG));   // (Build 62) dots, the one sounding orange
+  for (const [m, kx] of blacks) if (on.has(m)) hi.udisc(kx + bw / 2, y + bh - 2.8, .85, m === play ? EMB : (act ? WHITE : HG));
 }
-function pgRange(L) {   // three keyboards; each shows the octave it's set to (the menu frames the one in focus)
+function pgRange(L) {   // (Build 62, the menu law · 09-Range) three keyboards in rows; each names its octave (the menu frames the one in focus)
   const chord = chordNow(), lo = 12 * Math.floor(Math.min(...chord) / 12), playing = L.ev ? L.ev.midi - SHIFT[S.engine] : -1;
-  for (let r = 0; r < 3; r++) { const y = PY + 4 + r * 38, o = S.octs[r], act = o !== null, sel = r === S.octSel;
-    hi.text('OCT', PX + 8, y + 7, {c: sel ? WHITE : (act ? LIGHT : DIM)}); hi.text(octName(o), PX + 8, y + 17, {c: act ? (sel ? EMB : WHITE) : DIM, sc: 1});
-    keyboard(PX + 48, y, 9.4, 30, lo + (act ? o : 0) * 12, new Set(act ? chord.map(m => m + o * 12) : []), playing, act, 2) }
-  const P = pool(), cur = L.ev ? L.ev.midi : -1, x0 = PX + 4, sy = PY + 157;
-  hi.text(new Set(chord.map(m => m % 12)).size + ' IN THE CHORD · ' + P.length + ' IN PLAY', PC, PY + 131, {c: DIM, align: 'c'});
-  // the whole piano, A0 to C8, two hairlines per key: where the arp lives on it
-  hi.uline(x0, sy + 8, x0 + 176, sy + 8, HD);
-  for (let c = 24; c <= 108; c += 12) { const x = x0 + (c - 21) * 2; hi.uline(x, sy + 8, x, sy + 11, HG); if (c === 24 || c === 60 || c === 96) hi.text('C' + (c / 12 - 1), x, sy + 14, {c: DIM, align: 'c'}) }
-  for (const n of P) { const x = x0 + (n - 21) * 2; hi.uline(x, sy + (n === cur ? -2 : 1), x, sy + 7, n === cur ? EMB : HL) }
+  for (let r = 0; r < 3; r++) { const y = PY + 12.25 + r * 31, o = S.octs[r], act = o !== null, grab = S.field === r && S.editing;
+    hi.frame(PX + 6.5, y, 186.5, 26.6, HD);
+    hi.text('OCT', PX + 13.5, y + 6, {c: act ? LIGHT : DIM, sc: .61, track: .65}); hi.text(octName(o), PX + 13.5, y + 14.3, {c: act ? (grab ? EMB : WHITE) : DIM, sc: .96, track: .6});
+    keyboard(PX + 46, y + 3.6, 9.32, 19.4, lo + (act ? o : 0) * 12, new Set(act ? chord.map(m => m + o * 12) : []), playing, act, 2) }
+  /* how many notes the chord has | how many the arp is playing across the keyboards, mirrored about a hairline */
+  const P = pool(), nc = String(new Set(chord.map(m => m % 12)).size), np = String(P.length), cy = PY + 122.5;
+  hi.uline(PC, cy - 8.5, PC, cy + 8.5, HAIR);
+  { const w = hi.text(nc, PC - 7, cy - 5.75, {c: WHITE, sc: 1.64, align: 'r'}); hi.text('IN THE CHORD', PC - 12 - w, cy - 2.1, {c: LIGHT, sc: .61, track: .65, align: 'r'}) }
+  { const w = hi.text(np, PC + 7, cy - 5.75, {c: EMB, sc: 1.64}); hi.text('IN PLAY', PC + 12 + w, cy - 2.1, {c: LIGHT, sc: .61, track: .65}) }
+  /* the whole piano, C1 to C7: a tick at every other key, a taller one at every C, and a line for every note the arp lives on */
+  const x0 = PX + 6.5, wx = 186.5 / 72, sy = PY + 150.7, xOf = m => x0 + (m - 24) * wx, cur = L.ev ? L.ev.midi : -1;
+  hi.uline(x0, sy, x0 + 186.5, sy, MID);
+  for (let m = 24; m <= 96; m += 2) { const c = m % 12 === 0; hi.uline(xOf(m), sy - (c ? 3 : 1.5), xOf(m), sy, c ? LIGHT : DIM) }
+  [[24, 'C1', 'l'], [60, 'C4', 'c'], [96, 'C7', 'r']].forEach(([m, t, al]) => hi.text(t, xOf(m), sy + 2.5, {c: MID, sc: .55, track: .3, align: al === 'l' ? undefined : al}));
+  for (const n of P) if (n >= 24 && n <= 96) hi.uline(xOf(n), sy - (n === cur ? 8.5 : 6.5), xOf(n), sy, n === cur ? EMB : WHITE)
 }
-function pgTempo(L) {
-  const cx = PC, cy = PY + 88, R0 = 72, ang = b => Math.PI * (1 + (b - 40) / 200);   // a dial: 40 on the left, 240 on the right
-  hi.ucirc(cx, cy, R0, HG, 255, Math.PI, Math.PI * 2); hi.ucirc(cx, cy, R0 - 10, HD, 255, Math.PI, Math.PI * 2);
-  for (let b = 40; b <= 240; b += 10) { const a = ang(b), major = b % 40 === 0, r0 = major ? R0 - 7 : R0 - 4;
-    hi.uline(cx + Math.cos(a) * r0, cy + Math.sin(a) * r0, cx + Math.cos(a) * R0, cy + Math.sin(a) * R0, major ? HL : HG);
-    if (major) { const end = b === 40 || b === 240; hi.text(String(b), end ? cx + Math.cos(a) * (R0 - 5) : cx + Math.cos(a) * (R0 + 9), end ? cy + 4 : cy + Math.sin(a) * (R0 + 9) - 3, {c: DIM, align: 'c'}) } }   // the two end numbers sit under their end ticks, the others outside theirs
-  const a = ang(S.bpm), tap = nowS() - (S.tapFlash || 0) < .15;
-  hi.uline(cx, cy, cx + Math.cos(a) * (R0 - 3), cy + Math.sin(a) * (R0 - 3), HL); hi.udisc(cx + Math.cos(a) * (R0 - 3), cy + Math.sin(a) * (R0 - 3), 1.2, EMB);
-  hi.ucirc(cx, cy, 3, tap ? EMB : HL); hi.udisc(cx, cy, 1, HL);
-  hi.text(String(S.bpm), cx, cy + 12, {c: WHITE, sc: 3, align: 'c'}); hi.text('BPM', cx, cy + 37, {c: DIM, align: 'c', track: 2});
-  for (let b = 0; b < 4; b++) { const x = cx - 22 + b * 12; if (b === L.beat % 4) hi.rect(x, cy + 55, 8, 4, L.ph < .5 ? EMB : LIGHT); else hi.frame(x, cy + 55, 8, 4, HD) }
-  // the numbers a producer wants for delays and samples
+function pgTempo(L) {   // (Build 62, the menu law · 10-Tempo)
+  const cx = PC, cy = PY + 96.7, R0 = 64.5, ang = b => Math.PI * (1 + (b - 40) / 200), a = ang(S.bpm), tap = nowS() - (S.tapFlash || 0) < .15, grab = S.field === 0 && S.editing;
+  /* a tick every 5, longer every 10, longest every 40 with its number inside; everything up to the tempo lit orange */
+  hi.ucirc(cx, cy, R0 - 1.2, EMB, 255, Math.PI, a);
+  for (let b = 40; b <= 240; b += 5) { const t = ang(b), major = b % 40 === 0, r0 = major ? R0 - 5 : b % 10 === 0 ? R0 - 2.8 : R0 - 1.4, lit = b <= S.bpm;
+    hi.uline(cx + Math.cos(t) * r0, cy + Math.sin(t) * r0, cx + Math.cos(t) * R0, cy + Math.sin(t) * R0, lit ? EMB : major ? LIGHT : DIM);
+    if (major) hi.text(String(b), cx + Math.cos(t) * (R0 - 13.5), cy + Math.sin(t) * (R0 - 13.5) - 1.9, {c: LIGHT, sc: .55, track: .3, align: 'c'}) }
+  hi.uline(cx, cy, cx + Math.cos(a) * (R0 - 2), cy + Math.sin(a) * (R0 - 2), EMB);
+  /* the tempo itself: its backing cuts the needle where they cross */
+  { const v = String(S.bpm), w = hi.textW(v, 2.57) + (v.length - 1); hi.rect(cx - w / 2 - 2, PY + 53, w + 4, 32, BG);
+    hi.text(v, cx, PY + 54.8, {c: grab ? EMB : WHITE, sc: 2.57, track: 1, align: 'c'}); hi.text('BPM', cx, PY + 79, {c: LIGHT, sc: .61, track: .9, align: 'c'}) }
+  hi.udisc(cx, cy, 2.3, BG); hi.ucirc(cx, cy, 2.3, tap ? EMB : WHITE);
+  hi.uline(PX + 6.5, PY + 113.8, PX + PW - 6.5, PY + 113.8, HAIR);
+  for (let b = 0; b < 4; b++) { const x = cx + (b - 1.5) * 6 - 1.5; if (b === L.beat % 4) hi.rect(x, PY + 125.2, 3, 3, L.ph < .5 ? EMB : LIGHT); else hi.frame(x, PY + 125.2, 3, 3, DIM) }
+  /* the numbers a producer wants for delays and samples, mirrored either side of TAP */
   const g = R.PATTERNS[S.pattern].grid, st = stepSeconds(g);
-  hi.frame(PX + PW - 38, PY + 139, 34, 12, HD); hi.text('TAP', PX + PW - 21, PY + 142, {c: nowS() - (S.tapFlash || 0) < .15 ? EMB : LIGHT, align: 'c'});
-  ledger('ONE STEP', Math.round(st * 1000) + ' MS', PY + 160, true); ledger('ONE BAR', (st * g).toFixed(2) + ' S', PY + 172, true);
+  hi.text('ONE STEP', PX + 9, PY + 135.4, {c: LIGHT, sc: .61, track: .65}); { const w = hi.text(String(Math.round(st * 1000)), PX + 9, PY + 143.5, {c: WHITE, sc: .96, track: .6}); hi.text('MS', PX + 11 + w, PY + 145.5, {c: LIGHT, sc: .5, track: .3}) }
+  hi.text('ONE BAR', PX + 191, PY + 135.4, {c: LIGHT, sc: .61, track: .65, align: 'r'}); { const w = hi.text('S', PX + 191, PY + 145.5, {c: LIGHT, sc: .5, align: 'r'}); hi.text((st * g).toFixed(2), PX + 189 - w, PY + 143.5, {c: WHITE, sc: .96, track: .6, align: 'r'}) }
+  hi.frame(PX + 81, PY + 133.2, 37.7, 16, tap ? EMB : LIGHT); hi.text('TAP', PC, PY + 138.7, TX(tap ? EMB : WHITE, {align: 'c', track: .9}));
+
 }
 /* CHORDS: the key on top (KEY and MAJOR / MINOR), the progressions that belong to it, the chords themselves as cards — each with its Roman
    numeral in the key — and AUTO at the foot. While a choice is open the cards show what it would give. */
-const chordsY = () => S.slots.length > 4 ? 96 : 112;   // the chord cards' box: one row sits centred between PROGRESSION and BARS PER CHORD, two rows fill it
-function pgChords(L) { const ps = T.progsFor(S.mode), pv = S.progIdx >= 0 && ps[S.progIdx], playing = L.ev ? L.ev.slot : -1;
-  chips(['CHANGES', 'NOTES'], S.src, PY + 6, S.field === 0);   // ARP PLAYS, the same switch as on NOTES
-  hi.text('KEY', PX + 6, PY + 27, {c: DIM, sc: .5, track: 1}); hi.text(T.keyName(S.key, S.mode).split(' ')[0], PX + PW / 4, PY + 33, {c: WHITE, sc: 2, align: 'c'});
-  hi.text('SCALE', PX + PW / 2 + 5, PY + 27, {c: DIM, sc: .5, track: 1}); hi.text(T.MODES[S.mode], PX + PW * 3 / 4, PY + 36, {c: WHITE, align: 'c'});
-  hi.text('PROGRESSION', PX + 6, PY + 59, {c: DIM, sc: .5, track: 1});
-  label(pv && progActive() ? pv.name : 'YOUR OWN CHORDS', PY + 71, pv && progActive() ? WHITE : LIGHT);   // (its numerals are on the cards below, each under its own chord)
-  const cbi = CTL.CHORDS.findIndex(q => q.k === 'cbars'), grab = S.editing && S.ctl === cbi; cbShown = S.field === cbi;   // (Build 54) the BARS box is the one you are on: every card wears its number top right
-  const tw = (PW - 20) / 4; S.slots.forEach((c, i) => { const x = PX + 4 + (i % 4) * (tw + 4), y = PY + chordsY() + 4 + Math.floor(i / 4) * 30, sel = i === S.slot, mine = grab && i === S.cbSel;
-    hi.frame(x, y, tw, 26, mine ? EMB : sel ? HG : HD); if (i === playing) hi.uline(x + 4, y + 25.5, x + tw - 4, y + 25.5, EMB);
-    if (cbShown) hi.text(S.auto ? String(barsOf(i)) : '-', x + tw - 3, y + 2.5, {c: mine ? EMB : S.auto ? WHITE : DIM, sc: .7, align: 'r'});
-    const nm = T.nameChord(c, keyCtx()).name.split('/')[0].split(' +')[0], k = Math.min(1, (tw - (cbShown ? 18 : 4)) / hi.textW(nm)), rn = T.romanOf(c, S.key, S.mode), cs = hi.css && hi.css < 1.4 ? .74 : .5;   // (the root chord: a bass note or an added note is shown in the editor)
-    hi.text(nm, x + tw / 2, y + 5 + 3.5 * (1 - k), {c: sel ? WHITE : LIGHT, sc: k, align: 'c'}); if (rn !== '—' && hi.textW(rn, cs) <= tw - 3) hi.text(rn, x + tw / 2, y + 17, {c: MID, sc: .5, align: 'c'}) });
+/* (Build 62) where chord i's card sits: one row of up to four centred under PROGRESSION, or two rows (five to eight chords), each row centred */
+const chordRect = i => { const n = S.slots.length, rows = n > 4 ? 2 : 1, per = Math.ceil(n / rows), r = Math.floor(i / per), c = i % per, inRow = Math.min(per, n - r * per), gap = 9, w = Math.min(41.5, (187 - gap * (per - 1)) / per), h = rows > 1 ? 17 : 25.5, x0 = 100 - (inRow * w + (inRow - 1) * gap) / 2;
+  return [x0 + c * (w + gap), rows > 1 ? 101.5 + r * 20.5 : 108.5, w, h] };
+function pgChords(L) { const ps = T.progsFor(S.mode), pv = S.progIdx >= 0 && ps[S.progIdx], playing = L.ev ? L.ev.slot : -1, fd = S.field;
+  header(['CHANGES', 'NOTES'], S.src, fd === 0);   // ARP PLAYS, the same switch as on NOTES
+  /* (Build 62, the menu law · 04-Changes) KEY | SCALE, mirrored about a hairline */
+  [['KEY', T.keyName(S.key, S.mode).split(' ')[0], 53.5, 1], ['SCALE', T.MODES[S.mode], 146.5, 2]].forEach(([nm, v, cx, f]) => { const k = Math.min(1.93, 84 / (hi.textW(v) + (v.length - 1) * .6));
+    hi.text(nm, PX + cx, PY + 29.5, {c: LIGHT, sc: .61, track: .65, align: 'c'}); hi.text(v, PX + cx, PY + 40.5 + 6.75 * (1 - k / 1.93), {c: WHITE, sc: k, track: .6, align: 'c'}); sideArrows(PX + cx - 40, PX + cx + 40, PY + 44.5, fd === f) });
+  hi.uline(PX + 100, PY + 30, PX + 100, PY + 60, HAIR); hi.uline(PX + 6.5, PY + 72, PX + PW - 6.5, PY + 72, HAIR);
+  hi.text('PROGRESSION', PC, PY + 81, {c: LIGHT, sc: .61, track: .65, align: 'c'});
+  { const nm = pv && progActive() ? pv.name : 'YOUR OWN CHORDS'; hi.text(nm, PC, PY + 89.5, TX(pv && progActive() ? WHITE : LIGHT, {align: 'c', sc: .96, track: .8})); sideArrows(PX + 14, PX + PW - 14, PY + 90.5, fd === 3) }   // (its numerals are on the cards below, each under its own chord)
+  const cbi = CTL.CHORDS.findIndex(q => q.k === 'cbars'), grab = S.editing && S.ctl === cbi; cbShown = fd === cbi;   // (Build 54) the BARS box is the one you are on: every card wears its number top right
+  S.slots.forEach((c, i) => { const [rx, ry, w, h] = chordRect(i), x = PX + rx, y = PY + ry, sel = i === S.slot, mine = grab && i === S.cbSel, two = h < 20;
+    if (i && chordRect(i - 1)[1] === ry) hi.text('▶', x - 4.5, y + h / 2 - 1.2, {c: MID, sc: .4, align: 'c'});
+    hi.frame(x, y, w, h, mine ? EMB : sel && fd === 4 ? LIGHT : HD); if (i === playing) hi.uline(x + 4, y + h - 1.5, x + w - 4, y + h - 1.5, EMB);
+    if (cbShown) hi.text(S.auto ? String(barsOf(i)) : '-', x + w - 2.5, y + 2, {c: mine ? EMB : S.auto ? WHITE : DIM, sc: .55, align: 'r'});
+    const nm = T.nameChord(c, keyCtx()).name.split('/')[0].split(' +')[0], k = Math.min(.96, (w - (cbShown ? 14 : 5)) / hi.textW(nm)), rn = T.romanOf(c, S.key, S.mode);   // (the root chord: a bass note or an added note is shown in the editor)
+    hi.text(nm, x + w / 2, y + (two ? 2.8 : 5.5) + 3.4 * (1 - k / .96), {c: sel ? WHITE : LIGHT, sc: k, align: 'c'}); if (rn !== '—' && hi.textW(rn, .55) <= w - 3) hi.text(rn, x + w / 2, y + (two ? 11.2 : 16.5), {c: MID, sc: .55, align: 'c'}) });
   /* BARS PER CHORD: how many bars each chord lasts before the next (AUTO); OFF = the chords stay until L / R */
-  { const all = S.slots.map((_, i) => barsOf(i)), same = all.every(v => v === all[0]), cur = S.auto ? (same ? [1, 2, 4, 8].indexOf(all[0]) + 1 : -1) : 0, y = PY + PH - 14;   // (a chip lights when every chord has that many bars)
-    hi.text('BARS PER CHORD', PX + 6, y + 1, {c: LIGHT, sc: .85});
-    const BX = [0, 26, 44, 62, 80], BW = [23, 15, 15, 15, 15], x0 = PX + PW - 101;
-    ['OFF', '1', '2', '4', '8'].forEach((l, i) => { const x = x0 + BX[i], on = i === cur;
-      hi.frame(x, y - 2, BW[i], 11, on ? EMB : HD); hi.text(l, x + BW[i] / 2 + .5, y, {c: on ? EMB : MID, align: 'c'}) }) }
+  { const all = S.slots.map((_, i) => barsOf(i)), same = all.every(v => v === all[0]), cur = S.auto ? (same ? [1, 2, 4, 8].indexOf(all[0]) + 1 : -1) : 0, on = fd === cbi;   // (a chip lights when every chord has that many bars)
+    hi.text('BARS PER CHORD', PC, PY + 145.3, {c: on ? WHITE : LIGHT, sc: .61, track: .65, align: 'c'});
+    const order = [0, 1, 2, 3, 4].filter(q => q !== cur).concat(cur >= 0 ? [cur] : []);
+    order.forEach(q => { const x = PX + 45.75 + q * 21.7, y = PY + 153.6, lit = q === cur; if (lit) hi.rect(x, y, 21.7, 13.8, TINT); hi.frame(x, y, 21.7, 13.8, lit ? EMB : HD); hi.text(['OFF', '1', '2', '4', '8'][q], x + 10.85, y + 4.4, TX(lit ? EMB : LIGHT, {align: 'c', track: .45})) }) }
 }
 /* NOTES: the source switch on top, then two octaves of keys from middle C — lit keys are orange, the cursor is the white frame (on a
    controller ◀▶ walk it, A lights or darkens the key; a click or a finger does the same on the key itself) — then the lit notes in the order
@@ -2051,24 +2096,24 @@ function applyNC() { S.notes = ncVoice(); S.src = 1; ncPreview() }
 let ncT = 0, ncPend = 0;
 function ncPreview() { if (S.playing || !au.ready()) return; const now = nowS(); if (now - ncT < .12) { if (!ncPend) ncPend = setTimeout(() => { ncPend = 0; ncPreview() }, (.12 - (now - ncT)) * 1000 + 5); return }
   ncT = now; const t = au.now() + .02; S.notes.forEach((m, i) => au.note(t + i * .03, fold(m - 12 + regAdd()), .6, .6, S.engine, S.sound[S.engine], Object.assign(soundOpt({shape: shapeNow(), pan: panFor(0, i, S.notes.length)}), {mono: false}))) }
-const NK = {x: 6, y: 28, ww: (PW - 12) / 14, wh: 82, bw: 8, bh: 50};
+const NK = {x: 6.5, y: 26, ww: 187 / 14, wh: 62, bw: 8, bh: 37};   // (Build 62, the menu law · 05-Notes)
 function notesKeys() { const out = []; let wi = 0; for (let i = 0; i < 24; i++) { const black = [1, 3, 6, 8, 10].includes(i % 12);
   if (!black) { out.push({i, black, x: NK.x + wi * NK.ww, w: NK.ww, h: NK.wh}); wi++ } else out.push({i, black, x: NK.x + wi * NK.ww - NK.bw / 2, w: NK.bw, h: NK.bh}) } return out }
 function notesKeyAt(x, y) { const ks = notesKeys(), inK = k => x >= k.x && x < k.x + k.w && y >= NK.y && y < NK.y + k.h;
   const k = ks.filter(k => k.black).find(inK) || ks.filter(k => !k.black).find(inK); return k ? k.i : -1 }
 function pgNotes(L) { const fd = S.field, lit = new Set(S.notes), playing = L.ev && notesOn() ? L.ev.midi - SHIFT[S.engine] : -1;
-  chips(['CHANGES', 'NOTES'], S.src, PY + 6, fd === 0);
+  header(['CHANGES', 'NOTES'], S.src, fd === 0);
   /* drawn as the chord editor draws its keys (one line per edge, Zac 12-15): dark black keys, a dot on every lit note (orange = lit; the note
      sounding right now flashes white), the cursor key's own edges in orange while the keyboard is in focus */
   const ks = notesKeys().map(k => Object.assign({}, k, {x: PX + k.x})), y = PY + NK.y, wk = ks.filter(k => !k.black), bk = ks.filter(k => k.black);
   const X0 = wk[0].x, X1 = wk[wk.length - 1].x + NK.ww, yb = y + NK.wh, yk = y + NK.bh, blackAt = xx => bk.find(b => b.x < xx && b.x + b.w > xx);
-  bk.forEach(b => hi.rect(b.x, y, b.w, b.h, [8, 7, 7]));
-  hi.uline(X0, y, X1, y, HG); hi.uline(X0, yb, X1, yb, HG);
-  for (let i = 0; i <= wk.length; i++) { const xx = X0 + i * NK.ww; hi.uline(xx, blackAt(xx) ? yk : y, xx, yb, HG) }
-  bk.forEach(b => { hi.uline(b.x, y, b.x, yk, HG); hi.uline(b.x + b.w, y, b.x + b.w, yk, HG); hi.uline(b.x, yk, b.x + b.w, yk, HG) });
+  bk.forEach(b => hi.rect(b.x, y, b.w, b.h, SELF));
+  hi.uline(X0, y, X1, y, DIM); hi.uline(X0, yb, X1, yb, DIM);
+  for (let i = 0; i <= wk.length; i++) { const xx = X0 + i * NK.ww; hi.uline(xx, blackAt(xx) ? yk : y, xx, yb, DIM) }
+  bk.forEach(b => { hi.uline(b.x, y, b.x, yk, DIM); hi.uline(b.x + b.w, y, b.x + b.w, yk, DIM); hi.uline(b.x, yk, b.x + b.w, yk, DIM) });
   const back = new Set(playing >= 0 ? S.octs.filter(o => o !== null).map(o => playing + 12 - 12 * o) : []), dotC = m => back.has(m) ? WHITE : EMB;   // (the key a sounding note came from, whichever RANGE keyboard played it)
-  wk.forEach(k => { const m = NOTES_LO + k.i; if (lit.has(m)) hi.udisc(k.x + k.w / 2, yb - 9, 3, dotC(m)) });
-  bk.forEach(b => { const m = NOTES_LO + b.i; if (lit.has(m)) hi.udisc(b.x + b.w / 2, yk - 8, 2.6, dotC(m)) });
+  wk.forEach(k => { const m = NOTES_LO + k.i; if (lit.has(m)) hi.udisc(k.x + k.w / 2, yb - 7.5, 2.4, dotC(m)) });
+  bk.forEach(b => { const m = NOTES_LO + b.i; if (lit.has(m)) hi.udisc(b.x + b.w / 2, yk - 6, 2, dotC(m)) });
   const ck = ks.find(k => k.i === S.ncur);
   if (fd === 1 && ck) {
     if (ck.black) { hi.uline(ck.x, y, ck.x + ck.w, y, EMB); hi.uline(ck.x, y, ck.x, yk, EMB); hi.uline(ck.x + ck.w, y, ck.x + ck.w, yk, EMB); hi.uline(ck.x, yk, ck.x + ck.w, yk, EMB) }
@@ -2077,49 +2122,46 @@ function pgNotes(L) { const fd = S.field, lit = new Set(S.notes), playing = L.ev
       hi.uline(x0, Lb ? yk : y, x0, yb, EMB); hi.uline(x1, Rb ? yk : y, x1, yb, EMB);
       if (Lb) { hi.uline(Lb.x + Lb.w, y, Lb.x + Lb.w, yk, EMB); hi.uline(x0, yk, Lb.x + Lb.w, yk, EMB) }
       if (Rb) { hi.uline(Rb.x, y, Rb.x, yk, EMB); hi.uline(Rb.x, yk, x1, yk, EMB) } } }
-  hi.text('C4', X0 + 1, yb + 3, {c: MID, sc: .5}); hi.text('C5', X0 + 7 * NK.ww + 1, yb + 3, {c: MID, sc: .5});
+  hi.text('C4', X0, yb + 4, {c: MID, sc: .55, track: .3}); hi.text('C5', X0 + 7 * NK.ww, yb + 4, {c: MID, sc: .55, track: .3, align: 'c'}); hi.text('C6', X1, yb + 4, {c: MID, sc: .55, track: .3, align: 'r'});
   /* KEY · CHORD — the chord written the way chord charts write it (C♯m7, D♭maj7, Am7♭5), its root spelled for its quality */
   const ncq = ncQ(), rn = T.rootName(S.ncRoot, ncq);
-  [[rn, 2, 44], [rn + ncq.sym, 48, PW - 50]].forEach(([txt, x, w], q) => { const on = fd === 2 + q, bx = PX + x, k = Math.min(1, (w - 16) / hi.textW(txt));
-    hi.frame(bx, PY + 121, w, 18, HD); hi.text(txt, bx + w / 2, PY + 126 + 3.5 * (1 - k), {c: on ? WHITE : LIGHT, sc: k, align: 'c'}); sideArrows(bx + 4, bx + w - 4, PY + 126, on) });
+  [[rn, 6.5, 91], [rn + ncq.sym, 103.5, 90]].forEach(([txt, x, w], q) => { const on = fd === 2 + q, bx = PX + x, k = Math.min(.96, (w - 22) / hi.textW(txt));
+    hi.frame(bx, PY + 104, w, 18.5, HD); hi.text(txt, bx + w / 2, PY + 113.25 - 3.5 * k, {c: WHITE, sc: k, track: .6, align: 'c'}); sideArrows(bx + 5, bx + w - 5, PY + 110.5, on) });
   /* the lit notes ARE the picked chord: its name and formula, then its notes spelled the way the chord is written (A♭7 = A♭ C E♭ G♭) */
   if (S.notes.length && S.notes.join() === ncVoice().join()) { const info = ncq.name.toUpperCase() + '   ' + ncq.deg.join(' '), nm = S.notes.map(m => T.withOctave(T.toneName(S.ncRoot, ncq, m), m)).join('  ');
-    hi.text(info, PC, PY + 143, {c: MID, sc: Math.min(.6, (PW - 12) / hi.textW(info)), align: 'c'}); hi.text(nm, PC, PY + 151, {c: notesOn() ? WHITE : MID, sc: Math.min(.9, (PW - 12) / hi.textW(nm)), align: 'c'}) }
-  else if (S.notes.length) { const order = S.notes.map(m => T.fullName(m)).join('  '), k = Math.min(1, (PW - 12) / hi.textW(order)); hi.text(order, PC, PY + 147, {c: notesOn() ? WHITE : MID, sc: k, align: 'c'}) }
-  hi.frame(PX + PW / 2 - 28, PY + 162, 56, 18, HD); hi.text('CLEAR', PC, PY + 167, {c: S.notes.length ? LIGHT : DIM, align: 'c'});
+    hi.text(info, PC, PY + 127.5, {c: MID, sc: Math.min(.55, (PW - 12) / hi.textW(info)), track: .3, align: 'c'}); hi.text(nm, PC, PY + 135, {c: notesOn() ? WHITE : MID, sc: Math.min(.714, (PW - 12) / hi.textW(nm)), align: 'c'}) }
+  else if (S.notes.length) { const order = S.notes.map(m => T.fullName(m)).join('  '), k = Math.min(.714, (PW - 12) / hi.textW(order)); hi.text(order, PC, PY + 131, {c: notesOn() ? WHITE : MID, sc: k, align: 'c'}) }
+  hi.frame(PX + 70, PY + 150, 60, 14.5, fd === 4 && S.notes.length ? LIGHT : HD); hi.text('CLEAR', PC, PY + 154.75, TX(S.notes.length ? LIGHT : DIM, {align: 'c', track: .9}));
 }
 /* SAVES: the chosen slot's card on top (its world, sound, chords, feel, effects), the eight slots as a ledger below */
 function pgSaves(L, t) {
-  const i = S.saveSel, sv = saves[i], now = nowS(), fit = (s, w) => { while (hi.textW(s) > w && s.length > 1) s = s.slice(0, -1); return s }, tx = PX + 64, tw = PW - 70;
-  const msg = now < S.saveMsgUntil ? S.saveMsg : now < S.replaceUntil ? 'Y AGAIN TO REPLACE' : '';   // a message takes the title's place for a moment, so the two never collide
+  const i = S.saveSel, sv = saves[i], now = nowS(), tx = PX + 56, tw = PW - 62;
+  const msg = now < S.saveMsgUntil ? S.saveMsg : now < S.replaceUntil ? 'Y AGAIN TO REPLACE' : '';   // a message takes the header's place for a moment, so the two never collide
   if (S.naming) { const N = S.naming, bw = 15, x0 = PC - NAME_LEN * bw / 2;   // the name, letter by letter, the place being set in orange
-    label('NAME THIS PRESET', PY + 12, LIGHT);
+    hi.text('NAME THIS PRESET', PC, PY + 2.5, TX(EMB, {align: 'c', track: 1.1})); hi.uline(PX + 6.5, PY + 14, PX + PW - 6.5, PY + 14, HAIR);
     for (let q = 0; q < NAME_LEN; q++) { const x = x0 + q * bw, on = q === N.pos; hi.frame(x + 1, PY + 30, bw - 2, 20, on ? EMB : HD); if (N.ch[q] !== ' ') hi.text(N.ch[q], x + bw / 2, PY + 34, {c: on ? WHITE : LIGHT, sc: 1.6, align: 'c'});
       if (on) { hi.text('▲', x + bw / 2, PY + 22, {c: EMB, sc: .7, align: 'c'}); hi.text('▼', x + bw / 2, PY + 54, {c: EMB, sc: .7, align: 'c'}) } }
-    hi.text('SLOT ' + (N.slot + 1) + ' IS SAVED · A KEEPS THIS NAME', PC, PY + 70, {c: DIM, sc: .7, align: 'c'}) }
-  else if (msg) label(msg, PY + 6, EMB); else if (S.recipe && S.bank) label('THE RECIPE', PY + 6, EMB); else chips(['FACTORY', 'USER'], 1 - S.bank, PY + 6, S.field >= 0);   // (Build 61, Zac 12-17: "lead with FACTORY, not USER")   // (Build 52) the bank on top; a message takes its place for a moment
-  const fac = S.bank ? facCard(S.facSel) : null, card = S.bank ? fac : sv;
-  if (card && !S.naming) { const sv = card; const f = sv.info; iconWorld(f.e, PX + 32, PY + 40, t, L, true);
-    const line = (str, y, c) => { const k = Math.max(.78, Math.min(1, tw / hi.textW(str))); hi.text(fit(str, tw / k), tx, y + 3.5 * (1 - k), {c, sc: k}) };   // a long line is drawn a little narrower; nothing is cut mid-word
-    line(sv.name || f.sound, PY + 20, WHITE); line(f.engine + ' · ' + f.sound, PY + 32, MID);
-    if (f.fac) line(f.key, PY + 44, LIGHT); else { let str = f.key + ' · ' + f.bpm + ' BPM', q = 0; for (; q < f.chords.length; q++) { const nx = str + (q ? ' ' : ' · ') + f.chords[q].split('/')[0]; if (hi.textW(nx + (q < f.chords.length - 1 ? ' +9' : '')) > tw / .78) break; str = nx } line(q === f.chords.length ? str : q ? str + ' +' + (f.chords.length - q) : str + ' · ' + f.chords.length + ' CHORDS', PY + 44, LIGHT) }   // (a FACTORY card: your key · its progression — its tempo is on its row)
-    line(f.feel, PY + 56, MID);
-    let last = f.level, k = 0; for (; k < f.fx.length; k++) { const nx = last + (k ? ' ' : ' · ') + f.fx[k]; if (hi.textW(nx + (k < f.fx.length - 1 ? ' +9' : '')) > tw) break; last = nx }   // the effects that are on; if they don't all fit, the rest are counted, never cut mid-word
-    if (sv.tech) line(sv.tech, PY + 68, EMB); else hi.text(k < f.fx.length ? last + ' +' + (f.fx.length - k) : last, tx, PY + 68, {c: DIM}) }   // (Build 56) a FACTORY card ends on its technique
-  else if (!S.naming) { hi.frame(PX + 12, PY + 20, 40, 40, HD); hi.dash(PX + 18, PY + 40, PX + 46, PY + 40, HD, 255, 2, 3);
-    hi.text('EMPTY', tx, PY + 20, {c: LIGHT}) }
-  hi.uline(PX + 8, PY + 84, PX + PW - 8, PY + 84, HD);
+    hi.text('SLOT ' + (N.slot + 1) + ' IS SAVED · A KEEPS THIS NAME', PC, PY + 62, TX(MID, {align: 'c', sc: .61})) }
+  else if (msg || (S.recipe && S.bank)) { hi.text(msg || 'THE RECIPE', PC, PY + 2.5, TX(EMB, {align: 'c', track: 1.1})); hi.uline(PX + 6.5, PY + 14, PX + PW - 6.5, PY + 14, HAIR) }
+  else header(['FACTORY', 'USER'], 1 - S.bank, S.field >= 0);   // (Build 61, Zac 12-17: "lead with FACTORY, not USER")
+  /* the card: the world's picture in a square, then five lines — name · engine and sound · key · how it moves · its technique (or its effects) */
+  const card = S.bank ? facCard(S.facSel) : sv, line = (str, y, c, sc0) => { sc0 = sc0 || .714; const tr = sc0 > .8 ? .8 : .45, w = hi.textW(str, sc0) + (str.length - 1) * tr, k = Math.max(.8, Math.min(1, tw / w)); hi.text(fitW(str, tw / k, sc0, tr), tx, y + 2.5 * (1 - k), {c, sc: sc0 * k, track: tr * k}) };
+  if (card && !S.naming) { const f = card.info, bx = PX + 6.5, by = PY + 23.5; hi.frame(bx, by, 41.5, 41.5, HD);
+    { const g = hi.ctx, cx = bx + 20.75, cy = by + 20.75, k = .6, lw = hi.lw; g.save(); g.translate(cx, cy); g.scale(k, k); g.translate(-cx, -cy); hi.lw = lw / k; iconWorld(f.e, cx, cy, t, L, true); hi.lw = lw; g.restore() }
+    line(card.name || f.sound, PY + 24, WHITE, .96); line(f.engine + ' · ' + f.sound, PY + 35.5, LIGHT);
+    if (f.fac) line(f.key, PY + 43.5, WHITE); else { let str = f.key + ' · ' + f.bpm + ' BPM', q = 0; for (; q < f.chords.length; q++) { const nx = str + (q ? ' ' : ' · ') + f.chords[q].split('/')[0]; if (hi.textW(nx + (q < f.chords.length - 1 ? ' +9' : ''), .714) + nx.length * .45 > tw / .8) break; str = nx } line(q === f.chords.length ? str : q ? str + ' +' + (f.chords.length - q) : str + ' · ' + f.chords.length + ' CHORDS', PY + 43.5, WHITE) }
+    line(f.feel, PY + 51.5, LIGHT);
+    let last = f.level, k = 0; for (; k < f.fx.length; k++) { const nx = last + (k ? ' ' : ' · ') + f.fx[k]; if (hi.textW(nx + (k < f.fx.length - 1 ? ' +9' : ''), .714) + nx.length * .45 > tw) break; last = nx }   // the effects that are on; if they don't all fit, the rest are counted, never cut mid-word
+    if (card.tech) line(card.tech, PY + 60, EMB); else line(k < f.fx.length ? last + ' +' + (f.fx.length - k) : last, PY + 60, MID) }   // (Build 56) a FACTORY card ends on its technique
+  else if (!S.naming) { hi.frame(PX + 6.5, PY + 23.5, 41.5, 41.5, HD); hi.dash(PX + 14, PY + 44.25, PX + 40.5, PY + 44.25, HD, 255, 2, 3); line('EMPTY', PY + 24, LIGHT, .96) }
+  hi.uline(PX + 6.5, PY + 72.5, PX + PW - 6.5, PY + 72.5, HAIR);
   if (S.bank) return S.recipe ? recipeRows() : facRows();
-  saveView();
-  /* where the nine rows sit in the 99: a hairline track on the right and its thumb */
-  { const ty = PY + SAVE_Y - 2.5, th = SAVE_ROWS * SAVE_ROW, bh = Math.max(6, th * SAVE_ROWS / NSAVES), by = ty + (th - bh) * S.saveTop / (NSAVES - SAVE_ROWS);
-    hi.uline(PX + PW - 2.5, ty, PX + PW - 2.5, ty + th, HD); hi.rect(PX + PW - 3.25, by, 1.5, bh, HL) }
+  saveView(); scrollBar(S.saveTop, NSAVES);
   for (let q = 0; q < SAVE_ROWS; q++) { const r = S.saveTop + q, y = PY + SAVE_Y + q * SAVE_ROW, s = saves[r], sel = r === i;
-    if (sel) { hi.rect(PX + 4, y - 2.5, PW - 9, 10.4, [24, 22, 21]); hi.rect(PX + 4, y - 2.5, .5, 10.4, EMB) }
-    hi.text(String(r + 1), PX + 10, y, {c: sel ? EMB : DIM});
-    if (!s) { hi.dash(PX + 24, y + 4, PX + PW - 10, y + 4, HD, 255, 1, 3); continue }
-    const right = (s.info.key || '') + ' · ' + s.info.bpm, rw = hi.textW(right), nm = fit(S.naming && S.naming.slot === r ? cleanName(S.naming.ch.join('')) || '-' : s.name || s.info.sound, PW - 44 - rw), nw = hi.textW(nm);   // its name on the left, its key and tempo on the right (Zac 12-15)
-    hi.text(nm, PX + 24, y, {c: sel ? WHITE : LIGHT}); hi.dash(PX + 28 + nw, y + 5, PX + PW - 14 - rw, y + 5, HD, 255, 1, 3); hi.text(right, PX + PW - 10, y, {c: sel ? LIGHT : MID, align: 'r'}) }
+    rowSel(y, sel); rowNum(y, String(r + 1), sel ? EMB : DIM);
+    if (!s) { hi.dash(PX + 28, y + 2.5, PX + 186, y + 2.5, HD, 255, 1, 3); continue }
+    const rw = rowBpm(y, s.info.bpm, sel, s.info.key || ''), nm = S.naming && S.naming.slot === r ? cleanName(S.naming.ch.join('')) || '-' : s.name || s.info.sound;   // its name on the left, its key and tempo on the right (Zac 12-15)
+    hi.text(fitW(nm, 140 - rw), PX + 28, y, TX(sel ? WHITE : LIGHT, {track: .45})) }
 }
 /* a FACTORY preset's card, in the slot card's words: your key (a preset never changes it), its tempo range, its progression, groove · direction · DRIFT, level, effects */
 function facCard(i) { const f = FACTORY[i]; if (!f) return null; const pat = R.PATTERNS.find(p => p.id === f.pat), dir = R.DIRECTIONS.find(d => d.id === f.dir), fx = [];
@@ -2147,29 +2189,30 @@ function recipeKey(k, rep) { const n = recipeLines(S.facSel).length;
   if ((k === 'up' || k === 'down') && !rep) S.recSel = clamp(S.recSel + (k === 'down' ? 1 : -1), 0, n - 1); else if (k === 'a' && !rep) recipeGo(); else if ((k === 'b' || k === 'y') && !rep) S.recipe = false }
 function recipeGo() { const ln = recipeLines(S.facSel)[S.recSel]; if (!ln) return; if (lastRecipe !== S.facSel || S.presetName !== FACTORY[S.facSel].name) { S.undo = capture(); loadFactory(S.facSel) } S.recipe = false;
   if (ln[0] === 'PLAY') { S.mlv = 0; S.screen = 'play'; return } const mi = MENU.findIndex(m => m.k === ln[0]); if (mi >= 0) { S.menuIdx = mi; S.mlv = 0; enterPage(); if (ln[0] === 'PATTERN' && /· NO \d|COMPLEX/.test(ln[1])) { S.ctl = 1; S.field = 1 } } }
-function recipeRows() { const L = recipeLines(S.facSel), top = recTop(L.length), fit = (s, w) => { while (hi.textW(s) > w && s.length > 1) s = s.slice(0, -1); return s };
-  { const ty = PY + SAVE_Y - 2.5, th = SAVE_ROWS * SAVE_ROW, bh = Math.max(6, th * SAVE_ROWS / L.length), by = ty + (th - bh) * top / Math.max(1, L.length - SAVE_ROWS); hi.uline(PX + PW - 2.5, ty, PX + PW - 2.5, ty + th, HD); hi.rect(PX + PW - 3.25, by, 1.5, bh, HL) }
+function recipeRows() { const L = recipeLines(S.facSel), top = recTop(L.length); scrollBar(top, L.length);
   for (let q = 0; q < SAVE_ROWS && top + q < L.length; q++) { const r = top + q, [pg, txt] = L[r], y = PY + SAVE_Y + q * SAVE_ROW, sel = r === S.recSel, nm = RECIPE_PAGE[pg] || pg;
-    if (sel) { hi.rect(PX + 4, y - 2.5, PW - 9, 10.4, [24, 22, 21]); hi.rect(PX + 4, y - 2.5, .5, 10.4, EMB) }
-    hi.text(nm, PX + 8, y + 1.5, {c: sel ? EMB : DIM, sc: .58}); hi.text(fit(txt, (PW - 60) / .8), PX + 50, y + 1, {c: sel ? WHITE : LIGHT, sc: .8}) } }
-function facRows() { facView(); const N = FACTORY.length, i = S.facSel, fit = (s, w) => { while (hi.textW(s) > w && s.length > 1) s = s.slice(0, -1); return s };
-  { const ty = PY + SAVE_Y - 2.5, th = SAVE_ROWS * SAVE_ROW, bh = Math.max(6, th * SAVE_ROWS / N), by = ty + (th - bh) * S.facTop / Math.max(1, N - SAVE_ROWS);
-    hi.uline(PX + PW - 2.5, ty, PX + PW - 2.5, ty + th, HD); hi.rect(PX + PW - 3.25, by, 1.5, bh, HL) }
+    rowSel(y, sel); hi.text(nm, PX + 11, y + .6, {c: sel ? EMB : DIM, sc: .55, track: .3}); hi.text(fitW(txt, 132), PX + 54, y, TX(sel ? WHITE : LIGHT, {track: .45})) } }
+function facRows() { facView(); const N = FACTORY.length, i = S.facSel; scrollBar(S.facTop, N);
   for (let q = 0; q < SAVE_ROWS && S.facTop + q < N; q++) { const r = S.facTop + q, y = PY + SAVE_Y + q * SAVE_ROW, f = FACTORY[r], sel = r === i, cur = r === lastRecipe;
-    if (sel) { hi.rect(PX + 4, y - 2.5, PW - 9, 10.4, [24, 22, 21]); hi.rect(PX + 4, y - 2.5, .5, 10.4, EMB) }
-    hi.text(cur ? '▶' : String(r + 1), PX + 10, y, {c: cur || sel ? EMB : DIM});
-    const right = f.bpm + ' BPM', rw = hi.textW(right), nm = fit(f.name, PW - 44 - rw), nw = hi.textW(nm);
-    hi.text(nm, PX + 24, y, {c: sel ? WHITE : LIGHT}); hi.dash(PX + 28 + nw, y + 5, PX + PW - 14 - rw, y + 5, HD, 255, 1, 3); hi.text(right, PX + PW - 10, y, {c: sel ? LIGHT : MID, align: 'r'}) } }
-function pgButtons() {
-  const cx = PC, cy = PY + 30, d = 15, bottom = layNow() === 'bottom';
+    rowSel(y, sel); if (cur) hi.text('▶', PX + 11, y + .9, {c: EMB, sc: .5});   // ▶ = the one the randomizer dealt last, or you loaded
+    rowNum(y, String(r + 1), cur || sel ? EMB : DIM);
+    const rw = rowBpm(y, f.bpm, sel); hi.text(fitW(f.name, 140 - rw), PX + 28, y, TX(sel || cur ? WHITE : LIGHT, {track: .45})) } }
+function pgButtons() {   // (Build 62, the menu law · 13-Buttons)
+  const cx = PC, cy = PY + 41.1, d = 17.9, bottom = layNow() === 'bottom';
   const pos = bottom ? {y: [0, -1], b: [1, 0], a: [0, 1], x: [-1, 0]} : {x: [0, -1], a: [1, 0], b: [0, 1], y: [-1, 0]};
   for (const k in pos) { const x = cx + pos[k][0] * d, y = cy + pos[k][1] * d, isA = k === 'a';
-    if (isA) hi.udisc(x, y, 7, EMB); hi.ucirc(x, y, 7, isA ? EMB : HL); hi.text(k.toUpperCase(), x + .5, y - 3, {c: isA ? INK : WHITE, align: 'c'}) }
-  label(bottom ? 'A ON THE BOTTOM' : 'A ON THE RIGHT', PY + 60, WHITE);
-  { const nm = padActive ? padProfile(padActive.id, padActive.mapping, padActive === nativePad).name.toUpperCase() : ''; if (nm) hi.text(hi.textW(nm) > PW - 16 ? nm.slice(0, 22) + '…' : nm, PC, PY + 72, {c: MID, align: 'c'}) }   // (Build 62) only while a controller is in hand   // (Build 62) the controller in hand, by name
-  hi.uline(PX + 8, PY + 86, PX + PW - 8, PY + 86, HD);
-  // the whole instrument on one card
-  [['▲▼', 'COMPLEXITY'], ['◀▶', 'DIRECTION'], ['L · R', 'CHORD'], ['LB · RB', 'GROOVE'], ['HOLD A B X Y', 'EFFECTS'], ['SELECT', 'PLAY · STOP'], ['START', 'MENU'], ['●', 'RANDOMIZE']].forEach(([k, v], i) => ledger(k, v, PY + 93 + i * 11.5, true));
+    if (isA) hi.udisc(x, y, 7.6, EMB); else hi.ucirc(x, y, 7.6, LIGHT); hi.text(k.toUpperCase(), x + .3, y - 2.1, {c: isA ? INK : WHITE, sc: .61, align: 'c'}) }
+  hi.text(bottom ? 'A ON THE BOTTOM' : 'A ON THE RIGHT', PC, PY + 72.8, TX(LIGHT, {align: 'c', track: 1.4}));
+  { const nm = padActive ? padProfile(padActive.id, padActive.mapping, padActive === nativePad).name.toUpperCase() : ''; if (nm) hi.text(fitW(nm, PW - 20, .55, .3), PC, PY + 81.5, {c: MID, sc: .55, track: .3, align: 'c'}) }   // (Build 62) the controller in hand, by name — only while one is in hand
+  hi.uline(PX + 6.5, PY + 89, PX + PW - 6.5, PY + 89, HAIR);
+  /* the whole instrument on one card, in two columns */
+  const tri = (x, y, dir) => { const g = hi.pen(WHITE); g.fillStyle = g.strokeStyle; g.beginPath(); if (dir === 'u') { g.moveTo(x, y - 1.6); g.lineTo(x + 1.9, y + 1.2); g.lineTo(x - 1.9, y + 1.2) } else if (dir === 'd') { g.moveTo(x, y + 1.6); g.lineTo(x + 1.9, y - 1.2); g.lineTo(x - 1.9, y - 1.2) } else if (dir === 'l') { g.moveTo(x - 1.6, y); g.lineTo(x + 1.2, y - 1.9); g.lineTo(x + 1.2, y + 1.9) } else { g.moveTo(x + 1.6, y); g.lineTo(x - 1.2, y - 1.9); g.lineTo(x - 1.2, y + 1.9) } g.closePath(); g.fill() };
+  [[['▲▼', 'COMPLEXITY'], ['L · R', 'CHORD'], ['HOLD ABXY', 'EFFECTS'], ['START', 'MENU']], [['◀▶', 'DIRECTION'], ['LB · RB', 'GROOVE'], ['SELECT', 'PLAY · STOP'], ['●', 'RANDOMIZE']]].forEach((col, ci) => {
+    const x0 = PX + (ci ? 104.5 : 6.5), x1 = x0 + 88.5, vx = x0 + (ci ? 36.5 : 40.7);
+    col.forEach(([k, v], r) => { const y = PY + 97 + r * 16.5;
+      if (k === '▲▼') { tri(x0 + 2.5, y - 2.4, 'u'); tri(x0 + 2.5, y + 2.4, 'd') } else if (k === '◀▶') { tri(x0 + 2, y, 'l'); tri(x0 + 7, y, 'r') } else if (k === '●') hi.udisc(x0 + 2, y, 1.4, WHITE);
+      else hi.text(k, x0, y - 2.1, {c: WHITE, sc: .61, track: .4});
+      hi.text(fitW(v, x1 - vx, .714, .45), vx, y - 2.5, TX(LIGHT, {track: .45})); hi.uline(x0, y + 8.25, x1, y + 8.25, HAIR) }) });
 }
 function pgResume(L) {
   const cx = PC, cy = PY + 78, c = L.on && L.ph < .2 ? EMB : HL;
@@ -2178,21 +2221,22 @@ function pgResume(L) {
   label('BACK TO THE MUSIC', PY + 128, WHITE);
 }
 /* LAB: ACTIVE EXPERIMENTS FOR NEW PRESETS — BASS | BEDS | LEAD, the engine's 33 patches (each plays as you land on it), and its rating */
-function pgLab(L) { const fd = S.field, list = labList(S.labEng), sel = S.labSel[S.labEng]; labView();
-  chips(['BASS', 'BEDS', 'LEAD'], S.labEng, PY + 15, fd === 0);
-  { const ty = PY + 31.5, th = 9 * 13, bh = Math.max(6, th * 9 / Math.max(9, list.length)), by = ty + (th - bh) * S.labTop / Math.max(1, list.length - 9);
-    hi.uline(PX + PW - 2.5, ty, PX + PW - 2.5, ty + th, HD); hi.rect(PX + PW - 3.25, by, 1.5, bh, HL) }
-  for (let q = 0; q < 9; q++) { const i = S.labTop + q, x = list[i]; if (!x) break; const y = PY + 34 + q * 13, on = i === sel && S.lab === x.id, r = labRate[x.id];
-    if (i === sel) { hi.rect(PX + 4, y - 2.5, PW - 9, 12, [24, 22, 21]); hi.rect(PX + 4, y - 2.5, .5, 12, EMB) }
-    hi.text(String(i + 1).padStart(2, '0'), PX + 9, y, {c: i === sel ? EMB : DIM});
-    const tw = hi.textW(x.name), k = Math.min(1, (PW - 52) / tw); hi.text(x.name, PX + 26, y + 3.5 * (1 - k), {c: on ? WHITE : LIGHT, sc: k});
-    hi.text(r == null ? '-' : String(r), PX + PW - 10, y, {c: r == null ? DIM : r >= 7 ? EMB : i === sel ? WHITE : MID, align: 'r'}) }
-  const cur = list[sel], r = cur ? labRate[cur.id] : null, cw = (PW - 46) / 10;
-  if (cur) { const t = labTweak(cur), segs = [[t.mono ? 'MONO' : 'POLY', LIGHT, 5], ['L R', DIM, 16], ['OCTAVE ' + (t.oct > 0 ? '+' + t.oct : t.oct), LIGHT, 5], ['LB RB', DIM, 0]], sc = .55;   // the chosen patch as it is being tested, and the buttons that test it (gaps set by hand: the font's spaces don't measure)
-    const es = hi.css && hi.css < 1.4 ? Math.max(sc, .74) : sc;   // (the size the font really draws at: a small screen never goes below .74)
-    let x = PC - segs.reduce((w, [s, , g]) => w + hi.textW(s, es) + g, 0) / 2; for (const [s, c, g] of segs) { hi.text(s, x, PY + 151.5, {c, sc}); x += hi.textW(s, es) + g } }
-  hi.text('RATE', PX + 8, PY + 165, {c: fd === 2 ? WHITE : MID});
-  for (let k = 1; k <= 10; k++) { const x = PX + 38 + (k - 1) * cw; if (r != null && k <= r) hi.rect(x, PY + 161, cw - 2, 14, k === r ? EMB : LIGHT); else hi.frame(x, PY + 161, cw - 2, 14, HD) }
+function pgLab(L) { const fd = S.field, list = labList(S.labEng), sel = S.labSel[S.labEng]; labView();   // (Build 62, the menu law · 15-Lab)
+  header(['BASS', 'BEDS', 'LEAD'], S.labEng, fd === 0);
+  { const ty = PY + 27.1, th = 9 * 10.5, bh = Math.max(6, th * 9 / Math.max(9, list.length)), by = ty + (th - bh) * S.labTop / Math.max(1, list.length - 9);
+    hi.uline(PX + 193, ty, PX + 193, ty + th, HAIR); hi.rect(PX + 192.5, by, 1, bh, LIGHT) }
+  for (let q = 0; q < 9; q++) { const i = S.labTop + q, x = list[i]; if (!x) break; const y = PY + 27.1 + q * 10.5, on = i === sel && S.lab === x.id, r = labRate[x.id], cs = i === sel;
+    if (cs) { hi.rect(PX + 6.5, y, 181.5, 10.5, SELF); hi.rect(PX + 6.5, y, 1, 10.5, EMB) }
+    hi.text(String(i + 1).padStart(2, '0'), PX + 11, y + 3.4, {c: cs ? EMB : DIM, sc: .55, track: .3});
+    hi.text(fitW(x.name, 140), PX + 25.2, y + 2.75, TX(on || cs ? WHITE : LIGHT, {track: .45}));
+    hi.text(r == null ? '-' : String(r), PX + 184, y + 2.75, TX(r == null ? DIM : r >= 7 ? EMB : cs ? WHITE : MID, {align: 'r'})) }
+  /* the chosen patch as it is being tested, and the buttons that test it */
+  const cur = list[sel], r = cur ? labRate[cur.id] : null;
+  if (cur) { const t = labTweak(cur); [[t.mono ? 'MONO' : 'POLY', 'L · R', 6.5], ['OCTAVE ' + (t.oct > 0 ? '+' + t.oct : t.oct), 'LB · RB', 103]].forEach(([v, k, x]) => {
+    hi.frame(PX + x, PY + 126.7, 90.5, 22.4, HD); hi.text(v, PX + x + 45.25, PY + 131, TX(WHITE, {align: 'c', track: .6})); hi.text(k, PX + x + 45.25, PY + 140.8, {c: LIGHT, sc: .55, track: .3, align: 'c'}) }) }
+  hi.text('RATE', PX + 6.5, PY + 155.9, {c: fd === 2 ? WHITE : LIGHT, sc: .61, track: .65});
+  for (let k = 1; k <= 10; k++) { const x = PX + 28.9 + (k - 1) * 16.4; if (r != null && k <= r) hi.rect(x, PY + 154.6, 14.8, 6.8, k === r ? EMB : LIGHT); else hi.frame(x, PY + 154.6, 14.8, 6.8, HD) }
+
 }
 /* VISUAL (Build 61): the two ways to see ARPCADE, each drawn — the handheld around its screen, or the screen alone at 4:3 */
 function pgVisual() {
@@ -2210,21 +2254,29 @@ function pgVisual() {
   { const x = PX + 35, y = PY + 126, w = 130, h = 20, nm = full ? '4:3 FULL SCREEN' : 'THE HANDHELD'; hi.frame(x, y, w, h, HD); hi.text(nm, x + w / 2, y + 10 - 3.4, TX(WHITE, {align: 'c', sc: .96, track: .8})); sideArrows(x + 6, x + w - 6, y + 7.6, on) }
 }
 /* ABOUT (Build 62, the menu law): the mark, the name and the build; the credits and the legal lines come from Zac (his words, never invented) */
-function pgAbout() { logoMark(PC, PY + 34, 3.2);
-  hi.text('ARPCADE', PC, PY + 52, {c: WHITE, sc: .96, track: 1.6, align: 'c'}); hi.text('BUILD ' + VERSION, PC, PY + 64, {c: LIGHT, sc: .61, track: .65, align: 'c'});
-  hi.uline(PX + 10, PY + 78, PX + PW - 10, PY + 78, HAIR);
-  [['MADE BY', 'BAZOOKA ZAC'], ['SOUND + MUSIC', 'BAZOOKA ZAC']].forEach(([r, n], k) => { const y = PY + 88 + k * 12; hi.text(r, PC - 5, y, {c: LIGHT, sc: .61, track: .65, align: 'r'}); hi.text(n, PC + 5, y, {c: WHITE, sc: .714, track: .45}) });
-  hi.uline(PC, PY + 85, PC, PY + 110, HAIR);
-  hi.uline(PX + 10, PY + 150, PX + PW - 10, PY + 150, HAIR);
-  hi.text('NOTHING YOU DO IS COLLECTED', PC, PY + 158, {c: MID, sc: .61, track: .65, align: 'c'}); hi.text('ARPCADE.GITHUB.IO/PRIVACY', PC, PY + 168, {c: MID, sc: .61, track: .65, align: 'c'}) }
+/* ABOUT (Build 62, Zac 12-17: "this is where any legal or license or privacy stuff needs to be mentioned ... people who make stuff on this,
+   it's theirs. I own none of it ... it is an instrument. So play it as you want, use it as you want"). Centred lines, so nothing runs off a phone,
+   where the small words draw larger. Nothing third-party ships: every instrument sound is synthesized in code; the title sounds are Zac's own. */
+function pgAbout() {
+  const ctr = (t, y, c, sc, tr) => hi.text(t, PC, PY + y, {c, sc: sc || .61, track: tr == null ? .35 : tr, align: 'c'}), rule = y => hi.uline(PX + 6.5, PY + y, PX + PW - 6.5, PY + y, HAIR);
+  logoMark(PC, PY + 10, 2.4);
+  ctr('ARPCADE', 19.5, WHITE, 1, 1.8); ctr('BUILD ' + VERSION, 29.5, LIGHT, .55, .9);
+  ctr('CREATED + COMPOSED BY', 38, LIGHT, .55, .6); ctr('BAZOOKA ZAC', 45, WHITE, .714, .6);
+  rule(56);
+  ctr('WHAT YOU MAKE IS YOURS', 61, LIGHT, .55, .9);
+  ctr('ARPCADE IS AN INSTRUMENT. WHAT YOU', 69, WHITE); ctr('MAKE WITH IT IS YOURS, NOT MINE.', 77, WHITE); ctr('PLAY IT AND USE IT HOWEVER YOU WANT.', 85, WHITE);
+  rule(94);
+  ctr('PRIVACY', 99, LIGHT, .55, .9);
+  ctr('NOTHING YOU DO IS COLLECTED.', 107, WHITE); ctr('NO ACCOUNTS, NO ADS, NO TRACKING.', 115, WHITE); ctr('ARPCADE.GITHUB.IO/PRIVACY', 123, EMB);
+  rule(132);
+  ctr('CONTACT', 137, LIGHT, .55, .9); ctr('BAZOOKAZAC@GMAIL.COM', 144.5, WHITE);
+  ctr('COPYRIGHT 2026 BAZOOKA ZAC', 156, MID, .55, .6) }
 /* the ARPCADE mark: three white blocks climbing to an orange one (the logo), u = one block */
 function logoMark(cx, cy, u) { const x0 = cx - 2 * u, y0 = cy + u; hi.rect(x0, y0, u, u, WHITE); hi.rect(x0 + u, y0 - u, u, u, WHITE); hi.rect(x0 + 2 * u, y0 - 2 * u, u, u, WHITE); hi.rect(x0 + 3 * u, y0 - 3 * u, u, u, EMB) }
-function pgQuit() {
-  const cx = PC, cy = PY + 50; hi.ucirc(cx, cy + 1.5, 15, HL, 255, -Math.PI * .3, Math.PI * 1.3); hi.rect(cx - .75, cy - 17, 1.5, 17, HL); hi.ucirc(cx, cy, 30, HD);   // the power mark
-  label('STOP THE MUSIC', PY + 96, WHITE); hi.text('BACK TO THE TITLE', PC, PY + 110, {c: DIM, align: 'c'});
-  // the about lines every store asks an app to carry: what it is, and that nothing about you leaves the device
-  hi.uline(PX + 8, PY + 130, PX + PW - 8, PY + 130, HD);
-  hi.text('ARPCADE BUILD ' + VERSION, PC, PY + 138, {c: MID, align: 'c'}); hi.text('NOTHING YOU DO IS COLLECTED', PC, PY + 151, {c: DIM, align: 'c'}); hi.text('ARPCADE.GITHUB.IO/PRIVACY', PC, PY + 163, {c: DIM, align: 'c'});
+function pgQuit() {   // (Build 62, the menu law · 17-Quit)
+  const cx = PC, cy = PY + 70.6; hi.frame(PX + 81.2, PY + 51.8, 37.6, 37.6, S.mlv === 1 ? WHITE : LIGHT); hi.ucirc(cx, cy + .8, 6.8, WHITE, 255, -Math.PI * .3, Math.PI * 1.3); hi.uline(cx, cy - 8, cx, cy, WHITE);   // the power mark
+  hi.text('STOP THE MUSIC', PC, PY + 100.9, {c: WHITE, sc: .96, track: 1.2, align: 'c'}); hi.text('BACK TO THE TITLE', PC, PY + 114, {c: LIGHT, sc: .61, track: .9, align: 'c'});
+
 }
 function drawChords(t) {
   hi.veil(0, 0, W, H, true);
