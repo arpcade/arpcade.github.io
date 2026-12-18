@@ -2,7 +2,7 @@
 (function (A) {
 'use strict';
 const T = A.theory, R = A.arp, AU = A.audio, G = A.gfx, SC = A.scenes;
-const RAMP = G.RAMP, EMB = G.EMBER, W = G.W, H = G.H, VERSION = '61';   // THE BUILD NUMBER (Zac 12-16: plain numbers from Build 46, after 2.45.1 — one more every LOCK IN ARP) · keep in step with sw.js and the Android / iOS version
+const RAMP = G.RAMP, EMB = G.EMBER, W = G.W, H = G.H, VERSION = '62';   // THE BUILD NUMBER (Zac 12-16: plain numbers from Build 46, after 2.45.1 — one more every LOCK IN ARP) · keep in step with sw.js and the Android / iOS version
 /* THE GAME LOG (Zac 12-15: "are there game logs or anything?"). A short diary kept on the device itself — never sent anywhere: errors, the
    sound system stopping or starting, the audio clock falling behind, every roll, tempo change, effect setting and RESET, and a health line
    every 30 s while playing. The last 400 lines survive a reload. CONTROLS › GAME LOG shows it, with COPY, so it can be pasted to us. */
@@ -1396,7 +1396,7 @@ function screenClick(e) { const [x, y] = screenPoint(e), s = S.screen, now = now
     return pianoClick(e) }
   if (s === 'play') { if (S.held) return sliderAt(x, y, true);
     if (y < 20) { if (x < 112) return nextEngine(); if (x > 232) return openTempo(); const i = Math.round((x - (W / 2 - 15)) / 10); if (i >= 0 && i < 4) latchRack(RACKKEYS[i]); return }   // top bar: the engine's name = next engine · A B X Y = that rack · the tempo = the menu
-    if (y > 208) { if (x < 110) return tapKey('r'); if (x > 190) { if (y < 226) S.cx = S.cx % 8 + 1; else tapKey('right') } return }   // bottom strip: the chord = next chord · the level = one more (round again after 8) · the direction = next
+    if (y > 208) { if (x < 110) return tapKey('r'); if (x > 190) { if (y < 220) tapKey('right'); else S.cx = S.cx % 8 + 1 } return }   // (Build 62) the direction on top, the level under it   // bottom strip: the chord = next chord · the level = one more (round again after 8) · the direction = next
     return tapKey('select') }
   if (s === 'menu' && y < 18 && x > W - 70) return openTempo();   // the BPM in the corner opens TEMPO, wherever you are
   if (s === 'menu') { const it = MENU[S.menuIdx];
@@ -1600,8 +1600,14 @@ function pianoClick(e) {
 /* ───────── drawing ───────── */
 function drawPlay(t, c) {
   // top bar
-  hi.text(AU.ENGINES[S.engine].name, 8, 5, {c: WHITE, shadow: INK}); hi.text(labNow() ? 'LAB · ' + labNow().name : AU.ENGINES[S.engine].sounds[S.sound[S.engine]].name, 8, 16, {c: LIGHT, shadow: INK});   // a stack of two, like the bottom-right corner (Zac 12-15)
-  if (S.presetName) hi.text(S.presetName, W - 8, 5, {c: WHITE, shadow: INK, align: 'r'});   // (Build 52, Zac 12-16: "top right is reserved for a PRESET NAME DESIGN and BPM") the preset's name; its tempo sits under it (js/scenes.js hudMini), NOTE moved to the bottom right
+  /* (Build 62, the Claude Design layout) TOP LEFT: the sound, big; under it its engine and the level, small. TOP RIGHT: the preset, big; under it ▶ and the tempo. */
+  const BIG = 1.05, big = (str, xx, yy, al, room) => { const k = Math.min(BIG, room / (hi.textW(str) + (str.length - 1) * .45)); hi.text(str, xx, yy + 3.6 * (BIG - k), {c: WHITE, sc: k, track: .45, align: al, shadow: INK}) };
+  big(labNow() ? 'LAB · ' + labNow().name : AU.ENGINES[S.engine].sounds[S.sound[S.engine]].name, 8, 6, undefined, 120);
+  { const ew = hi.text(AU.ENGINES[S.engine].name, 8, 17.5, {c: LIGHT, sc: .5, track: .6, shadow: INK}), lit = Math.round(Math.min(1, ((c && c.m && c.m.rms) || 0) * 1.6) * 16);
+    for (let i = 0; i < 16; i++) hi.rect(12 + ew + i * 2, 17.6, 1.2, 3.4, i < lit ? (i < 13 ? LIGHT : EMB) : HD) }   // the level, sixteen cells
+  { const bw = hi.text('BPM', W - 8, 18.2, {c: MID, sc: .45, track: .4, align: 'r'}), nw = hi.text(String(S.bpm), W - 10.5 - bw, 17.5, {c: WHITE, sc: .55, track: .4, align: 'r'});
+    hi.text(S.playing ? '▶' : '❚', W - 14 - bw - nw, 17.9, {c: S.playing ? EMB : MID, sc: .45, align: 'r'}) }
+  if (S.presetName) big(S.presetName, W - 8, 6, 'r', 120);   // (Build 52, Zac 12-16: "top right is reserved for a PRESET NAME DESIGN and BPM") the preset's name; its tempo sits under it (js/scenes.js hudMini), NOTE moved to the bottom right
   // which racks are on: four small lights, centered in the top bar
   ['a', 'b', 'x', 'y'].forEach((k, i) => { const on = AU.RACKS[k].fx.some(f => au.wets[f.id] !== 0), held = k === S.held, x = W / 2 - 15 + i * 10, c = held ? EMB : on ? WHITE : DIM;   // (Build 62, the menu law) the menu's button glyphs
     hi.udisc(x, 9.5, 3.75, held ? EMB : INK); if (!held) hi.ucirc(x, 9.5, 3.75, c); hi.text(k.toUpperCase(), x + .1, 7.75, {c: held ? INK : c, sc: .5, align: 'c'}) });
@@ -1635,14 +1641,18 @@ function drawPlay(t, c) {
     hi.frame(x, cy - 5.5, kw, 11, LIGHT); hi.text('SELECT', x + kw / 2, cy - 2.45, {c: LIGHT, sc: .7, track: .5, align: 'c'}); hi.text('PLAY', x + kw + 7, cy - 3.5, {c: WHITE, sc: 1, track: 1}) }
   // bottom strip
   hi.veil(0, 210, W, 30);
-  { const nm = chordName(), right = hi.textW(cornerTxt()) + 16, big = hi.textW(nm, 2) <= W - right - 16;
-    hi.text(nm, 8, big ? 213 : 218, {c: WHITE, sc: big ? 2 : 1}) }   // lifted clear of the dots below it (Zac 12-15: breathing room)
-  /* your own NOTES playing (Zac 12-16): the corner says CUSTOM, and under it the notes themselves take the place of the chord dots and AUTO */
-  if (notesOn()) hi.text(T.spellNotes(chordNow()).join(' '), 8, 232, {c: EMB, sc: .69, track: .5});
-  else { hi.text('AUTO', 8 + S.slots.length * 8 + 2, 232.9, {c: S.auto ? EMB : DIM, sc: .69, track: .5});   // exactly the dots' height, centred on them (Zac 12-15)
-    for (let i = 0; i < S.slots.length; i++) hi.text(i === S.slot ? '●' : '○', 8 + i * 8, 234 - 2, {c: i === S.slot ? EMB : MID}) }
-  hi.text('CX ' + S.cx + ' · ' + R.LEVEL_NAMES[S.cx - 1], W - 8, 217, {c: WHITE, align: 'r'});   // (Build 62) as the PATTERN page writes it
-  hi.text(cornerTxt(), W - 8, 228, {c: machOn() ? EMB : LIGHT, align: 'r'});   // (Build 60) a machine driving says so, in orange
+  /* (Build 62, the Claude Design layout) BOTTOM LEFT: the chord's dots and AUTO small, the chord big under them (Zac 12-17: switch them). BOTTOM RIGHT: the
+     direction small, the level big under it. BOTTOM CENTRE: the step and the note over the bar in eight cells — the one sounding orange, the ones played grey. */
+  if (notesOn()) hi.text(T.spellNotes(chordNow()).join(' '), 8, 213.6, {c: EMB, sc: .55, track: .5});   // your own NOTES playing: the notes themselves take the dots' place
+  else { for (let i = 0; i < S.slots.length; i++) hi.text(i === S.slot ? '●' : '○', 8 + i * 5.5, 213.2, {c: i === S.slot ? EMB : MID, sc: .6});
+    hi.text('AUTO', 10.5 + S.slots.length * 5.5, 213.8, {c: S.auto ? EMB : DIM, sc: .5, track: .5}) }
+  big(chordName(), 8, 222.5, undefined, 100);
+  { const LN = R.lanesFor(S.pattern, S.cx, S.poly), g = LN.grid, on = !!c && c.stepF >= 0, c8 = on ? Math.min(7, Math.floor((c.stepF % g) / g * 8)) : -1, x0 = W / 2 - 46.2;
+    hi.text('STEP ' + String(c8 + 1).padStart(2, '0') + '/08', x0, 213.8, {c: on ? LIGHT : DIM, sc: .5, track: .5});
+    hi.text('NOTE ' + ((c && c.note) || '--'), W / 2 + 46.2, 213.8, {c: c && c.note ? LIGHT : DIM, sc: .5, track: .5, align: 'r'});
+    for (let i = 0; i < 8; i++) { const h = i % 2 ? 2.5 : 4; hi.rect(x0 + i * 11.7, 229.5 - h, 10.5, h, i === c8 ? EMB : i < c8 ? [90, 87, 80] : [42, 42, 42]) } }
+  hi.text(cornerTxt(), W - 8, 213.8, {c: machOn() ? EMB : LIGHT, sc: .55, track: .5, align: 'r'});   // (Build 60) a machine driving says so, in orange
+  big('CX ' + S.cx + ' · ' + R.LEVEL_NAMES[S.cx - 1], W - 8, 222.5, 'r', 104);   // (Build 62) as the PATTERN page writes it
 }
 /* ───────── the menu: the list on the left, a live drawing on the right for whatever row you're on — every line a hairline ───────── */
 const PX = 104, PY = 30, PW = 200, PH = 180, PC = PX + PW / 2, LISTW = 96;   // (Build 62, the menu law) panel frame x 100–308 × y 26–214, content 4 inside it; the rail left of LISTW   // the list lives left of LISTW, the workstation right of it; both keep an 8-unit margin to the screen's edge

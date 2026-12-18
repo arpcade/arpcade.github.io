@@ -410,6 +410,46 @@ const BP = {ink: [240, 236, 228], g1: [168, 162, 154], g2: [104, 99, 94], g3: [6
 const ORB = {cx: W / 2, cy: 114, R: 30, tilt: .32, rings: [76, 102, 128]};
 function Saturn() { this.stars = []; for (let k = 0; k < 16; k++) { const x = 6 + hash(k, 71) * 150, y = 26 + hash(k, 72) * 176; if (Math.hypot(x - ORB.cx, (y - ORB.cy) * 2) > 60 && Math.abs(y - ORB.cy) > 8 && !(y < 44 && x < 100)) this.stars.push([x, y], [W - x, y]) }   // mirrored pairs (symmetry everywhere), clear of the centre line's labels and the corner readings
   this.rip = []; this.flash = 0 }
+/* ───────── THE SHARED BEAT (Build 62): each world keeps its own memory of what it heard — every beat while the music plays (the downbeat of
+   the bar marked), every note of the arp (with its height in the chord) — so all the art below answers the same events, once per frame. ───────── */
+const easeQ = u => 1 - Math.pow(1 - Math.max(0, Math.min(1, u)), 4);   // snap out of the hit, then hold: the "zip"
+function beatMem(o, c) { const m = o.bm || (o.bm = {beat: null, kicks: [], notes: [], nCount: 0, kCount: 0, kT: -9, nT: -9, at: null}), t = c.t || 0; if (m.at === t) return m; m.at = t;
+  const b = Math.floor((c.bars || 0) * 4 + 1e-6); if (m.beat === null) m.beat = b;
+  if (c.stepNow >= 0 && b !== m.beat) { const down = ((b % 4) + 4) % 4 === 0; m.kicks.push({t0: t, down}); m.kCount++; m.kT = t }
+  m.beat = b; const h = c.hits && c.hits[0];
+  if (h && h.fresh) { m.notes.push({t0: t, u: Math.min(1, (h.idx || 0) / Math.max(1, (c.poolN || 6) - 1)), pc: h.pc, vel: Math.min(1, h.vel || .8)}); m.nCount++; m.nT = t }
+  m.kicks = m.kicks.filter(k => t - k.t0 < 1.8); m.notes = m.notes.filter(n => t - n.t0 < 2); return m }
+/* THE STARS PING INTO BEING (Build 62, Zac 12-17: "see how they just ping into existence with the attack of the arpeggio"): every star owns one step of
+   the bar; when a note lands on that step its stars flash and fade (on a beat a little longer); between, they are only faint points. A quarter of them
+   flash orange. Mirrored twins flash together. REVERB lets them ring longer. */
+function glitter(v, c, o, stars) { const m = beatMem(o, c), t = c.t || 0, x = v.ctx, sl = o.slotT || (o.slotT = new Float64Array(16).fill(-9)), kk = o.slotK || (o.slotK = new Uint8Array(16)), h = c.hits && c.hits[0], vb = 1 + 2 * ((c.fx && c.fx.verb) || 0);
+  if (h && h.fresh && c.stepNow >= 0) { const q = c.stepNow % 16; sl[q] = t; kk[q] = 0 }
+  if (m.kT === t) { const q = ((m.beat % 4) + 4) % 4 * 4; sl[q] = t; kk[q] = 1 }
+  for (let k = 0; k < stars.length; k++) { const p = k >> 1, slot = (hash(p, 501) * 16) | 0, a = t - sl[slot], fl = a < 3 ? Math.exp(-a / ((kk[slot] ? .45 : .28) * vb)) : 0, tw = .5 + .5 * Math.sin(t * (1.2 + hash(p, 503) * 2) + hash(p, 504) * TAU), [sx, sy] = stars[k];
+    const al = .14 + .16 * tw + .7 * fl, arm = 1 + 2.2 * fl, col = fl > .08 && hash(p, 502) < .25 ? C.or : C.ink;
+    x.globalAlpha = Math.min(1, al); const pp = v.pen(fl > .08 ? col : C.g1, fl > .3 ? 1.2 : 1); pp.beginPath(); pp.moveTo(sx - arm, sy); pp.lineTo(sx + arm, sy); pp.moveTo(sx, sy - arm); pp.lineTo(sx, sy + arm); pp.stroke();
+    if (fl > .15) v.disc(sx, sy, .5 + .8 * fl, col) } x.globalAlpha = 1 }
+/* THE KALEIDOSCOPE (Build 62, Zac 12-17: "a super psychedelic kaleidoscope inner section ... inside the planet"): a Chladni plate — the figure sand makes
+   on a vibrating plate — drawn inside each world's body while FILTER, WAVEFOLD or PHASER is up. Its figure is the note playing (a new note melts into a new
+   figure in a tenth of a second), every beat shakes it, LOW PASS keeps it broad and HIGH PASS makes it fine, WAVEFOLD folds it into mirrors (3 to 8 of
+   them, more with the fold), PHASER turns it in time with the bar. It fades in and out with the effect. */
+const MODES = [[1, 2], [1, 3], [2, 3], [1, 4], [2, 5], [3, 4], [3, 5], [2, 4], [4, 5], [1, 5], [3, 6], [4, 6]];
+const chl = (n, m, x, y) => Math.cos(n * Math.PI * x) * Math.cos(m * Math.PI * y) - Math.cos(m * Math.PI * x) * Math.cos(n * Math.PI * y);
+function kaleido(o, c, m) { const f = c.fx || {}, want = Math.max(f.lp || 0, f.hp || 0, f.fold || 0, (f.phase || 0) * .9); o.kS = (o.kS || 0) + (want - (o.kS || 0)) * .15; if (o.kS < .015) return null;
+  const t = c.t || 0, h = c.hits && c.hits[0]; if (h && h.fresh) { o.kA = o.kB || [1, 3]; o.kB = MODES[(((h.pc != null ? h.pc : h.idx || 0) % 12) + 12) % 12]; o.kT0 = t }
+  const up = (f.hp || 0) > (f.lp || 0) ? 2 : 0, mix = 1 - Math.exp(-(t - (o.kT0 || 0)) / .09), A = o.kA || [1, 3], B = o.kB || [1, 3], folds = (f.fold || 0) > .02 ? 3 + Math.round(f.fold * 5) : 0, wedge = folds ? Math.PI / folds : 0;
+  const rot = (c.bars || 0) * TAU / 8 * 2 * (f.phase || 0), kE = m && m.kT > -9 ? Math.exp(-(t - m.kT) / .2) : 0, shake = .3 * kE * Math.cos(TAU * 9 * t);
+  return {s: o.kS, field: (x, y) => { let X = x, Y = y; if (folds || rot) { const r = Math.hypot(x, y); let a = Math.atan2(y, x) + rot; if (folds) { a = ((a % (2 * wedge)) + 2 * wedge) % (2 * wedge); if (a > wedge) a = 2 * wedge - a } X = r * Math.cos(a); Y = r * Math.sin(a) }
+    return (1 - mix) * chl(A[0] + up, A[1] + up, X, Y) + mix * chl(B[0] + up, B[1] + up, X, Y) + shake * Math.cos(Math.PI * X * .5) * Math.cos(Math.PI * Y * .5) }} }
+/* the plate's nodal lines by marching squares over the unit disc, as segments (unit coordinates) */
+function plateSegs(F, N) { const hh = 2 / N, Wd = N + 1, Gd = new Float32Array(Wd * Wd), out = [];
+  for (let j = 0; j <= N; j++) for (let i = 0; i <= N; i++) Gd[j * Wd + i] = F(-1 + i * hh, -1 + j * hh);
+  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const x0 = -1 + i * hh, y0 = -1 + j * hh, mx = x0 + hh / 2, my = y0 + hh / 2; if (mx * mx + my * my > 1.08) continue;
+    const a = Gd[j * Wd + i], b = Gd[j * Wd + i + 1], cc = Gd[(j + 1) * Wd + i + 1], d = Gd[(j + 1) * Wd + i], p = [];
+    if ((a < 0) !== (b < 0)) p.push(x0 + a / (a - b) * hh, y0); if ((b < 0) !== (cc < 0)) p.push(x0 + hh, y0 + b / (b - cc) * hh);
+    if ((d < 0) !== (cc < 0)) p.push(x0 + d / (d - cc) * hh, y0 + hh); if ((a < 0) !== (d < 0)) p.push(x0, y0 + a / (a - d) * hh);
+    for (let q = 0; q + 3 < p.length; q += 4) out.push(p[q], p[q + 1], p[q + 2], p[q + 3]) } return out }
+function plateLines(p, sg, cx, cy, R) { for (let q = 0; q < sg.length; q += 4) { p.moveTo(cx + sg[q] * R, cy + sg[q + 1] * R); p.lineTo(cx + sg[q + 2] * R, cy + sg[q + 3] * R) } }
 /* WAH, refined (2.25.1, Zac 12-15: "the whole planet pulsing on WAH is cheesy. I want that pulsing on some of the moons"): instead of the whole
    picture, a few elements breathe with the wah's own sweep — BASS the moons, BEDS the sun's fine rings, LEAD the hot corners of the solid */
 const wahPulse = c => { const w = (c.fx && c.fx.wah) || 0; return w > .02 ? w * (.5 + .5 * Math.sin((c.t || 0) * Math.PI * (c.beat || 2))) : 0 };
@@ -420,7 +460,7 @@ Saturn.prototype.draw = function (g, c) {
   const lanes = c.lanes && c.lanes.length ? c.lanes : [{n: 16, hits: []}], h0 = c.hits[0];
   if (h0.fresh) { this.rip.push({t0: t, v: h0.vel}); this.flash = 1 } this.flash *= Math.pow(.86, c.steps || 1); this.rip = this.rip.filter(q => t - q.t0 < .7).slice(-3);
   // ── the chart it is all drawn on: stars as plus marks, the graticule of the orbital plane, a scale ring lettered by step, the axes, crop marks ──
-  { const p = v.pen(C.g3); p.beginPath(); for (const s of this.stars) { p.moveTo(s[0] - 1.3, s[1]); p.lineTo(s[0] + 1.3, s[1]); p.moveTo(s[0], s[1] - 1.3); p.lineTo(s[0], s[1] + 1.3) } p.stroke() }
+  glitter(v, c, this, this.stars);   // (Build 62) the chart's stars ping on the notes
   /* THE HARMONIC MOONS. The plane is ruled with evenly spaced orbits — more of them as the level climbs (Zac 12-16: stripped back a bit — 4·7·10·10·13·16·16·19, was 4…25; always 3k+1 so the sequencer rings stay on the grid), the three sequencer rings always among them —
      and each orbit carries one moon and its twin on the far side. The outermost moon goes round once in eight bars, the next one in twice, the next
      three times… the innermost fastest, as real moons do. Strings join neighbours. From that one rule the strings wind into spirals and open into
@@ -430,24 +470,20 @@ Saturn.prototype.draw = function (g, c) {
   { const p = v.pen(C.g4); p.beginPath(); for (let i = 0; i < HN; i++) { p.moveTo(cx + hr[i], cy); p.ellipse(cx, cy, hr[i], hr[i] * tilt, 0, 0, TAU) } p.stroke() }
   { const p = v.pen(C.g4); p.setLineDash([.7, 2.6]); p.beginPath();
     p.moveTo(cx, cy - 78); p.lineTo(cx, cy - R - 5); p.moveTo(cx, cy + R + 5); p.lineTo(cx, cy + 78); p.stroke(); p.setLineDash([]) }
-  /* THE OUTERMOST RING IS THE SOUND (Build 53; Build 61, Zac 12-17: "The sound wave pattern surrounding our geometric lead artwork is amazing. It's much
-     more explosive and reactive and liquid. I want ours on the Saturn ring to be more like that"): the LEAD world's living wave, laid on the orbit — the
-     chord's own wave (each note's whole-number ratio wrapped round one turn, the waves added), sliding round with the bar and meeting again at step 1
-     on every bar line; it swells with the loudness, flashes white on the bar, and every note that plays throws a ripple out of the ring where the moon is */
-  { const pcs = c.pcs || [0, 4, 7], ck = pcs.join(','); if (ck !== this.sck) { this.sck = ck; this.swn = chordWaves(pcs); this.sFade = 0 }   // a new chord: the ring closes flat and opens into the new shape
-    const wn = this.swn; this.sFade = Math.min(1, (this.sFade || 0) + Math.min(1, .12 * (c.steps || 1)));
-    this.senv = (this.senv || 0) + (Math.min(1, ((c.m && c.m.rms) || 0) * 2) - (this.senv || 0)) * .1;
-    if (c.barFresh) this.sfl = 1; this.sfl = (this.sfl || 0) * Math.pow(.9, c.steps || 1);
-    const n0 = lanes[0].n, aNow = c.stepF >= 0 ? PI - (c.stepF % n0) / n0 * TAU : PI, rip = (this.srip || []).filter(q => t - q.t0 < .7);
-    c.hits.forEach(h => { if (h.fresh) rip.push({a: aNow, v: Math.min(1, .55 + (h.vel || .8) * .5), t0: t}) }); this.srip = rip.slice(-8);
-    const bars = c.bars || 0, A = wn.length < 2 ? 0 : (3 + 11 * this.senv) * this.sFade / wn.length, M = 420, p = v.pen(this.sfl > .5 ? C.ink : this.senv > .03 ? C.g1 : C.g2, this.sfl > .5 ? 1.2 : 1); p.beginPath();
-    for (let m = 0; m <= M; m++) { const u = m / M * TAU, a = PI - u; let w = 0; for (let i = 0; i < wn.length; i++) w += Math.cos(wn[i] * u - i * TAU * bars);
-      let bump = 0; for (const q of this.srip) { let d = a - q.a; d = Math.atan2(Math.sin(d), Math.cos(d)); const age = t - q.t0; bump += q.v * (1 - age / .7) * 7 * Math.exp(-d * d / .03) * Math.cos(d * 30 - age * 20) }
-      const dr = A * w + bump, X = cx + Math.cos(a) * (SC + dr), Y = cy + Math.sin(a) * (SC * tilt + dr * .55); if (m) p.lineTo(X, Y); else p.moveTo(X, Y) }
-    p.closePath(); p.stroke() }
+  v.ell(cx, cy, SC, SC * tilt, C.g3);   // (Build 62, Zac 12-17: the outermost sound-wave ring is gone — the planet's own pulses are the sound now) a still, straight ellipse under its scale
   { const n0 = lanes[0].n, NT = n0 * 4, p = v.pen(C.g2); p.beginPath(); for (let k = 0; k < NT; k++) { const a = PI - k / NT * TAU, l = k % 4 ? 2.4 : 5; p.moveTo(cx + Math.cos(a) * SC, cy + Math.sin(a) * SC * tilt); p.lineTo(cx + Math.cos(a) * (SC + l), cy + Math.sin(a) * (SC + l) * tilt) } p.stroke();
     for (let q = 0; q <= 4; q++) { const st = q * n0 / 8, a = PI - q / 8 * TAU; if (st % 1 === 0) v.num(String(st + 1), cx + Math.cos(a) * (SC + 11), cy + Math.sin(a) * (SC + 11) * tilt - 1.6, 3.4, C.g2, 'c') } }   // the scale is ruled for the groove's own bar: 16 steps read 1 · 3 · 5 · 7 · 9 from the left end round the front to the right, 12 read 1 · 4 · 7, 14 read 1 · 8
   { const p = v.pen(C.g2); p.beginPath(); for (const [px, py, dx, dy] of [[8, 24, 1, 1], [W - 8, 24, -1, 1], [8, 206, 1, -1], [W - 8, 206, -1, -1]]) { p.moveTo(px + dx * 7, py); p.lineTo(px, py); p.lineTo(px, py + dy * 7) } p.stroke() }
+  /* THE PLANET PULSES THE SOUND OUT (Build 62, Zac 12-17: "I want to focus on the pulsing of the planet sending out sound waves"): on every beat a clear
+     white wave front leaves the planet — round while it hugs the planet, flattening into the ring plane as it travels, a faint echo just behind it, the
+     bar's downbeat drawn heavier — and every bass note sends a thin orange one after it. Far halves behind the planet, near halves in front; every orbit a
+     wave crosses lights up as it passes. */
+  const bm = beatMem(this, c), R0 = R + 2, flat = r => tilt + (1 - tilt) * Math.exp(-(r - R0) / 15), wv = [];
+  for (const k of bm.kicks) { const a = t - k.t0, r = R0 + 92 * a, s = Math.exp(-a / .7) * (k.down ? 1.25 : 1); if (r > SC + 6) continue; wv.push({r, ry: r * flat(r), op: Math.min(1, .85 * s), w: k.down ? 1.6 : 1.1, col: C.ink}); if (r - 4.4 > R0) wv.push({r: r - 4.4, ry: (r - 4.4) * flat(r - 4.4), op: .35 * s, w: .8, col: C.ink}) }
+  for (const q of bm.notes) { const a = t - q.t0, r = R0 + 58 * a; if (a > 1.1 || r > SC + 6) continue; wv.push({r, ry: r * flat(r), op: .8 * Math.exp(-a / .4), w: .9, col: C.or}) }
+  const waves = front => { for (const q of wv) { x.globalAlpha = q.op; v.ell(cx, cy, q.r, q.ry, q.col, q.w, front ? 0 : PI, front ? PI : TAU) } x.globalAlpha = 1 };
+  for (let i = 0; i < HN; i++) { let op = 0; for (const k of bm.kicks) { const a = t - k.t0, u = (hr[i] - (R0 + 92 * a)) / 5; op += .55 * Math.exp(-a / .7) * Math.exp(-u * u) } if (op > .03) { x.globalAlpha = Math.min(1, op); v.ell(cx, cy, hr[i], hr[i] * tilt, C.g1); x.globalAlpha = 1 } }
+  waves(false);
   // ── the far half of every orbit, then the planet over it ──
   const pn = Math.max(2, c.poolN || 6), mem = (c.stepMem || [])[0] || [], at = (s, n) => PI - s / n * TAU, pos0 = c.stepF >= 0 ? (c.stepF % lanes[0].n) / lanes[0].n : 0, am0 = PI - pos0 * TAU, amp = 3 * this.flash;
   /* the sequencer ring carries the sound: a short ripple travels with the moon each time a note plays, and the rest of the ring stays a clean line */
@@ -459,7 +495,6 @@ Saturn.prototype.draw = function (g, c) {
   { const dA = TAU * bars / 8; let bm = 0, bw = 0; for (const m of [1, 2, 4, 8]) { if (m * 2 >= HN) break; let d = (m * dA) % TAU; if (d > PI) d -= TAU; const w = 1 - Math.abs(d) / .6; if (w > bw) { bw = w; bm = m } }
     if (bm) { x.globalAlpha = Math.min(1, bw * 1.6); for (const side of [-1, 1]) { const p = v.pen(side > 0 ? C.g1 : C.g2); p.beginPath();
         for (let i = 0; i + bm < HN; i++) { p.moveTo(cx + side * hm[i * 3], cy + side * hm[i * 3 + 1]); p.lineTo(cx + side * hm[(i + bm) * 3], cy + side * hm[(i + bm) * 3 + 1]) } p.stroke() } x.globalAlpha = 1 } }
-  for (const q of this.rip) { const a = (t - q.t0) / .7, rr = R + 4 + a * 40; x.globalAlpha = Math.max(0, (1 - a) * q.v); v.ell(cx, cy, rr, rr * tilt, C.g1); x.globalAlpha = 1 }   // each bass note sends one ring out across the plane
   /* The step marks, pins and moons of every orbit, and the harmonic moons, are drawn in two passes: those on the far side of the plane before the
      planet, those on the near side after it. So it is the planet itself that hides a moon — it slides behind the limb and out the other side —
      and nothing is ever switched off and on. */
@@ -479,14 +514,21 @@ Saturn.prototype.draw = function (g, c) {
       const p = v.pen(side > 0 ? C.ink : C.g1); x.lineWidth = (side > 0 ? 2.5 : 1.8) * (1 + 1.6 * wahPulse(c)); p.beginPath(); for (let i = 0; i < HN; i++) if (mine(i)) { const px = cx + side * hm[i * 3], py = cy + side * hm[i * 3 + 1]; p.moveTo(px, py); p.lineTo(px + .01, py) } p.stroke() } };
   marks(true); moons(true);
   // ── the planet: the night side hatched like an engraving, the lit side one solid shape whose phase is the complexity ──
-  const th = (150 - 132 * Math.max(0, Math.min(1, I * 1.05))) * PI / 180, cth = Math.cos(th), spin = bars * PI / 2;
-  const lit = () => { x.beginPath(); x.arc(cx, cy, R, -PI / 2, PI / 2); x.ellipse(cx, cy, Math.max(.01, R * Math.abs(cth)), R, 0, PI / 2, PI * 1.5, cth < 0) }, globe = col => { const p = v.pen(col); p.beginPath();
+  /* THE ECLIPSE TURNS WITH THE RHYTHM (Build 62, Zac 12-17: "it wasn't just a one-time change with the complexity. The eclipse continues to rotate with the
+     rhythm"): one whole round of phases every four bars — new, crescent, half, full, and back down the other side — the shadow stepping on with every beat */
+  const bt = bars * 4, b0 = Math.floor(bt), lun = ((((b0 + easeQ((bt - b0) / .45)) / 16) % 1) + 1) % 1, th = PI * Math.abs(1 - 2 * lun), cth = Math.cos(th), spin = bars * PI / 2, o = lun >= .5 ? PI : 0;
+  const lit = () => { x.beginPath(); x.arc(cx, cy, R, -PI / 2 + o, PI / 2 + o); x.ellipse(cx, cy, Math.max(.01, R * Math.abs(cth)), R, o, PI / 2, PI * 1.5, cth < 0) }, globe = col => { const p = v.pen(col); p.beginPath();
     for (const k of [-.62, -.31, 0, .31, .62]) { const wk = R * Math.sqrt(1 - k * k), y = cy + k * R * .94; p.moveTo(cx - wk, y); p.quadraticCurveTo(cx, y + R * .2, cx + wk, y) }   // lines of latitude, bowed because we look down on it a little
     for (const off of [0, PI / 2, PI, PI * 1.5]) { const sl = Math.sin(spin + off); if (Math.cos(spin + off) < 0) continue; p.moveTo(cx, cy - R); p.ellipse(cx, cy, Math.max(.01, R * Math.abs(sl)), R, 0, -PI / 2, PI / 2, sl < 0) } p.stroke() };   // meridians turning with the tempo
+  const kal = kaleido(this, c, bm), gA = kal ? 1 - Math.min(1, kal.s * 1.6) : 1;   // with the kaleidoscope up, the planet's own engraving gives way to it
   v.disc(cx, cy, R, '#000'); x.save(); x.beginPath(); x.arc(cx, cy, R, 0, TAU); x.clip();
-  { const p = v.pen(C.g4); p.beginPath(); for (let y = cy - R; y <= cy + R; y += 1.5) { p.moveTo(cx - R, y); p.lineTo(cx + R, y) } p.stroke() } globe(C.g3);
-  lit(); x.fillStyle = C.fill; x.fill(); x.save(); lit(); x.clip(); globe(C.blk); x.restore(); x.restore();
+  x.globalAlpha = gA; { const p = v.pen(C.g4); p.beginPath(); for (let y = cy - R; y <= cy + R; y += 1.5) { p.moveTo(cx - R, y); p.lineTo(cx + R, y) } p.stroke() } globe(C.g3); x.globalAlpha = 1;
+  lit(); x.fillStyle = C.fill; x.fill(); x.save(); lit(); x.clip(); x.globalAlpha = gA; globe(C.blk); x.globalAlpha = 1; x.restore();
+  if (kal) { const sg = plateSegs(kal.field, 26), al = Math.min(1, kal.s * 2); x.globalAlpha = al; { const p = v.pen(C.g1, .9); p.beginPath(); plateLines(p, sg, cx, cy, R); p.stroke() }   // light lines on the night side…
+    x.save(); lit(); x.clip(); { const p = v.pen(C.blk, 1.1); p.beginPath(); plateLines(p, sg, cx, cy, R); p.stroke() } x.restore(); x.globalAlpha = 1 }   // …black on the lit side: one figure across both
+  x.restore();
   v.ell(cx, cy, R, R, this.flash > .3 ? C.ink : C.g1, 1.2);
+  waves(true);   // the near halves of the waves, in front of the planet
   // ── the near half of every orbit, then everything that is on the near side ──
   lanes.forEach((ln, li) => { if (li > 2) return; ring(rings[li], 0, PI, li ? C.g3 : C.g1, 1, li === 0); v.num(String(ln.n), cx + rings[li] + 5, cy - 4.4, 3, C.g3) });
   marks(false); moons(false);
@@ -509,7 +551,7 @@ function Ocean() {
 Ocean.prototype.draw = function (g, c) {
   const v = c.vx; if (!v) return; const x = v.ctx, t = c.t, I = c.I, PI = Math.PI, hz = 150, sx = W / 2, sR = 40, dawn = Math.max(0, Math.min(1, I * 1.1)), sy = hz + 28 - dawn * 80, st = c.steps || 1, sn = G.fsin;
   const X = sx * 2, Y = sy * 2, R = sR * 2, HZ = hz * 2, R2 = R * R, hit0 = c.hits[0], pulse = hit0.h || 0;
-  { const p = v.pen(C.g3); p.beginPath(); for (const [px, py] of this.stars) { p.moveTo(px - 1, py); p.lineTo(px + 1, py); p.moveTo(px, py - 1); p.lineTo(px, py + 1) } p.stroke() }
+  glitter(v, c, this, this.stars);   // (Build 62) the stars ping on the notes
   // ── the horizon is a ruler, measured out from under the sun to both sides (drawn first: the sun's instrument stands in front of it) ──
   { const p = v.pen(C.g2); p.beginPath(); for (let d = 4; d <= 160; d += 4) { const l = d % 40 === 0 ? 5 : d % 20 === 0 ? 3 : 1.5; p.moveTo(sx + d, hz); p.lineTo(sx + d, hz - l); p.moveTo(sx - d, hz); p.lineTo(sx - d, hz - l) } p.stroke();
     for (let d = 40; d <= 120; d += 40) { v.num(String(d / 10), sx + d, hz - 11, 3.2, C.g3, 'c'); v.num(String(d / 10), sx - d, hz - 11, 3.2, C.g3, 'c') } }
@@ -521,6 +563,15 @@ Ocean.prototype.draw = function (g, c) {
   { const bars = c.bars || 0, spin = bars * TAU / 4, ph = c.phase || 0, bnc = Math.exp(-ph * 7) * (.6 + .8 * Math.min(1, pulse)), R0 = sR + 10 + 1.6 * bnc;
     const p = v.pen(C.g2); p.beginPath(); for (let k = 0; k < 72; k++) { const a = k / 72 * TAU + spin, l = k % 6 ? 1.6 : 4 + 3 * bnc; p.moveTo(sx + Math.cos(a) * R0, sy + Math.sin(a) * R0); p.lineTo(sx + Math.cos(a) * (R0 + l), sy + Math.sin(a) * (R0 + l)) } p.stroke();
   }   // (Build 53, Zac 12-16: "I dont like the one orange dial rotating around our PADS sun" — the hand is gone; the ring still turns and bounces)
+  /* THE CLOCKWORK (Build 62, Zac 12-17: "the clockwork layers that can be added around the sun are a very cool idea"): a layer more with the level, every
+     part stepping with the music — from 3 a ring of notches that steps on one notch with every note · from 5 three arcs that step back the other way on
+     every beat · from 7 three arms that sweep round once a bar. (Still no orange hand: Zac 12-16.) And with FILTER, WAVEFOLD or PHASER up, the
+     kaleidoscope plays on the sun's face in black. */
+  { const bm = beatMem(this, c), r1 = sR + 20, r2 = sR + 26.5, r3 = sR + 31;
+    if (c.cx >= 3) { const a0 = (bm.nCount - 1 + easeQ((t - bm.nT) / .16)) * TAU / 48, p = v.pen(C.g3); p.beginPath(); for (let k = 0; k < 48; k++) { const a = a0 + k / 48 * TAU, l = k % 4 ? 1.4 : 3; p.moveTo(sx + Math.cos(a) * r1, sy + Math.sin(a) * r1); p.lineTo(sx + Math.cos(a) * (r1 + l), sy + Math.sin(a) * (r1 + l)) } p.stroke() }
+    if (c.cx >= 5) { const a0 = -(bm.kCount - 1 + easeQ((t - bm.kT) / .16)) * TAU / 24, kE = Math.exp(-(t - bm.kT) / .2); for (let k = 0; k < 3; k++) { const a = a0 + k * TAU / 3; v.ell(sx, sy, r2, r2, kE > .5 ? C.g1 : C.g2, 1.2, a, a + .62) } }
+    if (c.cx >= 7) { const ba = -PI / 2 + ((c.bars || 0) % 1) * TAU, p = v.pen(C.g3); p.beginPath(); for (let k = 0; k < 3; k++) { const a = ba + k * TAU / 3; p.moveTo(sx + Math.cos(a) * (sR + 13), sy + Math.sin(a) * (sR + 13)); p.lineTo(sx + Math.cos(a) * (r3 + 4), sy + Math.sin(a) * (r3 + 4)) } p.stroke() }
+    const kal = kaleido(this, c, bm); if (kal) { x.save(); x.beginPath(); x.arc(sx, sy, sR - .5, 0, TAU); x.clip(); x.globalAlpha = Math.min(1, kal.s * 2); const p = v.pen(C.blk, 1.1); p.beginPath(); plateLines(p, plateSegs(kal.field, 30), sx, sy, sR); p.stroke(); x.globalAlpha = 1; x.restore() } }
   x.restore();
   { const p = v.pen(C.g4); p.setLineDash([1.4, 3]); p.beginPath(); p.moveTo(sx, 26); p.lineTo(sx, Math.max(26, sy - sR - 16)); p.stroke(); p.setLineDash([]) }
   v.line(0, hz, W, hz, C.g1);
@@ -549,25 +600,29 @@ Ocean.prototype.draw = function (g, c) {
     if (half > 1.5) { x.save(); x.beginPath(); x.rect(sx - half, hz, half * 2, H - hz); x.clip(); v.pen(C.or, 1.3); trace(); x.stroke(); x.restore() } }   // where a ridge passes under the sun it carries the sun's light
   x.restore();
   x.save(); x.beginPath(); x.rect(0, hz + .5, W, 209 - hz); x.clip(); { const p = v.pen(C.g3); p.setLineDash([1.6, 2.4]); p.beginPath(); p.arc(sx, sy, sR, 0, TAU); p.stroke(); p.setLineDash([]) } x.restore();   // the part of the sun still under the sea, dashed as a drawing shows what is hidden
-  /* THE FLOCK, IN VOICES. Each pair of birds belongs to one of up to twelve voices. The quickest voice circles the sun once in four bars, and
-     the others at whole-number fractions of that, so the flock drifts and braids like a slow murmuration; every bird has a mirror twin across the
-     sun, so it is symmetric at every moment, and on each four-bar phrase it gathers into arms. A new chord, direction or tier throws it wide
-     before it gathers again. */
-  const n = Math.round(28 + I * 68) & ~1, K = Math.min(12, 3 + c.cx + (c.cx > 4 ? c.cx - 4 : 0)), bars = c.bars || 0, Yc = Math.min(Y, HZ - 100), RB = R + 34, rows = Math.ceil(n / 2 / K), key = c.slot + ':' + c.dir + ':' + c.tier;
-  const squash = Math.min(.52, (HZ - 18 - Yc) / (RB * 2.26));   // the flock's ring is tilted just enough that the whole of it stays in the sky
+  /* THE FLOCK IS THE SOUND WAVE (Build 62, Zac 12-17: "I really want the sound waves and the birds to become one, to become liquid ribbons of flocking
+     birds ... but I want you to first think these are birds"). The birds fly in ribbons out from the sun to either side, every bird with its mirror twin.
+     A ribbon is the arp drawn in birds: its height is the melody — the birds near the sun on the note playing now, those further out on the notes before —
+     each note sends a lift running out along it (the birds it reaches light up), the wings beat on the beat as a wave travelling outward, and the whole
+     ribbon rolls slowly over two bars. One ribbon at level 1, two from 3, three from 6; a new chord, direction or level scatters them, and they gather again. */
+  const n = Math.round(28 + I * 68) & ~1, bars = c.bars || 0, key = c.slot + ':' + c.dir + ':' + c.tier, bm = beatMem(this, c), rowsN = 1 + (c.cx >= 3) + (c.cx >= 6), perRow = Math.max(2, Math.ceil(n / 2 / rowsN));
   if (key !== this.key) { if (this.key !== '') this.disorder = 1; this.key = key }
   this.disorder = Math.max(0, this.disorder - .014 * st);
-  c.hits.forEach((h, li) => { if (h.fresh) this.hits.push({u: li === 0 ? Math.min(1, h.idx / (pn - 1)) : li === 1 ? 1 : 0, t0: t, v: h.vel * (li ? .6 : 1)}) });   // each note lights the voice at its own pitch: low notes the slow inner voices, high notes the fast outer ones
-  this.hits = this.hits.filter(q => t - q.t0 < .45).slice(-10);
-  for (let i = 0; i < NB; i++) { let tx, ty, tz = 1;
-    if (i < n) { const p = i >> 1, side = i & 1 ? -1 : 1, vv = p % K, jr = (p / K) | 0, ang = TAU * (vv + 1) * bars / (K * FLOCK_BARS) + jr * .09, rad = RB * (.95 + (jr + vv / K) * (1.25 / rows)) * (1 + c.m.rms * .05) + this.disorder * (20 + 30 * (this.j1[p] * .5 + .5));
-      tx = X + side * (Math.cos(ang) * rad * 1.22 + sn(t * 1.3 + p * 2.1) * 3); ty = Yc + Math.sin(ang) * rad * squash + sn(t * 1.7 + p * 1.3) * 2.4 + this.disorder * this.j2[p] * 18; tz = Math.sin(ang) }
+  const mel = this.mel || (this.mel = []); if (hit0.fresh) { mel.push({t, u: Math.min(1, hit0.idx / (pn - 1))}); if (mel.length > 48) mel.shift() }
+  const pitchAt = td => { for (let k = mel.length - 1; k >= 0; k--) if (mel[k].t <= td) return mel[k].u; return .5 }, flapPh = c.stepNow >= 0 ? TAU * bars * 4 : t * 6;
+  for (let i = 0; i < NB; i++) { let tx, ty, u = 0;
+    if (i < n) { const p = i >> 1, side = i & 1 ? -1 : 1, row = p % rowsN, k = (p / rowsN) | 0; u = Math.min(1, k / (perRow - 1));
+      const td = t - u * 1.4, mv = (pitchAt(td) + pitchAt(td - .07) + pitchAt(td + .07)) / 3;
+      let lift = 0; for (const q of bm.notes) { const a = t - q.t0, d = (u - a * .7) / .07; lift += 18 * q.vel * Math.exp(-d * d) * Math.exp(-a / .9) }
+      const off = 62 + u * 258 + row * 12 + this.disorder * 40 * (this.j1[p] * .5 + .5);
+      tx = X + side * (off + this.j1[p] * 6 + sn(t * 1.3 + p * 2.1) * 2.5);
+      ty = HZ - 95 - 70 * Math.sin(PI * u * .9) - (mv - .5) * 110 + 16 * sn(TAU * (u * 1.6 - bars / 2)) + row * 16 - lift + this.j2[p] * (3.5 + row) + sn(t * 1.7 + p * 1.3) * 1.6 + this.disorder * this.j2[p] * 24 }
     else { tx = this.j1[i] < 0 ? -90 : 730; ty = 90 + this.j2[i] * 60 }   // not needed at this level: off beyond the edge of the sky
     if (ty > HZ - 12) ty = HZ - 12; if (ty < 48) ty = 48;
     const f = Math.min(1, .3 * st), bx = this.x[i] + (tx - this.x[i]) * f, by = this.y[i] + (ty - this.y[i]) * f;   // a bird follows its place with a little lag: that lag is what makes it look alive
     this.vx[i] = bx - this.x[i]; this.vy[i] = by - this.y[i]; this.x[i] = bx; this.y[i] = by;
-    let lit = this.lit[i] * (1 - .13 * st); if (i < n) { const u = ((i >> 1) % K) / Math.max(1, K - 1); for (const q of this.hits) { const du = Math.abs(u - q.u), w = Math.exp(-du * du / .006) * q.v; if (w > .08 && t - q.t0 < .07 * st) lit = Math.max(lit, w) } }
-    this.lit[i] = lit; this.ph[i] += (.14 + Math.min(.2, Math.hypot(this.vx[i], this.vy[i]) * .03) + lit * .32 + c.m.rms * .06) * st; this.zz[i] = tz;
+    let lit = this.lit[i] * (1 - .13 * st); if (i < n) for (const q of bm.notes) { const a = t - q.t0; if (a > .5) continue; const d = (u - a * .7) / .08, w = Math.exp(-d * d) * Math.exp(-a / .35) * q.vel; if (w > lit) lit = w }
+    this.lit[i] = lit; this.ph[i] = flapPh - u * 6 - ((i >> 1) % rowsN); this.zz[i] = 1;   // the wingbeat: on the beat, rippling outward along the ribbon
     if (i & 1) this.ph[i] = this.ph[i - 1] }   // mirror twins beat their wings together: the flock is symmetric in every frame, not only in its places
   // each bird is two fine curved strokes; against the sun it is a black cut-out, on its note it turns white there and orange in the open sky
   const batch = this.batch || (this.batch = {ink: [], g1: [], or: [], blk: []}); for (const k in batch) batch[k].length = 0;
@@ -613,7 +668,8 @@ function Sculpture() {
 }
 Sculpture.prototype.draw = function (g, c) {
   const v = c.vx; if (!v) return; const x = v.ctx, t = c.t, I = c.I, PI = Math.PI, cx = W / 2, cy = 115, RR = 86, pcs = c.pcs || [0, 4, 7], at = k => -PI / 2 + k / 12 * TAU;
-  { const p = v.pen(C.g3); p.beginPath(); for (const [sx, sy] of this.stars) { p.moveTo(sx - 1.3, sy); p.lineTo(sx + 1.3, sy); p.moveTo(sx, sy - 1.3); p.lineTo(sx, sy + 1.3) } p.stroke() }
+  glitter(v, c, this, this.stars);   // (Build 62) the stars ping on the notes
+  const bm = beatMem(this, c), kE = bm.kT > -9 ? Math.exp(-(t - bm.kT) / .2) : 0;
   // the ring: one cream circle inside a fine scale. Its twelve ticks are the twelve notes, the chord's root at twelve o'clock, so the chord you are
   // playing sits on the ring as a set of nodes — change the chord and the nodes move.
   { const p = v.pen(C.g4); p.setLineDash([1, 2.8]); p.beginPath(); for (let k = 0; k < 6; k++) { const a = k / 6 * PI + PI / 12; p.moveTo(cx + Math.cos(a) * 98, cy + Math.sin(a) * 98); p.lineTo(cx - Math.cos(a) * 98, cy - Math.sin(a) * 98) } p.stroke(); p.setLineDash([]) }
@@ -627,7 +683,7 @@ Sculpture.prototype.draw = function (g, c) {
       for (let i = 0; i < arms; i++) { const r = WR + 10 + i * 7 + 2 * bnc, sw = .32 + .1 * i, ph = Math.sin((c.bars || 0) * PI / 4 + i) * .28, a0 = ph - sw / 2;   // each arc swings in its own side band, and its twin on the left is its mirror image (both rise together, both fall together)
         q.moveTo(cx + Math.cos(a0) * r, cy + Math.sin(a0) * r); q.arc(cx, cy, r, a0, a0 + sw); q.moveTo(cx - Math.cos(a0) * r, cy + Math.sin(a0) * r); q.arc(cx, cy, r, PI - a0, PI - a0 - sw, true) }
       q.stroke() } }
-  v.ell(cx, cy, RR, RR, C.cream, 1.25);
+  v.ell(cx, cy, RR + 1.2 * kE, RR + 1.2 * kE, C.cream, 1.25);   // (Build 62) the ring pulses on every beat
   { const p = v.pen(C.cream); p.beginPath(); for (let k = 1; k < 12; k++) { const a = at(k); p.moveTo(cx + Math.cos(a) * (RR - 4), cy + Math.sin(a) * (RR - 4)); p.lineTo(cx + Math.cos(a) * RR, cy + Math.sin(a) * RR) } p.stroke() }
   v.line(cx, cy - RR - 8, cx, cy - RR - 1, C.or, 1.8);
   // the playhead: an orange hand sweeping once per bar, fading toward the centre
@@ -652,27 +708,47 @@ Sculpture.prototype.draw = function (g, c) {
     for (let m = 0; m <= M; m++) { const th = m / M * TAU; let w = 0; for (let i = 0; i < wn.length; i++) w += Math.cos(wn[i] * th - wa[i]);
       let bump = 0; for (const [ra, rv] of rip) { let d = th - ra; d = Math.atan2(Math.sin(d), Math.cos(d)); bump += rv * 6 * Math.exp(-d * d / .03) * Math.cos(d * 30 - t * 20) }
       const r = Rm + A * w + bump * this.wFade, px = cx + Math.sin(th) * r, py = cy - Math.cos(th) * r; if (m) p.lineTo(px, py); else p.moveTo(px, py) } p.closePath(); p.stroke() }
+  /* ENERGY OFF THE SHAPE (Build 62, Zac 12-17: "the pulsing sound waves ... if all the impacts pulsed"): every beat a white ring leaves the centre (the bar's
+     downbeat heavier); with FILTER, WAVEFOLD or PHASER up the kaleidoscope plays in the inner circle, behind the solid */
+  for (const k of bm.kicks) { const a = t - k.t0; if (a > .7) continue; const r = 18 + (RR - 22) * easeQ(a / .7); x.globalAlpha = .6 * (1 - a / .7) * (k.down ? 1 : .7); v.ell(cx, cy, r, r, C.ink, k.down ? 1.3 : .9) } x.globalAlpha = 1;
+  { const kal = kaleido(this, c, bm); if (kal) { x.save(); x.beginPath(); x.arc(cx, cy, 29, 0, TAU); x.clip(); x.globalAlpha = Math.min(1, kal.s * 1.6); const p = v.pen(C.g2, .9); p.beginPath(); plateLines(p, plateSegs(kal.field, 26), cx, cy, 29); p.stroke(); x.globalAlpha = 1; x.restore() } }
   // the solid turns a quarter with every bar, so it comes back to a square-on, symmetric view on the bar line
-  const lvl = Math.max(0, Math.min(7, c.cx - 1)), P = SOLIDS[lvl], ay = bars * PI / 2, ax = .5 + Math.sin(bars * TAU / 8) * .3, S = 53 * SOLID_SCALE[lvl] * (1 + (c.hits[0].h || 0) * .03) + c.m.low * 3;
+  const lvl = Math.max(0, Math.min(7, c.cx - 1)), P = SOLIDS[lvl], ay = bars * PI / 2, ax = .5 + Math.sin(bars * TAU / 8) * .3, S = 53 * SOLID_SCALE[lvl] * (1 + (c.hits[0].h || 0) * .03 + .045 * kE) + c.m.low * 3;   // (Build 62) every beat's impact pulses it
   const cyA = Math.cos(ay), syA = Math.sin(ay), cxA = Math.cos(ax), sxA = Math.sin(ax), NV = P.V.length, PX = this.px, PY = this.py, PZ = this.pz, FL = this.fl, E = P.E; FL.fill(0, 0, NV);
   c.hits.forEach((h, li) => { if (h.fresh) this.out.push({v: (h.idx * 7 + li * 5) % NV, t0: t}) }); this.out = this.out.filter(o => t - o.t0 < .6);
   for (const o of this.out) if (o.v < NV) FL[o.v] = Math.max(FL[o.v], 1 - (t - o.t0) / .6);
   for (let i = 0; i < NV; i++) { const q = P.V[i], x1 = q[0] * cyA + q[2] * syA, z1 = -q[0] * syA + q[2] * cyA, y1 = q[1] * cxA - z1 * sxA, z2 = q[1] * sxA + z1 * cxA, k = 3.4 / (3.4 + z2); PX[i] = cx + x1 * S * k; PY[i] = cy + y1 * S * k; PZ[i] = z2 }
   for (const front of [false, true]) { const p = v.pen(front ? C.edge : (lvl > 5 ? '#5c220c' : C.emb), front ? 1.2 : 1); p.beginPath(); for (let e = 0; e < E.length; e++) { const a = E[e][0], b = E[e][1]; if ((PZ[a] + PZ[b] <= .2) === front) { p.moveTo(PX[a], PY[a]); p.lineTo(PX[b], PY[b]) } } p.stroke() }
   for (let i = 0; i < NV; i++) { const fl = FL[i]; if (PZ[i] >= .1 && !fl) continue; if (fl > 0) { v.disc(PX[i], PY[i], 3.2 + fl * 2.4, '#781e06'); v.disc(PX[i], PY[i], 1.9 + fl * 1.4, C.edge) } v.disc(PX[i], PY[i], (1 + 1.4 * wahPulse(c)) * (fl > 0 ? 1.2 : NV > 32 ? .7 : 1), fl > 0 ? C.hot : '#ffc478') }
+  /* THE LASER (Build 62, Zac 12-17: "I love how the orange dot zips and lasers around the dodecahedron"): every note of the arp lights its corner and the
+     orange dot zips there from the last one in a sixth of a second, drawing a laser; the last four links stay, fading as they age; each note rings out
+     from its corner */
+  if (c.hits[0].fresh) { const pth = this.path || (this.path = []); pth.push({v: c.hits[0].idx * 7, t0: t}); if (pth.length > 5) pth.shift() }
+  { const pth = this.path || []; for (let k = 1; k < pth.length; k++) { const A0 = pth[k - 1], B0 = pth[k], a = t - B0.t0, al = Math.max(0, .95 - (pth.length - 1 - k) * .22) * Math.exp(-a / 2.2); if (al < .02) continue;
+      const ia = A0.v % NV, ib = B0.v % NV, e = k === pth.length - 1 ? easeQ(a / .16) : 1, hx = PX[ia] + (PX[ib] - PX[ia]) * e, hy = PY[ia] + (PY[ib] - PY[ia]) * e;
+      x.globalAlpha = al * .45; v.line(PX[ia], PY[ia], hx, hy, C.or, 4.2); x.globalAlpha = al; v.line(PX[ia], PY[ia], hx, hy, C.hot, 1.4);   // a white-hot core in an orange glow, so it reads over the solid's own orange edges
+      if (k === pth.length - 1) { x.globalAlpha = 1; v.disc(hx, hy, 2.8, '#781e06'); v.disc(hx, hy, 1.7, C.hot) } }
+    for (const q of pth) { const a = t - q.t0; if (a > .6) continue; const i = q.v % NV, r = 2 + 26 * a; x.globalAlpha = .8 * Math.exp(-a / .3); v.ell(PX[i], PY[i], r, r, C.or, .9) } x.globalAlpha = 1 }
   v.disc(cx, cy, 1.2, C.edge);
   for (const k of pcs) { const a = at(k), nx = cx + Math.cos(a) * RR, ny = cy + Math.sin(a) * RR, lit = this.node[k] > .3; v.disc(nx, ny, 3.2, '#000'); v.ell(nx, ny, 3, 3, lit ? C.red : C.cream, 1.25); if (lit) v.disc(nx, ny, 1.6, C.red) }
+  /* THE SATELLITES (Build 62, Zac 12-17: "the little orbiting orange triangles around it are awesome"): a mirrored pair of small orange triangles for each
+     rhythm — the beat, the arp's own notes, and each extra lane the level adds — each pair snapping round its own orbit on its own hits (a short trail
+     behind it), flaring orange and firing a short laser back to the ring as it lands */
+  { const lc = this.lc || (this.lc = [0, 0, 0]), lt = this.lt || (this.lt = [-9, -9, -9]), lanes = c.lanes && c.lanes.length ? c.lanes : [{n: 16, hits: []}];
+    c.hits.forEach((h, li) => { if (h.fresh && li < 3) { lc[li]++; lt[li] = t } });
+    const per = li => Math.max(1, (lanes[li] && lanes[li].hits ? lanes[li].hits.filter(Boolean).length : 4)), SL = [{n: bm.kCount, t0: bm.kT, lap: 4, dir: 1, off: -PI / 2, rx: 104, ry: 86}, {n: lc[0], t0: lt[0], lap: per(0), dir: 1, off: PI / 6, rx: 114, ry: 89}];
+    for (let li = 1; li < Math.min(3, lanes.length); li++) SL.push({n: lc[li], t0: lt[li], lap: per(li), dir: -1, off: PI / 2 + li, rx: 114 + li * 8, ry: 89 + li * 1.5});
+    for (const q of SL) { if (q.t0 < -1) continue; const a = t - q.t0, e = easeQ(a / .16), th0 = q.off + q.dir * TAU * (q.n - 1) / q.lap, th = th0 + q.dir * TAU * e / q.lap, hit = Math.exp(-a / .22);
+      for (const side of [1, -1]) { const ang = side > 0 ? th : PI - th, ang0 = side > 0 ? th0 : PI - th0, px = cx + Math.cos(ang) * q.rx, py = cy + Math.sin(ang) * q.ry;
+        if (e < 1 && Math.abs(ang - ang0) > .01) { x.globalAlpha = .75 * (1 - e * .6); v.ell(cx, cy, q.rx, q.ry, C.or, 1, Math.min(ang, ang0), Math.max(ang, ang0)); x.globalAlpha = 1 }
+        const sz = 3 + 1.6 * hit, sp = ang * 4 / 3; x.beginPath(); for (let k = 0; k < 3; k++) { const aa = sp + k * TAU / 3, X1 = px + Math.cos(aa) * sz, Y1 = py + Math.sin(aa) * sz; if (k) x.lineTo(X1, Y1); else x.moveTo(X1, Y1) } x.closePath();
+        if (hit > .05) { x.globalAlpha = .85 * hit; x.fillStyle = C.or; x.fill(); x.globalAlpha = 1 } v.pen(C.or, 1); x.stroke();
+        if (hit > .08) { x.globalAlpha = .8 * hit; v.line(cx + Math.cos(ang) * (RR + 2), cy + Math.sin(ang) * (RR + 2), px, py, C.or, .8); x.globalAlpha = 1 } } } }
 };
 
 /* ───────── THE INSTRUMENTS: the same four in every world, one small reading in each corner and nothing more:
    how loud · the tempo (under the preset's name) · the step · the note sounding now (Build 52, Zac 12-16: NOTE where BAR was, BAR gone). ───────── */
-function hudMini(hi, c) { const ln = (c.lanes || [])[0] || {n: 16}, grid = ln.n, on = c.stepNow >= 0, rms = Math.min(1, c.m.rms * 1.6), lit = Math.round(rms * 20);
-  for (let i = 0; i < 20; i++) hi.rect(10 + i * 2, 29.5, 1.5, 2, i < lit ? (i < 16 ? BP.g1 : BP.or) : BP.g4);
-  hi.text('LEVEL', 10, 36.5, {c: BP.g3, sc: .5});
-  hi.text(c.bpmTxt || '', W - 8, 16, {c: c.playingNow ? BP.ink : BP.g1, align: 'r'}); hi.text('BPM', W - 8, 25, {c: BP.g3, sc: .5, align: 'r'});   // (Build 57, Zac 12-17: "bpm should be closer to that COPPER COIL TEXT") right under the preset's name, as the sound sits under the engine on the left
-  const st = 'STEP ' + String(on ? c.stepNow % grid + 1 : 0).padStart(2, '0') + '/' + grid, br = 'NOTE ' + (c.note || '--');
-  const cs = hi.css && hi.css < 1.4 ? .74 : .5; hi.rect(8, 198, hi.textW(st, cs) + 4, 7 * cs + 4, [0, 0, 0]); hi.rect(W - 12 - hi.textW(br, cs), 198, hi.textW(br, cs) + 4, 7 * cs + 4, [0, 0, 0]);   // a clear patch behind each, so a line of the world never runs through a reading
-  hi.text(st, 10, 200, {c: on ? BP.g1 : BP.g3, sc: .5}); hi.text(br, W - 10, 200, {c: c.note ? BP.g1 : BP.g3, sc: .5, align: 'r'}) }
+function hudMini() {}   // (Build 62) the level, the tempo, the step and the note now live in the play screen's own corners (main.js drawPlay)
 
 /* ───────── THE SKY (Build 53, Zac 12-16: "I like added features more than glitching out what we have. more colored planets. more shooting stars,
    twinkling stars, things of that nature please"). The effects no longer grain, blur, darken or double the picture: they ADD to the sky, crisp line
@@ -680,8 +756,9 @@ function hudMini(hi, c) { const ln = (c.lanes || [])[0] || {n: 16}, grid = ln.n,
      REVERB · TREMOLO   twinkling stars — more of them as the dial climbs; TREMOLO makes them blink on its own eighth notes
      DELAY              a mirrored pair of shooting stars thrown on a note, and their ECHOES follow the same path every half note, fainter each time
      PING PONG          one shooting star, and its echoes cross from side to side every quarter note
-     FILTER             coloured planets: low pass brings big deep-red and orange planets up low in the sky, high pass small bright amber ones high up
-     WAVEFOLD           the planets wear rings · PHASER sets them drifting round slow orbits · FLANGER a pair of comets sweeping across once a bar
+     FILTER · WAVEFOLD · PHASER   (Build 62, Zac 12-17: "if we're bringing things in with effects, they need to be dynamic musical moments" — no more
+                        planets) the kaleidoscope inside each world's body: see kaleido() · FLANGER a pair of comets sweeping across once a bar
+     ALWAYS             (Build 62) one graceful shooting star on the first beat of every four-bar phrase, across the top of the sky, the other way each time
      DISTORT            embers: sparks rise from the foot of the sky, glowing white-hot to orange to deep red as they climb — more with the drive and
                         the louder the music (Build 56)
      REPEAT             rings pulse out from the middle while it stutters, one on every sixteenth (Build 56)
@@ -698,18 +775,16 @@ Sky.prototype.back = function (v, c) { const x = v.ctx, f = c.fx || {}, t = c.t 
     for (let i = 0; i < n; i++) { const s = this.stars[i], tw = .5 + .5 * Math.sin(t * s.sp + s.ph), a = Math.min(1, st * 2.2) * (.35 + .65 * tw) * gate, arm = 1 + 1.9 * tw, col = s.c < .62 ? SKY.cream : s.c < .86 ? SKY.amber : SKY.or;
       x.globalAlpha = a; for (const X of [s.x, W - s.x]) { const p = v.pen(col, .9); p.beginPath(); p.moveTo(X - arm, s.y); p.lineTo(X + arm, s.y); p.moveTo(X, s.y - arm); p.lineTo(X, s.y + arm); p.stroke(); v.disc(X, s.y, .7 + .5 * tw, col) } }
     x.globalAlpha = 1 }
-  const lp = f.lp || 0, hp = f.hp || 0, fold = f.fold || 0, pl = Math.max(lp, hp, fold * .8);
-  if (pl > .02) { const low = lp >= hp, pairs = 1 + Math.min(2, Math.floor(pl * 3)), cols = low ? [SKY.deep, SKY.or, SKY.red] : hp > .02 ? [SKY.amber, SKY.cream, SKY.or] : [SKY.or, SKY.amber, SKY.red];
-    for (let j = 0; j < pairs; j++) { const rise = smooth01((pl - j / 3) * 3), r = (low ? 7.5 + 3.5 * hash(j, 311) : 3.2 + 2.6 * hash(j, 311)) * (.4 + .6 * rise), orb = (f.phase || 0) * 6,
-        oa = t * beat / 8 * TAU + j * 2.1, px = (low ? 26 : 30) + j * 15 + hash(j, 312) * 10 + Math.cos(oa) * orb, py = (low ? 150 - j * 17 : 60 + j * 14) + Math.sin(bars * PI / 2 + j) * 1.5 + Math.sin(oa) * orb * .5;
-      if (!skyFree(px - r, py) && !skyFree(px + r, py)) continue; x.globalAlpha = Math.min(1, rise * 1.5);
-      for (const side of [-1, 1]) { const X = side < 0 ? px : W - px, col = cols[j % cols.length];
-        if (fold > .02) v.ell(X, py, r * 2, r * .55, col, .9, PI, TAU);   // its ring: the far half behind it…
-        v.disc(X, py, r + 1.2, '#000'); v.disc(X, py, r, col); x.save(); x.beginPath(); x.arc(X, py, r, 0, TAU); x.clip(); v.disc(X - side * r * .55, py - r * .2, r * 1.02, 'rgba(8,7,7,.62)'); x.restore();   // lit from the middle of the sky
-        if (fold > .02) v.ell(X, py, r * 2, r * .55, col, .9, 0, PI) } }   // …and the near half in front
-    x.globalAlpha = 1 } };
+};
 /* in front of the world: the shooting stars and the comets */
 Sky.prototype.front = function (v, c) { const x = v.ctx, f = c.fx || {}, t = c.t || 0, beat = c.beat || 2, bl = 1 / beat, [dT, pT] = c.echo || [2 * bl, bl], h0 = c.hits && c.hits[0];
+  /* THE PHRASE STAR (Build 62, Zac 12-17: "graceful shooting stars, but they're rare ... I love the timing on these"): on the first beat of every four-bar
+     phrase one star streaks across the top of the sky in 1.3 s, its long tail growing and fading, the other way each time */
+  { const ph = Math.floor((c.bars || 0) / 4 + 1e-6); if (this.phr === undefined) this.phr = ph;
+    if (ph !== this.phr) { if (c.playing && c.stepNow >= 0 && ph > this.phr) this.star = {t0: t, dir: ph % 2 ? -1 : 1, r1: hash(ph, 341), r2: hash(ph, 342)}; this.phr = ph }
+    const sr = this.star; if (sr) { const p = (t - sr.t0) / 1.3; if (p >= 1) this.star = null; else { const pe = p * p * (3 - 2 * p), x0 = sr.dir > 0 ? 26 + 40 * sr.r1 : W - 26 - 40 * sr.r1, y0 = 30 + 16 * sr.r2, L = 250, sl = .2, hx = x0 + sr.dir * L * pe, hy = y0 + L * sl * pe, tl = 72 * Math.sin(Math.PI * p), lum = Math.sqrt(Math.sin(Math.PI * p));
+        for (let k = 0; k < 6; k++) { const u0 = k / 6 * tl, u1 = (k + 1) / 6 * tl; x.globalAlpha = (1 - k / 6) * .95 * lum; v.line(hx - sr.dir * u0, hy - u0 * sl, hx - sr.dir * u1, hy - u1 * sl, k ? SKY.cream : SKY.hot, 1.6 - k * .2) }
+        x.globalAlpha = lum; v.disc(hx, hy, 1.1, SKY.hot); x.globalAlpha = 1 } } }
   if (h0 && h0.fresh && c.playing) { this.n++;
     if (f.delay > .02 && t - this.last.delay > dT * .95 && hash(this.n, 321) < .45 + .55 * f.delay) { this.last.delay = t; const s = {x0: 34 + hash(this.n, 322) * 52, y0: 22 + hash(this.n, 323) * 30, a: .42 + .3 * hash(this.n, 324), L: 30 + 22 * hash(this.n, 325)}, fb = .3 + .3 * f.delay, E = 2 + Math.round(4 * f.delay);
       for (let k = 0; k <= E; k++) this.shots.push(Object.assign({t0: t + k * dT, dur: .6, al: Math.pow(fb, k) * (.55 + .45 * f.delay), pair: true, side: 1}, s)) }   // the star, then its echoes on the same path every half note
