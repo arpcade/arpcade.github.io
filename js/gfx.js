@@ -100,7 +100,7 @@ function strokesOf(ch) { let st = STROKES[ch]; if (st) return st; const rows = G
 Hi.prototype.text = function (s, x, y, o) {
   o = o || {}; const sc = this.css && this.css < 1.4 ? Math.max(o.sc || 1, .74) : o.sc || 1, c = o.c || RAMP[9], tr = o.track || 0, adv = 6 * sc + tr, g = this.ctx;   // small screens: no caption smaller than readable (Zac 12-15)
   const w = s.length * adv - sc - tr; if (o.align === 'c') x -= w / 2; else if (o.align === 'r') x -= w;
-  const wt = Math.max(1.15 / this.k, (o.weight || .64) * Math.pow(sc, .82), .8 / (this.css || 9)), h = sc / 2;   // letters at least 0.8 of a CSS pixel thick (Zac 12-15: the menu was hard to read on a computer)
+  const wt = Math.max(1.15 / this.k, (o.weight || .42) * Math.pow(sc, .82), .8 / (this.css || 9)), h = sc / 2;   // letters at least 0.8 of a CSS pixel thick (Zac 12-15: the menu was hard to read on a computer)
   const lay = (grow) => { g.beginPath(); let fills = null;
     for (let k = 0; k < s.length; k++) { const st = strokesOf(s[k]), ox = x + k * adv + h, oy = y + h, a = st.s;
       for (let q = 0; q < a.length; q += 4) { g.moveTo(ox + a[q] * sc, oy + a[q + 1] * sc); g.lineTo(ox + a[q + 2] * sc + (a[q] === a[q + 2] && a[q + 1] === a[q + 3] ? .01 : 0), oy + a[q + 3] * sc) }
