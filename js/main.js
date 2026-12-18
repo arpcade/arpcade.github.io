@@ -2019,7 +2019,10 @@ function pgDirection(L) {
     card(x, y, w, h, nm, val, on, act ? (on && S.editing ? EMB : WHITE) : MID);
     if (i === 0) { const m = R.lanesFor(S.pattern, S.cx, S.poly).lanes[0].n, g = R.lanesFor(S.pattern, S.cx, S.poly).grid; for (let j = 0; j < 3; j++) { const ww = 38 * (j === 2 && S.poly ? m / g : 1); hi.rect(x + 10.25, gy - 2 + j * 2, Math.min(38, ww), .7, j === 2 && S.poly ? (on ? EMB : WHITE) : DIM) } }   // the bar, and the figure's own length under it
     else if (i === 1) for (let j = 0; j < 8; j++) { const lit = j === 0 || hashU(j * 3 + 1 + S.machSeed % 997) >= S.chance * .035; hi.rect(x + 9.5 + j * 5, gy - 2.5, 2.2, 5, lit ? (S.chance ? WHITE : DIM) : HD) }   // eight steps, the ones that rest dark
-    else [2.75, 2, 1.5, 1].forEach((r, j) => { const lit = j === 0 || (S.ghost && GHOST_PLAN[S.ghost].length > j - 1); hi.udisc(x + 15 + j * 8, gy, r, lit ? (j ? (on ? EMB : WHITE) : WHITE) : DIM) }) });   // a note and its ghosts
+    /* (Build 63, Zac 12-17: "i cant tell if the 4 dots on ghosts work ... can it share the number of dots?") a little score of the setting: the white dot is
+       your note, and each ghost is one more dot — as far right as it is steps later, higher or lower as it sounds, as big as it is loud. OFF is one dot. */
+    else { const plan = GHOST_PLAN[S.ghost] || [], x0 = x + 12, y0 = gy + 1.5, DY = {oct: -4.6, oct2: -6, up1: -3.3, up2: -6, same: 0, mir: -3.3, dn: 4.4, dn1: 2.4, dn2: 3.8, dn3: 5.2};
+      hi.udisc(x0, y0, 1.9, WHITE); plan.forEach(([d, how, lv]) => { const gx = x0 + d * 4, g2 = y0 + (DY[how] || 0), r = .8 + lv * 2; if (d) hi.uline(x0 + 2.3, y0, gx - r - .8, g2, HD); hi.udisc(gx, g2, r, on ? EMB : LIGHT) }) } });   // a note and its ghosts
   { const on0 = S.field === 0, on4 = S.field === 4, mo = machOn(), nm = R.DIRECTIONS[mo ? (S.dirSimple || 0) : S.dir].name, x = PX + 6.5, y = PY + 137, w = 122.5, h = 18;
     hi.frame(x, y, w, h, HD); const k = Math.min(.85, (w - 26) / hi.textW(nm)); hi.text(nm, x + w / 2, y + 9 - 3.5 * k, TX(mo ? DIM : WHITE, {align: 'c', sc: k})); sideArrows(x + 5, x + w - 5, y + 6.3, on0);   // (Build 60) taken over by a machine: dimmed, never broken
     const x4 = PX + 134.5, w4 = 58.5, val = S.drift ? 'DRIFT ' + S.drift : 'LOCKED'; hi.frame(x4, y, w4, h, HD);
