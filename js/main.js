@@ -866,7 +866,7 @@ function simNotes(bars) { const L = R.lanesFor(S.pattern, S.cx, S.poly), perBar 
 let renderHold = null; const renderRelease = () => { if (!renderHold) return; S.drift = renderHold.d; renderHold = null };
 async function renderLoop() { const keepM = JSON.stringify(mst); try { return await renderLoop1() } finally { renderRelease(); const o = JSON.parse(keepM); for (const k in mst) delete mst[k]; Object.assign(mst, o) } }   // (an EXPORT plays the machine on a copy of its memory; the live one picks up exactly where it was)   // (an EXPORT plays the machine on a copy of its memory)
 async function renderLoop1() { const {L, grid, step, perBar, bars, barSec} = loopPlan(), sr = 48000, n = Math.round(bars * barSec * sr), lead = .02, swing = swingNow(L, grid), mul = R.RATES[S.rate].mul, tick0 = 60 / S.bpm / (grid === 12 ? 3 : 4);
-  const OC = window.OfflineAudioContext || window.webkitOfflineAudioContext, oc = new OC(2, Math.round(lead * sr) + n * 2 + Math.round(.013 * sr), sr), oa = new AU.Audio(); oa.levelDb = S.level || 0; oa.tapeSpeed = () => 1; oa.build(oc); await oa.enableSynth(); if (au.limOn) await oa.enableLimiter(); oa.groove(grid === 12 ? 3 : 4, swing > .5); oa.setTempo(S.bpm); for (const id in au.wets) oa.setWet(id, au.wets[id]);
+  const OC = window.OfflineAudioContext || window.webkitOfflineAudioContext, oc = new OC(2, Math.round(lead * sr) + n * 2 + Math.round(.013 * sr), sr), oa = new AU.Audio(); oa.levelDb = S.level || 0; oa.tapeSpeed = () => 1; oa.build(oc); await oa.enableSynth(); if (au.limOn) await oa.enableLimiter(); oa.groove(grid === 12 ? 3 : 4, swing > .5); oa.setTempo(S.bpm); oa.drumsMuted = !!S.drumMute; for (const id in au.wets) oa.setWet(id, au.wets[id]);
   const slot0 = S.slot, shape = shapeNow(), notes = [], eng = S.engine, snd = S.sound[eng]; let P = pool(), order = drawnOrder();
   renderHold = {d: S.drift}; S.drift = 0;   // (Build 60) an EXPORT is the loop as it stands: DRIFT holds still, the machine plays a copy of its memory
   for (let pass = 0; pass < 2; pass++) { const pk = new R.Picker(), base = lead + pass * bars * barSec; let es = slot0, ecb = 0;
@@ -941,6 +941,7 @@ function schedule() {
   { const ds = 60 / S.bpm / 4 / au.tapeSpeed(), B = S.drums ? BEATS[S.drums].lv[S.drumLv] : null;   // (ds: a sixteenth — how long a swell or a reverse lasts)   // the drums keep the tempo's own sixteenths, whatever RATE the arp is at (and with the drums off this clock still runs, silently)
     if (drumT < now - .03) { let b0 = nextT - (stepNo % perBar) * step; while (b0 > now) b0 -= perBar * step; drumNo = Math.max(0, Math.ceil((now - b0) / tick - 1e-6)); drumT = b0 + drumNo * tick }   // (re)joined on the arp's bar line, on the arp's grid
     const sk = !!(S.drums && BEATS[S.drums].soft);   // the soft kit
+    if (!!au.drumsMuted !== !!S.drumMute) au.muteDrums(!!S.drumMute);
     while (drumT < horizon) { const qi = drumNo % grid, q = drumStep(grid, qi), t = drumT + swingAt(qi, swing, tick); if (!B) { drumT += tick; drumNo++; continue } if (B.k.includes(q)) au.drum(t, 0, kickVel(q), 0, sk); if (B.c.includes(q)) au.drum(t, 12, 1, 0, sk); if (B.s.includes(q)) au.drum(t, 1, 1, 0, sk); if (B.g.includes(q)) au.drum(t, 1, .28, 0, sk); if (B.h.includes(q) && !B.o.includes(q)) au.drum(t, 2, q % 4 === 2 ? 1 : q % 2 === 0 ? .7 : .4, 0, sk);   // (Build 55: on one step the open hat wins)
       if (B.o.includes(q)) au.drum(t, 3, .8, 0, sk); if (B.y.includes(q)) au.drum(t, 4, q % 4 === 0 ? .9 : .65, 0, sk);
       if (B.t.includes(q)) au.drum(t, 5, .55 + .45 * ((drumNo * 7919) % 13) / 13, 0, sk); if (B.w.includes(q)) au.drum(t, 6, 1, ds * 4, sk); if (B.f.includes(q)) au.drum(t, 7, 1, 0, sk);
@@ -1109,6 +1110,12 @@ function play(on) {
 let heldVoices = null, heldSynth = null, holdId = 0;
 // Y held: the whole chord only on CHORDS, for BEDS and LEAD (Zac 12-16); one note everywhere else, and always for BASS
 /* RANGE: Y turns the keyboard in focus ON or OFF (Zac 12-16) — back on, it returns to the octave it had; the last keyboard that is on stays on */
+/* Y IN THE MENU = MUTE OR SAMPLE (Build 63, Zac 12-17: "lean in Y for muting and sampling in the MENU"): on DRUMS it mutes the drums, on RANGE the keyboard
+   you are on; on the sound pages (and their rows on the list) holding it lets you hear the sound */
+const Y_HEAR = ['ENGINE', 'SOUND', 'CHORDS', 'NOTES', 'LAB'];
+function drumMute() { S.drumMute = !S.drumMute; au.muteDrums(S.drumMute); toast(S.drumMute ? 'DRUMS MUTED' : 'DRUMS BACK') }
+function yPage(it) { if (it.k === 'RANGE') octToggle(S.ctl); else if (it.k === 'DRUMS') drumMute(); else previewHold() }
+const yHint = it => it.k === 'DRUMS' ? ' · Y ' + (S.drumMute ? 'UNMUTE' : 'MUTE') : it.k === 'RANGE' ? ' · Y ' + (S.octs[S.ctl] === null ? 'UNMUTE' : 'MUTE') : Y_HEAR.includes(it.k) ? ' · Y HEAR' : '';
 function octToggle(r) { if (r < 0 || r > 2) return; S.octMem = S.octMem || [0, 1, 2];
   if (S.octs[r] !== null) { if (!S.octs.some((o, k) => k !== r && o !== null)) return toast('ONE KEYBOARD STAYS ON'); S.octMem[r] = S.octs[r]; S.octs[r] = null }
   else S.octs[r] = 0; S.octSel = r; if (!S.playing) preview() }   // (Build 53, Zac 12-16: "when you first activate to turn on another RANGE synth, bring it in at 0")
@@ -1168,7 +1175,7 @@ const MENU = ['RESET', 'SAVES', 'ENGINE', 'CHORDS', 'NOTES', 'SOUND', 'PATTERN',
 /* (Build 62, the menu law) THE RAIL: every page one even row from the top of the panel to its foot (188 units ÷ 17 rows) */
 const RAIL = {x: 12, w: 80, y: 26, h: 188}, railP = () => RAIL.h / MENU.length, menuY = i => RAIL.y + i * railP() + (railP() - 5) / 2, inRow = (i, y) => y >= RAIL.y + i * railP() && y < RAIL.y + (i + 1) * railP();
 const hintOf = it => { const cs = ctlsOf(it), c = cs[S.ctl];
-  if (S.mlv === 0 || !c) return cs.length ? '▲▼ CHOOSE · A OPEN' : it.k === 'ABOUT' ? '▲▼ CHOOSE' : '▲▼ CHOOSE · A PLAY';
+  if (S.mlv === 0 || !c) return cs.length ? '▲▼ CHOOSE · A OPEN' + (it.k === 'DRUMS' || Y_HEAR.includes(it.k) ? yHint(it) : '') : it.k === 'ABOUT' ? '▲▼ CHOOSE' : '▲▼ CHOOSE · A PLAY';
   if (c.k === 'saves' && S.naming) return '▲▼ LETTER · ◀▶ MOVE · X DELETE · A DONE';
   /* (Build 62, Zac 12-17: "if Y is a HEAR at that on the bottom please" · "do we need UNDO and BACK here? maybe just BACK" · "that knowledge could be
      applied to other screens") the bottom line names the essential buttons only — X still takes a load back, unspoken */
@@ -1176,7 +1183,7 @@ const hintOf = it => { const cs = ctlsOf(it), c = cs[S.ctl];
   if (c.k === 'saves' && S.bank) return '▲▼ PRESET · A LOAD · Y RECIPE · B BACK';
   if (c.k === 'saves') return '▲▼ SLOT · A ' + (saves[S.saveSel] ? 'LOAD · Y SAVE' : 'SAVE') + ' · B BACK';
   /* (2.43) moving: the arrows go from box to box and change nothing · A grabs the box (orange) · then the arrows change it · A sets it · B puts it back */
-  const hear = it.k === 'ENGINE' || it.k === 'SOUND' || it.k === 'LAB' || it.k === 'NOTES' ? ' · Y HEAR' : it.k === 'RANGE' ? ' · Y ON / OFF' : '';
+  const hear = yHint(it);
   if (S.editing && c.k === 'cbars') return '◀▶ CHORD · ▲▼ BARS · A SET · B CANCEL';
   if (S.editing) { if (c.k === 'keys') return '◀▶ KEY · ▲▼ OCTAVE · A ON / OFF · Y HEAR · B DONE'; if (c.k === 'lab') return '▲▼ PATCH · ◀▶ RATE · A DONE · Y HEAR'; if (c.k === 'rate') return '◀▶ RATE · A DONE'; return '▲▼◀▶ CHANGE · A SET · B CANCEL' + hear }
   const mv = cs.length > 1 ? '▲▼◀▶ MOVE · ' : '';
@@ -1186,7 +1193,7 @@ const hintOf = it => { const cs = ctlsOf(it), c = cs[S.ctl];
    groove, direction, rate, gate and swing to default, every sound's dials home (5), RANGE to its default keyboards. What you WROTE stays: the
    chords, the key, the tempo and the sound you are on. */
 function resetAll() { A.log('RESET'); S.resetFrom = resetAngles(); S.cx = 1; for (const r in AU.RACKS) { S.swirl[r] = false; AU.RACKS[r].fx.forEach(f => au.setWet(f.id, 0)) }
-  S.dfx = [0, 0, 0, 0]; S.dfx.forEach((v, i) => au.setDrumFx(i, v)); S.drums = 0; S.drumLv = 1; S.pattern = 0; S.dir = 0; S.rate = 1; S.gate = 5; S.swing = 0;
+  S.dfx = [0, 0, 0, 0]; S.dfx.forEach((v, i) => au.setDrumFx(i, v)); S.drums = 0; S.drumLv = 1; S.drumMute = false; S.pattern = 0; S.dir = 0; S.rate = 1; S.gate = 5; S.swing = 0;
   S.shape = [0, 1, 2].map(() => NSOUND.map(() => [5, 5, 5, 5])); loadRange(); S.rackSel = {a: 0, b: 0, x: 0, y: 0}; S.mono = monoDefaults();
   S.resetFlash = nowS(); glitch(.35); saveSettings() }
 function setBpm(b) { S.bpm = Math.max(40, Math.min(240, Math.round(b))); au.setTempo(S.bpm); A.log('tempo', S.bpm) }
@@ -1246,7 +1253,8 @@ function press(k, rep) {
        things, and the list has nothing to change. */
     else if (S.mlv === 0) {   // the list
       if ((k === 'up' || k === 'down') && !rep) S.menuIdx = (S.menuIdx + d + MENU.length) % MENU.length;
-      else if (k === 'a' && !rep) enterPage() }
+      else if (k === 'a' && !rep) enterPage();
+      else if (k === 'y' && !rep) { const ik = MENU[S.menuIdx].k; if (ik === 'DRUMS') drumMute(); else if (Y_HEAR.includes(ik)) previewHold() } }   // (Build 63) Y on the list too
     else if (c && c.k === 'saves') {   // SAVES: the slots are the rows
       if ((k === 'left' || k === 'right') && !rep) { S.bank = 1 - S.bank; S.replaceUntil = 0 }   // ◀▶ USER | FACTORY
       else if (k === 'up' || k === 'down') c.step(d, rep); else if (k === 'a' && !rep) saveAct('a'); else if ((k === 'y' || k === 'x') && !rep) saveAct(k) }
@@ -1260,7 +1268,7 @@ function press(k, rep) {
       if (!S.editing) {
         if (dir && !rep) { const nx = boxNext(cs, S.ctl, k); if (nx >= 0) S.ctl = nx }
         else if (k === 'a' && !rep) { if (c.k === 'act') c.act(); else { if (c.k === 'cbars') S.cbSel = Math.max(0, Math.min(S.slot, S.slots.length - 1)); editStart(c) } }
-        else if (k === 'y' && !rep) { if (it.k === 'RANGE') octToggle(S.ctl); else previewHold() } }
+        else if (k === 'y' && !rep) yPage(it) }
       else {
         if (c.k === 'lab' && dir) { if (k === 'up' || k === 'down') labPick(S.labSel[S.labEng] + (k === 'down' ? 1 : -1)); else if (!rep) labRateBy(k === 'right' ? 1 : -1) }   // LAB: ▲▼ the patches (each plays), ◀▶ its rating
         else if (c.k === 'rate' && dir) { if (!rep) labRateBy(k === 'right' || k === 'up' ? 1 : -1) }
@@ -1270,7 +1278,7 @@ function press(k, rep) {
         else if (dir && c.k === 'value' && (!rep || c.repeat)) c.step(dd, !!rep)
         else if (dir && c.k === 'keys') c.step(k === 'up' || k === 'down' ? 12 * dd : dd)
         else if (k === 'a' && !rep) { if (c.k === 'keys') c.toggle(S.ncur); else editEnd(c, false) }
-        else if (k === 'y' && !rep) { if (it.k === 'RANGE') octToggle(S.ctl); else previewHold() } } }
+        else if (k === 'y' && !rep) yPage(it) } }
     return;
   }
   if (s === 'chords') {
@@ -1874,11 +1882,11 @@ function pgDrums(L) { const B = S.drums ? BEATS[S.drums].lv[S.drumLv] : null, sx
   /* the playhead (Zac 12-15: "you gotta have them light up as the pattern moves across L to R"): the step you are hearing — the master clock, read at
      the moment the sound leaves the speaker — lights its column; its hits flash orange */
   const dg = R.lanesFor(S.pattern, S.cx, S.poly).grid, ds = tickSec(dg), hd = au.heard(), dsw = swingNow(R.lanesFor(S.pattern, S.cx, S.poly), dg); let qn = S.playing && B ? drumNo - Math.ceil((drumT - hd) / ds - 1e-6) : -1; if (qn >= 0 && drumT - (drumNo - qn) * ds + swingAt(qn % dg, dsw, ds) > hd) qn--; const q = qn < 0 ? -1 : drumStep(dg, qn % dg);   // (the step lit is the one the shared grid is playing)
-  hi.frame(PX + 6.5, PY + 19, 186.5, 56.4, HD);
+  hi.frame(PX + 6.5, PY + 19, 186.5, 56.4, HD); if (S.drumMute) hi.text('MUTED', PX + 189, PY + 21.5, {c: EMB, sc: .55, track: .6, align: 'r'});   // (Build 63) Y mutes them
   ['KICK', 'SNARE', 'HAT', 'PERC'].forEach((nm, r) => { const y = PY + 26.5 + r * 11.4; hi.text(nm, PX + 11.9, y + 1.5, {c: B ? LIGHT : DIM, sc: .61, track: .65});
     for (let i = 0; i < 16; i++) { const x = sx(i), w = cw, beatC = i % 4 === 0 ? WHITE : LIGHT;
       const full = B && (has([B.k, B.s, B.h, B.y][r], i) || (r === 1 && has(B.c, i)) || (r === 0 && has(B.f, i)) || (r === 3 && (has(B.u, i) || has(B.v, i) || has(B.j, i)))), small = B && ((r === 1 && has(B.g, i)) || (r === 2 && has(B.t, i))), open = r === 2 && B && has(B.o, i), swell = r === 3 && B && has(B.w, i), rev = r === 1 && B && has(B.r, i);
-      const on = i === q; if (full) hi.rect(x, y, w, w, on ? EMB : beatC); else if (small) hi.rect(x, y + 4.5, w, 2.7, on ? EMB : MID); else hi.frame(x, y, w, w, on ? LIGHT : i % 4 === 0 ? DIM : HD);
+      const on = i === q && !S.drumMute; if (full) hi.rect(x, y, w, w, on ? EMB : S.drumMute ? DIM : beatC); else if (small) hi.rect(x, y + 4.5, w, 2.7, on ? EMB : MID); else hi.frame(x, y, w, w, on ? LIGHT : i % 4 === 0 ? DIM : HD);
       if (open) hi.rect(x, y - 1.7, w, 1, EMB); if (swell) hi.rect(x, y + 2.6, sx(Math.min(15, i + 3)) + w - x, 2, EMB); if (rev && i >= 2) hi.rect(sx(i - 2), y + 2.6, sx(i - 1) + w - sx(i - 2), 2, EMB) } });   // a reverse: an orange bar over the two steps it rises through · the PERC row holds the ride and the toms   // a swell: an orange bar across the beat it rises over · ticks show as small blocks on the hat row, felt kicks as kicks   // an open hat wears a mark above its step; small blocks are ghost snares
   [['BEAT', BEATS[S.drums].name, 6.5], ['LEVEL', LEVELS[S.drumLv], 103]].forEach(([nm, v, x], k) => { const bx = PX + x, on = S.field === k, sc = Math.min(.714, 68 / (hi.textW(v) + (v.length - 1) * .65));
     legendBox(bx, PY + 86, 90.5, 17.5, nm, on ? WHITE : LIGHT); hi.text(v, bx + 45.25, PY + 94.75 - 3.5 * sc, TX(k && !B ? DIM : on && S.editing ? EMB : WHITE, {align: 'c', sc})); sideArrows(bx + 5, bx + 85.5, PY + 92, on) });

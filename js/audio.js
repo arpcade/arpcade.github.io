@@ -375,7 +375,10 @@ const KIT = {clap: CLAP, kick: [['s',105.0,35.6,0.05,0.232,0.00227,0.216],['s',1
 const KIT_GAIN = {clap: 8.9, kick: 1.84, snare: 5.21, chat: 4.68, ohat: 10.1, ride: 15.8, tick: 1.81, felt: 4.07, tom: 30.3, brush: 17.3, shaker: 9.77};
 const KIT_OF = (kind, soft) => soft ? [null, 'brush', 'shaker', 'shaker', 'ride', null, null, 'felt', 'tom', 'tom', 'tom', null, 'brush'][kind]
   : ['kick', 'snare', 'chat', 'ohat', 'ride', 'tick', null, 'felt', 'tom', 'tom', 'tom', null, 'clap'][kind];   // 12 = the clap (Build 56)
-Audio.prototype.drum = function (time, kind, vel, len, soft) { const ac = this.ac; if (!ac || !this.drumBus) return; let v = (vel == null ? 1 : vel) * DRUM_LEVEL; const noise = this.noise;
+/* (Build 63, Zac 12-17: "drum page should also have Y to MUTE") the drums can be muted: no new hit is struck and the bus fades out in a few ms; the beat
+   keeps its place, so unmuting brings it straight back in time */
+Audio.prototype.muteDrums = function (on) { this.drumsMuted = !!on; if (this.drumBus && this.ac) { const g = this.drumBus.gain, t = this.ac.currentTime; g.cancelScheduledValues(t); g.setTargetAtTime(on ? 0 : 1, t, .012) } };
+Audio.prototype.drum = function (time, kind, vel, len, soft) { const ac = this.ac; if (!ac || !this.drumBus || this.drumsMuted) return; let v = (vel == null ? 1 : vel) * DRUM_LEVEL; const noise = this.noise;
   /* ORGANIC (2.25, Zac 12-15: "way cooler more organic sounds on all the drums ... DNTEL and THE KOUNT inspired"): no two hits are the same — each
      one is a little louder or softer, a hair higher or lower, a few thousandths early or late (the kick stays on the grid) */
   const hz = k => { const q = Math.sin((time * 1000 + kind * 17.3 + k * 91.7) * 12.9898) * 43758.5453; return q - Math.floor(q) };
