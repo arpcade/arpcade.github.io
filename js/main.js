@@ -817,7 +817,7 @@ function stepDir(d) { const m = machOn(); if (m) { const L = MACH_IDS.length, j 
 function machFigure(id) { const P = pool(), ln = R.lanesFor(S.pattern, S.cx, S.poly).lanes[0], Ln = ln.n, M = MM[id]; if (!P.length) return {seq: [0]};
   const st = deep(machState(id, Ln)), own = machOwn(id, Ln), ms = []; delete st.clk;
   for (let k = 0; k < Ln; k++) { advance(st, k, Ln, (r, t) => M.tick(r, t, Ln, 0, own || !!ln.hits[t % Ln], P)); if (!own && !ln.hits[k]) continue; const o = M.out(st.r, k, k, P, Ln, 0); if (o && o.notes.length) ms.push(o.notes[0]) }
-  if (!ms.length) return {seq: [0]}; const u = [...new Set(ms)].sort((a, b) => a - b); return {seq: ms.map(m => u.indexOf(m)), lines: Math.max(2, u.length), scatter: id === 'loops' || id === 'tangle' || id === 'dejavu'} }
+  if (!ms.length) return {seq: [0]}; const u = [...new Set(ms)].sort((a, b) => a - b); return {seq: ms.map(m => u.indexOf(m)), lines: Math.max(2, u.length), notes: u, scatter: id === 'loops' || id === 'tangle' || id === 'dejavu'} }   // (Build 62) notes: the pitch on each line, so the page can name it
 
 /* DRIFT on a plain direction: the figure slowly morphs, one step a chord tone up or down, now and then */
 const LEAK = {seed: -1, leak: []}, leakOf = () => { if (LEAK.seed !== S.machSeed) { LEAK.seed = S.machSeed; LEAK.leak = Array(64).fill(0) } return LEAK };
@@ -1909,17 +1909,32 @@ function dirSequence(id, n) {
   if (id === 'order') { const ord = drawnOrder(); if (ord.length) { const P = pool(); return {seq: ord.map(m => Math.max(0, P.indexOf(m)))} } }
   return {seq: R.cycle(id, n)};
 }
+const figMem = {key: '', seq: [], at: []};   // (Build 62) the figure as last drawn: a note that changes flares
 function pgDirection(L) {
   const id = R.DIRECTIONS[S.dir].id, D = dirSequence(id, pool().length), n = D.lines || pool().length, every = Math.ceil(D.seq.length / 24), seq = D.seq.filter((_, i) => i % every === 0), len = seq.length;
-  const bx = PX + 6, by = PY + 8, bw = PW - 12, bh = 92, rh = Math.min(16, (bh - 12) / Math.max(1, n - 1)), cw = bw / Math.max(len, 4), x0 = bx + (bw - cw * len) / 2 + cw / 2;
+  /* THE FIGURE (Build 62, Zac 12-17: "love this page, can we somehow make the visual 10x more sophisticated yet simple"), drawn like a sequencer's
+     own screen: the chord's notes named on their lines (spelled by the key), every step standing on a stem from the floor to its note with a faint
+     thread through them, the beats ticked along the floor, the step being heard lit orange from floor to note, the steps already played this
+     round brighter than the ones to come — and a note the machine has just changed (DRIFT) flares orange for a moment, so you watch it evolve. */
+  const P = pool(), LN = D.notes || P, named = id !== 'chord' && n <= 12 && (!D.lines || (D.notes && D.notes.length === n)), gw = named ? 15 : 0;
+  const names = named ? T.spellNotes(LN, keyCtx()).map((nm, k) => { const al = nm.includes('×') ? 2 : nm.includes('♭♭') ? -2 : nm.includes('♯') ? 1 : nm.includes('♭') ? -1 : 0; return nm + (Math.floor((LN[k] - al) / 12) - 1) }) : [];   // spelled by the key, with the octave the LETTER sits in (B♯3 = the C4 key)
+  const bx = PX + 6, by = PY + 8, bw = PW - 12, bh = 92, rh = Math.min(16, (bh - 14) / Math.max(1, n - 1)), sx0 = bx + gw, sw = bw - gw, cw = sw / Math.max(len, 4), x0 = sx0 + (sw - cw * len) / 2 + cw / 2;
   hi.frame(bx - 2, by - 2, bw + 4, bh + 4, HD);
-  const pad = (bh - (n - 1) * rh) / 2, yOf = k => by + bh - pad - k * rh;
-  for (let k = 0; k < n; k++) hi.dash(bx, yOf(k), bx + bw, yOf(k), HD, 255, 1, 3);   // the staff: one line per note
+  const pad = (bh - (n - 1) * rh) / 2 + 2, yOf = k => by + bh - pad - k * rh, floor = by + bh - 3;
+  for (let k = 0; k < n; k++) { hi.dash(sx0, yOf(k), bx + bw, yOf(k), HD, 255, 1, 3); if (named && rh >= 5.5) hi.text(names[k] || '', bx + 1, yOf(k) - 3, {c: k === 0 ? MID : DIM, sc: .5}) }   // the staff: one line per note, named
   const cur = !D.free && L.ev && L.ev.pi >= 0 ? Math.floor(L.ev.pi % D.seq.length / every) : -1, now = L.ev && !D.lines ? Math.min(n - 1, L.ev.idx) : -1;
   if (id === 'chord') { for (let k = 0; k < n; k++) { const y = yOf(k); hi.rect(PC - 6, y - 1.5, 12, 3, L.ev && L.ph < .4 ? EMB : HL) } }
-  else { if (!D.scatter) for (let i = 1; i < len; i++) hi.uline(x0 + (i - 1) * cw, yOf(seq[i - 1]), x0 + i * cw, yOf(seq[i]), HG);   // a path for a pattern; loose dots for chance
-    seq.forEach((k, i) => { const x = x0 + i * cw, y = yOf(k); if (i === cur) { hi.udisc(x, y, 1.6, EMB); hi.ucirc(x, y, 3.5, EMB) } else hi.udisc(x, y, 1.3, D.scatter ? HG : HL) });
-    if (now >= 0) { hi.rect(bx - 2, yOf(now) - 1, 4, 2, EMB); if (D.free) hi.uline(bx + 3, yOf(now), bx + bw, yOf(now), [120, 44, 8]) } }   // the note sounding now, on its line
+  else {
+    const t = nowS(), fk = id + ':' + S.machSeed + ':' + len + ':' + n;   // a changed note: remembered against the same figure only
+    if (figMem.key !== fk) { figMem.key = fk; figMem.seq = seq.slice(); figMem.at = seq.map(() => -9) } else seq.forEach((k, i) => { if (figMem.seq[i] !== k) { figMem.seq[i] = k; figMem.at[i] = t } });
+    for (let i = 0; i < len; i++) { const x = x0 + i * cw, beat = (i * every) % 4 === 0; hi.uline(x, floor + 1, x, floor + (beat ? 3 : 2), beat ? HG : HD) }   // the beats along the floor
+    if (!D.scatter) for (let i = 1; i < len; i++) hi.uline(x0 + (i - 1) * cw, yOf(seq[i - 1]), x0 + i * cw, yOf(seq[i]), HD);   // the thread (loose dots for chance)
+    if (cur >= 0) hi.uline(x0 + cur * cw, by + 1, x0 + cur * cw, floor, [96, 36, 8]);   // the playhead, a faint orange hairline
+    seq.forEach((k, i) => { const x = x0 + i * cw, y = yOf(k), past = cur < 0 || i < cur, c = i === cur ? EMB : past ? HL : HG;
+      hi.uline(x, floor, x, y + 1.6, i === cur ? EMB : past ? HG : HD);   // the stem
+      if (i === cur) { hi.udisc(x, y, 1.8, EMB); hi.ucirc(x, y, 3.6, EMB) } else hi.udisc(x, y, 1.3, D.scatter ? HG : c);
+      const fl = t - figMem.at[i]; if (fl < .7) hi.ucirc(x, y, 2 + fl * 6, EMB, Math.round(255 * (1 - fl / .7))) });   // just changed by the machine
+    if (now >= 0) { hi.rect(sx0 - 2, yOf(now) - 1, 3, 2, EMB); if (D.free) hi.uline(sx0 + 3, yOf(now), bx + bw, yOf(now), [120, 44, 8]) } }   // the note sounding now, on its line
   [['METER', ['OFF', '3/4', '5/8', '7/8'][S.poly]], ['CHANCE', S.chance ? String(S.chance) : 'OFF'], ['GHOSTS', GHOSTS[S.ghost]]].forEach(([nm, val], i) => {
     const x = PX + 4 + i * 59.5, y = PY + 110, w = 57, h = 36, on = S.field === i + 1, k = Math.min(1, (w - 18) / hi.textW(nm));
     hi.frame(x, y, w, h, HD); if (on) hi.uline(x + 8, y + h - .5, x + w - 8, y + h - .5, EMB);
