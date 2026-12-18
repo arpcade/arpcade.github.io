@@ -1464,6 +1464,7 @@ A.native = {
   axes(x, y, z, rz) { nativePad.connected = true; nativePad.axes = [+x || 0, +y || 0, +z || 0, +rz || 0] },
   reset() { releaseAll() },   // the app went to the background
 };
+const padLayout = id => /xbox|xinput|microsoft|(^|[^0-9a-f])0*45e([^0-9a-f]|$)|playstation|dualsense|dualshock|wireless controller.*054c|(^|[^0-9a-f])0*54c([^0-9a-f]|$)/i.test(id) ? 'bottom' : /nintendo|pro controller|joy-?con|(^|[^0-9a-f])0*57e([^0-9a-f]|$)/i.test(id) ? 'right' : null;   // (Build 61) which face button is A, by the controller's own name
 function pollPad() {
   let p = null;
   if (nativePad.connected) p = nativePad;   // inside the Android app: its buttons, not the browser's gamepad list
@@ -1471,8 +1472,14 @@ function pollPad() {
   padHere = !!p;
   if (!p) { if (padKey !== null) for (const k in padPrev) if (padPrev[k]) { padPrev[k] = false; down.delete(k); release(k) }   // the controller dropped out: its buttons are let go
     padKey = null; return }
-  const nin = S.layout !== 'bottom', id = (p.index || 0) + ':' + (p.id || ''), fresh = padKey !== id && p !== nativePad; padKey = id;   // the app sends real press/release edges, so nothing to guard
-  const map = {12: 'up', 13: 'down', 14: 'left', 15: 'right', 4: 'l', 5: 'r', 6: 'l2', 7: 'r2', 8: 'select', 9: 'start', 16: 'home',
+  const id = (p.index || 0) + ':' + (p.id || ''), fresh = padKey !== id && p !== nativePad; padKey = id;   // the app sends real press/release edges, so nothing to guard
+  /* EVERY CONTROLLER BY ITS OWN LETTERS (Build 61, Zac 12-17 with an Xbox controller: "youve got my xbox controllers backways"): the browser numbers
+     the face buttons by place (0 = bottom, 1 = right), so the letters printed on them depend on the maker. Plugged in, a controller that names
+     its maker sets LAYOUT for itself — Xbox (Microsoft 045e) and PlayStation (Sony 054c, Cross confirms) have A at the bottom, Nintendo (057e)
+     on the right, like the handheld; any other keeps the LAYOUT chosen on BUTTONS (and BUTTONS can still change it) */
+  if (fresh) { const lay = padLayout(p.id || ''); if (lay && lay !== S.layout) { S.layout = lay; toast(lay === 'bottom' ? 'A ON THE BOTTOM, LIKE YOUR CONTROLLER' : 'A ON THE RIGHT, LIKE YOUR CONTROLLER') } }
+  const nin = S.layout !== 'bottom';
+  const map = {12: 'up', 13: 'down', 14: 'left', 15: 'right', 4: 'l', 5: 'r', 6: 'l2', 7: 'r2', 8: 'select', 9: 'start', 16: 'home', 17: 'home',   // (Build 61, Zac 12-17: "a middle like UPLOAD pic ... on my xbox controller - please make that the RANDOMIZER": 17 = Xbox Share, PlayStation touchpad)
     0: nin ? 'b' : 'a', 1: nin ? 'a' : 'b', 2: nin ? 'y' : 'x', 3: nin ? 'x' : 'y'};
   const axes = p.axes || [];
   swirlSticks(axes);
