@@ -1438,7 +1438,7 @@ function boxNext(cs, i, k) { const b = cs[i].box(), cx = b[0] + b[2] / 2, cy = b
     const sc = (gap > 0 ? 1000 : 0) + ahead + 2 * gap + .01 * Math.abs(vert ? ox - cx : oy - cy); if (sc < bs) { bs = sc; best = j } });   // (Build 51) a box in the same row / column wins first (RIGHT from DIRECTION = DRIFT beside it, not CHANCE up a row)
   return best }
 function gridMove(c, k) { const g = c.grid, i = c.get(), col = i < g.rows ? 0 : 1, row = col ? i - g.rows : i, last = c.count() - 1; let nx = i;
-  if (last < g.rows && (k === 'left' || k === 'right')) return;   // (Build 62) one column: ▲▼ walk it, ◀▶ stay put
+  if (last < g.rows && (k === 'left' || k === 'right')) k = k === 'right' ? 'down' : 'up';   // (Build 62) one column: ▼ / ▶ the next, ▲ / ◀ the one before (every arrow changes a grabbed box, 2.43)
   if (k === 'down') nx = Math.min(col ? last : g.rows - 1, i + 1); else if (k === 'up') nx = row === 0 ? i : i - 1; else nx = k === 'right' ? (col ? i : Math.min(last, g.rows + row)) : (col ? row : i);
   if (nx !== i) { c.put(nx); if (c.done) c.done(i) } }
 function applyStep(c, d) { const n = c.count(), old = c.get(), nx = c.stop ? clamp(old + d, 0, n - 1) : ((old < 0 ? 0 : old) + d + n) % n; if (nx === old && c.stop) return; if (c.ok && !c.ok(nx)) { toast('ONE KEYBOARD STAYS ON'); return }
