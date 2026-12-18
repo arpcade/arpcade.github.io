@@ -177,18 +177,19 @@ Audio.prototype.wire = function (offline) {   // offline: an OfflineAudioContext
      rounds the peaks — so the echoes sit behind the arp and fade like a real machine, with no wobble in their timing. And they DUCK: while you play
      they step back (up to 6 dB) and they bloom in the gaps, so a busy arp never turns to mush. (Built from the browser's own nodes: sample-exact,
      and the same in an EXPORT.) */
-  const SOFT = new Float32Array(2049).map((_, i) => Math.tanh(1.4 * (i / 1024 - 1)) / 1.4), ABS = new Float32Array([1, 0, 1]), DUCK = new Float32Array(1025).map((_, i) => -.5 * Math.tanh(8 * Math.max(0, i / 512 - 1)));
+  const SOFT = new Float32Array(2049).map((_, i) => Math.tanh(1.4 * (i / 1024 - 1)) / 1.4), ABS = new Float32Array([1, 0, 1]), DUCK = new Float32Array(1025).map((_, i) => -.5 * Math.tanh(8 * Math.max(0, i / 512 - 1))),
+    DUCK_MONO = new Float32Array(1025).map((_, i) => -.96 * Math.tanh(14 * Math.max(0, i / 512 - 1)));   // (Build 64, Zac 12-18 on LOW TIDE DUB: "it says mono, but ... when I hear multiple octaves hit at the same time, it is mud") a mono bass: the echoes all but vanish while a note sounds and bloom in the gaps — one note at a time, the echo answering between
   const warm = hz => { const hp = ac.createBiquadFilter(), lp = ac.createBiquadFilter(), sh = ac.createWaveShaper(); hp.type = 'highpass'; hp.frequency.value = 250; hp.Q.value = .5; lp.type = 'lowpass'; lp.frequency.value = hz; lp.Q.value = .5; sh.curve = SOFT; hp.connect(lp); lp.connect(sh); return {i: hp, o: sh, lp} };
-  const duck = () => { const ab = ac.createWaveShaper(), env = ac.createBiquadFilter(), dk = ac.createWaveShaper(), gn = g(1); ab.curve = ABS; env.type = 'lowpass'; env.frequency.value = 6; env.Q.value = .5; dk.curve = DUCK; ab.connect(env); env.connect(dk); dk.connect(gn.gain); return {key: ab, gn} };   // the dry sound's level, smoothed, pulls the echoes' gain down
+  const duck = () => { const ab = ac.createWaveShaper(), env = ac.createBiquadFilter(), dk = ac.createWaveShaper(), gn = g(1); ab.curve = ABS; env.type = 'lowpass'; env.frequency.value = 6; env.Q.value = .5; dk.curve = DUCK; ab.connect(env); env.connect(dk); dk.connect(gn.gain); return {key: ab, gn, dk} };   // the dry sound's level, smoothed, pulls the echoes' gain down
   { const inp = g(1), d = ac.createDelay(4), w = warm(3400), fb = g(.45), du = duck(), wide = ac.createDelay(.05), pl = ac.createStereoPanner(), pr = ac.createStereoPanner(), out = g(1);
     d.delayTime.value = this.step() * 8; inp.connect(d); d.connect(w.i); w.o.connect(fb); fb.connect(d);
     w.o.connect(du.gn); du.gn.connect(pl); du.gn.connect(wide); wide.delayTime.value = .011; wide.connect(pr); pl.pan.value = -.35; pr.pan.value = .35; pl.connect(out); pr.connect(out);
-    fx.delay = slot(inp, out, {d, fb}); fx.delay.inp.connect(du.key) }
+    fx.delay = slot(inp, out, {d, fb, du}); fx.delay.inp.connect(du.key) }
   { const inp = g(1), out = g(1), dl = ac.createDelay(4), dr = ac.createDelay(4), wl = warm(4200), wr = warm(4200), fl = g(.55), fr = g(.55), du = duck(), pl = ac.createStereoPanner(), pr = ac.createStereoPanner();
     pl.pan.value = -1; pr.pan.value = 1; dl.delayTime.value = this.step() * 4; dr.delayTime.value = this.step() * 4;
     inp.connect(dl); dl.connect(wl.i); wl.o.connect(fl); fl.connect(dr); dr.connect(wr.i); wr.o.connect(fr); fr.connect(dl);   // left on the beat after, right on the next, left again…
     wl.o.connect(pl); wr.o.connect(pr); pl.connect(du.gn); pr.connect(du.gn); du.gn.connect(out);
-    fx.ping = slot(inp, out, {dl, dr, fl, fr}); fx.ping.inp.connect(du.key) }
+    fx.ping = slot(inp, out, {dl, dr, fl, fr, du}); fx.ping.inp.connect(du.key); fx.duckCurves = [DUCK, DUCK_MONO] }
   /* the reverb: a hall drawn by hand — a few early reflections, then a tail that grows darker as it fades (highs die first,
      as they do in a real room), different in each ear so it sits wide */
   { const conv = ac.createConvolver(), sr = ac.sampleRate, len = Math.floor(sr * 2.4), ir = ac.createBuffer(2, len, sr);
@@ -624,6 +625,7 @@ const VOWEL = [[300, 870], [460, 850], [620, 1000], [730, 1250], [560, 1800]];  
 Audio.prototype.note = function (time, midi, vel, dur, eng, snd, o) {
   const ac = this.ac; if (!ac || !this.voiceBus) return;
   o = o || {}; const sh = o.shape || DEF_SHAPE, W = this.W;
+  { const dm = o.mono && eng === 0 ? 1 : 0, fx = this.fx; if (fx && fx.duckCurves && this.duckMode !== dm) { this.duckMode = dm; for (const id of ['delay', 'ping']) if (fx[id] && fx[id].du) fx[id].du.dk.curve = fx.duckCurves[dm] } }   // (Build 64) a MONO bass ducks its echoes all the way
   const tone = (sh[0] - 5) / 5, punch = (sh[1] - 5) / 5, move = 1, tail = (sh[3] - 5) / 5;   // -1..1, -1..1, (movement as designed), -1..1
   const bright = Math.pow(2, tone * 1.5), envAmt = 1 + punch * .5, fr = Math.max(0, Math.min(4, Math.round(sh[0] / 10 * 4)));
   const LB = this.synthOn && o.lab ? o.lab : null, since = LB && o.t0 !== undefined ? (o.bar ? (((time - o.t0) % o.bar) + o.bar) % o.bar : time - o.t0) : null;   // a SOUND LAB patch (2.45): its own envelope, level, width, glide

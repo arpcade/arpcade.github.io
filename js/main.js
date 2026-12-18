@@ -1619,7 +1619,7 @@ function drawPlay(t, c) {
   if (S.presetName) big(S.presetName, W - 8, 6, 'r', 120);   // (Build 52, Zac 12-16: "top right is reserved for a PRESET NAME DESIGN and BPM") the preset's name; its tempo sits under it (js/scenes.js hudMini), NOTE moved to the bottom right
   // which racks are on: four small lights, centered in the top bar
   ['a', 'b', 'x', 'y'].forEach((k, i) => { const on = AU.RACKS[k].fx.some(f => au.wets[f.id] !== 0), held = k === S.held, x = W / 2 - 15 + i * 10, c = held ? EMB : on ? WHITE : DIM;   // (Build 62, the menu law) the menu's button glyphs
-    hi.udisc(x, 9.5, 3.75, held ? EMB : INK); if (!held) hi.ucirc(x, 9.5, 3.75, c); hi.text(k.toUpperCase(), x + .1, 7.75, {c: held ? INK : c, sc: .5, align: 'c'}) });
+    const R = btnR(); hi.udisc(x, 9.5, R, held ? EMB : INK); if (!held) hi.ucirc(x, 9.5, R, c); hi.text(k.toUpperCase(), x + .1, 7.75, {c: held ? INK : c, sc: .5, align: 'c'}) });
   // holding A / B / X / Y: one panel, dead center, perfectly symmetrical. Let go and it's straight back to the art.
   const r = S.rack, RK = AU.RACKS[r];
   if (S.held) {
@@ -1741,12 +1741,13 @@ const hints = [];
 function hint(s, x, y, o) { const w = hi.text(s, x, y, o); hints.push({s, y, x0: o && o.align === 'c' ? x - w / 2 : o && o.align === 'r' ? x - w : x}) }
 /* (Build 62, the menu law) THE HINT BAR: "A LOAD · B BACK" drawn as buttons and words — arrows as a d-pad, A a filled orange disc, B X Y
    outlined discs, the rest as small keys — centred, 11 apart; every hint stays a button for a finger or the mouse */
+const btnR = () => hi.scOf(.5) > .5 ? 4.15 : 3.75;   // (Build 64) a button's ring: a little roomier where the letter is drawn bigger (a small screen), so the letter sits centred with air round it
 function btnGlyph(k, x, cy) {   // draws the button for key word k with its left edge at x; returns its width
   if (/^[▲▼◀▶]+$/.test(k)) { const g = hi.pen(LIGHT), r = 4.2, a = 1.35; g.beginPath(); g.moveTo(x + r - a, cy - r); g.lineTo(x + r + a, cy - r); g.lineTo(x + r + a, cy - a); g.lineTo(x + 2 * r, cy - a); g.lineTo(x + 2 * r, cy + a); g.lineTo(x + r + a, cy + a); g.lineTo(x + r + a, cy + r); g.lineTo(x + r - a, cy + r); g.lineTo(x + r - a, cy + a); g.lineTo(x, cy + a); g.lineTo(x, cy - a); g.lineTo(x + r - a, cy - a); g.closePath(); g.stroke(); return 2 * r }
-  if (k === 'A' || k === 'B' || k === 'X' || k === 'Y') { const r = 3.75; if (k === 'A') hi.udisc(x + r, cy, r, EMB); else hi.ucirc(x + r, cy, r, LIGHT); hi.text(k, x + r + .1, cy - 1.75, {c: k === 'A' ? INK : LIGHT, sc: .5, align: 'c'}); return 2 * r }
+  if (k === 'A' || k === 'B' || k === 'X' || k === 'Y') { const r = btnR(); if (k === 'A') hi.udisc(x + r, cy, r, EMB); else hi.ucirc(x + r, cy, r, LIGHT); hi.text(k, x + r + .1, cy - 1.75, {c: k === 'A' ? INK : LIGHT, sc: .5, align: 'c'}); return 2 * r }
   const w = hi.textW(k, .5) + 5; hi.frame(x, cy - 3.5, w, 7, LIGHT); hi.text(k, x + w / 2, cy - 1.75, {c: LIGHT, sc: .5, align: 'c'}); return w }
 function hintBar(s, cy) { const segs = s.split(' · ').map(seg => { const sp = seg.indexOf(' '), k = sp > 0 ? seg.slice(0, sp) : seg, w = sp > 0 ? seg.slice(sp + 1) : ''; return {k, w} }), keyed = q => /^([▲▼◀▶]+|A|B|X|Y|L|R|LB|RB|START|SELECT)$/.test(q.k);
-  const tw = q => hi.textW(q.w, .67) + (q.w.length - 1) * .5, gw = q => keyed(q) ? (/^[▲▼◀▶]+$/.test(q.k) ? 8.4 : q.k.length === 1 ? 7.5 : hi.textW(q.k, .5) + 5) : hi.textW(q.k, .67) + (q.k.length - 1) * .5;
+  const tw = q => hi.textW(q.w, .67) + (q.w.length - 1) * .5, gw = q => keyed(q) ? (/^[▲▼◀▶]+$/.test(q.k) ? 8.4 : /^[ABXY]$/.test(q.k) ? 2 * btnR() : hi.textW(q.k, .5) + 5) : hi.textW(q.k, .67) + (q.k.length - 1) * .5;
   const wid = q => keyed(q) ? gw(q) + (q.w ? 4 + tw(q) : 0) : gw(q) + (q.w ? 3 + tw(q) : 0), total = segs.reduce((a, q) => a + wid(q), 0) + 11 * (segs.length - 1);
   let x = Math.max(6, 160 - total / 2); const h = {s, y: cy - 4, segs: []};
   for (const q of segs) { const x0 = x; if (keyed(q)) { x += btnGlyph(q.k, x, cy); if (q.w) { x += 4; x += hi.text(q.w, x, cy - 2.35, {c: LIGHT, sc: .67, track: .5}) } }
@@ -2384,7 +2385,7 @@ function drawFrame() {
   S.I += ((S.cx - 1) / 7 - S.I) * .04;
   // what just played, per lane
   const hits = [{h: 0, idx: 0, vel: 0}, {h: 0, idx: 0, vel: 0}, {h: 0, idx: 0, vel: 0}];
-  for (const e of events) if (e.t > seen && e.t <= at) { const m = stepMem[e.lane]; if (m) m[e.pos] = {idx: e.idx, t}; poolN = e.n }   // what each step last played: the gulls fly it
+  for (const e of events) if (e.t > seen && e.t <= at) { const m = stepMem[e.lane]; if (m) m[e.pos] = {idx: e.idx, t, vel: e.vel}; poolN = e.n }   // what each step last played: the gulls fly it
   for (let i = events.length - 1; i >= 0; i--) { const e = events[i]; if (e.t > at) continue; const o = hits[e.lane]; if (o && o.h === 0) { o.h = Math.max(.0001, 1 - (at - e.t) / .25); o.idx = e.idx; o.vel = e.vel; o.fresh = e.t > seenArt } }
   let barFresh = false; for (const b of barTimes) if (b <= at && b > seenArt) barFresh = true;
   for (const b of barTimes) if (b <= at && b > seenBar) { heardBars++; seenBar = b }   // the bars heard since SELECT: the corner's BAR reading (it used to start again at 001 whenever the tempo or RATE changed)
@@ -2402,7 +2403,7 @@ function drawFrame() {
   if (stepF >= 0) { const frac = (stepF % LN.grid) / LN.grid, est = barsAcc + (lastStepF >= 0 && stepF > lastStepF && stepF - lastStepF < 8 ? (stepF - lastStepF) / LN.grid : 0), base = Math.floor(est);
     let best = base + frac; for (const cand of [base - 1 + frac, base + 1 + frac]) if (Math.abs(cand - est) < Math.abs(best - est)) best = cand; barsAcc = Math.max(0, est + (best - est) * .2); lastStepF = stepF }   // (a change of groove length glides, it never jumps)
   else { lastStepF = -1; barsAcc += (Math.round(barsAcc) - barsAcc) * .06 }   // stopped: everything glides to rest on the nearest bar line, where the figures are symmetric
-  const ctx = {hi, vx: vec, wave: S.engine === 0 ? waveShot() : null, bars: barsAcc, barN: heardBars, hud: S.screen === 'play', bpmTxt: (S.playing ? '▶ ' : '❚ ') + S.bpm, playingNow: S.playing, stepMem, poolN, stepNow, stepF, stepDur: stepSeconds(LN.grid), slot: S.slot, dir: S.dir, pcs, note: S.playing ? noteNow : '', bpm: S.bpm, t, beat, phase: ph, bar: bar % 1, cx: S.cx, I: S.I, tier: tierOf(S.cx), hits, m, barFresh, lanes: LN.lanes};
+  const ctx = {hi, vx: vec, wave: S.engine === 0 ? waveShot() : null, held: S.screen === 'play' ? S.held : null, bars: barsAcc, barN: heardBars, hud: S.screen === 'play', bpmTxt: (S.playing ? '▶ ' : '❚ ') + S.bpm, playingNow: S.playing, stepMem, poolN, stepNow, stepF, stepDur: stepSeconds(LN.grid), slot: S.slot, dir: S.dir, pcs, note: S.playing ? noteNow : '', bpm: S.bpm, t, beat, phase: ph, bar: bar % 1, cx: S.cx, I: S.I, tier: tierOf(S.cx), hits, m, barFresh, lanes: LN.lanes};
   const P = fxPost; P.t = t; P.beat = beat; P.bars = barsAcc; P.play = S.playing; ctx.fx = P;   // the worlds see the effects too (WAH breathes elements inside them)
   const wet = id => au.wets[id] / 100;
   const live = S.screen === 'play' || S.screen === 'menu' || S.screen === 'chords' || S.screen === 'lib';

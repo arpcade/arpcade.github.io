@@ -59,7 +59,10 @@ Hi.prototype.fit = function () { const r = this.cv.getBoundingClientRect ? this.
   if (this.cv.width !== w || this.cv.height !== h) { this.cv.width = w; this.cv.height = h } this.k = w / W; this.css = (r.width || 320) / W; this.lw = Math.max((this.k >= 3.5 ? 1.5 : this.k >= 2.5 ? 1.25 : 1) / this.k, .7 / this.css) };   // (2.24.8) and never thinner than 0.7 of a CSS pixel, so a small screen stays readable   // a hairline: one and a half screen pixels on a sharp screen
 Hi.prototype.clear = function () { const x = this.ctx; x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, this.cv.width, this.cv.height); x.setTransform(this.k, 0, 0, this.k, 0, 0); x.globalAlpha = 1; x.lineCap = 'round'; x.lineJoin = 'round'; x.setLineDash([]) };
 Hi.prototype.flush = function () {};
-Hi.prototype.textW = textW;
+/* (Build 64, Zac 12-18 "make sure these button texts are centered") on a small screen a caption is drawn bigger than asked so it stays readable;
+   scOf is that size, textW measures what is really drawn, and text() grows a boosted caption about its middle, so it stays centred in its button */
+Hi.prototype.scOf = function (sc) { sc = sc || 1; return this.css && this.css < 1.4 ? Math.max(sc, .74) : sc };
+Hi.prototype.textW = function (s, sc) { return textW(s, this.scOf(sc)) };
 const css = (c, a) => a == null || a >= 255 ? 'rgb(' + (c[0] | 0) + ',' + (c[1] | 0) + ',' + (c[2] | 0) + ')' : 'rgba(' + (c[0] | 0) + ',' + (c[1] | 0) + ',' + (c[2] | 0) + ',' + (a / 255).toFixed(3) + ')';
 Hi.prototype.edge = function (v) { return Math.round(v * this.k) / this.k };                       // the side of a filled shape, on the screen's own pixel grid
 Hi.prototype.mid = function (v) { return (Math.floor((v + .25) * this.k) + .5) / this.k };         // the middle of a hairline, on the middle of a screen pixel: straight lines stay razor sharp
@@ -99,8 +102,8 @@ function strokesOf(ch) { let st = STROKES[ch]; if (st) return st; const rows = G
 /* text: sc = units per square of the letter design (1 = the usual size; .5 = fine captions; 2 and up = headlines). opts: c (colour), align
    ('l', 'c', 'r'), track (extra spacing), shadow (a dark edge all round, for text that sits over the art), weight (stroke, in squares) */
 Hi.prototype.text = function (s, x, y, o) {
-  o = o || {}; const sc = this.css && this.css < 1.4 ? Math.max(o.sc || 1, .74) : o.sc || 1, c = o.c || RAMP[9], tr = o.track || 0, adv = 6 * sc + tr, g = this.ctx;   // small screens: no caption smaller than readable (Zac 12-15)
-  const w = s.length * adv - sc - tr; if (o.align === 'c') x -= w / 2; else if (o.align === 'r') x -= w;
+  o = o || {}; const sc = this.scOf(o.sc), c = o.c || RAMP[9], tr = o.track || 0, adv = 6 * sc + tr, g = this.ctx;   // small screens: no caption smaller than readable (Zac 12-15)
+  const w = s.length * adv - sc - tr; if (o.align === 'c') x -= w / 2; else if (o.align === 'r') x -= w; y -= 3.5 * (sc - (o.sc || 1));   // a boosted caption keeps its middle
   const wt = Math.max(1.15 / this.k, (o.weight || .42) * Math.pow(sc, .82), .8 / (this.css || 9)), h = sc / 2;   // letters at least 0.8 of a CSS pixel thick (Zac 12-15: the menu was hard to read on a computer)
   const lay = (grow) => { g.beginPath(); let fills = null;
     for (let k = 0; k < s.length; k++) { const st = strokesOf(s[k]), ox = x + k * adv + h, oy = y + h, a = st.s;
