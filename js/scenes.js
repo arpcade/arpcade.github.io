@@ -15,7 +15,8 @@ const HOME = (() => {
   // ---------------------------------------------------------------- constants
   const REF_W = 960, REF_H = 720;           // design reference; everything scales from here
   const C = {
-    bg: '#0A0A09', cream: '#EEEADC', orange: '#FF5A00',
+    // (Build 65, Zac 12-18: the milky home background clashed with the flat worlds) bg: the worlds' own black
+    bg: '#000000', cream: '#EEEADC', orange: '#FF5A00',
     tagline: '#A19E92', byline: '#8E8B80', flash: '#FFF8EC',
   };
   const CX = 0.5 * REF_W, CY = 0.5 * REF_H;
@@ -130,7 +131,7 @@ const HOME = (() => {
   }
 
   const LW = w => Math.max(w, 1.1 / S);   // (on a small screen no line is drawn thinner than about one real pixel, so nothing goes faint)
-  let ctx = null, S = 1, DW = 0, DH = 0, nebula = null, tagCanvas = null, bylineCanvas = null, startCanvas = null, madeFor = 0;
+  let ctx = null, S = 1, DW = 0, DH = 0, tagCanvas = null, bylineCanvas = null, startCanvas = null, madeFor = 0;
   const tempo = 72, level = null, flow = FLOW_DEFAULT, useExternal = false, lastBeatAt = -1, extBeats = 0, beatInterval = 60 / 72;   // the title has no music under it: the arp dot walks on its own 72 BPM clock
   function makeTextCanvas(str, refPx, color) {
     const px = Math.max(1, Math.round(refPx * S));
@@ -140,49 +141,13 @@ const HOME = (() => {
     return c;
   }
 
-  // Nebula: fractal value noise in a −24° diagonal band, made once at 240×180.
-  function makeNebula() {
-    const NW = 240, NH = 180;
-    const c = document.createElement('canvas'); c.width = NW; c.height = NH;
-    const g = c.getContext('2d'), img = g.createImageData(NW, NH), d = img.data;
-    const hash = (x, y, s) => { const v = Math.sin(x * 127.1 + y * 311.7 + s * 74.7) * 43758.5453; return v - Math.floor(v); };
-    const vnoise = (x, y, s) => {
-      const xi = Math.floor(x), yi = Math.floor(y), xf = x - xi, yf = y - yi;
-      const u = xf * xf * (3 - 2 * xf), v = yf * yf * (3 - 2 * yf);
-      const a = hash(xi, yi, s), b = hash(xi + 1, yi, s), cc = hash(xi, yi + 1, s), dd = hash(xi + 1, yi + 1, s);
-      return a + (b - a) * u + (cc - a) * v + (a - b - cc + dd) * u * v;
-    };
-    const fbm = (x, y, s, oct) => { let sum = 0, amp = 0.5, f = 1, norm = 0; for (let o = 0; o < oct; o++) { sum += vnoise(x * f, y * f, s + o) * amp; norm += amp; amp *= 0.5; f *= 2; } return sum / norm; };
-    const ang = -24 * Math.PI / 180, ca = Math.cos(ang), sa = Math.sin(ang);
-    for (let y = 0; y < NH; y++) for (let x = 0; x < NW; x++) {
-      const rx = x * 4, ry = y * 4;                     // reference px
-      const dx = rx - CX, dy = ry - CY;
-      const bx = (dx * ca + dy * sa) / (REF_W * 0.625), by = (-dx * sa + dy * ca) / (REF_H * 0.21);
-      const r = Math.sqrt(bx * bx + by * by);
-      const band = r < 0.6 ? 1 - (r / 0.6) * 0.55 : Math.max(0, 0.45 * (1 - (r - 0.6) / 0.4));
-      const cool = Math.max(0, Math.min(1, 2.2 * fbm(rx * 0.0032, ry * 0.0055, 7, 5) - 1.0)) * 0.32 * band;
-      const warm = Math.max(0, Math.min(1, 2.4 * fbm(rx * 0.006, ry * 0.009, 3, 4) - 1.25)) * 0.14 * band;
-      // composite over the 3% lift, premultiplied into straight RGBA
-      const lift = 0.03;
-      const aC = cool, aW = warm;
-      let R = 238 * lift, G = 234 * lift, B = 220 * lift, A = lift;
-      R = 237 * aC + R * (1 - aC); G = 232 * aC + G * (1 - aC); B = 219 * aC + B * (1 - aC); A = aC + A * (1 - aC);
-      R = 255 * aW + R * (1 - aW); G = 89 * aW + G * (1 - aW); B = 0 * aW + B * (1 - aW); A = aW + A * (1 - aW);
-      const i = (y * NW + x) * 4;
-      d[i] = R / A; d[i + 1] = G / A; d[i + 2] = B / A; d[i + 3] = A * 255;
-    }
-    g.putImageData(img, 0, 0);
-    return c;
-  }
 
   function draw(t) {
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.globalAlpha = 1;
     ctx.fillStyle = C.bg; ctx.fillRect(0, 0, DW, DH);
 
-    // nebula + 3% lift
-    const nebO = ease(seg(t, T.nebula, T.full));
-    if (nebO > 0) { ctx.globalAlpha = nebO; ctx.imageSmoothingEnabled = true; ctx.drawImage(nebula, 0, 0, DW, DH); ctx.globalAlpha = 1; }
+    // (Build 65, Zac 12-18: "the more nebulous, milky background could be conflicting with the very flat backgrounds of our three engines") no nebula, no lift: flat black and the stars
 
     ctx.setTransform(S, 0, 0, S, 0, 0);         // from here: reference px (960×720)
     ctx.lineCap = 'butt'; ctx.lineJoin = 'round';
@@ -394,7 +359,7 @@ const HOME = (() => {
       for (let r = 0; r < 5; r++) for (let c = 0; c < g[r].length; c++) if (g[r][c] === '#') rects += `<rect x="${x + c}" y="${r}" width="1.02" height="1.02"/>`; x += g[0].length + gap }
     return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${x - gap} 5" fill="${color}" shape-rendering="crispEdges">${rects}</svg>` };
   return {T, blockSVG, draw(c, w, h, t) { ctx = c; DW = w; DH = h; S = DH / REF_H;
-    if (madeFor !== DH) { madeFor = DH; nebula = makeNebula(); tagCanvas = makeTextCanvas('AN ARCADE INSPIRED SYNTHESIZER', 2, C.tagline); bylineCanvas = makeTextCanvas('A BAZOOKA ZAC PRODUCTION', 2, C.byline); startCanvas = makeTextCanvas('PRESS START', 4.5, C.orange) }   // the soft nebula and the small lettering are made once per screen size
+    if (madeFor !== DH) { madeFor = DH; tagCanvas = makeTextCanvas('AN ARCADE INSPIRED SYNTHESIZER', 2, C.tagline); bylineCanvas = makeTextCanvas('A BAZOOKA ZAC PRODUCTION', 2, C.byline); startCanvas = makeTextCanvas('PRESS START', 4.5, C.orange) }   // the soft nebula and the small lettering are made once per screen size
     draw(t); ctx.globalAlpha = 1 }};
 })();
 /* before the first press the screen is black; from then on it is the home screen's own film */
@@ -479,12 +444,22 @@ Saturn.prototype.draw = function (g, c) {
   /* (Build 64, Zac 12-18: "the sound waves pulsing off the planet are noisy ... I want strong pulses coming off on the downbeat, on the one ... more
      important, more powerful") one pulse a bar, on the one: a heavy bright front with a softer band riding just behind it, out to the scale ring. The
      other beats send nothing — the inner orbit's moon already marks them. */
-  for (const k of bm.kicks) { if (!k.down) continue; const a = t - k.t0, r = R0 + 96 * a, s = Math.exp(-a / 1.1); if (r > SC + 6) continue; wv.push({r, ry: r * flat(r), op: Math.min(1, s), w: 2.6, col: C.ink});
-    for (const [d, op, w] of [[3.6, .45, 1.4], [7.6, .2, 1]]) if (r - d > R0) wv.push({r: r - d, ry: (r - d) * flat(r - d), op: op * s, w, col: C.ink}) }
+  /* (Build 65, Zac 12-18: "a little too slow, and then it's sloppy at the end ... it needs to stop perfectly at that outer ring ... hit a little faster
+     ... more of a pulse feeling, like the energy pulsing from the planet. And that terminal ending needs to be more important") the pulse leaves the
+     rim at full strength and races out, easing in, to land exactly on the outer scale ring 0.4 s later; its two softer bands close up behind it and
+     land with it. The ring takes the hit: it flashes bright and heavy, its ticks with it, and settles. Nothing goes past it. */
+  const TT = .4, pr = a => R0 + (SC - R0) * (1 - Math.pow(1 - Math.max(0, Math.min(1, a / TT)), 3));
+  let land = 0;
+  for (const k of bm.kicks) { if (!k.down) continue; const a = t - k.t0;
+    if (a < TT) { const u = a / TT; wv.push({r: pr(a), ry: pr(a) * flat(), op: 1, w: 3 - .9 * u, col: C.ink});
+      for (const [lag, op, w] of [[.035, .5, 1.6], [.07, .25, 1.1]]) if (a > lag) wv.push({r: pr(a - lag), ry: pr(a - lag) * flat(), op, w, col: C.ink}) }
+    else land = Math.max(land, Math.exp(-(a - TT) / .22)) }
   // (Build 64, Zac 12-18: "no just extra noise") the thin orange note waves are gone — every note now lights its own circle on its orbit
   const waves = front => { if (front) { x.save(); x.beginPath(); x.rect(0, 0, W, H); x.arc(cx, cy, R + .6, 0, TAU); x.clip('evenodd') }   // the near half never crosses the planet's face: it comes out from behind its rim
     for (const q of wv) { x.globalAlpha = q.op; v.ell(cx, cy, q.r, q.ry, q.col, q.w, front ? 0 : PI, front ? PI : TAU) } x.globalAlpha = 1; if (front) x.restore() };
-  for (let o = 0; o < 3; o++) { const R1 = ORBS[o]; let op = 0; for (const k of bm.kicks) { if (!k.down) continue; const a = t - k.t0, u = (R1 - (R0 + 96 * a)) / 6; op += .9 * Math.exp(-a / 1.1) * Math.exp(-u * u) } if (op > .03) { x.globalAlpha = Math.min(1, op); v.ell(cx, cy, R1, R1 * tilt, C.g1); x.globalAlpha = 1 } }
+  for (let o = 0; o < 3; o++) { const R1 = ORBS[o]; let op = 0; for (const k of bm.kicks) { if (!k.down) continue; const a = t - k.t0; if (a >= TT) continue; const u = (R1 - pr(a)) / 6; op += .9 * Math.exp(-u * u) } if (op > .03) { x.globalAlpha = Math.min(1, op); v.ell(cx, cy, R1, R1 * tilt, C.g1); x.globalAlpha = 1 } }
+  if (land > .02) { x.globalAlpha = land; v.ell(cx, cy, SC, SC * tilt, C.ink, 1 + 1.8 * land);   // the landing: the outer ring and its ticks flash and settle
+    const NT = lanes[0].n * 4, p = v.pen(C.ink, .9); p.beginPath(); for (let k = 0; k < NT; k++) { const a = PI - k / NT * TAU, l = k % 4 ? 2.4 : 5; p.moveTo(cx + Math.cos(a) * SC, cy + Math.sin(a) * SC * tilt); p.lineTo(cx + Math.cos(a) * (SC + l), cy + Math.sin(a) * (SC + l) * tilt) } p.stroke(); x.globalAlpha = 1 }
   waves(false);
   // ── the far half of every orbit, then the planet over it ──
   /* THE ORBITS ARE THE SEQUENCER (Build 64, Zac 12-18: "white circles along the path of the moons ... open circles, white border, black interior. When
@@ -712,8 +687,7 @@ Sculpture.prototype.draw = function (g, c) {
   v.ell(cx, cy, RR + 1.2 * kE, RR + 1.2 * kE, C.cream, 1.25);   // (Build 62) the ring pulses on every beat
   { const p = v.pen(C.cream); p.beginPath(); for (let k = 1; k < 12; k++) { const a = at(k); p.moveTo(cx + Math.cos(a) * (RR - 4), cy + Math.sin(a) * (RR - 4)); p.lineTo(cx + Math.cos(a) * RR, cy + Math.sin(a) * RR) } p.stroke() }
   v.line(cx, cy - RR - 8, cx, cy - RR - 1, C.or, 1.8);
-  // the playhead: (Build 64, Zac 12-18: "mirrored") a pair of orange hands, parting at twelve o'clock on the one and sweeping down either side to meet at six
-  for (const sg of [1, -1]) { const ba = -PI / 2 + sg * ((c.bar || 0) % 1) * PI, hx = cx + Math.cos(ba) * (RR - 22), hy = cy + Math.sin(ba) * (RR - 22), gr = x.createLinearGradient(cx, cy, hx, hy); gr.addColorStop(0, C.g4); gr.addColorStop(1, C.or); v.pen(gr, 1.2); x.beginPath(); x.moveTo(cx, cy); x.lineTo(hx, hy); x.stroke() }
+  // (Build 65, Zac 12-18: "please remove the watch hands from behind the lead shape") the pair of playhead hands is gone
   // each note that plays lights its own node; from level 4 an inner circle appears, from level 7 spokes tie every chord node to it
   c.hits.forEach(h => { if (h.fresh && h.pc != null) this.node[h.pc] = 1 }); for (let k = 0; k < 12; k++) this.node[k] *= Math.pow(.9, c.steps || 1);
   // (Build 63, Zac 12-17: "a static like white inner circle ... probably get rid of that") — the inner circle and its spokes are gone
@@ -734,9 +708,8 @@ Sculpture.prototype.draw = function (g, c) {
       let bump = 0; for (const [ra, rv] of rip) { let d = th - ra; d = Math.atan2(Math.sin(d), Math.cos(d)); bump += rv * 6 * Math.exp(-d * d / .03) * Math.cos(Math.abs(d) * 30 - t * 20) }
       const r = Rm + A * w + bump * this.wFade, px = cx + Math.sin(th) * r, py = cy - Math.cos(th) * r; if (m) p.lineTo(px, py); else p.moveTo(px, py) } p.closePath(); p.stroke() }
   /* ENERGY OFF THE SHAPE (Build 62, Zac 12-17: "the pulsing sound waves ... if all the impacts pulsed"): every beat a white ring leaves the centre (the bar's
-     downbeat heavier); with FILTER, WAVEFOLD or PHASER up the kaleidoscope plays in the inner circle, behind the solid */
+     downbeat heavier). (Build 65, Zac 12-18: the kaleidoscope "in the back of the lead shape ... doesn't really work" — it stays in BASS and BEDS, gone here) */
   for (const k of bm.kicks) { const a = t - k.t0; if (!k.down || a > .8) continue; const r = 18 + (RR - 22) * easeQ(a / .8); x.globalAlpha = .4 * (1 - a / .8); v.ell(cx, cy, r, r, C.ink, .8) } x.globalAlpha = 1;   // (Build 63, Zac: "too much line work in the pulsing in the center") one soft ring, on the bar's downbeat only
-  { const kal = kaleido(this, c, bm); if (kal) { x.save(); x.beginPath(); x.arc(cx, cy, 29, 0, TAU); x.clip(); x.globalAlpha = Math.min(1, kal.s * 1.6); const p = v.pen(C.g2, .9); p.beginPath(); plateLines(p, plateSegs(kal.field, 26), cx, cy, 29); p.stroke(); x.globalAlpha = 1; x.restore() } }
   // the solid (Build 64, Zac 12-18: "super symmetrical, mirrored") rests square-on — a mirror-true view — and snaps a quarter turn on the one of every bar
   const lvl = Math.max(0, Math.min(7, c.cx - 1)), P = SOLIDS[lvl], ay0 = PI / 2 * Math.floor(bars) + (lvl ? 0 : PI / 4), ay = ay0 - PI / 2 * (1 - easeQ((bars % 1) / .12)), ax = .5 + Math.sin(bars * TAU / 8) * .3, S = 53 * SOLID_SCALE[lvl] * (1 + (c.hits[0].h || 0) * .03 + .045 * kE) + c.m.low * 3;   // (Build 62) every beat's impact pulses it
   const cyA = Math.cos(ay), syA = Math.sin(ay), cxA = Math.cos(ax), sxA = Math.sin(ax), NV = P.V.length, PX = this.px, PY = this.py, PZ = this.pz, FL = this.fl, E = P.E; FL.fill(0, 0, NV);
@@ -783,10 +756,9 @@ function hudMini() {}   // (Build 62) the level, the tempo, the step and the not
      DELAY              a mirrored pair of shooting stars thrown on a note, and their ECHOES follow the same path every half note, fainter each time
      PING PONG          one shooting star, and its echoes cross from side to side every quarter note
      FILTER · WAVEFOLD · PHASER   (Build 62, Zac 12-17: "if we're bringing things in with effects, they need to be dynamic musical moments" — no more
-                        planets) the kaleidoscope inside each world's body: see kaleido() · FLANGER a pair of comets sweeping across once a bar
+                        planets) the kaleidoscope inside BASS's planet and BEDS's sun (not LEAD: Build 65): see kaleido() · FLANGER a pair of comets sweeping across once a bar
      ALWAYS             (Build 62) one graceful shooting star on the first beat of every four-bar phrase, across the top of the sky, the other way each time
-     DISTORT            embers: sparks rise from the foot of the sky, glowing white-hot to orange to deep red as they climb — more with the drive and
-                        the louder the music (Build 56)
+     DISTORT            (Build 65, Zac 12-18: the rising embers are gone from the game — DISTORT is heard, not drawn)
      REPEAT             rings pulse out from the middle while it stutters, one on every sixteenth (Build 56)
    Nothing is drawn in the corners where the readings live. ───────── */
 const SKY = {amber: '#fb5701', deep: 'rgba(251,87,1,.5)', red: '#fb5701', or: '#fb5701', cream: '#f2f2f2', hot: '#ffffff'};   // (Build 63) the same one orange, white and grey
@@ -822,13 +794,7 @@ Sky.prototype.front = function (v, c) { const x = v.ctx, f = c.fx || {}, t = c.t
   for (const s of this.shots) { if (t < s.t0) continue; const u = (t - s.t0) / s.dur, e = 1 - Math.pow(1 - u, 2), fade = u < .7 ? 1 : 1 - (u - .7) / .3, dx = Math.cos(s.a), dy = Math.sin(s.a), len = s.L * .55 * Math.min(1, u * 4);
     for (const side of s.pair ? [-1, 1] : [s.side]) { const hx0 = s.x0 + dx * s.L * e, X = side < 0 ? hx0 : W - hx0; if (!skyFree(side < 0 ? hx0 : hx0, s.y0 + dy * s.L * e) && s.y0 + dy * s.L * e > 188) continue; streak(X, s.y0 + dy * s.L * e, side < 0 ? dx : -dx, dy, len, s.al * fade, SKY.cream) } }
   x.globalAlpha = 1;
-  /* EMBERS (DISTORT): mirrored pairs, born at the foot of the sky, rising and swaying, cooling as they climb */
-  { const dt = Math.min(.1, Math.max(0, t - (this.et === undefined ? t : this.et))), em = this.em || (this.em = []), dr = f.drive || 0, rms = Math.min(1, ((c.m && c.m.rms) || 0) * 1.6); this.et = t;
-    if (dr > .02) { this.ea = (this.ea || 0) + dt * dr * (5 + 22 * rms); while (this.ea >= 1 && em.length < 44) { this.ea -= 1; em.push({x: 14 + Math.random() * 128, y: 186, vy: 16 + 26 * Math.random() * (.5 + dr), ph: Math.random() * TAU, age: 0, life: 1.1 + 1.4 * Math.random(), r: .6 + .7 * Math.random()}) } if (this.ea > 1) this.ea = 1 }
-    const EMB_COL = [[242, 242, 242], [251, 87, 1], [251, 87, 1], [148, 52, 4]];   // (Build 63) white-hot to the orange to the logo's own dim orange
-    for (let k = em.length - 1; k >= 0; k--) { const e = em[k]; e.age += dt; e.y -= e.vy * dt; if (e.age > e.life || e.y < 20) { em.splice(k, 1); continue } const u = e.age / e.life, ci = Math.min(2.999, u * 3), c0 = EMB_COL[ci | 0], c1 = EMB_COL[(ci | 0) + 1], q = ci - (ci | 0), col = 'rgb(' + c0.map((v, n) => Math.round(v + (c1[n] - v) * q)).join(',') + ')', sx = Math.sin(t * 2.3 + e.ph) * 2.2;
-      x.globalAlpha = Math.min(1, (1 - u) * 1.4) * Math.min(1, dr * 2.5 + .25); for (const X of [e.x + sx, W - e.x - sx]) if (skyFree(Math.min(X, W - X), e.y)) v.disc(X, e.y, e.r * (1 - .4 * u), col) }
-    x.globalAlpha = 1 }
+  // (Build 65, Zac 12-18: "the rising embers kind of visual element, I don't like that. I don't want that anywhere in the game") DISTORT's embers are gone
   /* RINGS (REPEAT): while it stutters, a ring leaves the middle on every sixteenth and fades as it grows */
   if (c.stutter) { const ph = (t * beat * 4) % 1; for (let k = 0; k < 3; k++) { const u = (ph + k) / 3, r = 14 + u * 118; x.globalAlpha = (1 - u) * .55; v.ell(W / 2, 114, r, r * .78, SKY.amber, 1) } x.globalAlpha = 1 }
   if (f.flang > .02) { const ph = ((c.bars || 0) % 1), tri = ph < .5 ? ph * 2 : 2 - ph * 2, hx = 20 + 118 * smooth01(ph), hy = 56 + 26 * Math.sin(ph * Math.PI);   // the jet you can see: two comets meet in the middle and part again, once a bar

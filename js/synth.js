@@ -20,7 +20,7 @@ function dsp() {
   const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
   const VOWEL = [[300, 870], [460, 850], [620, 1000], [730, 1250], [560, 1800]];   // oo → oh → ah → eh → ee: the vowel bands (CHOIR HAZE, PRISM)
 
-  /* THE NINE LEADS. o = oscillators [type, level, detune cents, extra], f = filter, n = noise layers, v = vibrato, d = drive.
+  /* THE THIRTEEN LEADS (nine until Build 65). o = oscillators [type, level, detune cents, extra], f = filter, n = noise layers, v = vibrato, d = drive.
      The four dials arrive as tone / punch (-1..1). Values follow the 2.26 designs, so every sound keeps its identity — now with real circuits. */
   function leadPatch(s, f, tone, punch) {
     const bright = Math.pow(2, tone * 1.5), env = 1 + punch * .5, fr = clamp(Math.round((tone + 1) * 2), 0, 4), up = Math.max(0, tone), dn = 1 + .7 * Math.min(0, tone);
@@ -36,11 +36,19 @@ function dsp() {
       case 6: return {tilt: .5 + .5 * (1 - dn), warm: .8, o: [['sine', .42, 0], ['sine', .025 * (1 + 3 * up) * dn * dn, 1200]], v: [5.2, 6, .3]};   // CIRCLE
       case 7: return {tilt: .7, o: [['tri', .3, 0], ['saw', .1, 0]], f: ['svf', f * 2.6 * bright + 400, f * 2.6 * bright + 400, 1, .1],
                       n: [[f * 2.1, 1.6, .05 * (1 + up), .08, 0, 1, 0], [f * 3, 2, .25 * env, .003, .025, 1, 0]], v: [5.4, 7, .22]};   // SPIRAL
-      default: { const c = f * 5 * bright + 300; return {o: [['saw', .26, 0], ['sq', .16, 5]], f: ['ladder', c * 1.7 * env, c, .2, .5], v: [5, 5, .4], d: 1.4} }   // MOBIUS
+      case 8: { const c = f * 5 * bright + 300; return {o: [['saw', .26, 0], ['sq', .16, 5]], f: ['ladder', c * 1.7 * env, c, .2, .5], v: [5, 5, .4], d: 1.4} }   // MOBIUS
+      /* (Build 65, Zac 12-18: "subtle, nuanced, heavy, badass, understated ... sophisticated, like Bonobo ... a nylon guitar for the lead that has
+         some artifacts and reversals in it") */
+      case 9: { const bt = Math.pow(2, tone * .7); return {tilt: .55, o: [{t: 'ks', lv: .62, det: 0, ks: [.42 + .16 * up, 1.7, .4, .21]}, {t: 'tri', lv: .07, det: 0, ae: [0, 1, .32]}, {t: 'sine', lv: .035, det: 1200, ae: [0, 1, .5]}],
+                      f: ['svf', 5600 * bt, 3200 * bt, .18, .08], v: [[.45, 4, 0], [1.7, 1.6, 0]], grit: [3, 300, .2 + .15 * up], dust: .012, n: [[f * 2.2, 1.2, .1 * env, .001, .012, 1, 0]]} }   // (TONE reaches less far here: a plucked string's level follows its brightness) HELIX: a nylon string, plucked with a fingertip (a real plucked string, not an imitation), and its ghost — the same note swelling up BACKWARDS under it as the pluck dies — on a sampler with a little grit and a tape that wanders
+      case 10: { const bt = Math.pow(2, tone * .6); return {tilt: .6, o: [['saw', .26, 0], ['saw', .14, 5], ['sine', .12, 0]], f: ['ladder', 620 * bt, 2300 * bt * env, .07, .12], kt: [523, .55], n: [[f * 2.5, 1.4, .035, .03, .25, 1, 0]], v: [[5.1, 9, .3]], d: 1.15} }   // (TONE reaches less far: the level holds) VERTEX: a muted flugelhorn — the tone blooms open as the breath arrives, a little air on top, a late, slow vibrato
+      case 11: return {o: [['sine', .4, 0], {t: 'sine', lv: .11 * env, det: 0, mul: 3.92, ae: [1, .05, .35]}, {t: 'sine', lv: .04 * env, det: 0, mul: 9.8, ae: [1, 0, .08]}], f: ['svf', 6000 * bright, 6000 * bright, 1, 0], tr: [5.2, .35], n: [[2200, .9, .1 * env, .001, .006, 1, 0]]};   // SPHERE: a vibraphone with soft yarn mallets and its motor turning — a warm bar, its overtones fading fast, the slow pulse of the fans
+      case 12: return {o: [['saw', .24, -4], ['saw', .24, 4], {t: 'pulse', lv: .06, det: 0, w: .25}], f: ['formant', 480, 1350, 3, 4, .7], kt: [262, .5], fl: [.15, .06], n: [[f * 3, 1.6, .025, .08, 0, 1, 0]], v: [[5.3, 13, .22]], d: 1.1};   // TORUS: a bowed string, a cello's solo voice — the body's two resonances, the rosin's whisper on the bow, vibrato that arrives after the note
+      default: return leadPatch(8, f, tone, punch)
     }
   }
 
-  /* THE NINE BASSES (2.27). pe = pitch envelope [start ratio, seconds] · d / b = drive and its lopsidedness (warmth a phone can hear) ·
+  /* THE THIRTEEN BASSES (2.27; thirteen from Build 65). pe = pitch envelope [start ratio, seconds] · d / b = drive and its lopsidedness (warmth a phone can hear) ·
      an oscillator's 5th value is a detune in Hz (PULSAR: two pulses 0.6 Hz apart, so the pulse seems to breathe). Mono, dead centre. */
   function bassPatch(s, f, tone, punch, tail, vel) {
     const bright = Math.pow(2, tone * 1.5), env = 1 + punch * .5, up = Math.max(0, tone), pp = Math.max(0, punch), ti = tone < 0 ? 1 + .6 * tone : 1 + tone;   // ti: an FM sound's brightness, both ways from the centre
@@ -55,10 +63,18 @@ function dsp() {
                       n: [[200, .7, .14 * env, .002, .008, 0, 1]]};   // COSMIC STRING
       case 6: { const c = f * 6 * bright + 180; return {o: [['pulse', .3, 0, .38], ['pulse', .26, 0, .38, .6], ['sine', .16, 0]], f: ['svf', c * 1.8 * env, c, .12, .3]} }   // PULSAR
       case 7: return {o: [['fm', .34 * (1 + .27 * punch), 0, 1, 3.2 * env * ti, .35, .3 + .2 * Math.max(0, tail)], ['fm', .14, 12, 1, 1.2 * env * (tone < 0 ? ti : 1), .1, .5], ['sine', .26, 0]], f: ['svf', f * 14 * bright + 800, f * 14 * bright + 800, 1, 0]};   // NEBULA
-      default: { const c = f * 3.4 * bright + 90; return {o: [['saw', .42, 0], ['sq', .22, 3]], f: ['ladder', c * 2.2 * env, c, .16, .25]} }   // QUASAR
+      case 8: { const c = f * 3.4 * bright + 90; return {o: [['saw', .42, 0], ['sq', .22, 3]], f: ['ladder', c * 2.2 * env, c, .16, .25]} }   // QUASAR
+      /* (Build 65, Zac 12-18: "for the bass, I love like subs and resynths ... think Charlesthefirst, super deep ... organic, evolving, beautiful sounds
+         and like deep, nasty basses") — and every one of them only ever sounds its own note: their moving partials are octaves and fifths */
+      case 9: { const c = (f * 4 + 140) * bright * env; return {o: [['saw', .3, -9], ['saw', .3, 9], ['sine', .42, 0]], f: ['ladder', c * 1.6, c, .25, .3], kt: [65, .4], fl: [.11, .45], d: 1.25, b: .06} }   // DARK FLOW: the reese — two saws a few cents apart, so the bass slowly rolls against itself, under a ladder filter that drifts on its own; a pure sub holds the floor
+      case 10: return {warm: .6, o: [['sine', .5, 0], {t: 'sine', lv: .2, det: 0, mul: 2, am: [.13, .8]}, {t: 'sine', lv: .14, det: 0, mul: 3, am: [.07, .9]}, {t: 'sine', lv: .1, det: 0, mul: 4, am: [.19, .9]}, {t: 'sine', lv: .06, det: 0, mul: 6, am: [.05, 1]}, {t: 'saw', lv: .05, det: 4, am: [.09, .7]}],
+                       f: ['svf', (f * 6 + 300) * bright, (f * 6 + 300) * bright, 1, .15], d: 1.15};   // SOLAR WIND: a resynthesised sub — the note rebuilt from its partials, each one breathing in and out on its own slow cycle, so the bass is never quite the same twice
+      case 11: return {o: [['fm', .34, 0, 1, 1.4 * env * (1 + up), .5, .6], {t: 'fm', lv: .16, det: 3, ratio: 2, i0: .9, i1: .9, fall: 1, am: [.17, .7]}, ['sine', .36, 0]], f: ['ladder', (f * 9 + 300) * bright * env, (f * 5 + 200) * bright, .12, .3], kt: [65, .5], d: 1.5, b: .1};   // MAGNETAR: an FM bass with weight — a growl that bites then settles, a second voice an octave up that swells and recedes, a sub underneath, warmed by a lopsided drive
+      case 12: return {tilt: .5, o: [{t: 'ks', lv: .62, det: 0, ks: [.28 + .14 * up, 1.3, .8, .22]}, ['sine', .22, 0]], f: ['svf', 1800 * bright * env, 900 * bright, .2, .2], n: [[140, 1.2, .25 * env, .002, .03, 1, 0]], pe: [Math.pow(2, 12 / 1200), .05]};   // ECLIPSE: an upright bass — a fingered string (really plucked), the thump of the fingertip on it, the body under it, the pitch settling as the string does
+      default: return bassPatch(8, f, tone, punch, tail, vel)
     }
   }
-  /* THE NINE BEDS (2.29). An oscillator can be an object with extras: ae = its own level envelope [start ×, end ×, seconds] (a ring settling, an
+  /* THE THIRTEEN BEDS (2.29; thirteen from Build 65). An oscillator can be an object with extras: ae = its own level envelope [start ×, end ×, seconds] (a ring settling, an
      organ's percussion click, a mallet's tick). f 'formant' = two vowel bands in parallel (CHOIR HAZE). tr = tremolo [Hz, depth]. v may hold
      several vibratos (FIREFLIES: tape wow + flutter). dust = vinyl crackle, made right here. Filters that OPEN (c0 < c1) rise to the note's tone. */
   function bedsPatch(s, f, tone, punch, E, midi, sh0) {
@@ -76,8 +92,14 @@ function dsp() {
       case 6: { const c = 1800 * bright; return {tilt: .7, o: [['tri', .2, -6], ['tri', .2, 6], ['sine', .1, 0]], f: ['svf', c * .5, c, (.6 + E.a * 2) / 3, 0], kt: [220, .4], fl: [.07, .3],
                        n: [[f, 3, .05, .4, 0, 0, 1], [5200, .6, .09 * (1 + up), .5, 0, 1, 0]]} }   // MORNING FOG
       case 7: return {tilt: .6 + .4 * (1 - dn), warm: 1, o: [['sine', .34, 0], {t: 'sine', lv: (.012 + .02 * up) * dn * dn, det: 0, mul: 2}, ['tri', .05 * dn * dn, 0]], f: ['svf', 2800 * bright, 2800 * bright, 1, 0], v: [[.6, 7, 0], [6.5, 2.5, 0]], tr: [8.5 + rnd(), .06], dust: .045 * dn};   // FIREFLIES (TONE below 5: a cleaner, older tape — its overtones and its dust fade out)
-      default: return {tilt: .6 + .4 * (1 - dn), warm: 1, o: [['sine', .4, 0], {t: 'sine', lv: .07 * dn * dn, det: 0, mul: 2}, {t: 'sine', lv: .02 * dn * dn, det: 0, mul: 3.01}, {t: 'sine', lv: .09 * env * dn, det: 0, mul: 4.2, ae: [1, .0055, .012]}],
+      case 8: return {tilt: .6 + .4 * (1 - dn), warm: 1, o: [['sine', .4, 0], {t: 'sine', lv: .07 * dn * dn, det: 0, mul: 2}, {t: 'sine', lv: .02 * dn * dn, det: 0, mul: 3.01}, {t: 'sine', lv: .09 * env * dn, det: 0, mul: 4.2, ae: [1, .0055, .012]}],
                        pe: [Math.pow(2, 70 * env / 1200), .05], f: ['svf', 5200 * bright, 5200 * bright, 1, 0], n: [[260, 1.1, .5 * env, .002, .018, 1, 0]]};   // DRIFTWOOD
+      /* (Build 65, Zac 12-18: "sophisticated, like Bonobo sounds") */
+      case 9: return {tilt: .6, warm: .5, o: [['saw', .12, -5], ['saw', .12, 5], ['tri', .18, 0], {t: 'sine', lv: .05, det: 1200}], f: ['svf', 2400 * bright, 2400 * bright, 1, .05], kt: [220, .35], v: [[.55, 9, 0], [7.2, 2.5, 0]], n: [[2800, .8, .025, .06, 0, 1, 0]], dust: .02};   // MOSS: the tape-loop strings and flute of an old Mellotron — each key its own tape, a little wow and flutter, the breath of the flute on top
+      case 10: return {o: [['fm', .34, 0, 1, 1.1 * env * ti, .25, .3], {t: 'pulse', lv: .07 * env, det: 0, w: .32, ae: [1, .2, .25]}, {t: 'fm', lv: .04, det: 0, ratio: 7, i0: .8 * env, i1: 0, fall: .03}], f: ['svf', 3800 * bright, 3800 * bright, 1, 0], tr: [5.5, .22], d: 1.15};   // AMBER: a Wurlitzer — a struck reed that barks when hit hard and mellows as it rings, the amp's tremolo rocking it
+      case 11: return {tilt: .6, o: [['sine', .26, -3], ['sine', .26, 3], {t: 'sine', lv: .12, det: 0, mul: 2, am: [.09, .8]}, {t: 'sine', lv: .09, det: 2, mul: 3, am: [.13, .9]}, {t: 'sine', lv: .06, det: -2, mul: 4, am: [.06, .9]}, {t: 'tri', lv: .05, det: 1200, am: [.11, 1]}], f: ['svf', 3200 * bright, 3200 * bright, 1, 0], fl: [.08, .2]};   // CANOPY: a resynthesised pad — pure partials, each breathing on its own slow cycle, so the chord keeps changing colour like light through leaves
+      case 12: { const c = 2200 * bright; return {tilt: .6, o: [{t: 'saw', lv: .13, det: -7, ae: [0, 1, .45]}, {t: 'saw', lv: .13, det: 7, ae: [0, 1, .45]}, {t: 'tri', lv: .12, det: -1200, ae: [0, 1, .6]}], f: ['svf', c * .35, c, .5, .15], kt: [220, .4], v: [[.4, 6, 0]], n: [[4200, .7, .05, .6, 0, 1, 0]]} }   // UNDERTOW: every chord swells up BACKWARDS — it rises out of nothing, the filter opening with it, the air of a reversed cymbal over it, and cuts off as the next arrives
+      default: return bedsPatch(8, f, tone, punch, E, midi, sh0)
     }
   }
   /* THE SOUND LAB (2.45): a patch handed over whole (js/lab.js), shaped by the dials the same way the engines' own are — TONE moves its filter,
@@ -98,15 +120,17 @@ function dsp() {
       const p = clamp(ev.pan, -1, 1); this.pl = Math.cos((p + 1) * Math.PI / 4); this.pr = Math.sin((p + 1) * Math.PI / 4);
       this.osc = [];
       for (const o of P.o) {
-        if (!Array.isArray(o)) this.osc.push({type: o.t, lv: o.lv, det: o.det || 0, w: o.w, hz: 0, mul: o.mul || 1, ratio: o.ratio, i0: o.i0, i1: o.i1, fall: o.fall, ae: o.ae, raw: o.raw, ph: 0, mph: 0, pl: this.pl, pr: this.pr});
+        if (!Array.isArray(o)) this.osc.push({type: o.t, lv: o.lv, det: o.det || 0, w: o.w, hz: 0, mul: o.mul || 1, ratio: o.ratio, i0: o.i0, i1: o.i1, fall: o.fall, ae: o.ae, am: o.am, ks: o.ks, raw: o.raw, ph: 0, mph: 0, pl: this.pl, pr: this.pr});
         else this.osc.push({type: o[0], lv: o[1], det: o[2], w: o[3], hz: o[0] === 'fm' ? 0 : o[4] || 0, mul: 1, ratio: o[3], i0: o[4], i1: o[5], fall: o[6], ph: o[0] === 'sine' || o[0] === 'fm' ? 0 : rnd(), mph: 0, pl: this.pl, pr: this.pr});
       }
       // filter state: SVF (ic1, ic2) or ladder (s1..s4)
       for (const o of this.osc) if (o.type === 'fm') { o.ie = 1; o.ik = Math.exp(-1 / (Math.max(.001, o.fall) * sr)) }   // an FM index falls from i0 to i1: kept as a running value
+      for (const o of this.osc) { if (o.am) o.amp = rnd() * TAU; if (o.type === 'ks') this.ksInit(o, ev.f, sr) }   // (Build 65) a breathing partial starts from its own point · a string is plucked
+      this.gi = 0; this.gh = 0;   // (Build 65) grit: the held sample
       this.fs = [0, 0, 0, 0]; this.G = 0; this.k = 0; this.ft = P.f ? P.f[0] : '';
       this.noise = (P.n || []).map(n => ({hz: n[0], q: n[1], lv: n[2], a: n[3], d: n[4], post: n[5], pre: n[6], ic1: 0, ic2: 0, dv: 1, dk: n[4] ? Math.exp(-1 / (n[4] * sr)) : 1}));
       this.bv = 1; this.bk = Math.exp(-1 / (.012 * sr)); this.dcz = 0; this.dcz2 = 0; this.dcc = 1 - Math.exp(-TAU * 10 / sr);   // the bite's decay · a 10 Hz DC blocker for a lopsided drive
-      this.pb = (ev.pb || 0) * .12; this.hph = 0; this.f0inc = ev.f / sr; this.hk = Math.max(2, Math.ceil(260 / ev.f)); this.hkStep = 1 / (sr * .015);   // the four overtones start at the first one a small speaker plays (~260 Hz): 2–5 for an A2, 7–10 for an E1
+      this.pb = (ev.pb || 0) * .12; this.hph = 0; this.f0inc = ev.f / sr; this.hk = this.hkOf(ev.f); this.hkStep = 1 / (sr * .015);   // the four overtones start at the first one a small speaker plays (~260 Hz): 2–5 for an A2, 7–10 for an E1
       this.ch = ev.ch; this.gv = ev.ch && ev.ch[2] && !ev.ch[2][0] ? 0 : 1; this.gk = 1 - Math.exp(-1 / (sr * .004));   // CHOP (LAB): a gate in time with the tempo, its edges softened (4 ms)
       this.env = 0; this.stage = 0; this.E = ev.E; this.off = Math.max(1, Math.round((ev.off - ev.t) * sr)); this.hold = ev.hold;
       this.aInc = 1 / Math.max(1, ev.E.a * sr); this.dK = Math.exp(-1 / Math.max(1, ev.E.d * sr)); this.rK = Math.exp(-1 / Math.max(1, ev.E.r / 3 * sr));
@@ -124,13 +148,30 @@ function dsp() {
          rise into a curve that hangs back). Notes used to be held on until a long attack had finished, which ran them into each other. */
       { const a = 1 / this.aInc / sr, hold = this.off / sr; this.au = 0; this.aw = 0; if (a > hold) { this.aInc = 1 / this.off; this.aw = Math.min(1, (a / hold - 1) / 3) } }
     }
+    /* THE PLUCKED STRING (Build 65, Zac 12-18: "a nylon guitar for the lead that has some artifacts and reversals in it" · an upright for the bass):
+       Karplus–Strong. A burst of noise, softened like a fingertip (not a pick) and shaped by where along the string it is plucked, goes round a delay
+       line one period long; each time round it is darkened a little (a one-pole low-pass: the damping) and loses a little (so it rings for its T60,
+       shorter on higher strings). ks = [damping 0..1, T60 seconds at 110 Hz, softness 0..1, pluck position 0..0.5]. */
+    ksInit(o, f, sr) { const [damp, t60, soft, pick] = o.ks, size = Math.ceil(sr / 18) + 4, b = new Float32Array(size), n = Math.max(4, Math.min(size - 2, Math.round(sr / f))), pk = Math.max(1, Math.round(n * pick));
+      let lp = 0, mean = 0, mx = 1e-9; for (let i = 0; i < n; i++) { lp += (1 - soft) * ((rnd() * 2 - 1) - lp); b[i] = lp }
+      for (let i = n - 1; i >= pk; i--) b[i] -= b[i - pk];
+      for (let i = 0; i < n; i++) mean += b[i]; mean /= n; for (let i = 0; i < n; i++) { b[i] -= mean; mx = Math.max(mx, Math.abs(b[i])) } for (let i = 0; i < n; i++) b[i] /= mx;
+      o.kb = b; o.kw = n % size; o.klp = 0; o.kd = clamp(damp, .05, 1); o.kt = t60; o.kg = .999 }
     /* LEGATO (Build 50, Zac 12-16: "long tails connecting into the next beat"): a MONO note that arrives while this one is still HELD does not
        strike again — this voice glides to the new pitch (the sound's own glide, or a 20 ms slur) and its envelope flows on, as on a real mono synth */
     legato(ev, at) { const sr = this.sr, dn = this.n > 0 ? at : Math.max(0, at - (this.at || 0));   // (Build 57) a voice that has played a block already: the new note lands exactly `at` samples into this one
       this.lgFrom = this.ev.f * (this.gNow || 1); this.lgT = (this.n + dn) / sr; this.lgDur = ev.gs > 0 ? ev.gs : .02;
       this.ev = Object.assign({}, this.ev, {f: ev.f, midi: ev.midi, t: ev.t, off: ev.off, gf: 0, gs: 0}); this.off = this.n + dn + Math.max(1, Math.round((ev.off - ev.t) * sr)); this.hold = ev.hold;
-      this.hkTo = Math.max(2, Math.ceil(260 / ev.f)); this.hkx = 0 }   // (Build 57) the phone-bass overtones change over by a crossfade, never a jump (a jump was the pop on MONO glides)
-    ot(k, q) { return Math.sin(k * q) + .8 * Math.sin((k + 1) * q) + .55 * Math.sin((k + 2) * q) + .35 * Math.sin((k + 3) * q) }   // the four phone-bass overtones, from harmonic k
+      this.hkTo = this.hkOf(ev.f); this.hkx = 0 }   // (Build 57) the phone-bass overtones change over by a crossfade, never a jump (a jump was the pop on MONO glides)
+    /* THE PHONE-BASS OVERTONES ARE THE NOTE'S OWN OCTAVES (Build 65, Zac 12-18, LOW TIDE DUB: "I need an explanation for what's going on with this
+       monophonic issue"). They were four harmonics in a row from the first a small speaker plays — 5, 6, 7 and 8 of a low A are C#, E, G and A: an A7
+       chord, and on a phone speaker that chord was most of what you heard (measured: C# 36%, E 33%, G 21%, A 10%). Now they are three octaves of the
+       note itself, from the first a small speaker plays: one note on a phone, only higher — the same energy as before, so the bass still carries.
+       That is for a MONO sound. A POLY one keeps the old four in a row (Zac 12-18: "if I change it to polyphonic, then hey, I'm open to abstraction and
+       harmonics and mud more because I've triggered it on"). */
+    hkOf(f) { return this.ev.mono ? Math.max(2, Math.pow(2, Math.ceil(Math.log2(260 / f)))) : Math.max(2, Math.ceil(260 / f)) }
+    ot(k, q) { return this.ev.mono ? 1.19 * Math.sin(k * q) + .71 * Math.sin(2 * k * q) + .36 * Math.sin(4 * k * q)
+      : Math.sin(k * q) + .8 * Math.sin((k + 1) * q) + .55 * Math.sin((k + 2) * q) + .35 * Math.sin((k + 3) * q) }
     control() {   // every 16 samples: pitch (drift, vibrato, glide), filter coefficients
       const ev = this.ev, t = this.t, P = this.P, sr = this.sr;
       let cents = this.drift + (ev.eng === 0 ? 0 : Math.sin(TAU * .17 * t + this.wander) * 1.2);
@@ -140,7 +181,9 @@ function dsp() {
       else if (ev.gf && t < ev.gs) g = Math.pow(ev.gf / ev.f, 1 - t / ev.gs);
       else if (!ev.gf && P.pe && t < P.pe[1]) g = Math.pow(P.pe[0], 1 - t / P.pe[1]);   // the pitch envelope (an 808 falling into its note); a glide replaces it
       this.gNow = g;
-      for (let i = 0; i < this.osc.length; i++) { const o = this.osc[i]; o.inc = (ev.f * o.mul * g * Math.pow(2, (cents + o.det) / 1200) + (o.hz || 0)) / sr; o.lvNow = o.ae ? o.lv * (o.ae[1] + (o.ae[0] - o.ae[1]) * Math.exp(-t / o.ae[2])) : o.lv; if (o.type === 'fm') o.minc = o.inc * o.ratio }
+      for (let i = 0; i < this.osc.length; i++) { const o = this.osc[i]; o.inc = (ev.f * o.mul * g * Math.pow(2, (cents + o.det) / 1200) + (o.hz || 0)) / sr; o.lvNow = o.ae ? o.lv * (o.ae[1] + (o.ae[0] - o.ae[1]) * Math.exp(-t / o.ae[2])) : o.lv; if (o.type === 'fm') o.minc = o.inc * o.ratio;
+        if (o.am) o.lvNow *= 1 - o.am[1] * (.5 + .5 * Math.sin(TAU * o.am[0] * t + o.amp));   // (Build 65) BREATHING: this partial swells and fades on its own slow cycle — a resynthesised sound that keeps evolving
+        if (o.type === 'ks') { const hz = Math.max(20, o.inc * sr); o.kg = Math.pow(10, -3 / (o.kt * Math.pow(110 / hz, .4) * hz)) } }
       this.fdt = this.osc.length ? this.osc[0].inc : ev.f / sr;
       this.f0inc = ev.f * g * Math.pow(2, cents / 1200) / sr;   // the note's own fundamental, for the phone-bass overtones (osc 0 may sit an octave off)
       /* the cutoff tops out at 16 kHz, and resonance eases off as it climbs past 8 kHz (as the circuit's does): no whine singing up near the top of
@@ -185,6 +228,8 @@ function dsp() {
           if (o.type === 'saw') { y = 2 * o.ph - 1 - blep(o.ph, dt) }
           else if (o.type === 'pulse' || o.type === 'sq') { const w = o.type === 'sq' ? .5 : o.w; let q = o.ph - w; if (q < 0) q += 1; y = (o.ph < w ? 1 : -1) + blep(o.ph, dt) - blep(q, dt) - (2 * w - 1) }
           else if (o.type === 'tri') y = 1 - 4 * Math.abs(o.ph - .5);
+          else if (o.type === 'ks') { const b = o.kb, sz = b.length; let r = o.kw - Math.max(2, 1 / dt - (1 - o.kd) / o.kd); while (r < 0) r += sz; const ri = r | 0, i1 = ri + 1 === sz ? 0 : ri + 1;   // (the loop's own delay taken off, so it plays in tune)
+            y = b[ri] + (b[i1] - b[ri]) * (r - ri); o.klp += o.kd * (y - o.klp); b[o.kw] = o.klp * o.kg; o.kw = o.kw + 1 === sz ? 0 : o.kw + 1 }
           else if (o.type === 'fm') { const I = o.i1 + (o.i0 - o.i1) * o.ie; o.ie *= o.ik; y = Math.sin(TAU * o.ph + I * Math.sin(TAU * o.mph)); o.mph += o.minc; if (o.mph >= 1) o.mph -= 1 }
           else y = Math.sin(TAU * o.ph);
           o.ph += dt; if (o.ph >= 1) o.ph -= 1;
@@ -197,6 +242,7 @@ function dsp() {
         let ym = this.flt(mono + pre, this.fs);
         if (drive) { const b = P.b || 0; ym = (sat(drive * (ym + b)) - sat(drive * b)) / sat(drive); if (b) { this.dcz += (ym - this.dcz) * this.dcc; ym -= this.dcz } }   // (a lopsided curve shifts the wave off centre: the offset is taken back out, so it costs no headroom)
         ym += rawSum;
+        if (P.grit) { if (--this.gi <= 0) { this.gi = P.grit[0]; this.gh = Math.round(ym * P.grit[1]) / P.grit[1] } ym += (this.gh - ym) * P.grit[2] }   // (Build 65) ARTIFACTS: a sampler's coarse steps — held every few samples, rounded to a few bits — mixed in under the clean voice
         if (this.ev.lab) { this.dcz2 += (ym - this.dcz2) * this.dcc; ym -= this.dcz2 }   // (2.45.1) a LAB voice never carries a DC offset (a narrow pulse sits off centre — the FLANGER's feedback would pile it up)
         if (P.dust) { if (rnd() < 9 / sr) { this.dk = 0; this.da = (rnd() * .8 + .2) * (rnd() < .5 ? -1 : 1) } if (this.dk !== undefined && this.dk < 60) { post += P.dust * this.da * Math.exp(-this.dk / 12) * Math.sin(TAU * 2500 * this.dk / sr); this.dk++ } }   // vinyl dust: a soft, rounded tick around 2.5 kHz, like a real record (not a hard digital edge)
         const trem = P.tr ? 1 - P.tr[1] * .5 * (1 - Math.sin(TAU * P.tr[0] * this.t)) : 1;
@@ -221,11 +267,15 @@ function dsp() {
         if (ev.cmd === 'cut') { const k = 1 / (sampleRate * .012); for (const x of this.v) if (!x.done && !(x.fading >= k)) { x.fading = k; x.fw = 0 } this.q.length = 0; return }
         if (ev.cmd === 'release') { const min = Math.round(.25 * sampleRate); for (const x of this.v) if (x.hold === ev.hold && x.stage !== 3 && x.off > Math.max(x.n, min)) x.off = Math.max(x.n, min);
           for (const q of this.q) if (q.hold === ev.hold) q.off = Math.min(q.off, q.t + .25); return }
+        /* (Build 65, Zac 12-18: "there's certainly multiple notes hitting at one time. Is this monophonic?") MONO is one note at a time, always: of two
+           MONO notes due at the same instant (the line and a ghost, or two lanes on one step) only the stronger is kept — the line's own note */
+        if (ev.mono) { let keepNew = true; for (let j = this.q.length - 1; j >= 0; j--) { const q = this.q[j]; if (!q.mono || Math.abs(q.t - ev.t) >= .003) continue; if ((q.vel || 0) >= (ev.vel || 0)) { keepNew = false; break } this.q.splice(j, 1) } if (!keepNew) return }
         let i = this.q.length; while (i > 0 && this.q[i - 1].t > ev.t) i--; this.q.splice(i, 0, ev) } }
     process(ins, outs) {
       const out = outs[0], L = out[0], R = out[1] || out[0], N = L.length, f0 = currentFrame;
       while (this.q.length && Math.round(this.q[0].t * sampleRate) < f0 + N) { const ev = this.q.shift(), at = Math.max(0, Math.round(ev.t * sampleRate) - f0);
-        if (ev.mono) { let lg = null; for (const x of this.v) if (!x.done && !x.fading && x.ev.eng === ev.eng && x.ev.snd === ev.snd && x.ev.lid === ev.lid && x.stage < 3 && x.n + Math.max(0, at - (x.at || 0)) < x.off && ev.t - x.ev.t >= .003 && (!lg || x.ev.t > lg.ev.t)) lg = x;   // LEGATO: the newest still-held voice of this sound
+        if (ev.mono) { let won = false; const kq = 1 / (sampleRate * .004); for (const x of this.v) if (!x.done && !x.fading && x.ev.mono && Math.abs(x.ev.t - ev.t) < .003) { if ((x.ev.vel || 0) >= (ev.vel || 0)) won = true; else { x.fading = kq; x.fw = Math.max(0, at - (x.at || 0)) } } if (won) continue }   // (Build 65) the same instant: one note, the stronger
+        if (ev.mono && !ev.strike) { let lg = null; for (const x of this.v) if (!x.done && !x.fading && x.ev.eng === ev.eng && x.ev.snd === ev.snd && x.ev.lid === ev.lid && x.stage < 3 && x.n + Math.max(0, at - (x.at || 0)) < x.off && ev.t - x.ev.t >= .003 && (!lg || x.ev.t > lg.ev.t)) lg = x;   // LEGATO: the newest still-held voice of this sound
           if (lg) { lg.legato(ev, at); const k = 1 / (sampleRate * (ev.mf || .008)); for (const x of this.v) if (x !== lg && !x.fading && !x.done && Math.abs(x.ev.t - ev.t) >= .003) { x.fading = k; x.fw = Math.max(0, at - (x.at || 0)) } continue } }
         const v = new Voice(ev, sampleRate); v.at = at;
         /* MONO (Zac 12-16): one note at a time — a new note takes over from the one before it; POLY lets them ring over each other. The hand-over grows

@@ -37,7 +37,7 @@ def main(out):
              '<style>.arp-refresh{position:absolute;left:50%;top:calc(2.3% - 4px);transform:translate(-50%,-100%);z-index:40;font:700 9px/1 ui-monospace,Menlo,monospace;letter-spacing:.16em;'
              'color:#ff5c22;background:#140600;border:0;border-radius:999px;padding:4px 10px;cursor:pointer;white-space:nowrap}'
              '.arp-refresh:hover{color:#fff}.arp-refresh.new{background:#fff;color:#140600}'
-             'body:has(#help:not([hidden])) .arp-refresh{visibility:hidden}body.full .arp-refresh{position:fixed;top:6px;right:8px;left:auto;bottom:auto;transform:none;opacity:.6}</style>\n'
+             'body:has(#help:not([hidden])) .arp-refresh{visibility:hidden}body.full .arp-refresh{position:fixed;top:6px;right:8px;left:auto;bottom:auto;transform:none;opacity:.6}body.full.tpads .arp-refresh{top:calc(var(--bh,40px) + 6px);right:auto;bottom:auto;left:calc(var(--safe,0px) + 8px)}</style>\n'
              '<script type="module">(async () => { const btn = document.getElementById("arp-refresh"); if (!btn || !window.claude || !window.claude.use) return; const dev = document.querySelector(".dev"); if (dev) dev.appendChild(btn);'
              # gone while the CONTROLS sheet is open (Zac 12-18: "When I open controls that CURRENT button should disappear")
              ' const help = document.getElementById("help"), sync = () => { btn.style.visibility = help && !help.hidden ? "hidden" : "" };'
@@ -47,7 +47,14 @@ def main(out):
              ' btn.addEventListener("click", e => { btn.blur(); e.preventDefault(); e.stopPropagation(); if (latest && latest !== mine && mine) { btn.textContent = "LOADING"; location.href = location.pathname.replace(/\\/_f\\/[^/]+\\//, "/_f/" + latest + "/") } });'
              ' btn.addEventListener("pointerdown", e => e.stopPropagation()); btn.addEventListener("keydown", e => e.preventDefault());'
              ' let db = null; try { db = await window.claude.use("db") } catch (e) {} if (!db) return; btn.hidden = false;'
-             ' db.doc("meta/latest").onSnapshot(s => { const d = s && s.exists ? s.data() : null; latest = (d && d.version) || ""; show() }, () => {}) })()</script>\n')
+             ' db.doc("meta/latest").onSnapshot(s => { const d = s && s.exists ? s.data() : null; latest = (d && d.version) || ""; show() }, () => {});'
+             # YOUR RATINGS, KEPT WITH THE ARTIFACT (Build 65, Zac 12-18: "then me and you, we just trim all the fat"): every rating given here — ENGINE sounds,
+             # FACTORY presets, LAB patches — is written to this artifact's database (ratings/zac), where Stella reads them; and on opening, the ones kept
+             # there come back to a browser that lacks them (a new phone, cleared storage). The game itself keeps them in the browser as always.
+             ' const R = () => window.ARP && window.ARP.ratings ? window.ARP.ratings() : null; let tm = 0, ready = false;'
+             ' const push = () => { const r = R(); if (!r || !ready) return; db.doc("ratings/zac").set({sounds: r.sounds, factory: r.factory, lab: r.lab, at: new Date().toISOString()}).catch(() => {}) };'
+             ' addEventListener("arp-rate", () => { clearTimeout(tm); tm = setTimeout(push, 1200) });'
+             ' db.doc("ratings/zac").get().then(s => { if (s && s.exists && window.ARP && window.ARP.ratingsMerge) window.ARP.ratingsMerge(s.data()); ready = true }, () => { ready = true }) })()</script>\n')
     page = head.strip() + '\n' + body.strip() + '\n'
     assert page.lstrip().startswith('<meta name="viewport"') or '<title>' in page[:8000], 'the title must sit in the first 8 KB'
     if os.path.isdir(out): shutil.rmtree(out)

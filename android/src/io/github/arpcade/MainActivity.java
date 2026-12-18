@@ -58,12 +58,17 @@ public class MainActivity extends Activity {
         return hasBuiltInPad() || (hasPad() && HANDHELD.matcher(id).find()); }
     private void applyPad() {   // a controller came or went (phones only): the screen alone and on its side with one, the handheld upright without
         boolean pad = hasPad(); if (!phone || pad == padNow || web == null) return; padNow = pad;
-        setRequestedOrientation(pad ? android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE : android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT);
+        orient();
         web.evaluateJavascript("window.ARP&&ARP.game&&ARP.game.padView?ARP.game.padView(" + pad + "):document.body.classList.toggle('full'," + pad + ")", null); if (!pad) js("ARP.native.reset()");   // (Build 62) unless VISUAL was picked by hand
     }
     /* A STORE BUILD NEEDS NO CONNECTION (Zac 12-16: like Cosmic Creatures — nothing sent, nothing received; fixes come as new builds through the store).
        ./build.sh store leaves the internet permission out of the app altogether, so the system itself guarantees it; LIVE UPDATES below then never run. */
     private boolean live() { return getPackageManager().checkPermission(android.Manifest.permission.INTERNET, getPackageName()) == android.content.pm.PackageManager.PERMISSION_GRANTED; }
+    /* (Build 65, Zac 12-18: "It should have to be like something you select ... people on the phone ... just play it like a Game Boy"): on a phone the
+       view is picked, never tilted — THE HANDHELD holds the phone upright, VISUAL's FULL SCREEN holds it on its side (the horizontal mode, its controls
+       either side of the screen, or a controller). The game says which view is showing (ArpNative.view); a handheld like the Nova keeps its landscape. */
+    private boolean viewFull = false;
+    private void orient() { if (!phone) return; setRequestedOrientation(viewFull ? android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE : android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT); }
     private float hatX = 0, hatY = 0;
     private boolean trigL = false, trigR = false;
     /* EVERY HANDHELD BY ITS OWN LETTERS (Build 62, the deep dive: Arpcade-private/research_notes/ARPCADE controller mapping/handhelds_and_phones.md).
@@ -204,8 +209,9 @@ public class MainActivity extends Activity {
             | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN);
     }
     @Override public void onWindowFocusChanged(boolean f) { super.onWindowFocusChanged(f); if (f) hideBars(); }
-    @Override protected void onPause() { super.onPause(); js("ARP.native.reset()"); hatX = 0; hatY = 0; trigL = false; trigR = false; web.onPause(); }   // nothing stays held while the game is in the background
-    @Override protected void onResume() { super.onResume(); web.onResume(); hideBars(); new Thread(this::liveUpdate).start(); }   // back from the background: look for a new release again
+    @Override protected void onPause() { super.onPause(); js("(ARP.native.away?ARP.native.away():ARP.native.reset())");   // (Build 65) silent at once, nothing held
+        hatX = 0; hatY = 0; trigL = false; trigR = false; web.onPause(); }   // nothing stays held while the game is in the background
+    @Override protected void onResume() { super.onResume(); web.onResume(); js("ARP.native.back&&ARP.native.back()"); hideBars(); new Thread(this::liveUpdate).start(); }   // back from the background: look for a new release again
 
     /* Android button codes → the game's standard pad positions (0 bottom, 1 right, 2 left, 3 top face buttons). */
     private static int slot(int code) {
@@ -281,6 +287,7 @@ public class MainActivity extends Activity {
 
     class Bridge {
         @JavascriptInterface public void quit() { runOnUiThread(() -> finishAndRemoveTask()); }
+        @JavascriptInterface public void view(String v) { final boolean f = "full".equals(v); runOnUiThread(() -> { if (f != viewFull) { viewFull = f; orient(); } }); }   // (Build 65) THE HANDHELD or FULL SCREEN
         /* EXPORT: a file made in the game (an audio loop, a MIDI file) is written to Downloads/ARPCADE, where the Files app and any computer the device
            is plugged into can see it. Android 10 and up need no permission for this; older systems get it in the app's own folder. */
         @JavascriptInterface public String save(String name, String mime, String b64) {

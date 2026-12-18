@@ -24,7 +24,7 @@ addEventListener('resize', () => { vec.fit(); hi.fit() });
 const worlds = [new SC.Saturn(), new SC.Ocean(), new SC.Sculpture()], boot = new SC.Boot(), sky = new SC.Sky();
 
 /* ───────── state ───────── */
-const NSOUND = [0, 1, 2, 3, 4, 5, 6, 7, 8];   // nine sounds in every engine (2.26)
+const NSOUND = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];   // thirteen sounds in every engine (nine from 2.26, thirteen from Build 65)
 function monoDefaults() { return AU.ENGINES.map(en => en.sounds.map(sd => sd.mono ? 1 : 0)) }
 const monoNow = () => S.mono[S.engine][S.sound[S.engine]] === 1;
 const S = {
@@ -98,15 +98,48 @@ function saveSettings() { try { const o = {}; SAVED.forEach(k => o[k] = S[k]); o
    screen"): THE HANDHELD or 4:3 FULL SCREEN, picked on the VISUAL page (or F on a keyboard) and kept. A controller no longer switches it. Until
    one is picked, the Nova and an installed app on a landscape screen start full screen (they are the handheld); everything else shows the handheld. */
 const viewDefault = () => /[?&](nova|full)(&|=|$)/.test(location.search) || (/[?&]app(&|=|$)/.test(location.search) && innerWidth > innerHeight) ? 'full' : 'hand';
-const viewNow = () => S.view || viewDefault();
-function applyView() { document.body.classList.toggle('full', viewNow() === 'full') }
+/* (Build 65, Zac 12-18: "No tilt/change on the handheld ... I don't want it so if you tilt your screen, it's just tilting your instrument. It should
+   have to be like something you select, because I really want people on the phone to just default to the Game Boy and just play it like a Game Boy")
+   ON A PHONE THE VIEW IS PICKED, NEVER TILTED. THE HANDHELD stays upright however the phone is held: held sideways, the page turns the whole
+   handheld a quarter back (body.turn), so to the hands nothing moves. VISUAL's 4:3 FULL SCREEN is the horizontal mode: the screen as big as the
+   phone allows, with the handheld's controls drawn either side of it (body.tpads, until a controller is connected) — held upright, it is drawn
+   on its side, waiting to be turned. The apps are told which view is showing, so they hold the phone upright for the handheld and on its side
+   for the full screen. */
+let appPad = false, padSeen = false, toldView = null;   // appPad: the apps say a real controller is connected · padSeen: the browser sees one
+const NATIVE = /[?&]native(&|=|$)/.test(location.search);
+const viewNow = () => S.view || (appPad ? 'full' : viewDefault());   // (Build 62) in the apps a controller = the screen alone, unless VISUAL was picked by hand
+const turnAngle = () => { const o = typeof window.orientation === 'number' ? window.orientation : screen.orientation && typeof screen.orientation.angle === 'number' ? screen.orientation.angle : 90; return ((o % 360) + 360) % 360 };   // 90: the phone's top went to the left · 270: to the right
+function applyView() { document.body.classList.toggle('full', viewNow() === 'full'); applyLayout() }
+/* how the chosen view sits on this screen (a resize, a turn of the phone or a controller coming or going changes only this, never the view) */
+/* EACH VIEW HOLDS ITS OWN ANGLE ON THE PHONE (Build 65, Zac 12-18: "when I click 4:3 full screen, you need to lock it in that horizontal angle at
+   that point ... I don't really want this to be something where it's like slipping and sliding around"). THE HANDHELD stands upright on the phone;
+   the FULL SCREEN lies on its side, at the angle it had the moment it was picked (on its side already: as it is; upright: top to the right, so it
+   reads with the phone turned to the left, as most phones are). From then on nothing moves: whichever way the phone is turned and the page with it,
+   the page turns itself back the other way (a quarter, or a half) so the game stays exactly where it was in the hands. Apps that can hold the
+   phone themselves (iPhone and Android from Build 65) are asked to, and the page then never turns at all. */
+let fullP = null;   // the full screen's angle on the phone, fixed when it is picked
+const appTurns = () => !!((window.webkit && webkit.messageHandlers && webkit.messageHandlers.arpView) || (window.ArpNative && ArpNative.view));
+function applyLayout() { const b = document.body.classList, full = b.contains('full'), phone = b.contains('phone') || b.contains('appmode'), wide = innerWidth > innerHeight;
+  const pads = full && phone && !(appPad || (!NATIVE && padSeen)); b.toggle('tpads', pads);
+  const ang = turnAngle(), A = wide ? (ang === 270 ? 270 : 90) : (ang === 180 ? 180 : 0);   // which way the page sits on the phone now: 0 upright · 90 turned left · 270 turned right
+  if (!pads) fullP = null; else if (fullP === null) fullP = wide ? A : 90;
+  const P = !phone ? null : !full ? (Math.min(screen.width, screen.height) < 600 ? 0 : null) : pads && !appTurns() ? fullP : null;   // the angle the view keeps (an iPad's handheld, a controller's screen and the apps' full screen follow the page)
+  const R = P === null ? 0 : (((P - A) % 360) + 360) % 360, side = R === 90 || R === 270;
+  b.toggle('turn', R !== 0); b.toggle('turnR', R === 90); b.toggle('turnU', R === 180); b.toggle('turnL', R === 270);
+  { const st = document.body.style, de = document.documentElement, iw = de.clientWidth || innerWidth, ih = de.clientHeight || innerHeight;   // (Build 65) the page's real size, measured — never the browser's viewport units, which an app's web view can misreport
+    if (phone) { st.setProperty('--vw', (side ? ih : iw) + 'px'); st.setProperty('--vh', (side ? iw : ih) + 'px') } else { st.removeProperty('--vw'); st.removeProperty('--vh') } }
+  const v = full ? 'full' : 'hand'; if (v !== toldView) { toldView = v;
+    try { if (window.ArpNative && ArpNative.view) ArpNative.view(v) } catch (e) {}
+    try { const h = window.webkit && webkit.messageHandlers && webkit.messageHandlers.arpView; if (h) h.postMessage(v) } catch (e) {} }
+  vec.fit(); hi.fit() }
 function setView(v) { S.view = v; applyView() }
+addEventListener('resize', applyLayout); addEventListener('orientationchange', () => { applyLayout(); setTimeout(applyLayout, 80); setTimeout(applyLayout, 400) });   // (at once, so the page turns back with the phone's own turn; again once the phone has settled its size)
 loadSettings(); applyView();
 /* EVERY OPEN IS A FRESH START (Zac 12-15: "every time I open the app, aren't I supposed to start with a fresh level 1 base engine? No effects?"):
    BASS, level 1, every effect and drum knob off, no drums. What you wrote stays — the chords, the key, the tempo, your sounds and their dials —
    and the SAVES hold everything else. (Tests that reload on purpose pass ?keep.) */
 if (!/[?&]keep(&|=|$)/.test(location.search)) { S.engine = 0; S.cx = 1; for (const id in au.wets) au.wets[id] = 0; for (const r of RACKKEYS) S.swirl[r] = false; S.dfx = [0, 0, 0, 0]; au.dfx = [0, 0, 0, 0]; S.drums = 0 }
-setInterval(saveSettings, 2000); addEventListener('pagehide', saveSettings); addEventListener('pagehide', e => { try { if (e.persisted) au.hush(true); else au.silence() } catch (x) {} });   // (closing the page: silent at once — Build 61, Zac 12-17 on the artifact: "when i close the app ... it makes a loud high buzz": a 20 ms fade never got to play before the page was gone)
+setInterval(saveSettings, 2000); addEventListener('pagehide', saveSettings); addEventListener('pagehide', e => { try { if (e.persisted) au.hush(true, true); else au.silence() } catch (x) {} });   // (closing the page: silent at once — Build 61, Zac 12-17 on the artifact: "when i close the app ... it makes a loud high buzz": a 20 ms fade never got to play before the page was gone)
 /* PRESETS: USER (the slots below) | FACTORY (js: FACTORY, by name). */
 /* (Build 58, Zac 12-17: "All presets should load at their saved BPM - I don't like the ranges, pick a BPM") every FACTORY preset carries ONE tempo and loads at it */   // how far your tempo (or half / double it) is from a preset's range
 function loadFactory(i) { const f = FACTORY[i]; if (!f) return;   // chosen by hand: a KNOWN GOOD outcome, so a tempo that doesn't suit it moves to its own
@@ -129,10 +162,11 @@ function storeSaves() { try { localStorage.setItem(SAVES_KEY, JSON.stringify(sav
 function loadPatch(p) { try { applySettings(p, true) } catch (e) {} if (p && p.mach && p.mach.key && p.mach.r) { for (const k in mst) delete mst[k]; mst.key = p.mach.key; mst.r = JSON.parse(JSON.stringify(p.mach.r)) } if (p && p.src === undefined) S.src = 0; S.lab = -1; S.field = 0; S.octSel = 0; while (S.octSel < 2 && S.octs[S.octSel] === null) S.octSel++; if (!S.playing) preview() }   // the loop exactly as it was when saved, not regrown from its pattern number
 /* A on a kept slot loads it — and what you had is held for one step back (X), so a slip can never cost a sound. A on an empty slot, or Y on any
    slot, saves what is playing now; replacing a kept slot asks for Y twice. */
-function facView() { S.facTop = clamp(clamp(S.facTop || 0, S.facSel - SAVE_ROWS + 1, S.facSel), 0, Math.max(0, FACTORY.length - SAVE_ROWS)) }
+const FAC_ROWS = 8;   // (Build 65, Zac 12-18: the rating bar "looks crammed. Put it under the synth box") FACTORY shows eight rows; its RATE bar takes the ninth's place, level with ENGINE's
+function facView() { S.facTop = clamp(clamp(S.facTop || 0, S.facSel - FAC_ROWS + 1, S.facSel), 0, Math.max(0, FACTORY.length - FAC_ROWS)) }
 function saveView() { S.saveTop = clamp(clamp(S.saveTop || 0, S.saveSel - SAVE_ROWS + 1, S.saveSel), 0, NSAVES - SAVE_ROWS) }   // the selected slot always in the nine rows shown
 function saveAct(k) { const i = S.saveSel, has = !!saves[i], t = nowS(), say = text => { S.saveMsg = text; S.saveMsgUntil = t + 1.8 };
-  if (k === 'y') { play(!S.playing); return }   // (Build 63, Zac 12-17: "X recipe and Y is play ... I like Y as mute or play")
+  if (k === 'y') { if (S.bank && !S.recipe && !(lastRecipe === S.facSel && S.playing)) { S.undo = capture(); loadFactory(S.facSel); say('HEAR'); play(true); return } play(!S.playing); return }   // (Build 63, Zac 12-17: "X recipe and Y is play ... I like Y as mute or play") (Build 65, Zac 12-18: "Y to hear is not an option in my factory presets. I would like that") — on FACTORY, Y plays the preset you are on; Y again stops it
   if (S.bank) { if (k === 'a') { S.undo = capture(); loadFactory(S.facSel); say('LOADED') } else if (k === 'x') { S.recipe = true; S.recSel = 0 } return }   // Y: OPEN RECIPE   // FACTORY: A loads it (X takes you back); nothing here can be written over
   if (k === 'a' && has) { S.undo = capture(); loadPatch(saves[i].patch); S.presetName = saves[i].name; S.replaceUntil = 0; say('LOADED'); return }
   if (has && t > S.replaceUntil) { S.replaceUntil = t + 2.5; return }
@@ -155,7 +189,7 @@ addEventListener('keydown', e => { const N = S.naming; if (!N || e.metaKey || e.
 /* leaving the page pauses the music; coming back picks it up where it was */
 let hiddenWasPlaying = false;
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden) { releaseAll(); hiddenWasPlaying = hiddenWasPlaying || S.playing; S.playing = false; au.hush(true); const ac0 = au.ac; if (ac0) setTimeout(() => { if (document.hidden) ac0.suspend() }, 60) }   // (Build 59, Zac 12-17: "when I close the artifact, sometimes there's a ding, little buzz") fade to silence, then suspend   // (a second hide before the first return has finished must not forget that the music was playing)
+  if (document.hidden) { releaseAll(); hiddenWasPlaying = hiddenWasPlaying || S.playing; S.playing = false; au.hush(true, true); const ac0 = au.ac; if (ac0) setTimeout(() => { if (document.hidden) ac0.suspend() }, 24) }   // (Build 65, Zac 12-18: "closing the app still ends with a big square tone buzz": the phone froze the sound before the 20 ms fade and the 60 ms wait were through, and its last slice kept looping — now silent in 4 ms, stopped at 24)   // (Build 59, Zac 12-17: "when I close the artifact, sometimes there's a ding, little buzz") fade to silence, then suspend   // (a second hide before the first return has finished must not forget that the music was playing)
   else if (au.ac) au.ac.resume().then(() => { au.hush(false); if (hiddenWasPlaying && !document.hidden) { hiddenWasPlaying = false; play(true) } });
 });
 const nowS = () => performance.now() / 1000;
@@ -404,9 +438,9 @@ const regAdd = () => SHIFT[S.engine] + 12 * Math.min(...S.octs.filter(o => o !==
    engine needs to load as bass. every pad should load in an acceptable range, same with leads"): each sound's own keyboards, loaded whenever the
    sound is chosen — by hand, by engine, from the LAB, by the randomizer, by RESET (a save keeps the range it was saved with). With the engine's
    shift: BASS 1 octave at 0 ≈ G1–A♭3 · BEDS at 0 ≈ G2–A♭4, at +1 ≈ G3–A♭5 · LEAD at 0 ≈ G3–A♭5, 2 octaves up to A♭6 */
-const REC_RANGE = [[[0], [0], [0], [0], [0], [0], [0], [0], [0]],   // every bass: one octave at 0
-  [[0, 1], [1], [0, 1], [0, 1], [0, 1], [0], [0, 1], [0, 1], [1]],      // TIDAL PAD · SEA GLASS · CHOIR HAZE · NORTHERN LIGHTS · RAIN KEYS · WIND ORGAN · MORNING FOG · FIREFLIES · DRIFTWOOD
-  [[0, 1], [0, 1], [0], [0], [0, 1], [0], [0], [0], [0]]];             // WINGBEAT · SEPIA PIANO · PRISM · SQUARE ROOT · CRYSTAL BELL · KALEIDOSCOPE · CIRCLE · SPIRAL · MOBIUS
+const REC_RANGE = [[[0], [0], [0], [0], [0], [0], [0], [0], [0], [0], [0], [0], [0]],   // every bass: one octave at 0
+  [[0, 1], [1], [0, 1], [0, 1], [0, 1], [0], [0, 1], [0, 1], [1], [0, 1], [0, 1], [0, 1], [0, 1]],      // TIDAL PAD · SEA GLASS · CHOIR HAZE · NORTHERN LIGHTS · RAIN KEYS · WIND ORGAN · MORNING FOG · FIREFLIES · DRIFTWOOD · MOSS · AMBER · CANOPY · UNDERTOW
+  [[0, 1], [0, 1], [0], [0], [0, 1], [0], [0], [0], [0], [0, 1], [0], [0, 1], [0]]];             // WINGBEAT · SEPIA PIANO · PRISM · SQUARE ROOT · CRYSTAL BELL · KALEIDOSCOPE · CIRCLE · SPIRAL · MOBIUS · HELIX · VERTEX · SPHERE · TORUS
 const recRange = () => { const L = labNow(); if (L && L.rng) { const o = labTweak(L).oct; return L.rng.map(v => v + o) } return REC_RANGE[S.engine][S.sound[S.engine]] || [0] };   // (a LAB patch: its range, moved by the octave tested on it)
 /* A NEW SOUND AT ONCE (Build 49, Zac 12-16: "when i click between sounds on instruments or lab - make the change instant, no hangover"): the old
    sound's notes fade in ~12 ms; the steps already handed to the sound engine but not yet heard are taken back and played again with the new sound
@@ -991,7 +1025,7 @@ const macro = (n, k) => ({n, get: () => shapeNow()[k], step: d => { const sh = s
 const OCTS = [-3, -2, -1, 0, 1, 2, 3, null];
 /* ENGINE page (Build 62, Zac 12-17: "line up the engines screen left. then a list of all 9 engine sounds top to bottom. MONO/POLY on the bottom"):
    the three worlds stacked down the left, the nine sounds in one column beside them, MONO | POLY across the bottom */
-const ENG_X = 6.5, ENG_Y = 18.9, ENG_W = 56, ENG_H = 41.5, ENG_GAP = 4.6, SND_X = 69.75, SND_W = 123.5, SND_Y = 18.9, SND_ROW = 12.86, VOICE_Y = 140.5, VOICE_H = 11.3;   // (Build 62, the menu law · 03-Engine)
+const ENG_X = 6.5, ENG_Y = 18.9, ENG_W = 56, ENG_H = 42.6, ENG_GAP = 4.6, SND_X = 69.75, SND_W = 123.5, SND_Y = 18.9, SND_ROW = 9.4, VOICE_Y = 144.6, VOICE_H = 11.3, ERATE_Y = 161, ERATE_P = (123.5 + 1.3) / 10;   // (ERATE_P: one rating box and its gap, ten across the sounds' column)   // (Build 62, the menu law · 03-Engine) (Build 65: thirteen sounds — the rows 9.4 apart, the three engine cards ending level with VOICE, the RATE bar under both)
 const pickOf = (n, count, get, put, box, more) => Object.assign({n, k: 'pick', count, get, put, box}, more || {});
 const CTL = {
   RESET: [{n: 'RESET', k: 'act', act: () => resetAll(), box: () => [48, 0, 104, 106], noFrame: true}],   // (Build 62, the menu law · 01-Reset) the radar
@@ -1002,9 +1036,10 @@ const CTL = {
            /* VOICE (Zac 12-16): MONO or POLY for this engine, right under the engine cards (12-16: "bad use of space" — the sounds then fill
               the rest of the page) — ▼ from the engines, ◀▶ flips it, a click on a half picks it */
            pickOf('VOICE', () => 2, () => monoNow() ? 0 : 1, i => { S.mono[S.engine][S.sound[S.engine]] = 1 - i }, () => [SND_X, VOICE_Y, SND_W, VOICE_H], {stop: true, hit: (x, y) => y < VOICE_Y || y > VOICE_Y + VOICE_H || x < SND_X ? -1 : x < SND_X + SND_W / 2 ? 0 : 1}),
-           pickOf('SOUND', () => 9, () => S.sound[S.engine], i => { S.sound[S.engine] = i }, () => [SND_X, SND_Y, SND_W, 9 * SND_ROW], {grid: {rows: 9}, hit: (x, y) => { if (x < SND_X) return -1; const r = Math.floor((y - SND_Y) / SND_ROW); return r < 0 || r > 8 ? -1 : r }})],
+           pickOf('SOUND', () => NSOUND.length, () => S.sound[S.engine], i => { S.sound[S.engine] = i }, () => [SND_X, SND_Y, SND_W, NSOUND.length * SND_ROW], {grid: {rows: NSOUND.length}, rateOf: () => ['snd', sndNow()], hit: (x, y) => { if (x < SND_X) return -1; const r = Math.floor((y - SND_Y) / SND_ROW); return r < 0 || r >= NSOUND.length ? -1 : r }}),
+           {n: 'RATE', k: 'rate', box: () => [SND_X, ERATE_Y - 2.5, SND_W, 11.5], hit: (x, y) => clamp(Math.ceil((x - SND_X) / ERATE_P), 0, 10), by: d => rateBy('snd', sndNow(), d), set: v => rateSet('snd', sndNow(), v)}],   // (Build 65) the sound's rating
 
-  SOUND: [pickOf('SOUND', () => 9, () => S.sound[S.engine], i => { S.sound[S.engine] = i }, () => [6.5, 82.9, 186.75, 19.7], {word: () => AU.ENGINES[S.engine].sounds[S.sound[S.engine]].name}),
+  SOUND: [pickOf('SOUND', () => NSOUND.length, () => S.sound[S.engine], i => { S.sound[S.engine] = i }, () => [6.5, 82.9, 186.75, 19.7], {word: () => AU.ENGINES[S.engine].sounds[S.sound[S.engine]].name}),
           ...['TONE', 'PUNCH', 'ATTACK', 'TAIL'].map((n, k) => Object.assign(macro(n, k), {k: 'value', box: () => [[19.5, 50, 146.5, 180][k] - 15, 108, 30, 44]})),   // (Build 62) mirrored round LEVEL
           /* (Build 60) LEVEL: how loud this preset sits, -12 … +6 dB — the FACTORY presets use it to sit at one loudness, and it is saved with yours */
           pickOf('LEVEL', () => 19, () => S.level + 12, i => { S.level = i - 12; au.setLevel(S.level) }, () => [83, 108, 34, 44], {word: () => lvTxt(S.level), stop: true})],
@@ -1058,7 +1093,8 @@ const CTL = {
      joystick down it should go very fast"): nine rows on the page, the list scrolling under them; a held ▲▼ (or the stick) runs faster and faster,
      and stops at either end (a single press still wraps round) */
   SAVES: [{n: 'SLOT', k: 'saves', step: (d, rep) => { if (S.bank) { const N = FACTORY.length, m = S.facSel + d; S.facSel = rep ? clamp(m, 0, N - 1) : (m + N) % N; facView(); return } const n = S.saveSel + d; S.saveSel = rep ? clamp(n, 0, NSAVES - 1) : (n + NSAVES) % NSAVES; S.replaceUntil = 0; saveView() },
-           box: () => [4.5, 73, PW - 9, 94], hit: (x, y) => { const r = Math.floor((y - SAVE_Y + 2.5) / SAVE_ROW); return r < 0 || r >= SAVE_ROWS ? -1 : (S.bank ? S.facTop : S.saveTop) + r }},
+           box: () => S.bank && !S.recipe ? [4.5, 73, PW - 9, 84] : [4.5, 73, PW - 9, 94], tapBox: () => S.bank && !S.recipe ? [4.5, 73, PW - 9, 97] : null, hit: (x, y) => { const r = Math.floor((y - SAVE_Y + 2.5) / SAVE_ROW);   // (Build 65: on FACTORY eight rows, and a finger also reaches the RATE bar under them)
+ return r < 0 || r >= (S.bank && !S.recipe ? FAC_ROWS : SAVE_ROWS) ? -1 : (S.bank ? S.facTop : S.saveTop) + r }},
           pickOf('BANK', () => 2, () => 1 - S.bank, i => { S.bank = 1 - i; S.replaceUntil = 0 }, () => [2, -2, PW - 4, 15])],   // ◀ FACTORY ▶ / ◀ USER ▶ (S.bank 1 = FACTORY)
   EXPORT: [{n: 'EXPORT', k: 'act', act: () => exportNow(), box: () => [82.2, 24.4, 35.6, 36]}, pickOf('BARS', () => EXPORT_BARS.length, () => S.exportBars, i => { S.exportBars = i }, () => [45.3, 86.8, 109.4, 19.7])],   // in reading order: ▼ goes down the page
   BUTTONS: [pickOf('LAYOUT', () => 2, () => layNow() === 'bottom' ? 1 : 0, i => setLay(i ? 'bottom' : 'right'), () => [48, 12, 104, 69])],   // (Build 62) for the controller in hand
@@ -1071,7 +1107,7 @@ CTL.CHORDS.unshift(CTL.NOTES[0]);
 for (const pg of ['ENGINE', 'SOUND']) for (const c of CTL[pg]) if (c.n === 'ENGINE' || c.n === 'SOUND') { const g = c.put; c.put = i => { S.lab = -1; g(i); loadRange(); soundSwitch() } }   // (and it loads in its own RANGE)   // a sound or an engine chosen by hand ends a LAB sound   // ARP PLAYS — CHORDS | NOTES — on top of CHORDS too, the very same switch as on NOTES (Zac 12-16)
 const ctlsOf = it => CTL[it.k] || [];
 /* which control of the open page lies under a point of the screen (-1 = none) */
-const ctlAt = (x, y) => { const px = x - PX, py = y - PY; return ctlsOf(MENU[S.menuIdx]).findIndex(c => { const [bx, by, bw, bh] = c.box(); return px >= bx && px <= bx + bw && py >= by && py <= by + bh }) };
+const ctlAt = (x, y) => { const px = x - PX, py = y - PY; return ctlsOf(MENU[S.menuIdx]).findIndex(c => { const [bx, by, bw, bh] = (c.tapBox && c.tapBox()) || c.box(); return px >= bx && px <= bx + bw && py >= by && py <= by + bh }) };
 function enterPage() { const cs = ctlsOf(MENU[S.menuIdx]); if (!cs.length) { const it = MENU[S.menuIdx]; if (it.open) it.open(); return } S.ctl = 0; S.mlv = 1; S.editing = false; S.recipe = false; if (MENU[S.menuIdx].k === 'SAVES') S.bank = 1 }   // (Build 59, Zac 12-17: "make the factory preset the default page when you open presets")   // (2.36) a page opens with its first control in focus; nothing happens until you turn something or press A
 function menuBack() { S.editing = false; if (S.mlv > 0) S.mlv = 0; else resume() }
 /* L / R (Zac 12-16): one chord at a time, and one step past the last chord is AUTO — the chords then step on by themselves */
@@ -1123,10 +1159,26 @@ function octToggle(r) { if (r < 0 || r > 2) return; S.octMem = S.octMem || [0, 1
    ends it); ◀▶ rates it 0–10; the ratings stay on the device (and Stella reads them to pick the keepers). */
 const LAB_KEY = 'arpcade.lab.ratings';
 let labRate = (() => { try { const o = JSON.parse(localStorage.getItem(LAB_KEY) || '{}'); return o && typeof o === 'object' ? o : {} } catch (e) { return {} } })();
-const labStore = () => { try { localStorage.setItem(LAB_KEY, JSON.stringify(labRate)) } catch (e) {} };
+const labStore = () => { try { localStorage.setItem(LAB_KEY, JSON.stringify(labRate)) } catch (e) {} try { dispatchEvent(new CustomEvent('arp-rate')) } catch (e) {} };
+/* RATING EVERYTHING (Build 65, Zac 12-18: "A rating system would be really useful just right there in the app ... I do like it in the lab ... then
+   basically we just consolidate everything ... trim all the fat, and then we laser in on the 39 engine sounds"): every ENGINE sound and every FACTORY
+   preset takes a rating 0–10 the way a LAB patch does — ◀▶ on it — kept by NAME (so it survives a sound being moved or cut). On the artifact the
+   ratings are also written to its own small database, where Stella reads them; on any device they stay in the browser too. */
+const RATE_KEY = 'arpcade.ratings';
+let rates = (() => { try { const o = JSON.parse(localStorage.getItem(RATE_KEY) || '{}'); return {snd: (o && o.snd) || {}, fac: (o && o.fac) || {}} } catch (e) { return {snd: {}, fac: {}} } })();
+const rateStore = () => { try { localStorage.setItem(RATE_KEY, JSON.stringify(rates)) } catch (e) {} try { dispatchEvent(new CustomEvent('arp-rate')) } catch (e) {} };
+const sndKey = (e, s) => AU.ENGINES[e].name + ' · ' + AU.ENGINES[e].sounds[s].name, sndNow = () => sndKey(S.engine, S.sound[S.engine]), facNow = () => (FACTORY[S.facSel] || {}).name || '';
+function rateBy(kind, key, d) { if (!key) return; const r = rates[kind][key]; rates[kind][key] = clamp((r == null ? (d > 0 ? 0 : 1) : r) + d, 0, 10); rateStore() }
+function rateSet(kind, key, v) { if (!key) return; rates[kind][key] = clamp(v, 0, 10); rateStore() }
+A.ratings = () => { const lab = {}; for (const id in labRate) { const L = (A.LAB || [])[id]; lab[L ? AU.ENGINES[L.eng].name + ' · ' + L.name : id] = labRate[id] } return {sounds: Object.assign({}, rates.snd), factory: Object.assign({}, rates.fac), lab} };
+/* (the artifact) ratings kept in its database come back to a browser that does not have them (a new phone, cleared storage) — the browser's own win */
+A.ratingsMerge = d => { if (!d) return; let ch = false; for (const [kind, from] of [['snd', d.sounds], ['fac', d.factory]]) for (const k in from || {}) if (rates[kind][k] == null && typeof from[k] === 'number') { rates[kind][k] = from[k]; ch = true }
+  const byName = {}; (A.LAB || []).forEach((L, id) => { if (L) byName[AU.ENGINES[L.eng].name + ' · ' + L.name] = id }); for (const k in d.lab || {}) { const id = byName[k]; if (id !== undefined && labRate[id] == null && typeof d.lab[k] === 'number') { labRate[id] = d.lab[k]; ch = true } }
+  if (ch) { try { localStorage.setItem(RATE_KEY, JSON.stringify(rates)); localStorage.setItem(LAB_KEY, JSON.stringify(labRate)) } catch (e) {} } };
 const labList = e => (A.LAB || []).filter(x => x.eng === e);
 const labNow = () => S.lab >= 0 && A.LAB && A.LAB[S.lab] && A.LAB[S.lab].eng === S.engine ? A.LAB[S.lab] : null;
-const soundOpt = o => { const L = labNow(), r = Object.assign({}, o, L ? {lab: L, mono: labTweak(L).mono} : {mono: monoNow()}); if (o && o.ghost) r.mono = false; if (L && (L.wob || L.chop) && r.t0 === undefined && S.playing && drumT > 0) { r.t0 = drumT - (drumNo % clockGrid) * clockTick; r.bar = clockGrid * clockTick } return r };
+const soundOpt = o => { const L = labNow(), r = Object.assign({}, o, L ? {lab: L, mono: labTweak(L).mono} : {mono: monoNow()}); if (o && o.ghost) { if (r.mono) r.strike = true }   // (Build 65, Zac 12-18: "Is this monophonic?") a ghost follows the sound's VOICE: on a MONO sound it takes over from the note before it — struck afresh, as a bass player plays the octave — never ringing over it
+ if (L && (L.wob || L.chop) && r.t0 === undefined && S.playing && drumT > 0) { r.t0 = drumT - (drumNo % clockGrid) * clockTick; r.bar = clockGrid * clockTick } return r };
 function labView() { S.labTop = clamp(clamp(S.labTop || 0, S.labSel[S.labEng] - 8, S.labSel[S.labEng]), 0, Math.max(0, labList(S.labEng).length - 9)) }
 function labPick(i) { const list = labList(S.labEng); if (!list.length) return; i = clamp(i, 0, list.length - 1); S.labSel[S.labEng] = i; S.lab = list[i].id; S.engine = list[i].eng; loadRange(); soundSwitch(); labView(); if (!S.playing) previewNote() }
 if (!/[?&]keep(&|=|$)/.test(location.search)) loadRange();   // a fresh start: the sound it opens on (BASS) in its own range
@@ -1181,12 +1233,12 @@ const hintOf = it => { const cs = ctlsOf(it), c = cs[S.ctl];
      applied to other screens") the bottom line names the essential buttons only — X still takes a load back, unspoken */
   const yP = ' · Y ' + (S.playing ? 'STOP' : 'PLAY');   // (Build 63) Y plays on PRESETS
   if (c.k === 'saves' && S.bank && S.recipe) return '▲▼ LINE · A OPEN' + yP + ' · B CLOSE';
-  if (c.k === 'saves' && S.bank) return '▲▼ PRESET · A LOAD · X RECIPE' + yP + ' · B BACK';
-  if (c.k === 'saves') return '▲▼ SLOT · A ' + (saves[S.saveSel] ? 'LOAD · X SAVE' : 'SAVE') + yP + ' · B BACK';
+  if (c.k === 'saves' && S.bank) return '▲▼ PRESET · Y HEAR · ◀▶ RATE · A LOAD · X RECIPE';
+  if (c.k === 'saves') return '▲▼ SLOT · A ' + (saves[S.saveSel] ? 'LOAD · X SAVE' : 'SAVE') + yP + ' · LB FACTORY';
   /* (2.43) moving: the arrows go from box to box and change nothing · A grabs the box (orange) · then the arrows change it · A sets it · B puts it back */
   const hear = yHint(it);
   if (S.editing && c.k === 'cbars') return '◀▶ CHORD · ▲▼ BARS · A SET · B CANCEL';
-  if (S.editing) { if (c.k === 'keys') return '◀▶ KEY · ▲▼ OCTAVE · A ON / OFF · Y HEAR · B DONE'; if (c.k === 'lab') return '▲▼ PATCH · ◀▶ RATE · A DONE · Y HEAR'; if (c.k === 'rate') return '◀▶ RATE · A DONE'; return '▲▼◀▶ CHANGE · A SET · B CANCEL' + hear }
+  if (S.editing) { if (c.k === 'keys') return '◀▶ KEY · ▲▼ OCTAVE · A ON / OFF · Y HEAR · B DONE'; if (c.k === 'lab') return '▲▼ PATCH · ◀▶ RATE · A DONE · Y HEAR'; if (c.k === 'rate') return '◀▶ RATE · A DONE'; if (c.rateOf) return '▲▼ SOUND · ◀▶ RATE · A DONE · Y HEAR'; return '▲▼◀▶ CHANGE · A SET · B CANCEL' + hear }
   const mv = cs.length > 1 ? '▲▼◀▶ MOVE · ' : '';
   if (c.k === 'act') return mv + 'A ' + c.n + ' · B BACK';
   return mv + 'A EDIT' + hear + ' · B BACK' };   // the same words on every page
@@ -1242,6 +1294,7 @@ function press(k, rep) {
     const it = MENU[S.menuIdx], cs = ctlsOf(it), c = cs[S.ctl], arrow = k === 'up' || k === 'down' || k === 'left' || k === 'right', d = k === 'right' || k === 'down' ? 1 : -1;
     if (k === 'select' && !rep) play(!S.playing);
     else if (['l', 'r', 'l2', 'r2'].includes(k) && S.mlv === 1 && it.k === 'LAB') { if (!rep) labShoulder(k) }   // the LAB page: the shoulders test the patch
+    else if ((k === 'l2' || k === 'r2') && S.mlv === 1 && it.k === 'SAVES' && !S.naming) { if (!rep) { S.bank = 1 - S.bank; S.replaceUntil = 0 } }   // (Build 65) PRESETS: LB · RB are the tabs, FACTORY | USER (◀▶ rate a FACTORY preset)
     else if ((k === 'l' || k === 'r') && !rep) chordStep(k === 'r' ? 1 : -1);   // the shoulders do the same job on every screen
     else if ((k === 'l2' || k === 'r2') && !rep) S.pattern = (S.pattern + (k === 'r2' ? 1 : R.PATTERNS.length - 1)) % R.PATTERNS.length;
     else if (k === 'start' && !rep) resume();
@@ -1257,7 +1310,7 @@ function press(k, rep) {
       else if (k === 'a' && !rep) enterPage();
       else if (k === 'y' && !rep) { const ik = MENU[S.menuIdx].k; if (ik === 'DRUMS') drumMute(); else if (Y_HEAR.includes(ik)) previewHold() } }   // (Build 63) Y on the list too
     else if (c && c.k === 'saves') {   // SAVES: the slots are the rows
-      if ((k === 'left' || k === 'right') && !rep) { S.bank = 1 - S.bank; S.replaceUntil = 0 }   // ◀▶ USER | FACTORY
+      if ((k === 'left' || k === 'right') && !rep) { if (S.bank) rateBy('fac', facNow(), k === 'right' ? 1 : -1); else { S.bank = 1 - S.bank; S.replaceUntil = 0 } }   // ◀▶ on FACTORY: its rating (Build 65) · on USER: over to FACTORY
       else if (k === 'up' || k === 'down') c.step(d, rep); else if (k === 'a' && !rep) saveAct('a'); else if ((k === 'y' || k === 'x') && !rep) saveAct(k) }
     else if (c) {   // a page
       /* MOVE, THEN EDIT (2.43, Zac 12-16: "you can press up/down/left/right everywhere within a submenu with no changes. then you press A and the box
@@ -1272,7 +1325,8 @@ function press(k, rep) {
         else if (k === 'y' && !rep) yPage(it) }
       else {
         if (c.k === 'lab' && dir) { if (k === 'up' || k === 'down') labPick(S.labSel[S.labEng] + (k === 'down' ? 1 : -1)); else if (!rep) labRateBy(k === 'right' ? 1 : -1) }   // LAB: ▲▼ the patches (each plays), ◀▶ its rating
-        else if (c.k === 'rate' && dir) { if (!rep) labRateBy(k === 'right' || k === 'up' ? 1 : -1) }
+        else if (c.k === 'rate' && dir) { if (!rep) (c.by || labRateBy)(k === 'right' || k === 'up' ? 1 : -1) }
+        else if (c.rateOf && (k === 'left' || k === 'right')) { if (!rep) { const [kind, key] = c.rateOf(); rateBy(kind, key, k === 'right' ? 1 : -1) } }   // (Build 65) a list of sounds: ▲▼ the sound (you hear it), ◀▶ its rating — as in the LAB
         else if (c.k === 'cbars' && dir) { if (!rep) cbarsKey(k) }
         else if (c.grid && dir) { if (!rep) gridMove(c, k) }
         else if (dir && c.k === 'pick' && (!rep || c.count() > 4)) applyStep(c, dd)
@@ -1349,6 +1403,10 @@ function releaseAll() { S.yDeleted = true; S.heldUsed = true;   // losing the wi
   nativePad.buttons.forEach(b => { b.pressed = false; b.value = 0; b.pending = false }); nativePad.axes = [0, 0, 0, 0]; padKey = null;   // (padKey: a controller button still physically down is treated as 'held at connect', not pressed again)
   unlatch(); if (S.held) release(S.held) }
 addEventListener('blur', releaseAll);
+/* (Build 65, Zac 12-18: "when I just swipe up to close out of the app, there's still a quick buzz, a quick note") on a phone the page first hears it is
+   leaving when it loses focus — the swipe up has only just begun — long before it is told it is hidden: silent at once (4 ms), back when it returns */
+addEventListener('blur', () => { const b = document.body.classList; if (b.contains('phone') || b.contains('appmode')) au.hush(true, true) });
+addEventListener('focus', () => { if (!document.hidden) au.hush(false) });
 /* in the menus a keyboard works like a keyboard (Zac 12-15: "clicking through everything on a mouse and keyboard feels kinda unusable"): Enter = A (open,
    set), Esc or Backspace = B (back; from the menu list, back to playing). On the play screen Enter and Esc still open the menu. */
 function keyFor(e) { const c = e.code || '', k = e.key || ''; if (S.screen === 'menu' || S.screen === 'chords' || S.screen === 'lib') { if (k === 'Enter' || c === 'NumpadEnter') return 'a'; if (k === 'Escape') return S.screen === 'menu' ? 'esc' : 'b'; if (k === 'Backspace') return 'b' }
@@ -1369,7 +1427,13 @@ addEventListener('keydown', e => { if (e.metaKey || e.ctrlKey || e.altKey) retur
   au.unlock(); keyHeld.set(e.code || e.key, k);
   if (down.has(k)) return; down.set(k, {t: nowS(), last: nowS()}); press(k) });
 addEventListener('keyup', e => { const id = e.code || e.key, k = keyHeld.has(id) ? keyHeld.get(id) : keyFor(e); keyHeld.delete(id); if (!k) return; down.delete(k); release(k) });   // (Build 62) let go of the button this key pressed
-document.querySelectorAll('[data-k]').forEach(b => {
+/* (Build 65, Zac 12-18: "when I hold certain buttons ... it zooms in on them on my phone ... I don't want it to zoom ever") a finger on a button
+   belongs to the game alone: the phone gets no long-press magnifier, no callout and no double-tap zoom from it (the presses themselves are pointer
+   events, which this never stops) — and on a phone a pinch never zooms the page. (The glass keeps its ordinary tap: it has nothing to magnify, it
+   cannot zoom (touch-action), and its first tap is the one whose click may be what lets a phone's sound start.) */
+const gameTouch = el => el.addEventListener('touchstart', e => { if (e.cancelable) e.preventDefault() }, {passive: false});
+for (const ev of ['gesturestart', 'gesturechange']) document.addEventListener(ev, e => { const b = document.body.classList; if (b.contains('phone') || b.contains('appmode')) e.preventDefault() }, {passive: false});
+document.querySelectorAll('[data-k]').forEach(b => { gameTouch(b);
   const k = b.dataset.k;
   b.addEventListener('pointerdown', e => { if (e.pointerType === 'mouse' && e.button !== 0) return; e.preventDefault(); try { b.setPointerCapture(e.pointerId) } catch (x) {} au.unlock();   // (Build 62) right and middle clicks press nothing
     if (RACKKEYS.includes(k) && S.screen === 'play' && e.pointerType === 'mouse') {   // a mouse can't hold a rack and press the arrows at once, so with a mouse a rack button latches — click = held down, click again = let go. A FINGER holds it, like the real button (Zac 12-16: "HOLD A or HOLD B and do sound effects, not toggle them")
@@ -1380,7 +1444,7 @@ document.querySelectorAll('[data-k]').forEach(b => {
   b.addEventListener('pointerup', up); b.addEventListener('pointercancel', up); b.addEventListener('lostpointercapture', up);
 });
 function clearRack(k) { S.swirl[k] = false; AU.RACKS[k].fx.forEach(f => au.setWet(f.id, 0)); toast(AU.RACKS[k].name + ' CLEARED'); A.log('rack ' + AU.RACKS[k].name + ' cleared (double tap)') }
-function unlatch(same) { if (!latched) return; const k = latched; latched = null; const el = document.querySelector('[data-k="' + k + '"]'); if (el) el.classList.remove('down'); S.latchRel = !!same; release(k); S.latchRel = false }   // same = the same rack clicked again (a double click can clear it); a click anywhere else only closes it
+function unlatch(same) { if (!latched) return; const k = latched; latched = null; document.querySelectorAll('[data-k="' + k + '"]').forEach(el => el.classList.remove('down')); S.latchRel = !!same; release(k); S.latchRel = false }   // same = the same rack clicked again (a double click can clear it); a click anywhere else only closes it
 const hear = document.getElementById('hear');
 if (hear) hear.addEventListener('click', () => { au.unlock(); hear.classList.add('on'); hear.querySelector('span').textContent = 'Sound on';
   if (S.screen === 'boot') { if (S.boot.phase === 'wait') startIntro() } else if (!S.playing) play(true) });
@@ -1388,13 +1452,17 @@ if (hear) hear.addEventListener('click', () => { au.unlock(); hear.classList.add
    title: click starts · playing: click = play / stop · a held rack: click or drag a slider to set it, click outside to let go
    menu: click a row to go to it (again = A); on the page, the left third is ◀, the right third ▶, the middle A; a SAVES row picks that slot
    library: click a root, a family or a chord (a chosen chord again = use it) · chord editor: click the keys */
-const tapKey = k => { press(k); release(k) }, screenPoint = e => { const r = hiCv.getBoundingClientRect(); return [(e.clientX - r.left) / r.width * W, (e.clientY - r.top) / r.height * H] };
+const tapKey = k => { press(k); release(k) }, screenPoint = e => { const r = hiCv.getBoundingClientRect(), b = document.body.classList;
+  if (b.contains('turnL')) return [(r.bottom - e.clientY) / r.height * W, (e.clientX - r.left) / r.width * H];   // (Build 65) the handheld turned a quarter left on the page: the glass's x runs up, its y to the right
+  if (b.contains('turnR')) return [(e.clientY - r.top) / r.height * W, (r.right - e.clientX) / r.width * H];
+  if (b.contains('turnU')) return [(r.right - e.clientX) / r.width * W, (r.bottom - e.clientY) / r.height * H];   // turned a half
+  return [(e.clientX - r.left) / r.width * W, (e.clientY - r.top) / r.height * H] };
 function sliderAt(x, y, isDown) { const r = S.held, cx = W / 2; if (!r) return;
   if (x < cx - 90 || x > cx + 90 || y < 36 || y > 202) { if (isDown) { if (latched) unlatch(); else if (y < 20 && x > 110 && x < 210) latchRack(RACKKEYS[Math.max(0, Math.min(3, Math.round((x - (W / 2 - 15)) / 10)))]) } return }
   const i = Math.round((x - cx) / 44) + 1; if (i < 0 || i > 2 || Math.abs(x - (cx + (i - 1) * 44)) > 16 || y < 52 || y > 152) return;
   const fi = AU.RACKS[r].fx[i]; S.swirl[r] = false; S.rackSel[r] = i; S.heldUsed = true; au.setWet(fi.id, fi.bi ? clamp(Math.round((102 - y) / .4), -100, 100) : clamp(Math.round((142 - y) / .8), 0, 100)) }   // a mouse or finger on a slider moves it smoothly, 1% at a time (Zac 12-15)   // the FILTER's slider is centre-zero
 /* a rack opened from the screen stays open until it is tapped again or the screen is tapped outside its panel */
-function latchRack(k) { const was = latched; if (was) unlatch(was === k); else if (S.held) release(S.held); if (was === k) return; latched = k; const el = document.querySelector('[data-k="' + k + '"]'); if (el) el.classList.add('down'); press(k) }
+function latchRack(k) { const was = latched; if (was) unlatch(was === k); else if (S.held) release(S.held); if (was === k) return; latched = k; document.querySelectorAll('[data-k="' + k + '"]').forEach(el => el.classList.add('down')); press(k) }
 /* a click or tap on the BPM opens the TEMPO page (Zac 12-15: "if I click on the BPM ... it should just open the TEMPO") */
 function openTempo() { if (S.screen === 'play') tapKey('start'); if (S.screen !== 'menu') return; S.menuIdx = MENU.findIndex(m => m.k === 'TEMPO'); S.mlv = 0; enterPage() }
 function screenClick(e) { const [x, y] = screenPoint(e), s = S.screen, now = nowS();
@@ -1426,8 +1494,9 @@ function screenClick(e) { const [x, y] = screenPoint(e), s = S.screen, now = now
       if (hw !== undefined) { if (px < PW / 2 - hw - 2) return applyStep(c, -1); if (px > PW / 2 + hw + 2) return applyStep(c, 1); return }
       if (u < .35) return applyStep(c, -1); if (u > .65) return applyStep(c, 1); return }
     if (c.k === 'lab') { const r = c.hit(px, py); if (r >= 0 && r < labList(S.labEng).length) labPick(r); return }
-    if (c.k === 'rate') { const x = labList(S.labEng)[S.labSel[S.labEng]]; if (x) { labRate[x.id] = c.hit(px, py); labStore(); labKeep(x.id) } return }
+    if (c.k === 'rate') { if (c.set) { c.set(c.hit(px, py)); return } const x = labList(S.labEng)[S.labSel[S.labEng]]; if (x) { labRate[x.id] = c.hit(px, py); labStore(); labKeep(x.id) } return }
     if (c.k === 'saves' && S.recipe) { const n = recipeLines(S.facSel).length, q = Math.floor((py - SAVE_Y + 2.5) / SAVE_ROW), r = q < 0 || q >= SAVE_ROWS ? -1 : recTop(n) + q; if (r >= 0 && r < n) { if (r === S.recSel) recipeGo(); else S.recSel = r } return }
+    if (c.k === 'saves' && S.bank && !S.recipe && py >= ERATE_Y - 2.5 && px >= 20) { rateSet('fac', facNow(), clamp(Math.ceil((px - 28.9) / 16.4), 0, 10)); return }   // (Build 65) a finger on the RATE bar
     if (c.k === 'saves') { const r = c.hit(px, py), sk = S.bank ? 'facSel' : 'saveSel'; if (r >= 0 && r < (S.bank ? FACTORY.length : NSAVES)) { if (r === S[sk]) saveAct('a'); else { S[sk] = r; S.replaceUntil = 0 } } return }
     if (c.k === 'value') { dragCtl = {c, y, acc: 0, moved: false, side: u < .5 ? -1 : 1}; return } }   // a dial or the tempo: let go where you pressed = one step that way; drag up or down = turn it
   if (s === 'lib') { const r = Math.floor((y - 36) / 14.5), F = T.FAMILIES, fi = Math.max(0, F.findIndex(f => f.q.includes(S.libQ))); if (y > 216 || r < 0) return;
@@ -1476,7 +1545,7 @@ hiCv.addEventListener('wheel', e => { e.preventDefault(); const [x, y] = screenP
      (RESET, QUIT, EXPORT, TAP, EDIT) answers only to A or a click — a scroll over the RESET page used to reset the instrument */
   const cs = ctlsOf(MENU[S.menuIdx]); if (!cs.length) return; if (S.mlv === 0) enterPage();
   const j = ctlAt(x, y), k = j >= 0 ? j : S.ctl, c = cs[k]; if (!c) return; S.ctl = k;
-  if (c.k === 'value' || c.k === 'keys') c.step(d); else if (c.k === 'pick') applyStep(c, c.upIsMore ? d : -d); else if (c.k === 'saves') c.step(-d); else if (c.k === 'lab') labPick(S.labSel[S.labEng] - d); else if (c.k === 'rate') labRateBy(d) }, {passive: false});
+  if (c.k === 'value' || c.k === 'keys') c.step(d); else if (c.k === 'pick') applyStep(c, c.upIsMore ? d : -d); else if (c.k === 'saves') c.step(-d); else if (c.k === 'lab') labPick(S.labSel[S.labEng] - d); else if (c.k === 'rate') (c.by || labRateBy)(d) }, {passive: false});
 hiCv.addEventListener('pointermove', e => { if ((e.buttons & 1) && S.screen === 'play' && S.held) { const [x, y] = screenPoint(e); sliderAt(x, y, false) } });
 /* gamepad: standard mapping. "A right" layout puts A on the right-hand face button; "A bottom" puts it on the bottom one. */
 let padKey = null;
@@ -1486,6 +1555,10 @@ A.native = {
     if (on) { au.unlock() } },
   axes(x, y, z, rz) { nativePad.connected = true; nativePad.axes = [+x || 0, +y || 0, +z || 0, +rz || 0] },
   reset() { releaseAll() },   // the app went to the background
+  /* (Build 65, Zac 12-18: "closing the app still ends with a big square tone buzz") the app says the moment it starts to leave the screen — the swipe
+     home, the app switcher, a call — before the page itself hears it: silent at once (the music carries on underneath; the page going away stops it) */
+  away() { releaseAll(); au.hush(true, true) },
+  back() { if (!document.hidden) au.hush(false) },
   pad(print, name) { nativePad.print = print === 'right' || print === 'bottom' ? print : null; nativePad.name = String(name || '').slice(0, 60); padTold = {} },   // (Build 62) the app names the device and where its A is printed
 };
 /* EVERY CONTROLLER BY ITS OWN LETTERS (Build 61, Zac 12-17: "youve got my xbox controllers backways"; Build 62: the deep dive into every controller,
@@ -1536,7 +1609,7 @@ const hatDirs = v => { if (!(Math.abs(v) <= 1.05)) return []; const i = ((Math.r
 let stickDir = null;
 function pollPad() {
   const p = nativePad.connected ? nativePad : pickPad();   // inside the apps: their buttons, not the browser's gamepad list
-  padHere = !!p; padActive = p;
+  padHere = !!p; padActive = p; if (!nativePad.connected && padSeen !== padHere) { padSeen = padHere; applyLayout() }
   const key = p ? (p === nativePad ? 'app' : p.index + ':' + (p.id || '')) : null;
   if (padKey !== null && key !== padKey) { for (const k in padPrev) if (padPrev[k]) { padPrev[k] = false; down.delete(k); release(k) } }   // the controller dropped out or another took over: its buttons are let go
   if (!p) { padKey = null; return }
@@ -1600,8 +1673,7 @@ const PIANO = {x: 20, y: 140, ww: 280 / 15, wh: 56, bw: 11.2, bh: 34, lo: 48};  
 function pianoKeys() { const out = []; let wi = 0; for (let m = PIANO.lo; m <= PIANO.lo + 24; m++) { const black = [1, 3, 6, 8, 10].includes(m % 12);
   if (!black) { out.push({m, black, x: PIANO.x + wi * PIANO.ww, w: PIANO.ww, h: PIANO.wh}); wi++ } else out.push({m, black, x: PIANO.x + wi * PIANO.ww - PIANO.bw / 2, w: PIANO.bw, h: PIANO.bh}) } return out }
 function pianoClick(e) {
-  const r = hiCv.getBoundingClientRect(), x = (e.clientX - r.left) / r.width * W, y = (e.clientY - r.top) / r.height * H;
-  const ks = pianoKeys();
+  const [x, y] = screenPoint(e), ks = pianoKeys();
   const hit = ks.filter(k => k.black).find(k => x >= k.x && x < k.x + k.w && y >= PIANO.y && y < PIANO.y + k.h) || ks.filter(k => !k.black).find(k => x >= k.x && x < k.x + k.w && y >= PIANO.y && y < PIANO.y + k.h);
   if (hit) { S.cursor = hit.m; press('a') }
 }
@@ -1773,8 +1845,8 @@ function label(s, y, c) { hi.text(s, PC, y, {c: c || WHITE, align: 'c', track: 1
    chipHalf remembers how wide the word is, so a click or a finger anywhere left of the word steps back and anywhere right of it steps on. */
 const OWN_BUTTONS = /[?&]nova(&|=|$)/.test(location.search), IN_APP = /[?&]native(&|=|$)/.test(location.search);
 let padHere = false, pointForce = null;
-A.game_pad = {padProfile, faceOf, layOf, hatDirs};   // (tests)
-const pointing = () => pointForce !== null ? pointForce : !(OWN_BUTTONS || (document.body.classList.contains('full') && (padHere || IN_APP)));
+A.game_pad = {padProfile, faceOf, layOf, hatDirs, screenPoint};   // (tests)
+const pointing = () => pointForce !== null ? pointForce : !(OWN_BUTTONS || (document.body.classList.contains('full') && !document.body.classList.contains('tpads') && (padHere || IN_APP)));   // (Build 65) the full screen with the copied controls is touched like the handheld
 const chipHalf = {};
 function sideArrows(x0, x1, y, on) { if (!(on && S.editing) && !pointing()) return; hi.text('◀', x0, y, {c: EMB}); hi.text('▶', x1, y, {c: EMB, align: 'r'}) }
 /* (Build 62, the menu law) THE SHARED PIECES. Sizes: UI words sc .714 (cap 10 in the design), field labels .61, big names .96.
@@ -1794,7 +1866,7 @@ function card(x, y, w, h, name, val, on, valC) { hi.frame(x, y, w, h, HD); hi.te
 function rowSel(y, sel) { if (sel) { hi.rect(PX + 6.5, y - 2.5, 181.5, SAVE_ROW, SELF); hi.rect(PX + 6.5, y - 2.5, 1, SAVE_ROW, EMB) } }
 function rowNum(y, s, c) { hi.text(s, PX + 25, y + .6, {c, sc: .55, track: .3, align: 'r'}) }
 function rowBpm(y, bpm, sel, pre) { const w = hi.text(String(bpm), PX + 171.5, y, TX(sel ? WHITE : LIGHT, {align: 'r', track: .45})); hi.text('BPM', PX + 173, y + 1.5, {c: MID, sc: .5, track: .3}); if (pre) hi.text(pre, PX + 166 - w, y, TX(MID, {align: 'r', track: .45})); return w + (pre ? hi.textW(pre, .714) + pre.length * .45 + 5 : 0) }
-function scrollBar(top, n) { const ty = PY + SAVE_Y - 2.5, th = SAVE_ROWS * SAVE_ROW, bh = Math.max(6, th * SAVE_ROWS / Math.max(n, SAVE_ROWS)), by = ty + (th - bh) * top / Math.max(1, n - SAVE_ROWS); hi.uline(PX + 193, ty, PX + 193, ty + th, HAIR); hi.rect(PX + 192.5, by, 1, bh, LIGHT) }
+function scrollBar(top, n, rows) { rows = rows || SAVE_ROWS; const ty = PY + SAVE_Y - 2.5, th = rows * SAVE_ROW, bh = Math.max(6, th * rows / Math.max(n, rows)), by = ty + (th - bh) * top / Math.max(1, n - rows); hi.uline(PX + 193, ty, PX + 193, ty + th, HAIR); hi.rect(PX + 192.5, by, 1, bh, LIGHT) }
 const fitW = (s, w, sc, tr) => { sc = sc || .714; tr = tr == null ? .45 : tr; while (s.length > 1 && hi.textW(s, sc) + (s.length - 1) * tr > w) s = s.slice(0, -1); return s };
 function chips(names, sel, y, on, dim) { const n = names.length, w = hi.textW(names[sel]) + names[sel].length - 1; label(names[sel], y, dim ? DIM : on === false ? LIGHT : WHITE);
   if (on !== false && !dim) { hi.uline(PC - w / 2, y + 9.5, PC + w / 2, y + 9.5, EMB) }
@@ -1813,6 +1885,9 @@ function dial(x, y, r, v10, name, on, shown, mode) { const a0 = Math.PI * .75, a
 const DODECA_V = (() => { const f = (1 + Math.sqrt(5)) / 2, g = 1 / f, v = []; for (const x of [-1, 1]) for (const y of [-1, 1]) for (const z of [-1, 1]) v.push([x, y, z]);
   for (const a of [-1, 1]) for (const b of [-1, 1]) { v.push([0, a * g, b * f]); v.push([a * g, b * f, 0]); v.push([a * f, 0, b * g]) } return v })();
 const DODECA_E = (() => { const e = [], d = 2 / ((1 + Math.sqrt(5)) / 2); for (let i = 0; i < 20; i++) for (let j = i + 1; j < 20; j++) if (Math.abs(Math.hypot(DODECA_V[i][0] - DODECA_V[j][0], DODECA_V[i][1] - DODECA_V[j][1], DODECA_V[i][2] - DODECA_V[j][2]) - d) < 1e-6) e.push([i, j]); return e })();
+/* (Build 65, Zac 12-18: "the lead has the appropriate logo size. But the icon for like base is too small ... bulk up that art size for beds and base")
+   BASS's planet and BEDS's sun are flat, wide drawings: in a card they are drawn half as large again, so all three fill their boxes alike */
+const ICON_BULK = [1.5, 1.5, 1];
 function iconWorld(e, cx, cy, t, L, lit, k) { k = k || 1;   // k: smaller in a tight spot (the ENGINE page's stacked cards)
   const c1 = lit ? HL : HG, c2 = lit ? HG : HD;
   if (e === 0) { hi.uellipse(cx, cy, 19, 5, c2, 'back'); hi.udisc(cx, cy, 9, [0, 0, 0]); hi.ucirc(cx, cy, 9, c1);
@@ -1868,13 +1943,17 @@ function pgEngine(L, t) {
   /* (Build 62, the menu law · 03-Engine) the engine you are on: an orange outline and a warm ground; the others asleep */
   for (let e = 0; e < 3; e++) { const x = PX + ENG_X, y = PY + ENG_Y + e * (ENG_H + ENG_GAP), sel = e === S.engine;
     if (sel) hi.rect(x, y, ENG_W, ENG_H, GLOW); hi.frame(x, y, ENG_W, ENG_H, sel ? EMB : HD);
-    { const g = hi.ctx, cx = x + ENG_W / 2, cy = y + 15.5, k = .5, lw = hi.lw; g.save(); g.translate(cx, cy); g.scale(k, k); g.translate(-cx, -cy); hi.lw = lw / k; iconWorld(e, cx, cy, t, L, sel); hi.lw = lw; g.restore() }   /* the world's icon, small (the design) */ hi.text(AU.ENGINES[e].name, x + ENG_W / 2, y + 30.5, TX(sel ? WHITE : LIGHT, {align: 'c', track: .9})) }
+    { const g = hi.ctx, cx = x + ENG_W / 2, cy = y + 15.5, k = .5 * ICON_BULK[e], lw = hi.lw; g.save(); g.translate(cx, cy); g.scale(k, k); g.translate(-cx, -cy); hi.lw = lw / k; iconWorld(e, cx, cy, t, L, sel); hi.lw = lw; g.restore() }   /* the world's icon, small (the design) */ hi.text(AU.ENGINES[e].name, x + ENG_W / 2, y + 30.5, TX(sel ? WHITE : LIGHT, {align: 'c', track: .9})) }
   /* the nine sounds, a ruled list: the chosen one lit with an orange edge and dot; a sound you have shaped wears a white dot */
   AU.ENGINES[S.engine].sounds.forEach((sd, i) => { const y = PY + SND_Y + i * SND_ROW, x = PX + SND_X, sel = i === S.sound[S.engine], shaped = S.shape[S.engine][i].some(v => v !== 5);
     if (sel) { hi.rect(x, y, SND_W, SND_ROW, SELF); hi.rect(x, y, 1, SND_ROW, EMB) }
     hi.uline(x, y + SND_ROW, x + SND_W, y + SND_ROW, HAIR);
     hi.udisc(x + 6, y + SND_ROW / 2, .9, sel ? EMB : shaped ? WHITE : MID);
-    const tw = hi.textW(sd.name, .714) + (sd.name.length - 1) * .45, avail = SND_W - 16, k = tw > avail ? .714 * avail / tw : .714; hi.text(sd.name, x + 12, y + SND_ROW / 2 - 2.5 * k / .714, TX(sel ? WHITE : LIGHT, {sc: k, track: .45})) });
+    const tw = hi.textW(sd.name, .714) + (sd.name.length - 1) * .45, avail = SND_W - 26, k = tw > avail ? .714 * avail / tw : .714; hi.text(sd.name, x + 12, y + SND_ROW / 2 - 2.5 * k / .714, TX(sel ? WHITE : LIGHT, {sc: k, track: .45}));
+    const r = rates.snd[sndKey(S.engine, i)]; hi.text(r == null ? '-' : String(r), x + SND_W - 3, y + SND_ROW / 2 - 2.5, TX(r == null ? DIM : r >= 7 ? EMB : sel ? WHITE : MID, {align: 'r'})) });   // (Build 65) its rating, as in the LAB
+  { const r = rates.snd[sndNow()], on = S.mlv === 1 && S.ctl === 3;   // (Build 65) RATE: the chosen sound's rating, ten boxes, as in the LAB
+    hi.text('RATE', PX + ENG_X + ENG_W, PY + ERATE_Y + 1.3, {c: on ? WHITE : LIGHT, sc: .61, track: .65, align: 'r'});   // (under the sounds' column, so ▼ from the engines still reaches VOICE)
+    for (let k = 1; k <= 10; k++) { const xx = PX + SND_X + (k - 1) * ERATE_P; if (r != null && k <= r) hi.rect(xx, PY + ERATE_Y, ERATE_P - 1.3, 6.8, k === r ? EMB : LIGHT); else hi.frame(xx, PY + ERATE_Y, ERATE_P - 1.3, 6.8, HD) } }
   /* VOICE: MONO | POLY for this sound — the one in use lit orange */
   const mo = monoNow(), y = PY + VOICE_Y, h = VOICE_H, x = PX + SND_X, w = SND_W / 2;
   [['MONO', mo], ['POLY', !mo]].forEach(([nm, on], k) => { const xx = x + k * (w - .5); if (on) hi.rect(xx, y, w + .5, h, TINT); hi.frame(xx, y, w + .5, h, on ? EMB : HD); hi.text(nm, xx + w / 2, y + h / 2 - 2.5, TX(on ? EMB : LIGHT, {align: 'c'})) });
@@ -2171,7 +2250,7 @@ function pgSaves(L, t) {
   /* the card: the world's picture in a square, then five lines — name · engine and sound · key · how it moves · its technique (or its effects) */
   const card = S.bank ? facCard(S.facSel) : sv, line = (str, y, c, sc0) => { sc0 = sc0 || .714; const tr = sc0 > .8 ? .8 : .45, w = hi.textW(str, sc0) + (str.length - 1) * tr, k = Math.max(.8, Math.min(1, tw / w)); hi.text(fitW(str, tw / k, sc0, tr), tx, y + 2.5 * (1 - k), {c, sc: sc0 * k, track: tr * k}) };
   if (card && !S.naming) { const f = card.info, bx = PX + 6.5, by = PY + 23.5; hi.frame(bx, by, 41.5, 41.5, HD);
-    { const g = hi.ctx, cx = bx + 20.75, cy = by + 20.75, k = .6, lw = hi.lw; g.save(); g.translate(cx, cy); g.scale(k, k); g.translate(-cx, -cy); hi.lw = lw / k; iconWorld(f.e, cx, cy, t, L, true); hi.lw = lw; g.restore() }
+    { const g = hi.ctx, cx = bx + 20.75, cy = by + 20.75, k = .6 * ICON_BULK[f.e], lw = hi.lw; g.save(); g.translate(cx, cy); g.scale(k, k); g.translate(-cx, -cy); hi.lw = lw / k; iconWorld(f.e, cx, cy, t, L, true); hi.lw = lw; g.restore() }
     line(card.name || f.sound, PY + 24, WHITE, .96); line(f.engine + ' · ' + f.sound, PY + 35.5, LIGHT);
     if (f.fac) line(f.key, PY + 43.5, WHITE); else { let str = f.key + ' · ' + f.bpm + ' BPM', q = 0; for (; q < f.chords.length; q++) { const nx = str + (q ? ' ' : ' · ') + f.chords[q].split('/')[0]; if (hi.textW(nx + (q < f.chords.length - 1 ? ' +9' : ''), .714) + nx.length * .45 > tw / .8) break; str = nx } line(q === f.chords.length ? str : q ? str + ' +' + (f.chords.length - q) : str + ' · ' + f.chords.length + ' CHORDS', PY + 43.5, WHITE) }
     line(f.feel, PY + 51.5, LIGHT);
@@ -2216,11 +2295,14 @@ function recipeGo() { const ln = recipeLines(S.facSel)[S.recSel]; if (!ln) retur
 function recipeRows() { const L = recipeLines(S.facSel), top = recTop(L.length); scrollBar(top, L.length);
   for (let q = 0; q < SAVE_ROWS && top + q < L.length; q++) { const r = top + q, [pg, txt] = L[r], y = PY + SAVE_Y + q * SAVE_ROW, sel = r === S.recSel, nm = RECIPE_PAGE[pg] || pg;
     rowSel(y, sel); hi.text(nm, PX + 11, y + .6, {c: sel ? EMB : DIM, sc: .55, track: .3}); hi.text(fitW(txt, 132), PX + 54, y, TX(sel ? WHITE : LIGHT, {track: .45})) } }
-function facRows() { facView(); const N = FACTORY.length, i = S.facSel; scrollBar(S.facTop, N);
-  for (let q = 0; q < SAVE_ROWS && S.facTop + q < N; q++) { const r = S.facTop + q, y = PY + SAVE_Y + q * SAVE_ROW, f = FACTORY[r], sel = r === i, cur = r === lastRecipe;
+function facRows() { facView(); const N = FACTORY.length, i = S.facSel; scrollBar(S.facTop, N, FAC_ROWS);
+  for (let q = 0; q < FAC_ROWS && S.facTop + q < N; q++) { const r = S.facTop + q, y = PY + SAVE_Y + q * SAVE_ROW, f = FACTORY[r], sel = r === i, cur = r === lastRecipe;
     rowSel(y, sel); if (cur) hi.text('▶', PX + 11, y + .9, {c: EMB, sc: .5});   // ▶ = the one the randomizer dealt last, or you loaded
     rowNum(y, String(r + 1), cur || sel ? EMB : DIM);
-    const rw = rowBpm(y, f.bpm, sel); hi.text(fitW(f.name, 140 - rw), PX + 28, y, TX(sel || cur ? WHITE : LIGHT, {track: .45})) } }
+    const rw = rowBpm(y, f.bpm, sel); hi.text(fitW(f.name, 140 - rw), PX + 28, y, TX(sel || cur ? WHITE : LIGHT, {track: .45}));
+    const rt = rates.fac[f.name]; hi.text(rt == null ? '-' : String(rt), PX + 190.5, y + .6, {c: rt == null ? DIM : rt >= 7 ? EMB : sel ? WHITE : MID, sc: .61, track: .3, align: 'r'}) }   // (Build 65) its rating
+  { const rt = rates.fac[facNow()]; hi.text('RATE', PX + 6.5, PY + ERATE_Y + 1.3, {c: LIGHT, sc: .61, track: .65});   // (Build 65) the chosen preset's rating: ten boxes at the foot of the page, as on ENGINE (a finger sets it)
+    for (let k = 1; k <= 10; k++) { const xx = PX + 28.9 + (k - 1) * 16.4; if (rt != null && k <= rt) hi.rect(xx, PY + ERATE_Y, 14.8, 6.8, k === rt ? EMB : LIGHT); else hi.frame(xx, PY + ERATE_Y, 14.8, 6.8, HD) } } }
 function pgButtons() {   // (Build 62, the menu law · 13-Buttons)
   const cx = PC, cy = PY + 41.1, d = 17.9, bottom = layNow() === 'bottom';
   const pos = bottom ? {y: [0, -1], b: [1, 0], a: [0, 1], x: [-1, 0]} : {x: [0, -1], a: [1, 0], b: [0, 1], y: [-1, 0]};
@@ -2454,7 +2536,8 @@ if (S.boot.phase === 'title') atTitle();   // ?skipintro (tests): land on the fi
    If an earlier tap already asked and the sound still is not running, that sound system is broken: a fresh one is built right here,
    inside this tap, where a phone allows it to start. */
 let wakeTry = 0;
-for (const ev of ['touchend', 'click', 'keydown']) addEventListener(ev, () => { if (au.ready() || au.dead) return; const t = performance.now();
+for (const ev of ['touchend', 'pointerup', 'click', 'keydown']) addEventListener(ev, () => { if (au.ready() || au.dead) return;   // (Build 65: + pointerup — a held button no longer makes a click on a phone)
+ const t = performance.now();
   if (wakeTry && t - wakeTry > 400 && t - wakeTry < 20000 && au.ac) { rebuildAudio('a tap did not wake the sound'); wakeTry = 0 } else wakeTry = t;
   au.unlock() }, {capture: true, passive: true});
 /* the sound system's own state, in the log; when it comes back after the phone took it away, no stutter or chop is left half-way */
@@ -2478,6 +2561,6 @@ try { if (navigator.audioSession) navigator.audioSession.type = 'playback' } cat
 try { au.build(); prepIntro().catch(() => {}); const ac = au.ac; A.log('load', {ua: navigator.userAgent.replace(/^Mozilla\/5\.0 /, '').slice(0, 140), sr: ac && ac.sampleRate, screen: innerWidth + 'x' + innerHeight + '@' + (devicePixelRatio || 1)});
   // sound back after the phone took it away (a call, the lock screen): no stutter or chop is left half-way; both rejoin on the next bar line
   watchAc(au.ac) } catch (e) {}   // the launch waits for a press on every device (Zac 12-15: "it needs to launch right on PRESS ANY BUTTON"); it never starts by itself because the browser happens to allow sound
-A.game = {worlds, sky, setView, viewNow, toggleView: () => setView(viewNow() === 'full' ? 'hand' : 'full'), padView: has => { if (!S.view) document.body.classList.toggle('full', !!has) },   // (Build 62) the apps: a controller = the screen alone, unless VISUAL was picked by hand
+A.game = {worlds, sky, setView, viewNow, toggleView: () => setView(viewNow() === 'full' ? 'hand' : 'full'), padView: has => { appPad = !!has; applyView() },   // (Build 62) the apps: a controller = the screen alone, unless VISUAL was picked by hand (Build 65: and the copied controls step aside)
    capture, loadPatch, simNotes, applyFactory, recipeLines, recipeGo, machIds: MACH_IDS, machOn, nSimple, barsOf, kickVel, swingNow: () => swingNow(R.lanesFor(S.pattern, S.cx, S.poly), R.lanesFor(S.pattern, S.cx, S.poly).grid), factory: FACTORY, loadFactory, lastPreset: () => lastRecipe, mach: {step: machStep, state: () => mst, seq: dirSequence}, recRange: () => recRange().slice(), loadRange, rebuild: why => rebuildAudio(why || 'test'), ctls: k => CTL[k] || [], pointing: v => { pointForce = v === undefined ? null : !!v; return pointing() }, S, press, release, au, enterPlay, roll, clock: () => ({steps: stepLog.slice(), drumT, drumNo}), played: () => events.slice(), recipes: RECIPES, bars: () => barsAcc, menu: MENU, menuY, beats: BEATS, bootT: () => bootTime(), saves: () => saves, exportLoop, exportName};
 })(window.ARP = window.ARP || {});

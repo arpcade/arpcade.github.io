@@ -121,11 +121,11 @@ body.phone .lbl,body.appmode .lbl{bottom:auto;top:calc(var(--up) / -2);transform
 body.phone .lbl:after,body.appmode .lbl:after{content:"";position:absolute;left:50%;top:calc(100% + 8px);width:1px;height:calc(var(--up) / 2 - 22px);background:currentColor;opacity:.45}
 body.full .lbl{display:none}
 @media (orientation:landscape){
-  body.phone .dev,body.appmode .dev{width:calc(86svh * .7156);--up:7svh;margin-top:7svh}
-  body.phone,body.appmode{justify-content:flex-start}
-  body.phone .phfoot,body.appmode .phfoot{top:50%;left:100%;right:auto;width:max-content;margin-left:28px}
-  body.phone .lbl,body.appmode .lbl{font-size:11px}
-  body.phone .lbl:after,body.appmode .lbl:after{display:none}
+  body.phone:not(.turn) .dev,body.appmode:not(.turn) .dev{width:calc(86svh * .7156);--up:7svh;margin-top:7svh}
+  body.phone:not(.turn),body.appmode:not(.turn){justify-content:flex-start}
+  body.phone:not(.turn) .phfoot,body.appmode:not(.turn) .phfoot{top:50%;left:100%;right:auto;width:max-content;margin-left:28px}
+  body.phone:not(.turn) .lbl,body.appmode:not(.turn) .lbl{font-size:11px}
+  body.phone:not(.turn) .lbl:after,body.appmode:not(.turn) .lbl:after{display:none}
 }
 /* inside the phone app: only the handheld, fitted to the screen (the website's banner, heading and help stay on the website) */
 body.appmode{padding:0;justify-content:center;min-height:100svh;background:#000}
@@ -133,8 +133,68 @@ body.appmode .testbar,body.appmode header{display:none}
 /* screen-only on a phone or in the phone app (a controller was connected): the game fills the display here too — the phone rules above must not shrink it */
 body.full.phone .dev,body.full.appmode .dev{width:min(100vw,133.333vh);margin-top:0}
 body.full.phone,body.full.appmode{justify-content:center}
+/* ON A PHONE THE VIEW IS PICKED, NEVER TILTED (Build 65, Zac 12-18: "No tilt/change on the handheld ... It should have to be like something you
+   select, because I really want people on the phone to just default to the Game Boy"). js/main.js sets body.turn (and which way: turnL / turnR)
+   when the screen is held the other way from the view: THE HANDHELD on a phone held sideways, or the horizontal full screen on a phone held
+   upright. The whole page then turns a quarter inside the screen, its width and height swapped. --vw / --vh are the page's own width and height,
+   MEASURED by js/main.js (Zac's iPhone 12-18, inside the Claude app: the browser's own svh unit came out a fraction of the real height there, and
+   the full screen shrank to a postage stamp); the units below are only the fallback. */
+body{--vw:100vw;--vh:100svh}
+body.turn{--vw:100svh;--vh:100vw;position:fixed;left:50%;top:50%;width:var(--vw);height:var(--vh);min-height:0;transform:translate(-50%,-50%) rotate(-90deg)}
+body.turn.turnR{transform:translate(-50%,-50%) rotate(90deg)}
+body.turn.turnU{--vw:100vw;--vh:100svh;transform:translate(-50%,-50%) rotate(180deg)}   /* the phone turned all the way round: the page turns a half back */
+body.turn:not(.full) .dev{--dw:min(var(--vw),calc((var(--vh) - 64px) * .7156));--up:max(0px,calc((var(--vh) - var(--dw) * 1.3975) / 2))}
+/* THE HORIZONTAL FULL SCREEN ON A PHONE (Build 65, Zac 12-18: "make the 4:3 screen take up as much of the iPhone screen as you can ... copy exactly how
+   these buttons kind of look and feel. Same kind of shape ... some on the left, some on the right" · "just draw in that vectored style ... Similar to how
+   you have LB, L, R, and RB, do the same thing for all the other ones"): the screen as tall as the phone, and the handheld's controls drawn in hairline
+   either side of it — left: LB · L, the d-pad, SELECT; right: R · RB, A B X Y, ● and START. A whole quarter of a pad is its arm or its button, so a
+   thumb never misses; whatever is pressed lights orange. Gone while a controller is connected (body.tpads, js/main.js). */
+.pads{display:none}
+body.full.tpads{--safe:max(env(safe-area-inset-left,0px),env(safe-area-inset-right,0px));--sw:min(calc(var(--vh) * 4 / 3),calc(var(--vw) - 2 * (150px + var(--safe))));--bh:clamp(40px,calc(var(--vh) * .15),64px)}
+body.full.tpads.turn:not(.turnU){--safe:max(env(safe-area-inset-top,0px),env(safe-area-inset-bottom,0px))}   /* the grips' outer edges are the phone's own: its sides on its side, its top and bottom when turned */
+body.full.tpads .dev{width:var(--sw);margin-top:0}
+body.tpads .pads{display:block;position:fixed;inset:0;pointer-events:none;-webkit-touch-callout:none;user-select:none;-webkit-user-select:none}
+.grip{position:absolute;top:0;bottom:0;width:calc((var(--vw) - var(--sw)) / 2);display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding-bottom:6px;pointer-events:auto;touch-action:none;
+  --d:min(calc((var(--vw) - var(--sw)) / 2 - var(--safe) - 24px),calc(var(--vh) - 2.2 * var(--bh) - 20px))}
+.grip.gl{left:0;padding-left:var(--safe)}.grip.gr{right:0;padding-right:var(--safe)}
+.tp{border:0;padding:0;margin:0;background:transparent;cursor:pointer;touch-action:none;outline:none;color:inherit;font:inherit}
+.tp:focus-visible{box-shadow:0 0 0 2px var(--ember)}
+/* the pills: the shoulders on top (the bumper outside), SELECT · ● · START underneath — a hairline outline, grey lettering, orange while held */
+.grip .sh{display:flex;width:100%;height:var(--bh);flex:none}
+.grip .sys{display:flex;align-items:center;justify-content:center;gap:2px;width:100%;height:var(--bh);flex:none}
+.sb{flex:1;display:flex;align-items:center;justify-content:center;height:100%}
+.pl{display:flex;align-items:center;justify-content:center;height:100%;padding:0 3px}
+.sb span,.pl span{pointer-events:none;min-width:52px;padding:9px 14px 8px;border:1px solid #3a3a3d;border-radius:99px;color:var(--mute);font:500 13px/1 ui-monospace,"SF Mono",Menlo,monospace;letter-spacing:.16em;text-align:center;transition:color .08s,border-color .08s,background-color .08s}
+.pl span{min-width:0;padding:9px 12px 8px;letter-spacing:.12em;font-size:12px}
+.pl.hm span{min-width:0;width:34px;height:34px;padding:0;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:11px;letter-spacing:0}
+.sb.down span,.pl.down span{color:var(--ember);border-color:var(--ember)}
+/* the pads, drawn: a cross in a ring (its arrows in its arms), and A B X Y in a diamond — A orange, as on the handheld */
+.disc{position:relative;flex:none;width:var(--d);height:var(--d)}
+.disc .w{position:absolute;inset:0}
+.wu{clip-path:polygon(0 0,100% 0,50% 50%)}.wr{clip-path:polygon(100% 0,100% 100%,50% 50%)}.wd{clip-path:polygon(0 100%,100% 100%,50% 50%)}.wl{clip-path:polygon(0 0,0 100%,50% 50%)}
+.disc svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible;fill:none;stroke:#3a3a3d;stroke-width:1;stroke-linejoin:round}
+.disc svg *{vector-effect:non-scaling-stroke;transition:stroke .08s,fill .08s}
+.disc svg .rim{stroke:#232325}
+.disc svg .tri{fill:var(--mute);stroke:none}
+.disc svg .arm{fill:rgba(251,87,1,0)}
+.disc svg text{fill:var(--mute);stroke:none;font:500 13px ui-monospace,"SF Mono",Menlo,monospace;text-anchor:middle}
+.disc svg .ka{stroke:var(--ember)}.disc svg .ka+text{fill:var(--ember)}
+.wu.down~svg .u,.wr.down~svg .r,.wd.down~svg .d,.wl.down~svg .l{stroke:var(--ember);fill:rgba(251,87,1,.14)}
+.wu.down~svg .tri.u,.wr.down~svg .tri.r,.wd.down~svg .tri.d,.wl.down~svg .tri.l{fill:var(--ember);stroke:none}
+.wu.down~svg .kx+text,.wr.down~svg .ka+text,.wd.down~svg .kb+text,.wl.down~svg .ky+text{fill:var(--ember)}
+.wr.down~svg .ka{fill:var(--ember)}.wr.down~svg .ka+text{fill:#000}
+@supports not (height:1svh){
+  body{--vh:100vh}
+  body.turn{--vw:100vh}
+}
 /* a finger on the bare background of a phone page never scrolls, zooms or pulls to refresh (the CONTROLS sheet still scrolls: it is its own scroller) */
 html{overscroll-behavior:none}
+/* NOTHING ZOOMS, NOTHING SELECTS (Build 65, Zac 12-18: "when I hold certain buttons like X, A, Y, or B ... it zooms in on them on my phone ... I don't
+   want it to zoom ever"): a held button is a held button, never a word to select under the phone's magnifier or a picture to save. Only the game
+   log's text can be selected (to copy it). The page itself stops the double-tap and pinch zoom (js/main.js). */
+.dev,.pads,.dev *,.pads *,canvas{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+body.phone,body.appmode{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-text-size-adjust:100%}
+#log-text{-webkit-user-select:text;user-select:text;-webkit-touch-callout:default}
 body.phone,body.appmode{touch-action:none}
 /* browsers without the small-viewport unit (iPhones before iOS 15.4): the same sizes from the plain viewport height, so the handheld is never 0 wide */
 @supports not (height:1svh){
@@ -142,7 +202,9 @@ body.phone,body.appmode{touch-action:none}
   body.phone{min-height:100vh;height:100vh}
   body.appmode{min-height:100vh}
   body.phone .dev,body.appmode .dev{--dw:min(100vw,calc((100vh - 64px) * .7156));--up:max(0px,calc((100vh - var(--dw) * 1.3975) / 2))}
-  @media (orientation:landscape){body.phone .dev,body.appmode .dev{width:calc(86vh * .7156);--up:7vh;margin-top:7vh}}
+  @media (orientation:landscape){body.phone:not(.turn) .dev,body.appmode:not(.turn) .dev{width:calc(86vh * .7156);--up:7vh;margin-top:7vh}}
+  body.turn{width:100vh}
+  body.turn .dev{--dw:min(100vh,calc((100vw - 64px) * .7156));--up:max(0px,calc((100vw - var(--dw) * 1.3975) / 2))}
 }
 </style>
 </head>
@@ -168,6 +230,19 @@ body.phone,body.appmode{touch-action:none}
     <button class="z s shr" data-k="r" aria-label="r" style="left:73.503%;top:0.107%;width:8.533%;height:2.785%"></button><span class="lbl" style="left:73.503%;width:8.533%">R</span>
     <button class="z s shrb" data-k="r2" aria-label="right bumper" style="left:84.6%;top:1.4%;width:13.6%;height:4%"></button><span class="lbl" style="left:84.6%;width:13.6%">RB</span>
     <div class="phfoot"><p>A BAZOOKA ZAC PRODUCTION</p><button class="ctlbtn" id="ctl-open" type="button">CONTROLS</button></div>
+</div>
+<!-- (Build 65) the horizontal FULL SCREEN on a phone: the handheld's controls drawn either side of the screen (see .pads in the style above) -->
+<div class="pads">
+  <div class="grip gl">
+    <div class="sh"><button class="tp sb" data-k="l2" aria-label="left bumper"><span>LB</span></button><button class="tp sb" data-k="l" aria-label="l"><span>L</span></button></div>
+    <div class="disc dp"><button class="tp w wu" data-k="up" aria-label="up"></button><button class="tp w wr" data-k="right" aria-label="right"></button><button class="tp w wd" data-k="down" aria-label="down"></button><button class="tp w wl" data-k="left" aria-label="left"></button><svg viewBox="0 0 100 100" aria-hidden="true"><circle class="rim" cx="50" cy="50" r="49"/><path class="arm u" d="M36 36V9a2 2 0 0 1 2-2h24a2 2 0 0 1 2 2v27"/><path class="arm r" d="M64 36h27a2 2 0 0 1 2 2v24a2 2 0 0 1-2 2H64"/><path class="arm d" d="M64 64v27a2 2 0 0 1-2 2H38a2 2 0 0 1-2-2V64"/><path class="arm l" d="M36 64H9a2 2 0 0 1-2-2V38a2 2 0 0 1 2-2h27"/><path class="tri u" d="M50 14l5.5 8h-11z"/><path class="tri r" d="M86 50l-8 5.5v-11z"/><path class="tri d" d="M50 86l-5.5-8h11z"/><path class="tri l" d="M14 50l8-5.5v11z"/><circle cx="50" cy="50" r="5"/></svg></div>
+    <div class="sys"><button class="tp pl" data-k="select" aria-label="select"><span>SELECT</span></button></div>
+  </div>
+  <div class="grip gr">
+    <div class="sh"><button class="tp sb" data-k="r" aria-label="r"><span>R</span></button><button class="tp sb" data-k="r2" aria-label="right bumper"><span>RB</span></button></div>
+    <div class="disc fb"><button class="tp w wu" data-k="x" aria-label="x"></button><button class="tp w wr" data-k="a" aria-label="a"></button><button class="tp w wd" data-k="b" aria-label="b"></button><button class="tp w wl" data-k="y" aria-label="y"></button><svg viewBox="0 0 100 100" aria-hidden="true"><circle class="kx" cx="50" cy="21" r="16"/><text x="50" y="25.5">X</text><circle class="ka" cx="79" cy="50" r="16"/><text x="79" y="54.5">A</text><circle class="kb" cx="50" cy="79" r="16"/><text x="50" y="83.5">B</text><circle class="ky" cx="21" cy="50" r="16"/><text x="21" y="54.5">Y</text></svg></div>
+    <div class="sys"><button class="tp pl hm" data-k="home" aria-label="home"><span>●</span></button><button class="tp pl" data-k="start" aria-label="start"><span>START</span></button></div>
+  </div>
 </div>
 <section class="help" id="help" aria-label="Controls" hidden>
  <div class="sheet">

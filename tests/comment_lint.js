@@ -7,6 +7,8 @@ for (const f of fs.readdirSync(path.join(__dirname, '..', 'js')).filter(f => f.e
     if (at < 0) return; const tail = ln.slice(at + 2);
     // (2.34) also a swallowed ASSIGNMENT: `this.x = …;` or `name = …;` inside the comment's text (an engine's filter went missing this way)
     if (/(^|[\s;])(this\.)?[a-zA-Z_$][\w$]*(\.[\w$]+)*\s*=\s*[^=\s][^;]*;/.test(tail.replace(/'[^']*'|"[^"]*"/g, '')) && /;\s*$|;\s*\/\//.test(tail)) { bad.push(f + ':' + (i + 1) + '  ' + tail.trim().slice(0, 90)); return }
+    // (Build 65) also a swallowed PROPERTY: `name: value,` at the comment's end (the intro's orange went missing this way, 12-18)
+    if (/(^|[\s,{])[a-zA-Z_$][\w$]*\s*:\s*('[^']*'|"[^"]*"|-?[\d.]+|true|false|null|[A-Z_$][\w$.]*)\s*,\s*$/.test(tail)) { bad.push(f + ':' + (i + 1) + '  ' + tail.trim().slice(0, 110)); return }
     if (/[\w$\])]\s*\([^)]*\)\s*;\s*\S[^]*[;}]\s*$/.test(tail) && /\b(const|let|if|else|for|return|[a-z]\w*\.[a-zA-Z]\w*\()/.test(tail.replace(/'[^']*'|"[^"]*"/g, ''))) bad.push(f + ':' + (i + 1) + '  ' + tail.trim().slice(0, 110));
   });
 }

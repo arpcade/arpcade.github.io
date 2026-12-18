@@ -39,7 +39,7 @@ gate launch "file://$PWD/index.html" 600 1000 tests/launch_noskip.json
 gate monkey "file://$PWD/index.html?skipintro" 600 1000 tests/monkey.json 300000
 # the sound audit: all 27 sounds through all 12 effects (30/60/100%) and 10 stacks — no clipping, no NaN, no level jump over 5 dB, no tail that grows
 # (2.29) one fresh browser per engine: ~460 renders each, every one of them loading the synth engine into its own audio thread
-for E in 0 1 2; do sed "s/for(let e=0;e<3;e++)for(let s=0;s<9;s++)/for(let e=$E;e<$E+1;e++)for(let s=0;s<9;s++)/" tests/fx_audit.json > $T/fx$E.json
+for E in 0 1 2; do sed "s/for(let e=0;e<3;e++)for(let s=0;s<13;s++)/for(let e=$E;e<$E+1;e++)for(let s=0;s<13;s++)/" tests/fx_audit.json > $T/fx$E.json
   grep -q "for(let e=$E;e<$E+1;e++)" $T/fx$E.json || { echo "the sound audit plan no longer has the per-engine loop to split"; exit 1; }
   DRIVE_TIMEOUT=600000 node tests/drive.mjs "file://$PWD/index.html?skipintro" $T/fx 600 1000 $T/fx$E.json > $T/fx$E.log 2>&1 || true
   if grep -q '"ok every sound' $T/fx$E.log && ! grep -q 'FAIL\|EXC\|TIMEOUT' $T/fx$E.log; then echo "  ok  sound audit, engine $E: $(grep -o '"ok every sound[^·"]*' $T/fx$E.log | cut -c5-)"; else head -20 $T/fx$E.log | cut -c1-600; echo "sound audit failed (engine $E)"; exit 1; fi; done

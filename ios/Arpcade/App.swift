@@ -102,14 +102,21 @@ final class GameViewController: UIViewController, WKNavigationDelegate, WKScript
 
     override var prefersStatusBarHidden: Bool { true }
     override var prefersHomeIndicatorAutoHidden: Bool { true }
-    // a phone without a controller stays upright (the drawn handheld is the controls); with a controller it turns like a console
+    /* (Build 65, Zac 12-18: "It should have to be like something you select ... people on the phone ... just play it like a Game Boy"): on a phone the
+       view is picked, never tilted — THE HANDHELD holds the phone upright, VISUAL's FULL SCREEN holds it on its side (the horizontal mode, its controls
+       either side of the screen). The game says which is showing (arpView). An iPad turns any way. */
+    private var viewFull = false
     override var supportedInterfaceOrientations: UIInterfaceOrientationMask {
-        (hasPad || UIDevice.current.userInterfaceIdiom == .pad) ? .all : .portrait
+        UIDevice.current.userInterfaceIdiom == .pad ? .all : viewFull ? .landscape : .portrait
     }
 
     /* EXPORT: the game sends its files (an audio loop, a MIDI file) as base64; they are written to a temporary folder and offered through the
        share sheet — AirDrop, Files, Mail, any app that takes audio. */
     func userContentController(_ c: WKUserContentController, didReceive message: WKScriptMessage) {
+        if message.name == "arpView" {   // the game's view changed: THE HANDHELD (upright) or FULL SCREEN (on its side)
+            let full = (message.body as? String) == "full"; if full == viewFull { return }; viewFull = full
+            if #available(iOS 16.0, *) { setNeedsUpdateOfSupportedInterfaceOrientations() } else { UIViewController.attemptRotationToDeviceOrientation() }
+            return }
         guard message.name == "arpExport", let body = message.body as? [String: Any], let files = body["files"] as? [[String: Any]] else { return }
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent("arpcade-export", isDirectory: true)
         try? FileManager.default.removeItem(at: dir); try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
@@ -133,6 +140,7 @@ final class GameViewController: UIViewController, WKNavigationDelegate, WKScript
         cfg.mediaTypesRequiringUserActionForPlayback = []                              // sound starts from a button press, no screen tap needed
         cfg.setURLSchemeHandler(BundleFiles(), forURLScheme: "arpcade")
         cfg.userContentController.add(self, name: "arpExport")                          // EXPORT hands its files to the share sheet
+        cfg.userContentController.add(self, name: "arpView")                            // (Build 65) which view is showing: upright, or on its side
         web = WKWebView(frame: view.bounds, configuration: cfg)
         web.autoresizingMask = [.flexibleWidth, .flexibleHeight]
         web.isOpaque = false; web.backgroundColor = .black; web.scrollView.backgroundColor = .black
@@ -147,7 +155,8 @@ final class GameViewController: UIViewController, WKNavigationDelegate, WKScript
         let nc = NotificationCenter.default
         nc.addObserver(self, selector: #selector(padsChanged), name: .GCControllerDidConnect, object: nil)
         nc.addObserver(self, selector: #selector(padsChanged), name: .GCControllerDidDisconnect, object: nil)
-        nc.addObserver(self, selector: #selector(letGo), name: UIApplication.willResignActiveNotification, object: nil)
+        nc.addObserver(self, selector: #selector(away), name: UIApplication.willResignActiveNotification, object: nil)   // (Build 65) silent the moment it starts to leave
+        nc.addObserver(self, selector: #selector(back), name: UIApplication.didBecomeActiveNotification, object: nil)
         nc.addObserver(self, selector: #selector(checkForUpdate), name: UIApplication.willEnterForegroundNotification, object: nil)   // back from the background: look again
         checkForUpdate()
         padsChanged()
@@ -164,6 +173,10 @@ final class GameViewController: UIViewController, WKNavigationDelegate, WKScript
 
     private func js(_ code: String) { web.evaluateJavaScript("window.ARP&&ARP.native&&" + code, completionHandler: nil) }
     @objc private func letGo() { held.removeAll(); js("ARP.native.reset()") }      // nothing stays held while the app is in the background
+    /* (Build 65, Zac 12-18: "closing the app still ends with a big square tone buzz") the game goes silent the moment the app starts to leave the
+       screen, before iOS freezes it with the last sound still in the speaker; and comes back up if it never left (Control Center, a banner) */
+    @objc private func away() { held.removeAll(); js("(ARP.native.away?ARP.native.away():ARP.native.reset())") }
+    @objc private func back() { js("ARP.native.back&&ARP.native.back()") }
 
     /// One button position (the same numbering the web's standard gamepad uses) went down or up.
     private func button(_ i: Int, _ on: Bool) { if held[i] != on { held[i] = on; js("ARP.native.button(\(i),\(on))") } }
