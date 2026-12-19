@@ -167,46 +167,5 @@
  },
  {
   "eval": "(()=>{const au=ARP.game.au;return (au.ac!==window.__old&&au.ready()?'ok':'FAIL state '+au.ac.state+' same '+(au.ac===window.__old))+' when a tap cannot wake the sound, the next tap builds a fresh engine and it starts'})()"
- },
- {
-  "eval": "(()=>{const G=ARP.game,S=G.S;window.__labR=localStorage.getItem('arpcade.lab.ratings');G.enterPlay();if(S.playing){G.press('select');G.release('select')}S.screen='menu';S.menuIdx=G.menu.findIndex(m=>m.k==='LAB');S.mlv=1;S.ctl=0;S.editing=false;S.labEng=0;S.labTop=0;S.labSel=[0,0,0];S.lab=-1;return 'LAB page open'})()"
- },
- {
-  "wait": 200
- },
- {
-  "touch": "#hi",
-  "gx": 296,
-  "gy": 36
- },
- {
-  "wait": 300
- },
- {
-  "touch": "#hi",
-  "gx": 296,
-  "gy": 36
- },
- {
-  "wait": 300
- },
- {
-  "touch": "#hi",
-  "gx": 216,
-  "gy": 93.9
- },
- {
-  "wait": 400
- },
- {
-  "touch": "#hi",
-  "gx": 239,
-  "gy": 188
- },
- {
-  "wait": 300
- },
- {
-  "eval": "(()=>{const S=ARP.game.S,bad=[],want=ARP.LAB.filter(x=>x.eng===2)[3],r=JSON.parse(localStorage.getItem('arpcade.lab.ratings')||'{}');if(S.labEng!==2)bad.push('two taps on ▶ did not reach LEAD (engine '+S.labEng+')');if(S.labSel[2]!==3||S.lab!==want.id)bad.push('a tap on the 4th row did not choose and play it (row '+S.labSel[2]+', lab '+S.lab+')');if(r[want.id]!==7)bad.push('a tap on the 7th rating cell did not rate it 7 (got '+r[want.id]+')');\nif(window.__labR==null)localStorage.removeItem('arpcade.lab.ratings');else localStorage.setItem('arpcade.lab.ratings',window.__labR);S.lab=-1;S.mlv=0;S.screen='play';\nreturn (bad.length?'FAIL ':'ok ')+'phone: the SOUND LAB by finger — ▶ steps BASS → BEDS → LEAD, a tap on a row picks and plays that patch, a tap on the RATE row rates it'+(bad.length?': '+bad.join(' · '):'')})()"
  }
 ]

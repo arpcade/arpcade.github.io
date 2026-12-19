@@ -2,7 +2,7 @@
 (function (A) {
 'use strict';
 const T = A.theory, R = A.arp, AU = A.audio, G = A.gfx, SC = A.scenes;
-const RAMP = G.RAMP, EMB = G.EMBER, W = G.W, H = G.H, VERSION = '65';   // THE BUILD NUMBER (Zac 12-16: plain numbers from Build 46, after 2.45.1 — one more every LOCK IN ARP) · keep in step with sw.js and the Android / iOS version
+const RAMP = G.RAMP, EMB = G.EMBER, W = G.W, H = G.H, VERSION = '66';   // THE BUILD NUMBER (Zac 12-16: plain numbers from Build 46, after 2.45.1 — one more every LOCK IN ARP) · keep in step with sw.js and the Android / iOS version
 /* THE GAME LOG (Zac 12-15: "are there game logs or anything?"). A short diary kept on the device itself — never sent anywhere: errors, the
    sound system stopping or starting, the audio clock falling behind, every roll, tempo change, effect setting and RESET, and a health line
    every 30 s while playing. The last 400 lines survive a reload. CONTROLS › GAME LOG shows it, with COPY, so it can be pasted to us. */
@@ -24,8 +24,33 @@ addEventListener('resize', () => { vec.fit(); hi.fit() });
 const worlds = [new SC.Saturn(), new SC.Ocean(), new SC.Sculpture()], boot = new SC.Boot(), sky = new SC.Sky();
 
 /* ───────── state ───────── */
-const NSOUND = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];   // thirteen sounds in every engine (nine from 2.26, thirteen from Build 65)
-function monoDefaults() { return AU.ENGINES.map(en => en.sounds.map(sd => sd.mono ? 1 : 0)) }
+/* THE ENGINE'S 33 (Build 66, Zac 12-18: "Let's combine lab into engine, 33 different synthesizers in each different engine, and it's all my highest
+   rated ones ... make sure that we cover all the different bases in terms of important instruments for that category" · ties: "optimize for diversity
+   and selecting important categories of synthesizers"). Each engine is a list of 33: a number is one of its own sounds (AU.ENGINES[e].sounds), 'L17' a
+   SOUND LAB patch (js/lab.js) played through the engine. Its own kept sounds come first in their old order, then the LAB's, best rated first.
+   Left out — rated lowest, or a near-copy of a kept sound: BASS COMET (measured ≈ LIQUID ROLL), MAGNETAR and eleven LAB patches · BEDS thirteen LAB
+   patches · LEAD MOBIUS (≈ LASER), TORUS and eleven LAB patches. Rescued below the line for its family: SUB ORBIT (the acid bass), WIND ORGAN (the organ). */
+const SLOTS = [[0, 2, 3, 4, 5, 6, 7, 8, 9, 10, 12, 'L17', 'L18', 'L20', 'L30', 'L0', 'L4', 'L12', 'L21', 'L26', 'L28', 'L2', 'L14', 'L16', 'L24', 'L25', 'L32', 'L7', 'L9', 'L11', 'L23', 'L29', 'L31'],
+  [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 'L60', 'L34', 'L35', 'L41', 'L53', 'L63', 'L39', 'L47', 'L50', 'L55', 'L59', 'L64', 'L65', 'L36', 'L40', 'L42', 'L44', 'L43', 'L37', 'L33'],
+  [0, 1, 2, 3, 4, 5, 6, 7, 9, 10, 11, 'L98', 'L72', 'L74', 'L85', 'L92', 'L93', 'L71', 'L75', 'L78', 'L79', 'L80', 'L91', 'L68', 'L70', 'L81', 'L86', 'L87', 'L94', 'L95', 'L84', 'L96', 'L73']];
+const SLOT_NAME = {L64: 'LICHEN'};   // (the LAB's MOSS: BEDS has a MOSS of its own)
+const SLOT_OCT = {L25: -1, L98: -2};   // Zac's own LAB tweaks, kept (COSMIC HARP: "rated at a 3 ... I adjusted the octave to -2 ... now I give it an 8")
+const B_GONE = {'0:1': 'L4', '0:11': 'L16', '2:8': 'L95', '2:12': 10};   // a sound left out → its nearest kept one (COMET → LIQUID ROLL, MAGNETAR → DARK TECH, MOBIUS → LASER, TORUS → VERTEX)
+const LAB_TWIN = [2, 0, 2, 6, 1, 7, 11, 1, 2, 1, 7, 11, 0, 6, 6, 1, 11, 1, 2, 6, 2, 2, 2, 2, 1, 6, 6, 2, 5, 2, 12, 0, 1, 11, 1, 12, 10, 11, 6, 10, 11, 8, 1, 9, 10, 11, 1, 6, 4, 9, 2, 12, 1, 6, 8, 1, 11, 3, 4, 11, 6, 11, 5, 1, 6, 0, 9, 5, 9, 1, 1, 11, 7, 8, 0, 0, 11, 9, 11, 5, 1, 11, 8, 11, 1, 0, 1, 11, 11, 9, 10, 1, 0, 11, 9, 8, 9, 1, 9];
+const NSOUND = [...Array(SLOTS[0].length).keys()];   // 33 in every engine
+const slotLab = (e, s) => { const r = SLOTS[e] && SLOTS[e][s]; return typeof r === 'string' && A.LAB ? A.LAB[+r.slice(1)] : null };
+const slotB = (e, s) => { const r = SLOTS[e] && SLOTS[e][s]; return typeof r === 'number' ? r : typeof r === 'string' ? (LAB_TWIN[+r.slice(1)] || 0) : 0 };   // the engine's own sound to hand the audio (a LAB slot: its nearest; the patch decides the sound)
+const slotName = (e, s) => { const r = SLOTS[e] && SLOTS[e][s]; if (typeof r === 'number') return AU.ENGINES[e].sounds[r].name; if (typeof r === 'string') return SLOT_NAME[r] || (A.LAB[+r.slice(1)] || {}).name || '?'; return '?' };
+const slotOfB = (e, b) => { let s = SLOTS[e].indexOf(b); if (s >= 0) return s; const to = B_GONE[e + ':' + b]; s = to === undefined ? -1 : SLOTS[e].indexOf(to); return s >= 0 ? s : 0 };
+const sndB = () => slotB(S.engine, S.sound[S.engine]);
+/* a save from before the 33 holds the engine's own sound numbers (0–12): move its sounds, dials and voices to their new places */
+function slotsFrom(o) { if (!o || o.sv === 2 || !Array.isArray(o.sound)) return o; const q = Object.assign({}, o);
+  q.sound = [0, 1, 2].map(e => slotOfB(e, o.sound[e] | 0));
+  if (Array.isArray(o.shape)) q.shape = [0, 1, 2].map(e => NSOUND.map(s => { const r = SLOTS[e][s]; return typeof r === 'number' && o.shape[e] && o.shape[e][r] ? o.shape[e][r] : [5, 5, 5, 5] }));
+  if (Array.isArray(o.mono) && o.mono.every(Array.isArray)) { const D = monoDefaults(); q.mono = [0, 1, 2].map(e => NSOUND.map(s => { const r = SLOTS[e][s]; return typeof r === 'number' && o.mono[e] && o.mono[e][r] !== undefined ? o.mono[e][r] : D[e][s] })) }
+  q.sv = 2; return q }
+let MONO_DEF = null; const monoDef = (e, s) => { if (!MONO_DEF) MONO_DEF = monoDefaults(); return (MONO_DEF[e] && MONO_DEF[e][s]) || 0 };
+function monoDefaults() { return [0, 1, 2].map(e => NSOUND.map(s => { const r = SLOTS[e][s]; if (typeof r === 'number') return AU.ENGINES[e].sounds[r].mono ? 1 : 0; const L = slotLab(e, s); return L && L.mono ? 1 : 0 })) }
 const monoNow = () => S.mono[S.engine][S.sound[S.engine]] === 1;
 const S = {
   screen: 'boot', bootT0: performance.now() / 1000,
@@ -42,7 +67,14 @@ const S = {
 };
 const RACKKEYS = ['a', 'b', 'x', 'y'], NOTE_LO = 36, NOTE_HI = 84, MAX_NOTES = 8, NOTES_LO = 60, MAX_LIT = 12;   // NOTES: two octaves from middle C, up to twelve lit   // chords live on the editor's four octaves; RANGE moves them anywhere
 /* settings survive between visits (this browser only); a blocked or empty store just means defaults */
-const DRUM_KNOBS = ['FILTER', 'DRIVE', 'SMASH', 'RANDOM'];   // (2.25.1: REPEAT → RANDOM, a chance per bar of a musical variation)   // the DRUMS page's four knobs (2.23)
+const DRUM_KNOBS = ['FILTER', 'DRIVE', 'SMASH', 'RANDOM', 'REVERB', 'DELAY', 'VOLUME', 'TUNE'];   // (Build 66, Zac 12-18: "room for 4 more effects on the drum page. reverb. delay. volume") VOLUME and TUNE centre-zero like FILTER
+const DRUM_MIN = [-10, 0, 0, 0, 0, 0, -10, -10];
+/* (Build 66, Zac 12-18: "you've also got room for like 5 more parameters on the SOUND PAGE") a sound's dials: TONE PUNCH ATTACK TAIL, then DECAY SUSTAIN
+   WIDTH VIBRATO DRIVE. 5 = as designed (VIBRATO and DRIVE: 0 = none). A sound saved before them has only the first four: the rest read as designed. */
+const SHAPE_DEF = [5, 5, 5, 5, 5, 5, 5, 0, 0], SHAPE_NAMES = ['TONE', 'PUNCH', 'ATTACK', 'TAIL', 'DECAY', 'SUSTAIN', 'WIDTH', 'VIBRATO', 'DRIVE'];
+const shv = (sh, k) => sh && Number.isFinite(sh[k]) ? sh[k] : SHAPE_DEF[k];
+const SND2_X = q => 6.5 + 186.75 / 5 * (q + .5);   // the SOUND page's dials, five across
+const SND_ROWS = [0, 1, 'LEVEL', 6, 8, 2, 4, 5, 3, 7];   // (Build 66) TONE PUNCH LEVEL WIDTH DRIVE · ATTACK DECAY SUSTAIN TAIL VIBRATO (a number = the sound's dial)   // (2.25.1: REPEAT → RANDOM, a chance per bar of a musical variation)   // the DRUMS page's four knobs (2.23)
 const SAVE_KEY = 'arpcade.v1', SAVED = ['view', 'padLay', 'dfx', 'engine', 'sound', 'pattern', 'dir', 'cx', 'octs', 'bpm', 'slots', 'orders', 'slot', 'layout', 'rackSel', 'rack', 'shape', 'rate', 'gate', 'swing', 'prog', 'drums', 'drumLv', 'key', 'mode', 'progIdx', 'progSig', 'auto', 'ownChords', 'src', 'notes', 'mono', 'poly', 'chance', 'ghost', 'drift', 'machSeed', 'presetName', 'cbars', 'level'];
 /* every saved value is checked on the way in: a damaged or older save can change a setting back to its default, never break the game */
 const int = (v, lo, hi, d) => { if (typeof v !== 'number' && (typeof v !== 'string' || v.trim() === '')) return d; v = Math.round(+v); return Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : d };
@@ -57,9 +89,18 @@ function cleanChords(slots, orders) { if (!Array.isArray(slots)) return null; co
   return ok.length ? {slots: ok.map(x => x[0]), orders: ok.map(x => x[1])} : null }
 function loadSettings() { try { const o = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); if (o && typeof o === 'object') applySettings(o, false) } catch (e) {} }
 /* live = the instrument is running (loading one of the SAVES): effect levels and tempo go through the audio engine, not just into the tables */
-function applySettings(o, live) {
+/* (Build 66) a saved progression is found again by its NAME (older saves: by where it stood in the list they were saved with), so new progressions
+   added to CHANGES never shift anyone's saves onto another one */
+const OLD_PROGS = [['POP', 'DOO-WOP', 'SENSITIVE', 'ANTHEM', 'ROCK', 'TURNAROUND', 'TWO FIVE ONE', 'ROYAL ROAD', 'CANON', 'LUSH'], ['EPIC', 'AEOLIAN', 'RISE', 'CADENCE', 'NATURAL', 'ANDALUSIAN', 'DRAMA', 'MINOR TWO FIVE', 'DEEP', 'DORIAN']];
+function progFrom(o, mode) { const ps = T.progsFor(mode), nm = typeof o.progName === 'string' ? o.progName : (o.progIdx >= 0 ? (OLD_PROGS[mode] || [])[o.progIdx] : null); if (!nm) return -1; return ps.findIndex(p => p.name === nm) }
+/* (Build 66) the same place in the other scale's list, counted within its own group — the classic pairs (POP ↔ EPIC) and the new changes (each new
+   major beside its new minor) — so the new changes listed first never shift the old pairs out of step */
+function sameProgPlace(from, to, idx) { const A0 = T.progsFor(from), B0 = T.progsFor(to), was = A0[idx]; if (!was) return Math.min(Math.max(0, idx), B0.length - 1);
+  const grp = !!was.exact, A1 = A0.filter(p => !!p.exact === grp), B1 = B0.filter(p => !!p.exact === grp), pick = B1[Math.min(A1.indexOf(was), B1.length - 1)]; return pick ? B0.indexOf(pick) : Math.min(idx, B0.length - 1) }
+const progNow = () => { const p = S.progIdx >= 0 && T.progsFor(S.mode)[S.progIdx]; return p ? p.name : null };
+function applySettings(o, live) { o = slotsFrom(o);
     S.engine = int(o.engine, 0, 2, 0);
-    if (Array.isArray(o.sound)) S.sound = [0, 1, 2].map(i => int(o.sound[i], 0, 8, 0));
+    if (Array.isArray(o.sound)) S.sound = [0, 1, 2].map(i => int(o.sound[i], 0, NSOUND.length - 1, 0));   // (Build 66: all 33 — it once stopped at 8, so a new sound came back as the ninth after a restart, a USER load, HEAR or TEST)
     // direction and groove are saved by name, so adding a new one to the list can never shift an old save (older saves stored the position)
     const di = R.DIRECTIONS.findIndex(d => d.id === o.dirId), pi = R.PATTERNS.findIndex(d => d.id === o.patId);
     S.dir = di >= 0 ? di : int(o.dir, 0, R.DIRECTIONS.length - 1, 0); S.pattern = pi >= 0 ? pi : int(o.pattern, 0, R.PATTERNS.length - 1, 0);
@@ -78,7 +119,7 @@ function applySettings(o, live) {
     if (o.padLay && typeof o.padLay === 'object' && !Array.isArray(o.padLay)) { S.padLay = {}; for (const k in o.padLay) if (o.padLay[k] === 'right' || o.padLay[k] === 'bottom') S.padLay[String(k).slice(0, 200)] = o.padLay[k] }   // (Build 62) LAYOUT per controller
     if (o.rackSel && typeof o.rackSel === 'object') for (const r of RACKKEYS) S.rackSel[r] = int(o.rackSel[r], 0, 2, 0);
     if (RACKKEYS.includes(o.rack)) S.rack = o.rack;
-    if (Array.isArray(o.shape)) S.shape = [0, 1, 2].map(e => NSOUND.map(n => [0, 1, 2, 3].map(k => int(((o.shape[e] || [])[n] || [])[k], 0, 10, 5))));
+    if (Array.isArray(o.shape)) S.shape = [0, 1, 2].map(e => NSOUND.map(n => { const a = (o.shape[e] || [])[n] || []; return Array.from({length: Math.max(4, Math.min(9, Array.isArray(a) ? a.length : 4))}, (_, k) => int(a[k], 0, 10, SHAPE_DEF[k])) }));   /* (no clamp here: this runs at load, before clamp is defined) */
     if (o.wets && typeof o.wets === 'object') { const ws = Object.assign({}, o.wets);
       if (ws.djf === undefined && (ws.lp || ws.hp)) ws.djf = (ws.hp || 0) > (ws.lp || 0) ? +ws.hp : -ws.lp;   // saves from before 2.22: their LOW PASS / HIGH PASS become the one centre-zero FILTER
       for (const id in au.wets) { const bi = id === 'djf', w = int(ws[id], bi ? -100 : 0, 100, 0); if (live) au.setWet(id, w); else au.wets[id] = w } }
@@ -86,14 +127,14 @@ function applySettings(o, live) {
     if (o.prog !== undefined) S.prog = [1, 2, 4, 8].includes(o.prog) ? o.prog : 1;
     S.cbars = Array.isArray(o.cbars) ? o.cbars.slice(0, 8).map(v => int(v, 1, 8, 1)) : [];   // (Build 54) each chord's own bars   // AUTO steps the chords every 1, 2, 4 or 8 bars
     S.auto = o.auto !== undefined ? o.auto === true : [1, 2, 4, 8].includes(o.prog);      // (saves from 2.6–2.9 kept AUTO off as prog 0)
-    S.key = int(o.key, 0, 11, S.key); S.mode = int(o.mode, 0, 1, S.mode); S.progIdx = int(o.progIdx, -1, T.progsFor(S.mode).length - 1, -1); S.progSig = typeof o.progSig === 'string' ? o.progSig : '';
+    S.key = int(o.key, 0, 11, S.key); S.mode = int(o.mode, 0, 1, S.mode); S.progIdx = progFrom(o, S.mode); S.progSig = typeof o.progSig === 'string' ? o.progSig : '';
     if (o.drums !== undefined) S.drums = int(o.drums, 0, BEATS.length - 1, 0);                       // which beat plays underneath (0 = none)
     if (o.drumLv !== undefined) S.drumLv = int(o.drumLv, 0, 2, 1);                    // and how much of it: simple, layered or full
-    S.dfx = [0, 1, 2, 3].map(i => int(Array.isArray(o.dfx) ? o.dfx[i] : 0, i ? 0 : -10, 10, 0)); S.dfx.forEach((v, i) => { if (live) au.setDrumFx(i, v); else au.dfx[i] = v });   // the drum knobs (2.23)
+    S.dfx = Array.from({length: Array.isArray(o.dfx) ? Math.max(4, Math.min(8, o.dfx.length)) : 4}, (_, i) => int(Array.isArray(o.dfx) ? o.dfx[i] : 0, DRUM_MIN[i], 10, 0)); DRUM_KNOBS.forEach((n, i) => { const v = S.dfx[i] || 0; if (live) au.setDrumFx(i, v); else au.dfx[i] = v });   // the drum knobs (2.23)
     if (live) au.setTempo(S.bpm); else au.bpm = S.bpm;
 }
 let lastSaved = '';
-function saveSettings() { try { const o = {}; SAVED.forEach(k => o[k] = S[k]); o.dirId = R.DIRECTIONS[S.dir].id; o.patId = R.PATTERNS[S.pattern].id; o.wets = au.wets; const j = JSON.stringify(o); if (j !== lastSaved) { localStorage.setItem(SAVE_KEY, j); lastSaved = j } } catch (e) {} }
+function saveSettings() { try { const o = {sv: 2}, own = (S.test && S.test.p) || (S.hear && S.hear.p) || null; SAVED.forEach(k => o[k] = own && PATCH.includes(k) && own[k] !== undefined ? own[k] : S[k]);   /* (Build 66 audit) during HEAR or TEST your own sound is the one kept */ o.progName = progNow(); o.dirId = R.DIRECTIONS[S.dir].id; o.patId = R.PATTERNS[S.pattern].id; o.wets = au.wets; const j = JSON.stringify(o); if (j !== lastSaved) { localStorage.setItem(SAVE_KEY, j); lastSaved = j } } catch (e) {} }
 /* VISUAL (Build 61, Zac 12-17: "i always want to see the gameboy ... a VISUAL button somewhere in the menu that allows you to take it 4:3 full
    screen"): THE HANDHELD or 4:3 FULL SCREEN, picked on the VISUAL page (or F on a keyboard) and kept. A controller no longer switches it. Until
    one is picked, the Nova and an installed app on a landscape screen start full screen (they are the handheld); everything else shows the handheld. */
@@ -139,7 +180,7 @@ loadSettings(); applyView();
    BASS, level 1, every effect and drum knob off, no drums. What you wrote stays — the chords, the key, the tempo, your sounds and their dials —
    and the SAVES hold everything else. (Tests that reload on purpose pass ?keep.) */
 if (!/[?&]keep(&|=|$)/.test(location.search)) { S.engine = 0; S.cx = 1; for (const id in au.wets) au.wets[id] = 0; for (const r of RACKKEYS) S.swirl[r] = false; S.dfx = [0, 0, 0, 0]; au.dfx = [0, 0, 0, 0]; S.drums = 0 }
-setInterval(saveSettings, 2000); addEventListener('pagehide', saveSettings); addEventListener('pagehide', e => { try { if (e.persisted) au.hush(true, true); else au.silence() } catch (x) {} });   // (closing the page: silent at once — Build 61, Zac 12-17 on the artifact: "when i close the app ... it makes a loud high buzz": a 20 ms fade never got to play before the page was gone)
+setInterval(saveSettings, 2000); addEventListener('pagehide', saveSettings); addEventListener('pagehide', () => { if (arc.dirty) arSave() }); /* (Build 66 audit) ARCADE's scores too */ addEventListener('pagehide', e => { try { if (e.persisted) au.hush(true, true); else au.silence() } catch (x) {} });   // (closing the page: silent at once — Build 61, Zac 12-17 on the artifact: "when i close the app ... it makes a loud high buzz": a 20 ms fade never got to play before the page was gone)
 /* PRESETS: USER (the slots below) | FACTORY (js: FACTORY, by name). */
 /* (Build 58, Zac 12-17: "All presets should load at their saved BPM - I don't like the ranges, pick a BPM") every FACTORY preset carries ONE tempo and loads at it */   // how far your tempo (or half / double it) is from a preset's range
 function loadFactory(i) { const f = FACTORY[i]; if (!f) return;   // chosen by hand: a KNOWN GOOD outcome, so a tempo that doesn't suit it moves to its own
@@ -148,13 +189,13 @@ function loadFactory(i) { const f = FACTORY[i]; if (!f) return;   // chosen by h
    gate, swing, direction, level, range, tempo, every chord and every effect level. They live in their own store, apart from the settings, and every
    value is checked again on the way back in, so a damaged slot can never break the instrument. */
 const SAVES_KEY = 'arpcade.saves.v1', NSAVES = 99, SAVE_ROWS = 9, SAVE_Y = 77.5, SAVE_ROW = 10, PATCH = ['rackSel', 'dfx', 'engine', 'sound', 'pattern', 'dir', 'cx', 'octs', 'bpm', 'slots', 'orders', 'slot', 'shape', 'rate', 'gate', 'swing', 'prog', 'drums', 'drumLv', 'key', 'mode', 'progIdx', 'progSig', 'auto', 'mono', 'src', 'notes', 'poly', 'chance', 'ghost', 'drift', 'machSeed', 'presetName', 'cbars', 'level'];   // (2.42.2: a save keeps each sound's MONO / POLY, and the NOTES you lit)
-function capture() { const o = {}; PATCH.forEach(k => o[k] = S[k]); o.dirId = R.DIRECTIONS[S.dir].id; o.patId = R.PATTERNS[S.pattern].id; o.wets = au.wets; o.swirl = S.swirl; if (machOn() && mst.key && mst.r) o.mach = {key: mst.key, r: mst.r}; return JSON.parse(JSON.stringify(o)) }   // (Build 60) a machine's grown loop is part of the save
+function capture() { const o = {sv: 2}; PATCH.forEach(k => o[k] = S[k]); o.progName = progNow(); o.dirId = R.DIRECTIONS[S.dir].id; o.patId = R.PATTERNS[S.pattern].id; o.wets = au.wets; o.swirl = S.swirl; if (machOn() && mst.key && mst.r) o.mach = {key: mst.key, r: mst.r}; return JSON.parse(JSON.stringify(o)) }   // (Build 60) a machine's grown loop is part of the save
 /* what a slot's card and row show, worked out once when the slot is read or written */
-function patchInfo(p) { try { const e = int(p.engine, 0, 2, 0), sn = int((p.sound || [])[e], 0, 8, 0), pat = R.PATTERNS.find(d => d.id === p.patId), dir = R.DIRECTIONS.find(d => d.id === p.dirId), cx = int(p.cx, 1, 8, 1);
+function patchInfo(p) { try { p = slotsFrom(p); const e = int(p.engine, 0, 2, 0), sn = int((p.sound || [])[e], 0, NSOUND.length - 1, 0), pat = R.PATTERNS.find(d => d.id === p.patId), dir = R.DIRECTIONS.find(d => d.id === p.dirId), cx = int(p.cx, 1, 8, 1);
     const chords = (Array.isArray(p.slots) ? p.slots : []).filter(c => Array.isArray(c) && c.length).slice(0, 8).map(c => T.nameChord(c, {key: int(p.key, 0, 11, 9), mode: int(p.mode, 0, 1, 1)}).name), fx = [];
     for (const r of RACKKEYS) AU.RACKS[r].fx.forEach(f => { if (p.wets && p.wets[f.id]) fx.push(f.short) });
     const kr = int(p.key, 0, 11, 9), km = int(p.mode, 0, 1, 1), keyS = T.keyName(kr, km).split(' ')[0] + (km ? 'm' : '');
-    return {e, key: keyS, engine: AU.ENGINES[e].name, sound: AU.ENGINES[e].sounds[sn].name, bpm: int(p.bpm, 40, 240, 112), chords, feel: (pat ? pat.name : 'STRAIGHT') + ' · ' + (dir ? dir.name : 'UP'), level: 'CX' + cx + ' ' + R.LEVEL_NAMES[cx - 1], fx} } catch (e) { return null } }
+    return {e, key: keyS, engine: AU.ENGINES[e].name, sound: slotName(e, sn), bpm: int(p.bpm, 40, 240, 112), chords, feel: (pat ? pat.name : 'STRAIGHT') + ' · ' + (dir ? dir.name : 'UP'), level: 'CX' + cx + ' ' + R.LEVEL_NAMES[cx - 1], fx} } catch (e) { return null } }
 const NAME_CH = ' ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-', NAME_LEN = 10, cleanName = n => String(n || '').toUpperCase().split('').filter(ch => NAME_CH.includes(ch)).join('').slice(0, NAME_LEN).trim();
 const slotOf = x => { if (!x || typeof x !== 'object' || !x.patch || typeof x.patch !== 'object') return null; const info = patchInfo(x.patch); return info ? {patch: x.patch, info, name: cleanName(x.name) || info.sound} : null };
 let saves = (() => { try { const a = JSON.parse(localStorage.getItem(SAVES_KEY) || 'null'); if (Array.isArray(a)) return Array.from({length: NSAVES}, (_, i) => slotOf(a[i])) } catch (e) {} return Array(NSAVES).fill(null) })();
@@ -165,12 +206,18 @@ function loadPatch(p) { try { applySettings(p, true) } catch (e) {} if (p && p.m
 const FAC_ROWS = 8;   // (Build 65, Zac 12-18: the rating bar "looks crammed. Put it under the synth box") FACTORY shows eight rows; its RATE bar takes the ninth's place, level with ENGINE's
 function facView() { S.facTop = clamp(clamp(S.facTop || 0, S.facSel - FAC_ROWS + 1, S.facSel), 0, Math.max(0, FACTORY.length - FAC_ROWS)) }
 function saveView() { S.saveTop = clamp(clamp(S.saveTop || 0, S.saveSel - SAVE_ROWS + 1, S.saveSel), 0, NSAVES - SAVE_ROWS) }   // the selected slot always in the nine rows shown
+/* HEAR IS A PREVIEW (Build 66, Zac 12-18: "Is hear effectively the same thing as load in the presets page? ... If you're hearing something and then
+   you leave the menu, does it change?"): Y plays a FACTORY preset to try it — as many as you like — and A LOAD keeps the one you want. Leave PRESETS
+   without A and your own sound comes back exactly as it was, playing or not. Saving what you hear into a USER slot keeps it too. */
+function hearDone() { const h = S.hear; if (!h) return; S.hear = null; loadPatch(h.p); S.presetName = h.name; lastRecipe = h.last; if (!h.playing && S.playing) play(false) }   // (lastRecipe too: the preset only heard is not the one you are on, so A can never SAVE your own sound over it)
+function hearWatch() { if (S.hear && !(S.screen === 'menu' && S.mlv >= 1 && MENU[S.menuIdx] && MENU[S.menuIdx].k === 'SAVES')) hearDone() }
 function saveAct(k) { const i = S.saveSel, has = !!saves[i], t = nowS(), say = text => { S.saveMsg = text; S.saveMsgUntil = t + 1.8 };
-  if (k === 'y') { if (S.bank && !S.recipe && !(lastRecipe === S.facSel && S.playing)) { S.undo = capture(); loadFactory(S.facSel); say('HEAR'); play(true); return } play(!S.playing); return }   // (Build 63, Zac 12-17: "X recipe and Y is play ... I like Y as mute or play") (Build 65, Zac 12-18: "Y to hear is not an option in my factory presets. I would like that") — on FACTORY, Y plays the preset you are on; Y again stops it
-  if (S.bank) { if (k === 'a') { S.undo = capture(); loadFactory(S.facSel); say('LOADED') } else if (k === 'x') { S.recipe = true; S.recSel = 0 } return }   // Y: OPEN RECIPE   // FACTORY: A loads it (X takes you back); nothing here can be written over
-  if (k === 'a' && has) { S.undo = capture(); loadPatch(saves[i].patch); S.presetName = saves[i].name; S.replaceUntil = 0; say('LOADED'); return }
+  if (k === 'y') { if (S.bank && !S.recipe && !(lastRecipe === S.facSel && S.playing)) { if (!S.hear) S.hear = {p: capture(), name: S.presetName, playing: S.playing, last: lastRecipe}; loadFactory(S.facSel); say('HEAR'); play(true); return } play(!S.playing); return }   // (Build 63, Zac 12-17: "X recipe and Y is play ... I like Y as mute or play") (Build 65, Zac 12-18: "Y to hear is not an option in my factory presets. I would like that") — on FACTORY, Y plays the preset you are on; Y again stops it
+  if (S.bank && k === 'a' && facChanged()) { if (t > (S.facSaveUntil || 0)) { S.facSaveUntil = t + 2.5; say('A AGAIN TO SAVE'); return } S.facSaveUntil = 0; say(facSave(S.facSel) ? 'SAVED' : 'COULD NOT SAVE'); return }   // (Build 66, developer) A twice writes your changes over this FACTORY preset
+  if (S.bank) { if (k === 'a') { S.undo = S.hear ? S.hear.p : capture(); S.hear = null; loadFactory(S.facSel); say('LOADED') } else if (k === 'x') { S.recipe = true; S.recSel = 0 } return }   // Y: OPEN RECIPE   // FACTORY: A loads it (X takes you back); nothing here can be written over
+  if (k === 'a' && has) { S.undo = S.hear ? S.hear.p : capture(); S.hear = null; lastRecipe = -1; loadPatch(saves[i].patch); S.presetName = saves[i].name; S.replaceUntil = 0; say('LOADED'); return }
   if (has && t > S.replaceUntil) { S.replaceUntil = t + 2.5; return }
-  const was = saves[i]; saves[i] = slotOf({patch: capture(), name: was && was.name}); S.replaceUntil = 0;
+  const was = saves[i]; saves[i] = slotOf({patch: capture(), name: was && was.name}); S.replaceUntil = 0; S.hear = null;   // saving what you hear keeps it
   if (saves[i] && storeSaves()) { S.presetName = saves[i].name; say('SAVED'); startNaming(i) } else { saves[i] = was; say('COULD NOT SAVE') } }
 /* NAMING A SAVE (Zac 12-15: "when you click a slot to save you should be able to name it"). Arcade high-score style, so it works on a handheld
    with no keyboard: ▲▼ the letter, ◀▶ the place, X deletes, A done, B keeps the name it had. A keyboard can simply type. The sound is already saved
@@ -189,7 +236,7 @@ addEventListener('keydown', e => { const N = S.naming; if (!N || e.metaKey || e.
 /* leaving the page pauses the music; coming back picks it up where it was */
 let hiddenWasPlaying = false;
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden) { releaseAll(); hiddenWasPlaying = hiddenWasPlaying || S.playing; S.playing = false; au.hush(true, true); const ac0 = au.ac; if (ac0) setTimeout(() => { if (document.hidden) ac0.suspend() }, 24) }   // (Build 65, Zac 12-18: "closing the app still ends with a big square tone buzz": the phone froze the sound before the 20 ms fade and the 60 ms wait were through, and its last slice kept looping — now silent in 4 ms, stopped at 24)   // (Build 59, Zac 12-17: "when I close the artifact, sometimes there's a ding, little buzz") fade to silence, then suspend   // (a second hide before the first return has finished must not forget that the music was playing)
+  if (document.hidden) { if (arc.on && !arc.settings) arSettings(true); arDuck(false); releaseAll(); hiddenWasPlaying = hiddenWasPlaying || S.playing; S.playing = false; au.hush(true, true); const ac0 = au.ac; if (ac0) setTimeout(() => { if (document.hidden) ac0.suspend() }, 24) }   // (Build 65, Zac 12-18: "closing the app still ends with a big square tone buzz": the phone froze the sound before the 20 ms fade and the 60 ms wait were through, and its last slice kept looping — now silent in 4 ms, stopped at 24)   // (Build 59, Zac 12-17: "when I close the artifact, sometimes there's a ding, little buzz") fade to silence, then suspend   // (a second hide before the first return has finished must not forget that the music was playing)
   else if (au.ac) au.ac.resume().then(() => { au.hush(false); if (hiddenWasPlaying && !document.hidden) { hiddenWasPlaying = false; play(true) } });
 });
 const nowS = () => performance.now() / 1000;
@@ -268,102 +315,347 @@ let lastRecipe = -1;
    button, the Nova's M1 / M2) and every boot deal only these: one that suits your tempo, never the one before; your key and drums stay. */
 const FACTORY = [
   // ───────── BASS (engine 0) ─────────
-  {name: 'NIGHT FREIGHT', tech: 'BERLIN SCHOOL CHUG', why: "Berlin-school chug in the manner of 1974's Phaedra: a root–fifth–root row in eighth notes with a breath every half bar on dark detuned saws, a filter tide over sixteen bars, and one step switch flipped at a time (DRIFT 2), as Franke and Hoenig worked the Moog 960 live.",
+  {name: 'NIGHT FREIGHT', tech: 'BERLIN SCHOOL CHUG', why: "Berlin-school chug in the manner of 1970s Berlin-school records: a root–fifth–root row in eighth notes with a breath every half bar on dark detuned saws, a filter tide over sixteen bars, and one step switch flipped at a time (DRIFT 2), the way the old modular players worked it live.",
     bpm: 116, eng: 0, snd: 2, shape: [4, 6, 5, 5], mono: true, octs: [0], dir: 'berlin', drift: 2, seed: 2, cx: 3, pat: 'straight', rate: 1, gate: 4, swing: 0, maj: 'CANON', min: 'EPIC', poly: 0, chance: 0, ghost: 0, lv: 0, fx: [['verb', 12], ['delay', 12]]},
-  {name: 'GLITTER ENGINE', tech: 'ECHO-DOUBLED 8THS', why: "The Munich pulse of 1977: dry eighth notes of root and fifth, octave up and down, every one answered a sixteenth later, quieter, darker and from the other side. That is the famous delay trick, written into the sequence itself, at Moroder's tempo, with one note flipped now and then (DRIFT 1).",
+  {name: 'GLITTER ENGINE', tech: 'ECHO-DOUBLED 8THS', why: "The Munich pulse of 1977: dry eighth notes of root and fifth, octave up and down, every one answered a sixteenth later, quieter, darker and from the other side. That is the famous delay trick, written into the sequence itself, at the classic disco tempo, with one note flipped now and then (DRIFT 1).",
     bpm: 126, eng: 0, snd: 1, shape: [5, 4, 5, 3], mono: true, octs: [0], dir: 'munich', drift: 1, seed: 5, cx: 3, pat: 'straight', rate: 1, gate: 3, swing: 0, maj: 'POP', min: 'AEOLIAN', poly: 0, chance: 0, ghost: 0, lv: 0, fx: [['verb', 8]]},
-  {name: 'COPPER COIL', tech: '303 SLIDE + ACCENT', why: "TB-303 practice: a 16-step root/octave/fifth line whose accents open the filter and whose slides tie into the next note, normal notes held 7/12 of a step, on a shuffled broken-beat skeleton, one step re-rolled now and then like a pattern tweaked as it plays.",
+  {name: 'COPPER COIL', tech: 'SLIDE + ACCENT', why: "Classic acid-bass practice: a 16-step root/octave/fifth line whose accents open the filter and whose slides tie into the next note, normal notes held 7/12 of a step, on a shuffled broken-beat skeleton, one step re-rolled now and then like a pattern tweaked as it plays.",
     bpm: 125, eng: 0, snd: 0, shape: [4, 7, 5, 4], mono: true, octs: [0], dir: 'acid', drift: 1, seed: 8, cx: 5, pat: 'broken', rate: 1, gate: 3, swing: 0, maj: 'ROCK', min: 'NATURAL', poly: 0, chance: 0, ghost: 0, lv: -1, fx: [['djf', -30], ['delay', 15]]},
   {name: 'COLD MAGMA', tech: 'REESE BASS', why: "Drum-and-bass Reese: two saws detuned against each other, held half notes stepping at random to a neighbouring chord tone, a slow phaser turning through the beating, the 1990s darkside bass at 174.",
     bpm: 174, eng: 0, snd: 2, shape: [4, 4, 6, 8], mono: true, octs: [0], dir: 'walk', drift: 0, seed: 1, cx: 2, pat: 'straight', rate: 0, gate: 10, swing: 0, maj: 'SENSITIVE', min: 'DEEP', poly: 0, chance: 0, ghost: 0, lv: -3, fx: [['phase', 15]]},
-  {name: 'CLAVE BOOM', tech: 'EUCLID 5 OVER 16', why: "Euclidean 808: Toussaint's E(5,16), five hits spread over sixteen steps (gaps 4-3-3-3-3, a turn of the bossa-nova necklace that also underlies modern half-time 808 lines), the accented root on the downbeat, each hit skipping to the next chord tone but one, the sine sliding into close notes with a touch of drive so it reads on phone speakers.",
+  {name: 'CLAVE BOOM', tech: 'EUCLID 5 OVER 16', why: "Euclidean sub-boom: E(5,16), five hits spread over sixteen steps (gaps 4-3-3-3-3, a turn of the bossa-nova necklace that also underlies modern half-time sub lines), the accented root on the downbeat, each hit skipping to the next chord tone but one, the sine sliding into close notes with a touch of drive so it reads on phone speakers.",
     bpm: 140, eng: 0, snd: 3, shape: [5, 6, 5, 6], mono: true, octs: [0], dir: 'euclid', drift: 1, seed: 96, cx: 3, pat: 'straight', rate: 1, gate: 6, swing: 0, maj: 'DOO-WOP', min: 'DRAMA', poly: 0, chance: 0, ghost: 0, lv: -2, fx: [['dist', 8]]},
   {name: 'LOW TIDE DUB', tech: 'DUB SUB + ECHO', why: "Kingston dub sub-bass: a root–fifth–third riff on the 3-3-2 dotted placement that leaves half the bar empty, a pure sine with a hint of its octave, and a tape echo that darkens every repeat, as on 1970s dub records where the space is the instrument.",
     bpm: 72, eng: 0, snd: 4, shape: [6, 4, 5, 6], mono: true, octs: [0], dir: 'converge', drift: 0, seed: 1, cx: 2, pat: 'dotted', rate: 1, gate: 6, swing: 0, maj: 'ROCK', min: 'AEOLIAN', poly: 0, chance: 0, ghost: 0, lv: -1, fx: [['delay', 28]]},
   {name: 'VELVET STRUT', tech: 'DISCO OCTAVES', why: "Disco octave bass: chord tones on the beat with the root on one and three (THUMB), each answered by its octave on the off-beat (ghost ECHO), a plucked bass-guitar tone through a gentle auto-wah, the late-1970s dance-floor figure.",
     bpm: 118, eng: 0, snd: 5, shape: [5, 6, 5, 4], mono: true, octs: [0], dir: 'thumb', drift: 0, seed: 1, cx: 2, pat: 'straight', rate: 1, gate: 8, swing: 0, maj: 'TURNAROUND', min: 'DORIAN', poly: 0, chance: 0, ghost: 1, lv: -1, fx: [['wah', 15]]},
-  {name: 'WAREHOUSE GLOW', tech: 'STAGE SEQUENCER', why: "Built the way a Metropolix bass line is: eight stages, each one note with its own length (quick taps, a tied hold, a drum-roll), adding up to one bar, so the riff locks to the kick while DRIFT 2 changes one stage at a time. A deep-house organ bass at 122.",
+  {name: 'WAREHOUSE GLOW', tech: 'STAGE SEQUENCER', why: "Built the way a stage sequencer builds a bass line: eight stages, each one note with its own length (quick taps, a tied hold, a drum-roll), adding up to one bar, so the riff locks to the kick while DRIFT 2 changes one stage at a time. A deep-house organ bass at 122.",
     bpm: 122, eng: 0, snd: 6, shape: [5, 5, 5, 5], mono: true, octs: [0], dir: 'stages', drift: 2, seed: 40, cx: 3, pat: 'straight', rate: 1, gate: 5, swing: 0, maj: 'ROYAL ROAD', min: 'DEEP', poly: 0, chance: 0, ghost: 0, lv: 0, fx: [['verb', 8]]},
-  {name: 'SANDSTONE CLIMB', tech: 'ACCUMULATOR CLIMB', why: "Accumulator bass in the Metropolix manner: a galloping turn figure that starts one chord tone higher every bar and folds home after four, so the line writes itself, on the rolling FM pluck and lightly swung gallop of desert/organic house.",
+  {name: 'SANDSTONE CLIMB', tech: 'ACCUMULATOR CLIMB', why: "Accumulator bass stage-sequencer style: a galloping turn figure that starts one chord tone higher every bar and folds home after four, so the line writes itself, on the rolling FM pluck and lightly swung gallop of desert/organic house.",
     bpm: 116, eng: 0, snd: 7, shape: [5, 5, 5, 6], mono: true, octs: [0], dir: 'climb', drift: 3, seed: 1, cx: 3, pat: 'gallop', rate: 1, gate: 5, swing: 2, maj: 'SENSITIVE', min: 'ANDALUSIAN', poly: 0, chance: 0, ghost: 0, lv: 0, fx: [['delay', 15]]},
-  {name: 'BENT WIRES', tech: 'CHAOS THAT SETTLES', why: "After Rob Hordijk's Benjolin: a short loop of bits fed by a wobbling clock that the loop itself bends. It settles into a little riff, gets pushed out, and finds the next, with the filter talking along. LOCKED, it holds one riff; DRIFT 3 lets it wander and come back.",
+  {name: 'BENT WIRES', tech: 'CHAOS THAT SETTLES', why: "After the classic chaos circuits: a short loop of bits fed by a wobbling clock that the loop itself bends. It settles into a little riff, gets pushed out, and finds the next, with the filter talking along. LOCKED, it holds one riff; DRIFT 3 lets it wander and come back.",
     bpm: 118, eng: 0, snd: 8, shape: [5, 5, 5, 5], mono: true, octs: [0, 1], dir: 'tangle', drift: 3, seed: 8, cx: 3, pat: 'straight', rate: 1, gate: 4, swing: 0, maj: 'ROCK', min: 'NATURAL', poly: 0, chance: 0, ghost: 0, lv: 3, fx: [['flang', 12]]},
-  {name: 'LOCKED ORBIT', tech: '12 OVER 16 LOOP', why: "Tangerine Dream ran sequencers of different lengths against each other. Here a sixteen-step figure on the low chord tones and a twelve-step one an octave up take turns (a hocket), lining up again only every 48 steps, three bars of orbit before the loop closes. DRIFT 1 slips the short one a step now and then.",
-    bpm: 128, eng: 0, snd: 7, shape: [5, 5, 5, 5], mono: true, octs: [0, 1], dir: 'interlock', drift: 1, seed: 12, cx: 3, pat: 'straight', rate: 1, gate: 4, swing: 0, maj: 'CANON', min: 'EPIC', poly: 0, chance: 0, ghost: 0, lv: -1, fx: [['flang', 10]]},
-  {name: 'CHASE IN FIVE', tech: 'OSTINATO IN FIVE', why: "Horror-film ostinato in the John Carpenter manner: an eighth-note square figure five beats long (METER 5/8 at half rate) pivoting on the top chord tone with an octave leap, sliding against the 4/4 bar and coming home every five bars, its notes left ringing like a piano's.",
+  {name: 'LOCKED ORBIT', tech: '12 OVER 16 LOOP', why: "The old Berlin-school players ran sequencers of different lengths against each other. Here a sixteen-step figure on the low chord tones and a twelve-step one an octave up take turns (a hocket), lining up again only every 48 steps, three bars of orbit before the loop closes. DRIFT 1 slips the short one a step now and then.",
+    bpm: 128, eng: 0, snd: 7, shape: [5, 5, 5, 5], mono: true, octs: [-1, 0], dir: 'interlock', drift: 1, seed: 12, cx: 3, pat: 'straight', rate: 1, gate: 4, swing: 0, maj: 'CANON', min: 'EPIC', poly: 0, chance: 0, ghost: 0, lv: -1, fx: [['flang', 10]]},
+  {name: 'CHASE IN FIVE', tech: 'OSTINATO IN FIVE', why: "Horror-film ostinato in the manner of 1970s horror-film scores: an eighth-note square figure five beats long (METER 5/8 at half rate) pivoting on the top chord tone with an octave leap, sliding against the 4/4 bar and coming home every five bars, its notes left ringing like a piano's.",
     bpm: 110, eng: 0, snd: 1, shape: [4, 6, 5, 5], mono: false, octs: [0], dir: 'pinky', drift: 0, seed: 1, cx: 5, pat: 'straight', rate: 0, gate: 5, swing: 0, maj: 'SENSITIVE', min: 'DRAMA', poly: 2, chance: 0, ghost: 0, lv: -2, fx: [['verb', 18]]},
   // ───────── BEDS (engine 1) ─────────
-  {name: 'TERMINAL HYMN', tech: 'UNEQUAL TAPE LOOPS', why: "Music for Airports 2/1 practice: each sung chord tone on its own tape-like loop of a different length (7, 9, 11, 13 or 17 steps, the root on the shortest), sparse and slow, so the voices meet in combinations that take hours to repeat.",
+  {name: 'TERMINAL HYMN', tech: 'UNEQUAL TAPE LOOPS', why: "Classic ambient tape-loop practice: each sung chord tone on its own tape-like loop of a different length (7, 9, 11, 13 or 17 steps, the root on the shortest), sparse and slow, so the voices meet in combinations that take hours to repeat.",
     bpm: 66, eng: 1, snd: 2, shape: [4, 3, 7, 7], mono: false, octs: [0, 1], dir: 'loops', drift: 1, seed: 22, cx: 3, pat: 'straight', rate: 0, gate: 8, swing: 0, maj: 'LUSH', min: 'DEEP', poly: 0, chance: 0, ghost: 0, lv: 3, fx: [['verb', 42]]},
-  {name: 'GROWING ORGAN', tech: 'ADDITIVE PROCESS', why: "Philip Glass's additive process: an electric-organ figure in steady eighths that grows one note at a time (1-2, 1-2-3, up to five) and shrinks back, each stage repeated eight times, as in his 1969 organ pieces Music in Fifths and Two Pages.",
+  {name: 'GROWING ORGAN', tech: 'ADDITIVE PROCESS', why: "The minimalists' additive process: an electric-organ figure in steady eighths that grows one note at a time (1-2, 1-2-3, up to five) and shrinks back, each stage repeated eight times, as in the late-1960s organ pieces that started it.",
     bpm: 120, eng: 1, snd: 5, shape: [5, 5, 5, 4], mono: false, octs: [0], dir: 'glass', drift: 3, seed: 1, cx: 4, pat: 'straight', rate: 1, gate: 2, swing: 0, maj: 'ROYAL ROAD', min: 'AEOLIAN', poly: 0, chance: 0, ghost: 0, lv: 4, fx: [['verb', 18]]},
-  {name: 'CELL GARDEN', tech: 'REPEATED CELLS', why: "Terry Riley's In C (1964) practice: a chain of short cells on struck glass, each repeated nine times before the next, a second voice one cell behind on the other side, and the top chord tone pulsing on every beat like the piece's high-C pulse.",
+  {name: 'CELL GARDEN', tech: 'REPEATED CELLS', why: "Classic minimalist practice: a chain of short cells on struck glass, each repeated nine times before the next, a second voice one cell behind on the other side, and the top chord tone pulsing on every beat, a steady high pulse.",
     bpm: 116, eng: 1, snd: 1, shape: [5, 5, 5, 5], mono: false, octs: [1], dir: 'cells', drift: 3, seed: 1, cx: 4, pat: 'straight', rate: 1, gate: 3, swing: 0, maj: 'TURNAROUND', min: 'CADENCE', poly: 0, chance: 0, ghost: 0, lv: -2, fx: [['ping', 14], ['verb', 20]]},
-  {name: 'SIX CORNERS', tech: 'EDGE-LENGTH NOTES', why: "After Kaitlyn Aurelia Smith's EUCLID, where notes sit on the corners of a shape and each edge is a length of time: six chord tones on an octahedron, and a walk that crosses every edge once and comes home, each note held as long as the road to the next. Long sea-glass tones at 84.",
+  {name: 'SIX CORNERS', tech: 'EDGE-LENGTH NOTES', why: "After shape-based sequencing, where notes sit on the corners of a shape and each edge is a length of time: six chord tones on an octahedron, and a walk that crosses every edge once and comes home, each note held as long as the road to the next. Long sea-glass tones at 84.",
     bpm: 84, eng: 1, snd: 1, shape: [5, 5, 5, 5], octs: [0, 1], dir: 'shapes', drift: 2, seed: 60, cx: 3, pat: 'straight', rate: 1, gate: 6, swing: 0, maj: 'LUSH', min: 'DEEP', poly: 0, chance: 0, ghost: 0, lv: 3, fx: [['verb', 32], ['delay', 10]]},
   {name: 'HAND OF GLASS', tech: 'VOICE-LED HAND', why: "Neo-Riemannian voice leading: three fingers on a seventh chord that only ever move to the nearest note, holding the notes two chords share, so the arpeggio never jumps. An Alberti figure from a pianist's left hand. DRIFT 3 moves one finger at a time; turn on AUTO and every chord change glides.",
     bpm: 88, eng: 1, snd: 4, shape: [5, 5, 5, 5], octs: [0, 1], dir: 'tonnetz', drift: 3, seed: 1, cx: 3, pat: 'straight', rate: 1, gate: 6, swing: 0, maj: 'LUSH', min: 'DEEP', poly: 0, chance: 0, ghost: 0, lv: 2, fx: [['verb', 24], ['ping', 10]]},
-  {name: 'OZONE STRINGS', tech: 'STRING MACHINE', why: "Mid-1970s French synth strings: an ensemble string machine climbing and falling through the chord in half notes (ends repeated, so it lingers at each turn), a soft cascade of lower chord tones after each (RIPPLE), through a deep phaser as on Oxygène (1976).",
+  {name: 'OZONE STRINGS', tech: 'STRING MACHINE', why: "Mid-1970s French synth strings: an ensemble string machine climbing and falling through the chord in half notes (ends repeated, so it lingers at each turn), a soft cascade of lower chord tones after each (RIPPLE), through a deep phaser as on the big French synth records of the day.",
     bpm: 98, eng: 1, snd: 3, shape: [5, 3, 7, 7], mono: false, octs: [0, 1], dir: 'updownin', drift: 1, seed: 1, cx: 2, pat: 'straight', rate: 0, gate: 8, swing: 0, maj: 'ANTHEM', min: 'AEOLIAN', poly: 0, chance: 0, ghost: 7, lv: 2, fx: [['phase', 24], ['verb', 28]]},
-  {name: 'SUNDAY TINES', tech: 'SWUNG RHODES ROLLS', why: "Neo-soul electric piano: chord tones rolled from the outside in and back out (CON DIVERGE) in 62%-swung sixteenths over a ii–V–I or a Dorian vamp, through a gentle phaser, the tine-piano-into-phase-shifter sound of late-1990s neo-soul.",
+  {name: 'SUNDAY TINES', tech: 'SWUNG TINE ROLLS', why: "Neo-soul electric piano: chord tones rolled from the outside in and back out (CON DIVERGE) in 62%-swung sixteenths over a ii–V–I or a Dorian vamp, through a gentle phaser, the tine-piano-into-phase-shifter sound of late-1990s neo-soul.",
     bpm: 86, eng: 1, snd: 4, shape: [5, 5, 5, 5], mono: false, octs: [0, 1], dir: 'condiv', drift: 0, seed: 1, cx: 3, pat: 'swing', rate: 2, gate: 4, swing: 0, maj: 'TWO FIVE ONE', min: 'DORIAN', poly: 0, chance: 0, ghost: 0, lv: 2, fx: [['phase', 10], ['verb', 15]]},
-  {name: 'FADED SNAPSHOT', tech: 'WORN TAPE PAD', why: "Boards of Canada-style nostalgia: an old-tape pad with wow and flutter, low-passed near 1.7 kHz around 80 BPM (after Attack Magazine's recreation), its figure three beats long so it lands differently each bar, lazily swung, with one tape drop-out and a note slipping now and then.",
+  {name: 'FADED SNAPSHOT', tech: 'WORN TAPE PAD', why: "Warm faded-tape nostalgia nostalgia: an old-tape pad with wow and flutter, low-passed near 1.7 kHz around 80 BPM, its figure three beats long so it lands differently each bar, lazily swung, with one tape drop-out and a note slipping now and then.",
     bpm: 82, eng: 1, snd: 7, shape: [5, 4, 5, 6], mono: false, octs: [0, 1], dir: 'updown', drift: 1, seed: 1, cx: 3, pat: 'straight', rate: 1, gate: 5, swing: 3, maj: 'CANON', min: 'EPIC', poly: 1, chance: 1, ghost: 0, lv: 2, fx: [['djf', -60], ['verb', 18]]},
   {name: 'CONCRETE MIST', tech: 'DUB TECHNO STAB', why: "Dub-techno chord stab: a minor-seventh chord struck on the last sixteenth before beats two and four, thrown into a quarter-note ping-pong echo and a closing low-pass filter, the mid-1990s Berlin dub-techno sound.",
     bpm: 122, eng: 1, snd: 0, shape: [4, 7, 0, 4], mono: false, octs: [0], dir: 'chord', drift: 0, seed: 1, cx: 1, pat: 'sync', rate: 1, gate: 1, swing: 0, maj: 'TWO FIVE ONE', min: 'DEEP', poly: 0, chance: 0, ghost: 0, lv: 4, fx: [['ping', 30], ['djf', -40]]},
-  {name: 'SLOW MIRAGE', tech: 'SLOW PHASING', why: "Tape-loop phasing slowed to a breath: Reich's two-voice process (one copy starts half a figure away and slips a note further every eight rounds) on the airy MORNING FOG pad at half speed, with a tape-flange sweep and a glint two octaves up, so the resulting patterns surface as drifting harmony.",
+  {name: 'SLOW MIRAGE', tech: 'SLOW PHASING', why: "Tape-loop phasing slowed to a breath: The classic two-voice phasing process (one copy starts half a figure away and slips a note further every eight rounds) on the airy MORNING FOG pad at half speed, with a tape-flange sweep and a glint two octaves up, so the resulting patterns surface as drifting harmony.",
     bpm: 72, eng: 1, snd: 6, shape: [5, 4, 5, 7], mono: false, octs: [0, 1], dir: 'phase', drift: 3, seed: 1, cx: 3, pat: 'straight', rate: 0, gate: 6, swing: 0, maj: 'ROYAL ROAD', min: 'RISE', poly: 0, chance: 0, ghost: 8, lv: -1, fx: [['verb', 35], ['flang', 10]]},
-  {name: 'WOVEN AIR', tech: 'PERMUTATIONS', why: "After Caterina Barbieri's permutations of a few notes: five chord tones whose order changes by plain hunt, the change-ringing method, where neighbours swap in pairs and the order comes home after ten changes, read through a fixed score of gates that leaves gaps. MORNING FOG through ping-pong and a large room.",
+  {name: 'WOVEN AIR', tech: 'PERMUTATIONS', why: "Permutations of a few notes of a few notes: five chord tones whose order changes by plain hunt, the change-ringing method, where neighbours swap in pairs and the order comes home after ten changes, read through a fixed score of gates that leaves gaps. MORNING FOG through ping-pong and a large room.",
     bpm: 112, eng: 1, snd: 6, shape: [5, 4, 5, 6], mono: false, octs: [0, 1], dir: 'permute', drift: 4, seed: 38, cx: 3, pat: 'straight', rate: 1, gate: 9, swing: 0, maj: 'SENSITIVE', min: 'NATURAL', poly: 0, chance: 0, ghost: 0, lv: -2, fx: [['ping', 20], ['verb', 35]]},
-  {name: 'PEBBLE RAIN', tech: 'COIN TOSS MEMORY', why: "After Mutable Instruments' Marbles: for every note a coin chooses a low hand or a high hand, and the machine remembers every toss, so the tune it made comes round again. DRIFT 2 redraws one remembered toss now and then, the deja vu idea. Driftwood at 96.",
+  {name: 'PEBBLE RAIN', tech: 'COIN TOSS MEMORY', why: "A coin-toss memory: for every note a coin chooses a low hand or a high hand, and the machine remembers every toss, so the tune it made comes round again. DRIFT 2 redraws one remembered toss now and then, the deja vu idea. Driftwood at 96.",
     bpm: 96, eng: 1, snd: 8, shape: [5, 5, 5, 5], octs: [0, 1], dir: 'dejavu', drift: 2, seed: 80, cx: 4, pat: 'straight', rate: 1, gate: 5, swing: 0, maj: 'CANON', min: 'AEOLIAN', poly: 0, chance: 0, ghost: 0, lv: 0, fx: [['verb', 22], ['ping', 12]]},
   // ───────── LEAD (engine 2) ─────────
-  {name: 'STAR SERIES', tech: 'INFINITY SERIES', why: "Per Nørgård's infinity series (0, 1, -1, 2, 1, 0, -2, 3 …), the melody he built symphonies on: a tune made of itself, every fourth note singing the whole line again, slower. Each bar is the next bar of the series and DRIFT 3 walks on through it. Crystal bell through a delay.",
+  {name: 'STAR SERIES', tech: 'INFINITY SERIES', why: "The infinity series (0, 1, -1, 2, 1, 0, -2, 3 …), a melody whole symphonies have been built on: a tune made of itself, every fourth note singing the whole line again, slower. Each bar is the next bar of the series and DRIFT 3 walks on through it. Crystal bell through a delay.",
     bpm: 104, eng: 2, snd: 4, shape: [5, 5, 5, 5], octs: [0, 1], dir: 'infinity', drift: 3, seed: 65, cx: 4, pat: 'straight', rate: 1, gate: 4, swing: 0, maj: 'POP', min: 'EPIC', poly: 0, chance: 0, ghost: 0, lv: -1, fx: [['delay', 16], ['verb', 18]]},
   {name: 'COIN OP CHORDS', tech: 'CHIPTUNE CHORDS', why: "Chiptune fake chord: one square-wave channel cycling the chord tones in thirty-second notes so fast the ear hears the whole chord, with trills and octave flicks, a hint of bit-crush and a quieter copy a beat behind, the 8-bit console echo-channel trick.",
     bpm: 136, eng: 2, snd: 3, shape: [5, 6, 5, 3], mono: true, octs: [0], dir: 'up', drift: 0, seed: 1, cx: 8, pat: 'straight', rate: 2, gate: 5, swing: 0, maj: 'POP', min: 'EPIC', poly: 0, chance: 0, ghost: 0, lv: -2, fx: [['crush', 5], ['ping', 18]]},
-  {name: 'VERSE MACHINE', tech: 'TRIG CONDITIONS', why: "Elektron's trig conditions: one bar of steps, each with a rule for when it plays (every time, the first of two, the third of four, only on the last pass as a fill, a steady fifty-fifty), so one bar becomes an eight-bar phrase with no randomness at all, the same song every time. DRIFT 2 swaps one rule now and then.",
+  {name: 'VERSE MACHINE', tech: 'TRIG CONDITIONS', why: "Trig conditions: one bar of steps, each with a rule for when it plays (every time, the first of two, the third of four, only on the last pass as a fill, a steady fifty-fifty), so one bar becomes an eight-bar phrase with no randomness at all, the same song every time. DRIFT 2 swaps one rule now and then.",
     bpm: 120, eng: 2, snd: 0, shape: [5, 5, 5, 5], octs: [0, 1], dir: 'trigs', drift: 2, seed: 42, cx: 3, pat: 'straight', rate: 1, gate: 3, swing: 0, maj: 'TURNAROUND', min: 'CADENCE', poly: 0, chance: 0, ghost: 0, lv: 2, fx: [['delay', 14]]},
-  {name: 'LAMPLIGHTER', tech: 'SUMMED LAMPS', why: "After the Klee sequencer: a ring of sixteen lamps with a few lit, marching round. Each lit lamp adds its knob to the note and a second row adds a harmony on top, so moving one knob moves every note that lamp lights: a motif shifting, never a wrong note. Sepia piano at 108.",
+  {name: 'LAMPLIGHTER', tech: 'SUMMED LAMPS', why: "A lamp sequencer: a ring of sixteen lamps with a few lit, marching round. Each lit lamp adds its knob to the note and a second row adds a harmony on top, so moving one knob moves every note that lamp lights: a motif shifting, never a wrong note. Sepia piano at 108.",
     bpm: 108, eng: 2, snd: 1, shape: [5, 5, 5, 5], octs: [0, 1], dir: 'lights', drift: 2, seed: 4, cx: 3, pat: 'straight', rate: 1, gate: 5, swing: 0, maj: 'DOO-WOP', min: 'AEOLIAN', poly: 0, chance: 0, ghost: 0, lv: -2, fx: [['verb', 18]]},
-  {name: 'CITY BLOCKS', tech: 'TWO-CLOCK WALK', why: "After Make Noise's René: sixteen notes on a four-by-four map walked by two clocks, one across every step and one down every fifth, so sixteen notes make a walk twenty steps long that slides against the bar. Two doors are shut. DRIFT 3 changes one cell, one door or one clock at a time.",
+  {name: 'CITY BLOCKS', tech: 'TWO-CLOCK WALK', why: "A two-clock map: sixteen notes on a four-by-four map walked by two clocks, one across every step and one down every fifth, so sixteen notes make a walk twenty steps long that slides against the bar. Two doors are shut. DRIFT 3 changes one cell, one door or one clock at a time.",
     bpm: 116, eng: 2, snd: 3, shape: [5, 5, 5, 5], octs: [0, 1], dir: 'grid', drift: 3, seed: 6, cx: 3, pat: 'straight', rate: 1, gate: 4, swing: 0, maj: 'ANTHEM', min: 'DRAMA', poly: 0, chance: 0, ghost: 0, lv: 1, fx: [['ping', 16]]},
-  {name: 'STREET CANON', tech: 'AUGMENTED CANON', why: "The old counterpoint tricks, as Fugue Machine plays them: one short subject read by two players at once, one at full speed and one at half speed, upside down and a step higher, so the line answers itself. DRIFT 2 changes the second player: where it starts, which way it reads, how fast.",
+  {name: 'STREET CANON', tech: 'AUGMENTED CANON', why: "The old counterpoint tricks, as a fugue sequencer plays them: one short subject read by two players at once, one at full speed and one at half speed, upside down and a step higher, so the line answers itself. DRIFT 2 changes the second player: where it starts, which way it reads, how fast.",
     bpm: 96, eng: 2, snd: 7, shape: [5, 5, 5, 5], octs: [0, 1], dir: 'fugue', drift: 2, seed: 1, cx: 3, pat: 'straight', rate: 0, gate: 5, swing: 0, maj: 'CANON', min: 'EPIC', poly: 0, chance: 0, ghost: 0, lv: -1, fx: [['verb', 22]]},
-  {name: 'SLIPPING HANDS', tech: 'PIANO PHASING', why: "Steve Reich's Piano Phase (1967) on a soft felt piano: one twelve-note figure in two voices, the second a note ahead and slipping one more every seven rounds until they line up again, the overlaps making 'resulting patterns' nobody plays.",
+  {name: 'SLIPPING HANDS', tech: 'PIANO PHASING', why: "Classic piano phasing on a soft felt piano: one twelve-note figure in two voices, the second a note ahead and slipping one more every seven rounds until they line up again, the overlaps making 'resulting patterns' nobody plays.",
     bpm: 112, eng: 2, snd: 1, shape: [5, 5, 5, 5], mono: false, octs: [0, 1], dir: 'phase', drift: 4, seed: 1, cx: 5, pat: 'straight', rate: 1, gate: 5, swing: 0, maj: 'TWO FIVE ONE', min: 'DORIAN', poly: 0, chance: 0, ghost: 0, lv: -4, fx: [['verb', 12]]},
   {name: 'CANDLE VOICES', tech: 'STACKED VOICES', why: "Stacked-voice harmony of 2010s indie electronica: one sung vowel line falling and rising in slow legato quarter notes, every note doubled by two chord tones stacked above it (ghost CHOIR), in a long reverb with a half-note echo.",
     bpm: 74, eng: 2, snd: 2, shape: [4, 3, 6, 6], mono: true, octs: [0], dir: 'downup', drift: 1, seed: 1, cx: 3, pat: 'straight', rate: 0, gate: 10, swing: 0, maj: 'ANTHEM', min: 'CADENCE', poly: 0, chance: 0, ghost: 9, lv: -1, fx: [['verb', 35], ['delay', 18]]},
-  {name: 'MERCURY THREAD', tech: 'SHIFT REGISTER', why: "Music Thing's Turing Machine, the real one: a sixteen-bit loop where each step the bit leaving comes back in. LOCKED, the phrase repeats exactly; at DRIFT 3 a bit is flipped now and then and the flip ripples through a few neighbouring notes as it travels, so the motif shifts instead of a wrong note landing. Mobius through a delay.",
+  {name: 'MERCURY THREAD', tech: 'SHIFT REGISTER', why: "A true shift-register loop: a sixteen-bit loop where each step the bit leaving comes back in. LOCKED, the phrase repeats exactly; at DRIFT 3 a bit is flipped now and then and the flip ripples through a few neighbouring notes as it travels, so the motif shifts instead of a wrong note landing. Laser through a delay.",
     bpm: 108, eng: 2, snd: 8, shape: [5, 5, 5, 6], mono: true, octs: [0, 1], dir: 'turing', drift: 3, seed: 32, cx: 3, pat: 'straight', rate: 1, gate: 7, swing: 0, maj: 'TURNAROUND', min: 'DRAMA', poly: 3, chance: 0, ghost: 0, lv: 3, fx: [['delay', 18], ['verb', 20]]},
-  {name: 'QUIET RULE', tech: 'RULE 110', why: "Wolfram's rule 110: a row of sixteen lights that switches itself by one simple rule, each light looking at its neighbours. Every run of lit lights is a rising arpeggio, and DRIFT 2 lets the row grow toward its next generation a few lights at a time. The melody of a rule, learnable by ear.",
+  {name: 'QUIET RULE', tech: 'RULE 110', why: "Rule 110: a row of sixteen lights that switches itself by one simple rule, each light looking at its neighbours. Every run of lit lights is a rising arpeggio, and DRIFT 2 lets the row grow toward its next generation a few lights at a time. The melody of a rule, learnable by ear.",
     bpm: 116, eng: 2, snd: 5, shape: [5, 5, 5, 5], octs: [0, 1], dir: 'rule', drift: 2, seed: 20, cx: 3, pat: 'straight', rate: 1, gate: 4, swing: 0, maj: 'POP', min: 'NATURAL', poly: 0, chance: 0, ghost: 0, lv: 2, fx: [['ping', 14], ['verb', 12]]},
   {name: 'ROOFTOP PIANO', tech: 'HOUSE STABS 3-3-2', why: "Early-1990s house piano: bright, short chord stabs on the 3-3-2 tresillo twice a bar with a light 54% swing, the riff shape that carried Italo house and garage-house records.",
     bpm: 124, eng: 2, snd: 5, shape: [6, 7, 5, 4], mono: false, octs: [0], dir: 'chord', drift: 0, seed: 1, cx: 3, pat: 'dotted', rate: 1, gate: 3, swing: 2, maj: 'SENSITIVE', min: 'EPIC', poly: 0, chance: 0, ghost: 0, lv: 1, fx: [['verb', 18]]},
-  {name: 'RUBBER MOON', tech: 'BOUNCING BALL', why: "A ball dropped on the beat (the OP-1's Tombola and Bitwig's Dribble play with the same physics) lands on steps 0, 8, 12, 14 and 15, closer together and softer each time, stepping down the chord, while a second ball rises from below. DRIFT 2 changes one ball's height or bounce.",
+  {name: 'RUBBER MOON', tech: 'BOUNCING BALL', why: "A ball dropped on the beat lands on steps 0, 8, 12, 14 and 15, closer together and softer each time, stepping down the chord, while a second ball rises from below. DRIFT 2 changes one ball's height or bounce.",
     bpm: 108, eng: 2, snd: 6, shape: [5, 5, 5, 5], octs: [0, 1], dir: 'bounce', drift: 2, seed: 39, cx: 3, pat: 'straight', rate: 1, gate: 5, swing: 0, maj: 'POP', min: 'EPIC', poly: 0, chance: 0, ghost: 0, lv: 5, fx: [['delay', 20], ['verb', 16]]}
 ];
+FACTORY.forEach(f => { f.snd = slotOfB(f.eng, f.snd) });   // (Build 66) to the ENGINE's 33 (GLITTER ENGINE and CHASE IN FIVE: COMET → LIQUID ROLL · MERCURY THREAD: MOBIUS → LASER)
+/* THE TEST SEQUENCES (Build 66, Zac 12-18: "In the engine, there needs to be a test button ... X to be test. And what that should do, test, you should
+   create the absolute best in the universe example of this arpeggio in a badass or beautiful setting. Make its dream sequence possible with that test
+   button. And that will show me the true strength of these assets" · "more sauce on it. Personality, teenage engineering, hip-hop, drum and bass"):
+   one dream sequence for every sound, [engine][sound], written like a FACTORY preset — and no drums (Zac 12-18: "no DRUMS ON MY TEST grooves": TEST turns
+   the drums off while it plays, and gives yours back after). First pass, before the ratings: each one is a guess at that sound's best setting, to be tuned by ear. */
+const SHOWCASE = [
+  [ // ───────── BASS ─────────
+    {name: 'ACID HOUSE ROLLER', tech: 'ACID LINE OVER HOUSE', bpm: 126, octs: [0], dir: 'acid', drift: 1, seed: 3, cx: 5, pat: 'straight', rate: 1, gate: 3, swing: 2, maj: 'ROCK', min: 'DORIAN', lv: -1, fx: [['delay', 14], ['dist', 6]]},
+    {name: 'MIRROR BALL', tech: 'OCTAVE BOOGIE', bpm: 114, octs: [0], dir: 'munich', drift: 1, seed: 2, cx: 3, pat: 'sync', rate: 1, gate: 4, swing: 3, maj: 'TURNAROUND', min: 'DORIAN', lv: -1, fx: [['wah', 10]]},
+    {name: 'WAREHOUSE MACHINE', tech: 'BERLIN TECHNO', bpm: 132, octs: [0], dir: 'berlin', drift: 2, seed: 7, cx: 3, pat: 'straight', rate: 1, gate: 4, swing: 0, maj: 'CANON', min: 'EPIC', lv: -1, fx: [['phase', 12], ['verb', 10]]},
+    {name: 'SLOW 808', tech: 'HIP HOP 808', bpm: 84, octs: [0], dir: 'walk', drift: 0, seed: 1, cx: 1, pat: 'dotted', rate: 0, gate: 9, swing: 4, maj: 'SENSITIVE', min: 'DEEP', lv: -2, fx: [['dist', 6]]},
+    {name: 'LIQUID SUB', tech: 'DNB SUB', bpm: 172, octs: [0], dir: 'updown', drift: 0, seed: 1, cx: 2, pat: 'straight', rate: 0, gate: 8, swing: 0, maj: 'LUSH', min: 'DEEP', lv: -1, fx: [['verb', 6]]},
+    {name: 'SUNDAY THUMB', tech: 'NEO-SOUL BASS', bpm: 92, octs: [0], dir: 'thumb', drift: 0, seed: 1, cx: 2, pat: 'swing', rate: 1, gate: 6, swing: 3, maj: 'TWO FIVE ONE', min: 'DORIAN', ghost: 1, lv: -1, fx: [['wah', 8]]},
+    {name: 'DEEP ORGAN', tech: 'DEEP HOUSE ORGAN BASS', bpm: 121, octs: [0], dir: 'stages', drift: 1, seed: 40, cx: 3, pat: 'sync', rate: 1, gate: 5, swing: 2, maj: 'ROYAL ROAD', min: 'DEEP', lv: 0, fx: [['verb', 8]]},
+    {name: 'DESERT DAWN', tech: 'ORGANIC HOUSE ROLL', bpm: 120, octs: [0], dir: 'climb', drift: 2, seed: 1, cx: 3, pat: 'gallop', rate: 1, gate: 5, swing: 2, maj: 'SENSITIVE', min: 'ANDALUSIAN', lv: 0, fx: [['delay', 18], ['verb', 10]]},
+    {name: 'G-FUNK GLIDE', tech: 'SOUL GLIDE', bpm: 94, octs: [0], dir: 'walk', drift: 0, seed: 1, cx: 2, pat: 'swing', rate: 1, gate: 7, swing: 4, maj: 'TWO FIVE ONE', min: 'MINOR TWO FIVE', lv: -1, fx: [['verb', 6]]},
+    {name: 'REESE TUNNEL', tech: 'DNB REESE', bpm: 174, octs: [0], dir: 'converge', drift: 0, seed: 1, cx: 2, pat: 'straight', rate: 0, gate: 10, swing: 0, maj: 'SENSITIVE', min: 'DEEP', lv: -3, fx: [['phase', 18]]},
+    {name: 'DUB CHAMBER', tech: 'DUB TECHNO SUB', bpm: 118, octs: [0], dir: 'phase', drift: 2, seed: 1, cx: 2, pat: 'straight', rate: 1, gate: 6, swing: 0, maj: 'LUSH', min: 'DEEP', lv: -1, fx: [['delay', 20], ['verb', 14]]},
+    {name: 'HALFTIME GROWL', tech: 'NEURO HALF TIME', bpm: 170, octs: [0], dir: 'acid', drift: 1, seed: 11, cx: 4, pat: 'straight', rate: 1, gate: 4, swing: 0, maj: 'ROCK', min: 'DRAMA', lv: -2, fx: [['dist', 10]]},
+    {name: 'BASEMENT WALK', tech: 'UPRIGHT WALKING BASS', bpm: 90, octs: [0], dir: 'walk', drift: 0, seed: 1, cx: 1, pat: 'swing', rate: 1, gate: 8, swing: 4, maj: 'TWO FIVE ONE', min: 'MINOR TWO FIVE', lv: 0, fx: [['verb', 10]]},
+  ],
+  [ // ───────── BEDS ─────────
+    {name: 'CHORD MEMORY', tech: 'DUB TECHNO CHORD', bpm: 120, octs: [0], dir: 'chord', drift: 0, seed: 1, cx: 1, pat: 'sync', rate: 1, gate: 1, swing: 0, maj: 'TWO FIVE ONE', min: 'DEEP', lv: 3, fx: [['ping', 30], ['djf', -40], ['verb', 20]]},
+    {name: 'GLASS GARAGE', tech: '2-STEP GLASS', bpm: 132, octs: [0, 1], dir: 'euclid', drift: 1, seed: 13, cx: 3, pat: 'swing', rate: 1, gate: 4, swing: 3, maj: 'LUSH', min: 'DORIAN', lv: 1, fx: [['ping', 18], ['verb', 20]]},
+    {name: 'CATHEDRAL', tech: 'CINEMATIC CHOIR', bpm: 80, octs: [0, 1], dir: 'updownin', drift: 1, seed: 1, cx: 2, pat: 'straight', rate: 0, gate: 9, swing: 0, maj: 'ANTHEM', min: 'EPIC', ghost: 6, lv: 2, fx: [['verb', 40]]},
+    {name: 'NEON HORIZON', tech: 'SYNTHWAVE STRINGS', bpm: 92, octs: [0, 1], dir: 'updown', drift: 1, seed: 1, cx: 3, pat: 'straight', rate: 1, gate: 7, swing: 0, maj: 'ANTHEM', min: 'AEOLIAN', lv: 2, fx: [['phase', 20], ['verb', 26]]},
+    {name: 'RAINY WINDOW', tech: 'LO-FI TINE PIANO', bpm: 84, octs: [0, 1], dir: 'condiv', drift: 0, seed: 1, cx: 3, pat: 'swing', rate: 1, gate: 5, swing: 5, maj: 'TWO FIVE ONE', min: 'DORIAN', chance: 1, lv: 2, fx: [['trem', 12], ['verb', 14]]},
+    {name: 'WAREHOUSE STAB', tech: '90S HOUSE ORGAN', bpm: 124, octs: [0], dir: 'chord', drift: 0, seed: 1, cx: 3, pat: 'sync', rate: 1, gate: 2, swing: 2, maj: 'SENSITIVE', min: 'DORIAN', lv: 3, fx: [['verb', 10]]},
+    {name: 'FIRST LIGHT', tech: 'AMBIENT DRIFT', bpm: 70, octs: [0, 1], dir: 'phase', drift: 3, seed: 1, cx: 3, pat: 'straight', rate: 0, gate: 7, swing: 0, maj: 'ROYAL ROAD', min: 'RISE', ghost: 8, lv: 0, fx: [['verb', 40]]},
+    {name: 'BEDROOM TAPE', tech: 'LO-FI HIP HOP PAD', bpm: 78, octs: [0, 1], dir: 'updown', drift: 1, seed: 1, cx: 3, pat: 'swing', rate: 1, gate: 5, swing: 4, maj: 'CANON', min: 'EPIC', chance: 1, lv: 2, fx: [['djf', -50], ['verb', 18], ['crush', 4]]},
+    {name: 'RIVER STONES', tech: 'ORGANIC DOWNTEMPO', bpm: 98, octs: [0, 1], dir: 'euclid', drift: 1, seed: 30, cx: 4, pat: 'broken', rate: 1, gate: 5, swing: 2, maj: 'LUSH', min: 'DORIAN', lv: 1, fx: [['ping', 16], ['verb', 18]]},
+    {name: 'PAISLEY TAPE', tech: 'TAPE FLUTE PSYCH', bpm: 88, octs: [0, 1], dir: 'downup', drift: 1, seed: 1, cx: 3, pat: 'straight', rate: 1, gate: 6, swing: 2, maj: 'ROYAL ROAD', min: 'AEOLIAN', lv: 2, fx: [['flang', 8], ['verb', 24]]},
+    {name: 'LATE SET', tech: 'NEO-SOUL KEYS', bpm: 90, octs: [0], dir: 'chord', drift: 0, seed: 1, cx: 2, pat: 'dotted', rate: 1, gate: 4, swing: 4, maj: 'TWO FIVE ONE', min: 'DORIAN', lv: 2, fx: [['trem', 14], ['verb', 12]]},
+    {name: 'GREEN CATHEDRAL', tech: 'LUSH DOWNTEMPO', bpm: 90, octs: [0, 1], dir: 'loops', drift: 2, seed: 22, cx: 3, pat: 'straight', rate: 0, gate: 8, swing: 0, maj: 'LUSH', min: 'DEEP', lv: 2, fx: [['verb', 34], ['ping', 12]]},
+    {name: 'BACKWARDS RAIN', tech: 'REVERSED LIQUID DNB', bpm: 170, octs: [0], dir: 'chord', drift: 0, seed: 1, cx: 1, pat: 'straight', rate: 0, gate: 6, swing: 0, maj: 'LUSH', min: 'DEEP', lv: 2, fx: [['verb', 20]]},
+  ],
+  [ // ───────── LEAD ─────────
+    {name: 'POCKET CHIP', tech: 'CHIP TRIG MACHINE', bpm: 128, octs: [0, 1], dir: 'trigs', drift: 2, seed: 9, cx: 3, pat: 'sync', rate: 1, gate: 3, swing: 0, maj: 'POP', min: 'CADENCE', lv: 0, fx: [['crush', 6], ['ping', 14]]},
+    {name: 'DUSTY KEYS', tech: 'LO-FI FELT PIANO', bpm: 80, octs: [0, 1], dir: 'cells', drift: 2, seed: 1, cx: 3, pat: 'swing', rate: 1, gate: 5, swing: 4, maj: 'LUSH', min: 'DORIAN', chance: 1, lv: 0, fx: [['djf', -30], ['verb', 18]]},
+    {name: 'TALKING GARAGE', tech: 'GARAGE VOWELS', bpm: 122, octs: [0, 1], dir: 'euclid', drift: 1, seed: 21, cx: 3, pat: 'sync', rate: 1, gate: 3, swing: 2, maj: 'SENSITIVE', min: 'AEOLIAN', lv: 0, fx: [['ping', 16], ['verb', 12]]},
+    {name: '8-BIT CYPHER', tech: 'CHIPTUNE HIP HOP', bpm: 96, octs: [0, 1], dir: 'grid', drift: 2, seed: 6, cx: 4, pat: 'swing', rate: 1, gate: 4, swing: 4, maj: 'POP', min: 'DRAMA', lv: -1, fx: [['crush', 4], ['ping', 12]]},
+    {name: 'BELL GARDEN', tech: 'GARAGE BELLS', bpm: 132, octs: [0, 1], dir: 'infinity', drift: 3, seed: 65, cx: 4, pat: 'swing', rate: 1, gate: 4, swing: 3, maj: 'POP', min: 'EPIC', lv: -1, fx: [['ping', 16], ['verb', 18]]},
+    {name: 'ROOFTOP ANTHEM', tech: 'PIANO HOUSE', bpm: 124, octs: [0], dir: 'chord', drift: 0, seed: 1, cx: 3, pat: 'dotted', rate: 1, gate: 3, swing: 2, maj: 'ANTHEM', min: 'EPIC', lv: 1, fx: [['verb', 14]]},
+    {name: 'SPAGHETTI WHISTLE', tech: 'WHISTLE MEMORY', bpm: 100, octs: [0, 1], dir: 'dejavu', drift: 2, seed: 11, cx: 3, pat: 'gallop', rate: 1, gate: 6, swing: 0, maj: 'CANON', min: 'ANDALUSIAN', lv: 0, fx: [['delay', 18], ['verb', 16]]},
+    {name: 'FLUTE LOOP', tech: 'HALF TIME FLUTE', bpm: 140, octs: [0, 1], dir: 'walk', drift: 1, seed: 1, cx: 3, pat: 'straight', rate: 1, gate: 6, swing: 0, maj: 'SENSITIVE', min: 'AEOLIAN', lv: 0, fx: [['verb', 18], ['delay', 12]]},
+    {name: 'WEST COAST', tech: 'G-FUNK LEAD', bpm: 94, octs: [0, 1], dir: 'turing', drift: 2, seed: 5, cx: 3, pat: 'swing', rate: 1, gate: 6, swing: 4, maj: 'TWO FIVE ONE', min: 'MINOR TWO FIVE', lv: -1, fx: [['verb', 10], ['delay', 10]]},
+    {name: 'NYLON SUNRISE', tech: 'ORGANIC NYLON', bpm: 96, octs: [0, 1], dir: 'cells', drift: 2, seed: 4, cx: 4, pat: 'broken', rate: 1, gate: 5, swing: 2, maj: 'LUSH', min: 'DORIAN', lv: 0, fx: [['verb', 18], ['ping', 10]]},
+    {name: 'MIDNIGHT HORN', tech: 'LO-FI FLUGELHORN', bpm: 86, octs: [0, 1], dir: 'walk', drift: 1, seed: 1, cx: 2, pat: 'swing', rate: 1, gate: 7, swing: 4, maj: 'TWO FIVE ONE', min: 'DORIAN', lv: 0, fx: [['verb', 16]]},
+    {name: 'JUNGLE VIBES', tech: 'LIQUID JUNGLE VIBRAPHONE', bpm: 172, octs: [0, 1], dir: 'condiv', drift: 1, seed: 1, cx: 3, pat: 'straight', rate: 1, gate: 5, swing: 0, maj: 'LUSH', min: 'DEEP', lv: 0, fx: [['crush', 3], ['verb', 18], ['ping', 10]]},
+    {name: 'LAST LIGHT', tech: 'CINEMATIC CELLO', bpm: 84, octs: [0], dir: 'walk', drift: 1, seed: 1, cx: 2, pat: 'straight', rate: 0, gate: 10, swing: 0, maj: 'ANTHEM', min: 'DRAMA', lv: 0, fx: [['verb', 26]]},
+  ]].map((row, e) => row.map((f, s) => Object.assign({eng: e, snd: s, poly: 0, chance: 0, ghost: 0, test: true}, f)));
+
 /* a FACTORY preset, exactly (keepTempo: a roll keeps your tempo; a preset loaded by hand later brings its own) */
 const lvTxt = v => (v > 0 ? '+' : '') + v + ' DB';
-function applyFactory(f) { S.src = 0; S.lab = -1; S.presetName = f.name; setBpm(f.bpm); S.level = f.lv || 0; au.setLevel(S.level);   // its own tempo (Build 58)
+function applyFactory(f) { S.src = 0; S.lab = -1; S.drums = 0; S.presetName = f.name;   // (Build 66, Zac 12-18: "I don't want drums on any of this stuff" — FACTORY, RANDOM and TEST play with the drums off)
+  setBpm(f.bpm); S.level = f.lv || 0; au.setLevel(S.level);   // its own tempo (Build 58)
   const ps = T.progsFor(S.mode), nm = S.mode ? f.min : f.maj,   /* (your key and scale stay: the preset names a progression for each) */ pi = ps.findIndex(p => p.name === nm); stashOwn(); S.progIdx = pi >= 0 ? pi : 0; applyProg();
   S.engine = f.eng; S.sound[S.engine] = f.snd; S.shape[S.engine][S.sound[S.engine]] = (f.shape || [5, 5, 5, 5]).slice(); S.cx = f.cx; S.rate = f.rate; S.gate = f.gate; S.swing = f.swing || 0;
   S.dir = Math.max(0, R.DIRECTIONS.findIndex(d => d.id === f.dir)); S.pattern = Math.max(0, R.PATTERNS.findIndex(p => p.id === f.pat));
   S.drift = f.drift || 0; S.machSeed = f.seed || 1; mst.key = ''; S.poly = f.poly || 0; S.chance = f.chance || 0; S.ghost = f.ghost || 0;
-  if (f.mono !== undefined) S.mono[f.eng][f.snd] = f.mono ? 1 : 0;   // (Build 56) its voice and its keyboards, as designed
+  S.mono[f.eng][f.snd] = (f.mono === undefined ? monoDef(f.eng, f.snd) : f.mono) ? 1 : 0;   // (Build 66 audit) no voice written: the sound's own   // (Build 56) its voice and its keyboards, as designed
   if (f.octs) { S.octs = [0, 1, 2].map(q => f.octs[q] === undefined ? null : f.octs[q]); S.octSel = 0; S.octMem = [0, 1, 2].map(q => f.octs[q] === undefined ? f.octs[0] + q : f.octs[q]) } else loadRange(); soundSwitch();
   for (const r in AU.RACKS) { S.swirl[r] = false; AU.RACKS[r].fx.forEach(x => { if (au.wets[x.id] !== 0) au.setWet(x.id, 0) }) }   // what was on rings out
   for (const [id, v] of f.fx) { au.setWet(id, v); const r = Object.keys(AU.RACKS).find(k => AU.RACKS[k].fx.some(x => x.id === id)); S.rackSel[r] = AU.RACKS[r].fx.findIndex(x => x.id === id) }
   S.auto = false; S.slot = 0 }   // ONE chord (Zac 12-16: "dont AUTOMATICALLY do chord progressions unless people choose that"); AUTO is yours to turn on
+/* FACTORY EDITS — a DEVELOPER tool (Build 66, Zac 12-18: "On factory settings, you should be able to save. So if I went into Cold Magma and I made it
+   awesome and just changed a few features, I should be able to save that right now so that me and you get all of these randomizers ... fully dialed" ·
+   "maybe we'll take this feature away before we send it out"). Load a FACTORY preset, change it, come back to it on PRESETS › FACTORY: A reads SAVE,
+   and A twice writes what you hear over that preset — its tempo, engine, sound and dials, voice, keyboards, level, direction, groove, rate, gate,
+   swing, drift, the progression for the scale you are in, poly, chance, ghost and every effect level (your key, and the other scale's progression,
+   stay as they were). The randomizer then uses it too. Kept in the browser; on the artifact they are also written to its database (factory/zac),
+   and on the Nova to its log (ARPCADE FACTORY SAVE), so Stella can write them into the game for good. */
+const FAC_EDIT_KEY = 'arpcade.factory.edits.v1', FAC_ORIG = JSON.parse(JSON.stringify(FACTORY));
+const FAC_FIELDS = ['bpm', 'eng', 'snd', 'shape', 'mono', 'octs', 'dir', 'drift', 'seed', 'cx', 'pat', 'rate', 'gate', 'swing', 'maj', 'min', 'poly', 'chance', 'ghost', 'lv', 'fx'];
+let facEdits = (() => { try { const o = JSON.parse(localStorage.getItem(FAC_EDIT_KEY) || '{}'); return o && typeof o === 'object' && !Array.isArray(o) ? o : {} } catch (e) { return {} } })();
+/* (Build 66 audit) an edit read back from storage or the artifact's shared copy is checked field by field before it can reach the instrument: a value
+   out of range or of the wrong kind is left as designed, and an effect the game no longer has is dropped */
+function edSafe(e, k) { const v = e[k], n = x => typeof x === 'number' && Number.isFinite(x), inr = (x, a, b) => n(x) && x >= a && x <= b;
+  switch (k) { case 'snd': return Number.isInteger(v) && inr(v, 0, NSOUND.length - 1); case 'bpm': return inr(v, 30, 300); case 'cx': return Number.isInteger(v) && inr(v, 1, 8);
+    case 'shape': return Array.isArray(v) && v.length >= 4 && v.length <= 9 && v.every(x => inr(x, 0, 10)); case 'fx': return Array.isArray(v) && v.every(x => Array.isArray(x) && typeof x[0] === 'string' && x[0] in au.wets && inr(x[1], -100, 100));
+    case 'octs': return Array.isArray(v) && v.length >= 1 && v.length <= 3 && v.every(x => x === null || (Number.isInteger(x) && inr(x, -3, 3)));
+    case 'lv': return inr(v, -12, 6); case 'rate': case 'gate': case 'swing': case 'poly': case 'chance': case 'ghost': case 'drift': case 'seed': return Number.isInteger(v) && inr(v, 0, 999);
+    case 'dir': return R.DIRECTIONS.some(d => d.id === v); case 'pat': return R.PATTERNS.some(p => p.id === v); case 'maj': case 'min': return typeof v === 'string'; case 'mono': return typeof v === 'boolean' || v === 0 || v === 1;
+    default: return v !== null && typeof v !== 'function' } }
+function facApplyEdits() { FACTORY.forEach((f, i) => { const e = facEdits[f.name]; Object.assign(f, JSON.parse(JSON.stringify(FAC_ORIG[i]))); if (e && e.eng >= 0 && e.eng <= 2) FAC_FIELDS.forEach(k => { if (e[k] !== undefined && edSafe(e, k)) f[k] = JSON.parse(JSON.stringify(e[k])) }) }) }
+facApplyEdits();
+function factoryOf(i) { return presetOf(FACTORY[i]) }
+function presetOf(f) { const e = S.engine, s = S.sound[e], ps = T.progsFor(S.mode), pn = (ps[S.progIdx] && ps[S.progIdx].name) || (S.mode ? f.min : f.maj), octs = S.octs.slice(); while (octs.length > 1 && octs[octs.length - 1] === null) octs.pop();
+  return {bpm: S.bpm, eng: e, snd: s, shape: S.shape[e][s].slice(), mono: !!S.mono[e][s], octs, dir: R.DIRECTIONS[S.dir].id, drift: S.drift || 0, seed: S.machSeed || 1, cx: S.cx, pat: R.PATTERNS[S.pattern].id,
+    rate: S.rate, gate: S.gate, swing: S.swing || 0, maj: S.mode ? f.maj : pn, min: S.mode ? pn : f.min, poly: S.poly || 0, chance: S.chance || 0, ghost: S.ghost || 0, lv: S.level || 0,
+    fx: Object.keys(au.wets).filter(id => au.wets[id] !== 0).sort().map(id => [id, au.wets[id]])} }   // (Build 66 audit: !== 0 — a low-pass FILTER is negative)
+function facNorm(f) { const o = {}; FAC_FIELDS.forEach(k => o[k] = f[k]); o.shape = SHAPE_DEF.map((d, k) => shv(o.shape || [5, 5, 5, 5], k)); /* (Build 66) four dials or nine, read the same */ o.mono = o.mono === undefined ? !!monoDef(o.eng, o.snd) : !!o.mono; ['drift', 'swing', 'poly', 'chance', 'ghost', 'lv'].forEach(k => o[k] = o[k] || 0); o.seed = o.seed || 1; o.fx = (o.fx || []).filter(x => x[1] !== 0).map(x => x.slice()).sort((a, b) => a[0] < b[0] ? -1 : 1); return JSON.stringify(o) }
+/* the preset on the cursor is the one you loaded, you are not just hearing it, and it has changed since */
+const facChanged = () => S.bank && !S.hear && lastRecipe === S.facSel && !!FACTORY[S.facSel] && facNorm(factoryOf(S.facSel)) !== facNorm(FACTORY[S.facSel]);
+function facSave(i) { const f = FACTORY[i]; if (!f) return false; const e = Object.assign(factoryOf(i), {at: new Date().toISOString(), sv: 2}); facEdits[f.name] = e;   // (sv 2: its sound is a place among the 33)
+  facApplyEdits();
+  try { localStorage.setItem(FAC_EDIT_KEY, JSON.stringify(facEdits)) } catch (er) { return false }
+  try { console.log('ARPCADE FACTORY SAVE ' + JSON.stringify(Object.assign({name: f.name}, e))) } catch (er) {} A.log('factory save', f.name); try { dispatchEvent(new CustomEvent('arp-facsave')) } catch (er) {} return true }
+A.factoryEdits = () => JSON.parse(JSON.stringify(facEdits));
+A.factoryEditsMerge = d => { if (!d || typeof d !== 'object') return; let ch = false; for (const k in d) { const e = d[k]; if (e && typeof e === 'object' && FACTORY.some(f => f.name === k) && (!facEdits[k] || String(e.at || '') > String(facEdits[k].at || ''))) { facEdits[k] = e; ch = true } }
+  if (ch) { facApplyEdits(); try { localStorage.setItem(FAC_EDIT_KEY, JSON.stringify(facEdits)) } catch (er) {} } };
+A.factoryRevert = name => { delete facEdits[name]; facApplyEdits(); try { localStorage.setItem(FAC_EDIT_KEY, JSON.stringify(facEdits)) } catch (er) {} try { dispatchEvent(new CustomEvent('arp-facsave')) } catch (er) {} };   // (Build 66 audit: the artifact's copy follows)
+/* TEST (Build 66, Zac 12-18: "X to be test ... the absolute best in the universe example of this arpeggio in a badass or beautiful setting"): on
+   ENGINE, X plays the sound you are on in its dream sequence (SHOWCASE), drums and all. While TEST is on, stepping to another sound or engine plays
+   that one's, drums off; X again, or leaving the ENGINE page, brings back exactly what you had, drums and all, playing or not. Rating works the same while testing. */
+function applyShowcase(f) { if (f.key != null) S.key = f.key; if (f.mode != null) S.mode = f.mode; applyFactory(f) }   // (Build 66, Zac 12-18: a TEST "sets its own key and scale. Absolutely, 100%" — and no drums)
+function testFollow() { const T = S.test; if (!T) return; const inLab = MENU[S.menuIdx] && MENU[S.menuIdx].k === 'LAB', L = inLab ? labPage() : null, lab = S.lab;
+  const key = L ? 'L' + lab : S.engine + ':' + S.sound[S.engine]; if (T.key === key) return; T.key = key;
+  const f = L ? SHOWCASE[L.eng][LAB_TWIN[lab] || 0] : TESTS[S.engine] && TESTS[S.engine][S.sound[S.engine]]; if (!f) return;
+  applyShowcase(L ? Object.assign({}, f, {snd: slotOfB(L.eng, f.snd)}) : f); S.drums = 0; if (L) { S.lab = lab; S.engine = L.eng } /* (Build 66 audit: the twin's own-sound number → its slot) */ lastRecipe = -1; if (!S.playing) play(true); toast('TEST · ' + (L ? L.name + ' · ' : '') + f.name) }   // (a LAB patch: the twin's sequence, the patch playing it)
+function testOn() { if (S.test) return; S.test = {p: capture(), name: S.presetName, playing: S.playing, last: lastRecipe, lab: S.lab, key: ''}; testFollow() }
+function testOff() { const T = S.test; if (!T) return; S.test = null; loadPatch(T.p); S.presetName = T.name; lastRecipe = T.last; if (MENU[S.menuIdx] && MENU[S.menuIdx].k === 'LAB' && S.screen === 'menu') S.lab = T.lab; if (!T.playing && S.playing) play(false) }
+function testWatch() { if (!S.test) return; const pg = MENU[S.menuIdx] && MENU[S.menuIdx].k; if (!(S.screen === 'menu' && (pg === 'ENGINE' || pg === 'LAB'))) { testOff(); return } testFollow() }
+/* THE 99 TESTS (Build 66, Zac 12-18: "create that test situation. So those are going to be our 99 synths in the entire thing"): one per sound in
+   the ENGINE's 33. An engine's own sound keeps its dream sequence; a LAB sound takes the one of its nearest own sound (measured) in its own register
+   (and Zac's octave where he set one) — a first pass, to be tuned by his ratings. */
+/* THE 99 TESTS (Build 66, Zac 12-18: "a predetermined example of that synth in an incredible arpeggio pattern ... deep researched, like fan out" · "A test
+   sets its own key and scale ... each test changed the BPM, the pattern, every single parameter" · "don't use other artist names at all"): one per sound,
+   designed by research agents from the history of great arpeggio and sequencer music, reviewed per engine and by a critic across all three (near-clones
+   reworked), every field checked against the game's own data. No drums (applyFactory plays them with the drums off). why = the idea behind each. */
+const TESTS_DATA = [
+  [   // BASS — one TEST per sound, in its place among the 33
+   {name: "BRIMSTONE", tech: "RESTRAINED ACID LINE", bpm: 104, key: 4, mode: 1, maj: "STILL POINT", min: "SULFUR", octs: [0], shape: [3, 8, 4, 4], mono: true, dir: "acid", drift: 1, seed: 21, cx: 4, pat: "straight", rate: 1, gate: 4, swing: 3, poly: 0, chance: 0, ghost: 0, lv: 0, fx: [["djf", -18], ["dist", 6], ["delay", 10]], why: "The acid bassline box played with restraint: a mostly closed filter, a few accents, one slide, and a single step rewritten only now and then, over a Phrygian vamp that leans on the flat second (Em7 to Fmaj7♯11, whose major seventh is the tonic itself). This patch's ladder filter opens with how hard each note is struck, so the accents bark while the rest of the line stays dark."},
+   {name: "MIDNIGHT SEQUENCE", tech: "ROLLING STEP SEQUENCE", bpm: 112, key: 2, mode: 1, maj: "HIGH MEADOW", min: "LONG BREATH", octs: [0], shape: [4, 7, 5, 5], mono: true, dir: "berlin", drift: 3, seed: 9, cx: 3, pat: "straight", rate: 2, gate: 7, swing: 0, poly: 0, chance: 0, ghost: 0, lv: 0, fx: [["delay", 12], ["verb", 14], ["djf", -10]], why: "The long-form analogue sequencer ostinato: root, fifth and octave rolling in sixteenths with a breath after every third note, step switches flipping one at a time, and a slow filter tide. The harmony sways between i and VI for four bars, then iv9 leads to the only real cadence (A7sus4, A7, Dm), so the two wide saws carry the motion."},
+   {name: "LOW CLOUD", tech: "HALF-TIME SUB TRESILLO", bpm: 148, key: 5, mode: 1, maj: "STAINED LIGHT", min: "PALE HARBOR", octs: [0], shape: [4, 6, 4, 7], mono: true, dir: "thumb", drift: 0, seed: 41, cx: 3, pat: "dotted", rate: 0, gate: 9, swing: 0, poly: 0, chance: 2, ghost: 0, lv: 0, fx: [["dist", 6], ["verb", 10]], why: "Clocked at 148 but felt at 74, the falling sine plays the half-time tresillo (beat one, the and of two, beat four), pedalling the root between answers and doubling the last hit of every second bar like a sub roll. Under a two-bar Aeolian sway whose VI carries a floating ♯11, the long boom and a touch of drive give the cloud-rap low end a phone can hear."},
+   {name: "BENEDICTION", tech: "SUB AND SILENCE", bpm: 64, key: 1, mode: 0, maj: "AMEN LINE", min: "NOIR THREAD", octs: [0], shape: [4, 4, 4, 8], mono: true, dir: "berlin", drift: 0, seed: 19, cx: 1, pat: "straight", rate: 1, gate: 10, swing: 0, poly: 0, chance: 0, ghost: 0, lv: 0, fx: [["verb", 12], ["djf", -12]], why: "Gospel-rooted electronic soul strips the band to a pure sub and space: the root lands on the one, its fifth on three, and the silence between carries the phrase. Underneath, the church turnaround walks the bass down F, F♭, E♭ through a tritone substitute before the suspended dominant breathes back to D♭."},
+   {name: "SILVER OCTAVES", tech: "DISCO OCTAVE BASS", bpm: 118, key: 9, mode: 1, maj: "ROYAL ROAD", min: "DRY SEASON", octs: [0], shape: [6, 6, 4, 4], mono: true, dir: "thumb", drift: 0, seed: 1, cx: 2, pat: "straight", rate: 1, gate: 3, swing: 0, poly: 0, chance: 0, ghost: 1, lv: 0, fx: [["phase", 8], ["verb", 6]], why: "The disco bass guitar's motor: the thumb lands the root on beats one and three, the line answers on two and four, and every note pops back an octave higher an eighth later. Over a loop that lifts a third and then sinks by fourths (Am7, Cmaj7, G6, Dm9, home to Am7) with no leading tone anywhere, the plucked string's settling pitch keeps the octaves human."},
+   {name: "AFTER HOURS ORGAN", tech: "SWUNG ORGAN BASS", bpm: 126, key: 10, mode: 1, maj: "SOFT FOCUS", min: "LATE TWIST", octs: [0], shape: [5, 6, 4, 3], mono: true, dir: "berlin", drift: 2, seed: 4, cx: 3, pat: "dotted", rate: 1, gate: 3, swing: 4, poly: 0, chance: 0, ghost: 0, lv: 0, fx: [["djf", -10], ["delay", 6]], why: "The garage-house organ bass: short root notes that jump to the octave on the 3+3+2 tresillo, swung to 62% so every pickup leans late. The two square pulses a hair apart make each stab breathe, over a deep-house sway between i9 and the minor v7 that saves a chromatic-mediant surprise for bar eight: Dm7, whose fifth, A natural, is the leading tone of B♭ minor."},
+   {name: "THIRTEEN STEPS", tech: "THIRTEEN-PULSE STAGES", bpm: 122, key: 8, mode: 1, maj: "UNSPOKEN", min: "ASSEMBLY LINE", octs: [0], shape: [5, 7, 5, 6], mono: true, dir: "stages", drift: 1, seed: 61, cx: 3, pat: "straight", rate: 1, gate: 5, swing: 0, poly: 0, chance: 0, ghost: 0, lv: 0, fx: [["delay", 14], ["verb", 12], ["djf", -8]], why: "A stage sequencer whose eight stages hold, repeat as quick ratchets, fire once or rest, adding up to thirteen pulses, so the figure slides against the bar and only realigns every thirteen bars. The resonant pluck's filter closes over a second, so held stages sweep shut while the ratchets roll, under one minor-ninth shape planed intact through G♯m9, D♯m9, F♯m9 and C♯m9, the chord-memory way of early techno."},
+   {name: "DUSK GLIDE", tech: "SOUL BASS MEMORY", bpm: 84, key: 7, mode: 1, maj: "ALWAYS LEAVING", min: "HONEY DUSK", octs: [0], shape: [5, 5, 5, 6], mono: true, dir: "dejavu", drift: 2, seed: 30, cx: 3, pat: "broken", rate: 1, gate: 9, swing: 4, poly: 0, chance: 0, ghost: 0, lv: 0, fx: [["phase", 5], ["verb", 8]], why: "A soul bassist restating one phrase and bending it: a coin-toss memory replays root, third, ninth, seventh, root and fifth over every chord, redrawing a note only now and then, and the warm saw glides only across the short gaps. In this neo-soul minor loop the third of C9 sounds the Dorian raised sixth and the third of D7♯9 the leading tone, with its sharp ninth biting right after, so the bass sings the changes itself."},
+   {name: "COLD ROLLER", tech: "LOCKED ROLLER RIFF", bpm: 175, key: 3, mode: 1, maj: "SLOW THAW", min: "OUTWARD BLOOM", octs: [0], shape: [4, 5, 5, 6], mono: true, dir: "turing", drift: 1, seed: 18, cx: 3, pat: "broken", rate: 0, gate: 7, swing: 0, poly: 0, chance: 0, ghost: 0, lv: -1, fx: [["phase", 12], ["djf", -14], ["dist", 4]], why: "Drum-and-bass rollers loop one two-bar phrase almost unchanged: here a locked shift register writes root, flat seventh and fifth in half-time eighths and slips a single bit only now and then. The two detuned saws rolling against each other do the rest, over a dark cinematic loop where C♭7♯11, a German augmented sixth, opens outward onto the dominant."},
+   {name: "SEDIMENT", tech: "ADDITIVE OFFBEAT SUB", bpm: 116, key: 0, mode: 1, maj: "LOW SUN", min: "STEAM VENT", octs: [0], shape: [4, 4, 5, 7], mono: true, dir: "glass", drift: 4, seed: 1, cx: 3, pat: "sync", rate: 1, gate: 7, swing: 2, poly: 0, chance: 0, ghost: 0, lv: 0, fx: [["delay", 16], ["verb", 18], ["djf", -16]], why: "Additive process on a dub-techno sub: the figure grows a note at a time (root, root and third, root, third and fifth) and then shrinks, always on the offbeat sixteenths, so the pulse keeps being reinterpreted. Two bars on each minor-ninth shape, a whole step apart, give this breathing resynthesised sub room to change colour on every note."},
+   {name: "NOIR STAIRCASE", tech: "ACCUMULATOR WALKING LINE", bpm: 76, key: 2, mode: 1, maj: "SCENIC ROUTE", min: "NOIR THREAD", octs: [0], shape: [5, 6, 5, 5], mono: true, dir: "climb", drift: 3, seed: 24, cx: 2, pat: "straight", rate: 1, gate: 10, swing: 0, poly: 0, chance: 1, ghost: 0, lv: 0, fx: [["verb", 12], ["djf", -6]], why: "A walking upright that climbs: an accumulator starts each bar's figure one chord tone higher for four bars, then walks it back down, with a raked double hit on beat four, so its arch slides against the eight-bar form. Over a minor line cliché (D minor with a falling major seventh, seventh and sixth), the climb states C♯, C and B on successive bars, singing the noir descent while it rises, and the first time round it meets A7♭13 on its root and leading tone."},
+   {name: "RED EARTH", tech: "EUCLIDEAN ROOT AND FIFTH", bpm: 120, key: 1, mode: 1, maj: "PORCH LIGHT", min: "DORIAN", octs: [0], shape: [5, 5, 5, 5], mono: true, dir: "euclid", drift: 1, seed: 16, cx: 3, pat: "straight", rate: 1, gate: 8, swing: 2, poly: 0, chance: 0, ghost: 0, lv: 0, fx: [["delay", 10], ["verb", 10]], why: "Five onsets spread as evenly as possible over sixteen steps make a rotated five-against-sixteen timeline, the maximally even kind at the heart of Afro house, and on a seventh chord the machine alternates root and fifth on every hit. The Dorian vamp's major IV (C♯m7 to F♯7) keeps the minor buoyant while the round, warm tone sits under it like a tuned hand drum."},
+   {name: "SHUTTER STEP", tech: "GATED SUB SKIP", bpm: 134, key: 8, mode: 0, maj: "UNSPOKEN", min: "DEEP", octs: [0], shape: [4, 6, 5, 4], mono: true, dir: "thumb", drift: 0, seed: 1, cx: 2, pat: "straight", rate: 0, gate: 10, swing: 0, poly: 0, chance: 0, ghost: 0, lv: 0, fx: [["djf", -10], ["ping", 8]], why: "This sub carries its own sixteenth-note gate, so the bass holds long notes on beats one and three and the chop cuts each one into the skipping x.xx.x figure of UK two-step. Under a slow-jam climb (ii9, iii7, IVmaj9, V9sus4) the root starts every bar and the suspended dominant floats back instead of resolving."},
+   {name: "FALLING GONG", tech: "BOUNCING BALL CASCADE", bpm: 54, key: 2, mode: 0, maj: "SALT AIR", min: "PALE HARBOR", octs: [0], shape: [5, 3, 6, 8], mono: true, dir: "bounce", drift: 1, seed: 2, cx: 3, pat: "straight", rate: 0, gate: 10, swing: 0, poly: 0, chance: 0, ghost: 0, lv: -1, fx: [["verb", 36], ["phase", 8]], why: "A bouncing-ball generator drops from the top of each chord and lands closer and softer every time, so the drone falls from the ♯11 through seven, five and three into the root over two slow bars. The Lydian float (Dmaj7♯11 to E6/9, two bars each) never resolves, and the FM drone's long tail lets every bounce ring into the next."},
+   {name: "DROP ON THREE", tech: "ONE-DROP DUB LINE", bpm: 72, key: 7, mode: 1, maj: "LUSH", min: "DEEP", octs: [0], shape: [3, 5, 5, 6], mono: true, dir: "down", drift: 0, seed: 1, cx: 2, pat: "dotted", rate: 1, gate: 8, swing: 2, poly: 0, chance: 0, ghost: 0, lv: 0, fx: [["djf", -14], ["delay", 12], ["verb", 8]], why: "Roots-reggae bass weight: the line starts high on the flat seventh and falls through the chord to land on the root on beat three, where the one-drop rhythm puts its kick, then leaves the rest of the bar empty. A slow i7 to iv7 vamp, two bars each, and the dark 420 Hz filter keep it round and heavy rather than busy."},
+   {name: "QUARTAL ROLL", tech: "TWO-CLOCK GRID ROLL", bpm: 125, key: 9, mode: 1, maj: "HIGH MEADOW", min: "CAIRN", octs: [0], shape: [5, 6, 4, 3], mono: true, dir: "grid", drift: 1, seed: 6, cx: 3, pat: "straight", rate: 1, gate: 4, swing: 2, poly: 0, chance: 0, ghost: 0, lv: 0, fx: [["djf", -12], ["delay", 8]], why: "A two-clock grid sequencer walks sixteen cells of a stacked-fourths chord in continuous sixteenths, with two shut doors as breaths, so the round sub rolls the way minimal techno basslines do. Every chord is the same quartal shape (on i, ii, iv and v), so the roll is planed intact from bar to bar and never states major or minor."},
+   {name: "SLOW CURRENT", tech: "GLIDING HALF-TIME WALK", bpm: 172, key: 1, mode: 1, maj: "WET PAVEMENT", min: "NIGHT RIVER", octs: [0], shape: [5, 4, 5, 6], mono: true, dir: "walk", drift: 0, seed: 1, cx: 3, pat: "straight", rate: 0, gate: 9, swing: 0, poly: 0, chance: 0, ghost: 0, lv: 0, fx: [["verb", 14], ["phase", 6]], why: "Liquid drum and bass lays soul harmony over a fast pulse but moves at half time: this gliding sub walks stepwise through each chord in quarter notes, sliding where the notes touch and breathing on beat four. The descending-fifths chain (F♯m9, B9sus4, Emaj9, Amaj9) never lands on the tonic, so the line floats like water rather than arriving."},
+   {name: "THUMB AND POP", tech: "FUNK HOCKET BASS", bpm: 100, key: 4, mode: 0, maj: "BLUE THIRD", min: "DORIAN", octs: [0], shape: [6, 7, 4, 4], mono: true, dir: "interlock", drift: 1, seed: 48, cx: 4, pat: "broken", rate: 1, gate: 6, swing: 0, poly: 0, chance: 0, ghost: 0, lv: 0, fx: [["wah", 12], ["phase", 6]], why: "Two interlocking figures of different lengths take turns, one on the low root and third, the other popping the upper chord tones, the way a funk bassist splits thumb and finger, and the root still owns every downbeat. Over a two-chord dominant vamp (E9 to A13, two bars each) the glide only shows where two notes touch, and A13's seventh pops the tonic's blue third."},
+   {name: "SIDE SLIP", tech: "SIDE-SLIP PERMUTATIONS", bpm: 110, key: 10, mode: 1, maj: "SHIFTING ROOMS", min: "SLIPPED GEAR", octs: [0], shape: [6, 8, 3, 3], mono: true, dir: "permute", drift: 3, seed: 3, cx: 3, pat: "swing", rate: 1, gate: 3, swing: 3, poly: 0, chance: 0, ghost: 0, lv: 0, fx: [["phase", 10], ["verb", 6]], why: "A four-note cell of the minor eleventh is reordered by change-ringing swaps, neighbours trading places so every change is small, while the FM slap stays short and percussive on a 58% swing. For one bar in four the identical shape side-slips up a half step (B♭m11 to C♭m11) and comes straight back: outside tension with perfect inner logic."},
+   {name: "TANGLED LIGHT", tech: "CHAOS THAT SETTLES", bpm: 96, key: 11, mode: 0, maj: "LOW SUN", min: "SEVEN DOORS", octs: [0], shape: [6, 5, 5, 5], mono: true, dir: "tangle", drift: 3, seed: 10, cx: 3, pat: "straight", rate: 1, gate: 5, swing: 0, poly: 0, chance: 0, ghost: 0, lv: 0, fx: [["flang", 10], ["delay", 14], ["verb", 12]], why: "A chaotic shift register whose clock is bent by its own output settles into a little pattern, gets pushed out and searches for the next one, which suits these two buzzing pulse waves. Underneath, one major-ninth shape planes down by whole steps (Bmaj9, Amaj9, Gmaj9) and leans home on A9sus4, so the chaos always has warm light around it."},
+   {name: "SMOKE ROOM", tech: "CONDITIONAL TRIG PHRASE", bpm: 82, key: 6, mode: 1, maj: "AMEN LINE", min: "EMBER STEPS", octs: [0], shape: [3, 5, 5, 6], mono: true, dir: "trigs", drift: 2, seed: 3, cx: 3, pat: "straight", rate: 0, gate: 6, swing: 0, poly: 0, chance: 0, ghost: 0, lv: 0, fx: [["djf", -20], ["crush", 3], ["verb", 12]], why: "Per-step trig conditions turn one two-bar loop into an eight-bar phrase: the root always lands on each bar's downbeat, while colour notes play only on certain passes and a fill arrives at the end, the way slowed-soul trip-hop basses breathe. The three dark saws walk the descending tetrachord F♯, E, D, C♯ (F♯m9, E6/9, Dmaj9, C♯7♯9), and the sharp ninth bites on the way home."},
+   {name: "HALFTIME DREAD", tech: "HALF-TIME REESE LURCH", bpm: 138, key: 0, mode: 1, maj: "STILL POINT", min: "IRON VEIL", octs: [0], shape: [4, 5, 5, 6], mono: true, dir: "converge", drift: 0, seed: 1, cx: 2, pat: "dotted", rate: 1, gate: 9, swing: 0, poly: 0, chance: 0, ghost: 0, lv: -1, fx: [["flang", 8], ["djf", -12], ["dist", 5]], why: "Deep 140 bass treats the low end as space: four reese notes on the 3+3+2 lurch, converging from the bottom and top of the chord inward, then nearly half a bar of silence. The Neapolitan loop (Cm(add9), A♭maj7, D♭maj7, G7♭9) supplies the dread: D♭maj7's seventh is the tonic itself, and the five-note G7♭9 against four hits enters on a different chord tone every pass, the leading tone first."},
+   {name: "OUT OF STEP", tech: "PHASED POLYMETER PULSE", bpm: 114, key: 6, mode: 0, maj: "LUSH", min: "STEAM VENT", octs: [0], shape: [4, 7, 4, 3], mono: true, dir: "phase", drift: 2, seed: 12, cx: 3, pat: "straight", rate: 1, gate: 3, swing: 2, poly: 2, chance: 0, ghost: 0, lv: 0, fx: [["delay", 12], ["djf", -14]], why: "Minimal house built from two identical twelve-note figures that slip out of phase, folded into one mono pulse and set on a five-eighths loop that slides against the bar. The pulses mostly speak the root and fifth of a slow two-chord sway (F♯maj7 to Bmaj7, two bars each), so the ear hears the shifting accents as the melody."},
+   {name: "FULL CIRCLE", tech: "ECHO-DOUBLED OCTAVE PUMP", bpm: 132, key: 11, mode: 1, maj: "ENDLESS HALLWAY", min: "SEVEN DOORS", octs: [0], shape: [5, 7, 4, 3], mono: true, dir: "munich", drift: 1, seed: 2, cx: 2, pat: "straight", rate: 1, gate: 3, swing: 0, poly: 0, chance: 0, ghost: 0, lv: 0, fx: [["dist", 6], ["djf", -8]], why: "The hi-energy sequencer pump: dry eighths of root, octave and fifth, each repeated a sixteenth later quieter and darker, so a simple octave figure gallops in continuous sixteenths. It rides the full minor circle of fifths (Bm9 down through Em9, A13, Dmaj9, Gmaj9, C♯ø7 and F♯7♭13 home), the harmony octave-pump basses were built to drive."},
+   {name: "CRATE LOOP", tech: "LOCKED SAMPLE LOOP", bpm: 90, key: 3, mode: 0, maj: "WET PAVEMENT", min: "EMBER STEPS", octs: [0], shape: [3, 6, 4, 4], mono: true, dir: "turing", drift: 1, seed: 17, cx: 3, pat: "dotted", rate: 1, gate: 5, swing: 3, poly: 0, chance: 0, ghost: 0, lv: 0, fx: [["crush", 4], ["djf", -22], ["verb", 8]], why: "A sampled jazz bass loop, locked: a shift register holds one root-heavy riff on the 3+3+2 tresillo at a 58% swing and re-flips a single note only now and then. Under it the bass drips chromatically (E♭, G♭, F, F♭) through the tritone substitutes of a jazz-rap turnaround, and the thumpy tone sits behind a worn low-pass and a little bit-crushed grit."},
+   {name: "BLACK ICE", tech: "HALF-TIME DRILL SLIDE", bpm: 143, key: 6, mode: 1, maj: "THREE MOONS", min: "COLD LANTERN", octs: [-1], shape: [4, 6, 5, 7], mono: true, dir: "acid", drift: 1, seed: 39, cx: 2, pat: "straight", rate: 0, gate: 7, swing: 0, poly: 0, chance: 0, ghost: 0, lv: 0, fx: [["dist", 6], ["verb", 10]], why: "The drill sub as melody, down in the low octave where the slides hit hardest: at half speed the slide-and-accent machine jumps octaves, rests and glides into offbeat notes, so this saw-and-sine glider sounds like a sliding sub rather than acid. The harmonic-minor loop (F♯m(maj9), Amaj7♯5, Dmaj7, C♯7♭9) puts its raised seventh, E♯, right inside the line."},
+   {name: "PRIME SILENCE", tech: "UNEQUAL TAPE LOOPS", bpm: 60, key: 4, mode: 0, maj: "STAINED LIGHT", min: "PALE HARBOR", octs: [0], shape: [4, 3, 7, 9], mono: true, dir: "loops", drift: 1, seed: 33, cx: 3, pat: "straight", rate: 0, gate: 10, swing: 0, poly: 0, chance: 0, ghost: 1, lv: -1, fx: [["verb", 40], ["delay", 14]], why: "Each chord tone gets its own loop of a prime length, so the notes meet in ever-new constellations and the pattern takes hundreds of steps to repeat; silence is half the material. The slow chromatic mediants (Emaj9, Cmaj7♯11, Emaj9, Gmaj7♯11) share common tones, so whatever the loops line up stays consonant, and an octave echo answers each note a beat later."},
+   {name: "BROKEN SEVEN", tech: "SEVEN-EIGHT EUCLID", bpm: 92, key: 7, mode: 0, maj: "SHIFTING ROOMS", min: "HONEY DUSK", octs: [0], shape: [4, 7, 4, 3], mono: true, dir: "euclid", drift: 1, seed: 5, cx: 3, pat: "odd", rate: 1, gate: 4, swing: 0, poly: 0, chance: 0, ghost: 0, lv: 0, fx: [["delay", 12], ["djf", -10]], why: "In a 7/8 bar of fourteen sixteenths, six onsets spread as evenly as possible fall into a short-long limp (2+3+2+2+3+2) that the body learns within two bars. The hollow square plays root and fifth under constant-structure planing, one major-seventh shape moved to G, B♭, E♭ and A♭, the fusion-flavoured beat-scene way."},
+   {name: "STORM DRAIN", tech: "TRIPLET WOBBLE PEDAL", bpm: 140, key: 5, mode: 1, maj: "THREE MOONS", min: "DRAMA", octs: [0], shape: [4, 5, 5, 5], mono: true, dir: "stages", drift: 1, seed: 10, cx: 3, pat: "triplet", rate: 1, gate: 9, swing: 0, poly: 0, chance: 0, ghost: 0, lv: -1, fx: [["wah", 16], ["trem", 14], ["djf", -10]], why: "Half-time bass at 140 lurches on triplets: a stage sequencer pedals the root in repeated pairs on the twelve-step grid and answers with the fifth and a stuttering third, while a moving wah and a step-synced tremolo make the wobble. The harmonic-minor loop (Fm, B♭m, D♭, C) keeps it cinematic rather than brash, and the C bar sounds E natural, the leading tone, before home."},
+   {name: "CALL AND ANSWER", tech: "CALL AND RESPONSE ORGAN", bpm: 124, key: 10, mode: 0, maj: "SOFT FOCUS", min: "LATE TWIST", octs: [0], shape: [5, 6, 4, 3], mono: true, dir: "interlock", drift: 1, seed: 6, cx: 3, pat: "swing", rate: 1, gate: 3, swing: 3, poly: 0, chance: 0, ghost: 0, lv: 0, fx: [["trem", 10], ["verb", 8]], why: "Gospel call and response on a deep-house organ bass: one bar pumps the root in eighths, the next answers with a syncopated line in the chord's upper tones, so the bass talks to itself bar by bar. The falling two-chord sway (E♭maj9 to Dm7, two bars each) never lands on the tonic, and the shared D and F make each change shimmer."},
+   {name: "BELL TRAIL", tech: "VOICE-LED BELL BASS", bpm: 123, key: 0, mode: 0, maj: "SLOW THAW", min: "ASSEMBLY LINE", octs: [0], shape: [5, 6, 4, 5], mono: true, dir: "tonnetz", drift: 3, seed: 3, cx: 3, pat: "broken", rate: 1, gate: 5, swing: 3, poly: 0, chance: 0, ghost: 0, lv: 0, fx: [["ping", 10], ["verb", 14]], why: "A voice-leading machine keeps three fingers on the chord and slides each to the nearest tone of the next, holding what the chords share, while the root still lands on every downbeat. Over a soulful-house descent where one minor-seventh shape slips a half step (Cmaj9, Em7, E♭m7, Dm9), the bell-like FM sub moves by step and spells the chromatic slide itself."},
+   {name: "TRIPLET SCATTER", tech: "FOOTWORK TRIPLET STUTTER", bpm: 160, key: 5, mode: 0, maj: "PORCH LIGHT", min: "IRON VEIL", octs: [0], shape: [6, 7, 4, 3], mono: true, dir: "trigs", drift: 2, seed: 3, cx: 3, pat: "triplet", rate: 1, gate: 3, swing: 0, poly: 0, chance: 3, ghost: 0, lv: 0, fx: [["verb", 10], ["crush", 3]], why: "Footwork at 160 retriggers a short FM pluck on a triplet grid that fights the implied straight pulse, with conditional trigs and chance ratchets adding sudden stutters and dropouts. The tender sampled-soul harmony underneath (Fmaj9, D♭maj7, B♭m9, E♭13) keeps the frantic rhythm warm, and the root returns on every bar's downbeat."},
+   {name: "HEXATONIC GALLOP", tech: "GALLOPING CYCLE ARP", bpm: 128, key: 3, mode: 0, maj: "THREE MOONS", min: "NIGHT RIVER", octs: [0], shape: [5, 7, 4, 4], mono: true, dir: "updown", drift: 0, seed: 1, cx: 3, pat: "gallop", rate: 1, gate: 3, swing: 0, poly: 0, chance: 0, ghost: 0, lv: 0, fx: [["delay", 10], ["phase", 6], ["djf", -8]], why: "A galloping bass (an eighth then two sixteenths) rides the hexatonic cycle, where each chord swaps one note for its neighbour (E♭ to E♭m, C♭ to C♭m, G to Gm) and the roots fall by major thirds. The ladder filter's bite on the up-and-down add9 figure gives progressive-house drive, while the cycle keeps it cinematic and never predictable."}],
+  [   // BEDS — one TEST per sound, in its place among the 33
+   {name: "SODIUM GLOW", tech: "ROLLING NINTHS WASH", bpm: 172, key: 0, mode: 0, maj: "SLOW THAW", min: "NIGHT RIVER", octs: [0, 1], shape: [5, 4, 6, 7], mono: false, dir: "updownin", drift: 1, seed: 3, cx: 3, pat: "straight", rate: 1, gate: 6, swing: 0, poly: 0, chance: 0, ghost: 0, lv: -1, fx: [["delay", 14], ["verb", 26], ["phase", 8]], why: "Liquid drum and bass harmony with the drums taken away: four detuned saws roll up and down two keyboards in eighth notes at 172, over a major-ninth tonic and then chords that slide down by half steps (iii7, flat-iii7, ii9), so it feels fast and still at once. Long overlapping notes, a slow phaser and a half-note echo blur the arpeggio into a wash that never quite comes to rest."},
+   {name: "SUN ON WATER", tech: "SHIMMER-RATE ARP", bpm: 72, key: 11, mode: 0, maj: "SALT AIR", min: "PALE HARBOR", octs: [1], shape: [5, 4, 3, 7], mono: false, dir: "shuffle", drift: 0, seed: 1, cx: 6, pat: "straight", rate: 2, gate: 2, swing: 0, poly: 0, chance: 0, ghost: 0, lv: -2, fx: [["verb", 36], ["ping", 12]], why: "Played fast enough, an arpeggio stops reading as a tune and turns into a trembling, glittering chord. Struck glass in quick 32nds over a slow 72 pulse, with short strikes, octave leaps, little rolls and a long reverb, fuses a Lydian vamp (Imaj7 sharp eleven to a major six-nine on II, two bars each) into one shimmering sonority that still pulses."},
+   {name: "VIGIL", tech: "AUGMENTATION CANON", bpm: 66, key: 2, mode: 1, maj: "HIGH MEADOW", min: "LONG BREATH", octs: [0, 1], shape: [3, 3, 6, 7], mono: false, dir: "fugue", drift: 1, seed: 1, cx: 2, pat: "straight", rate: 0, gate: 7, swing: 0, poly: 0, chance: 0, ghost: 0, lv: 0, fx: [["verb", 38], ["delay", 8]], why: "Devotional minimalism: a short subject is sung at full speed while a second voice sings it upside down at half speed, so a slow chorale grows beneath the line. A dark vowel and long tails sit on a still minor harmony (i add9 rocking with VImaj7) that holds back its only leading tone until the seventh bar."},
+   {name: "SKYLINE STRINGS", tech: "THREE-OVER-FOUR STRINGS", bpm: 130, key: 3, mode: 1, maj: "LOW SUN", min: "LATE TWIST", octs: [0, 1], shape: [6, 4, 7, 7], mono: false, dir: "updown", drift: 1, seed: 1, cx: 3, pat: "straight", rate: 1, gate: 7, swing: 0, poly: 1, chance: 0, ghost: 1, lv: -1, fx: [["phase", 12], ["verb", 24]], why: "The string machine was the warm human voice inside Detroit techno: its ensemble strings run a three-beat figure against the four-beat bar, realigning every three bars, each note answered an octave up an eighth later under a slow phaser. The harmony barely moves, eight bars swaying between a minor ninth and a minor v7, with one surprise in bar eight: a minor seventh on the raised third that keeps two common tones."},
+   {name: "SHORE DRIVE", tech: "THREE-NOTE TINE ROLLS", bpm: 106, key: 1, mode: 0, maj: "SOFT FOCUS", min: "NOIR THREAD", octs: [0, 1], shape: [5, 5, 4, 6], mono: false, dir: "up", drift: 0, seed: 1, cx: 3, pat: "straight", rate: 2, gate: 6, swing: 2, poly: 0, chance: 0, ghost: 0, lv: 0, fx: [["trem", 10], ["phase", 8], ["verb", 18]], why: "The glossy city pop of eighties Tokyo rode on the tine piano: here it rolls up two keyboards in quick three-note groups, a sixteenth-note cascade that breathes after every third note, under the amp's stereo tremolo and a soft phaser. The harmony is a two-bar sway from IVmaj9 to iii7, two chords that share two notes and never land on the tonic, so the ride never quite arrives."},
+   {name: "ORGAN LOFT", tech: "QUARTAL ORGAN RIFF", bpm: 122, key: 9, mode: 1, maj: "STILL POINT", min: "CAIRN", octs: [0], shape: [5, 6, 3, 4], mono: false, dir: "acid", drift: 1, seed: 8, cx: 3, pat: "swing", rate: 1, gate: 4, swing: 3, poly: 0, chance: 0, ghost: 0, lv: -1, fx: [["dist", 4], ["phase", 8], ["verb", 12]], why: "The organ riff of early-nineties house: a drawbar organ with its percussive click plays a one-bar figure of accents, ties, rests and octave jumps on each chord's lowest notes, lightly swung, so the click becomes the groove. Every chord is a stack of perfect fourths on degrees 1, 2, 4 and 5 of natural minor, the open voicing of modal jazz organ: no thirds, so neither happy nor sad, only open."},
+   {name: "CLOUD CEILING", tech: "CLOUD WASH", bpm: 136, key: 2, mode: 1, maj: "STAINED LIGHT", min: "PALE HARBOR", octs: [0, 1], shape: [5, 3, 7, 8], mono: false, dir: "infinity", drift: 1, seed: 3, cx: 3, pat: "dotted", rate: 0, gate: 9, swing: 0, poly: 0, chance: 0, ghost: 0, lv: 0, fx: [["verb", 40], ["ping", 14], ["djf", 8]], why: "The ethereal bed of cloud rap, clocked at 136 and felt at 68: a breathy pad sings a melody drawn from an infinity series, a number sequence that contains itself at every slower speed, on a slow 3+3+2, and long overlapping notes let the reverb carry each one into the next. The two chords (i9 and VImaj7 sharp eleven) share four notes, so the smear stays consonant."},
+   {name: "FOUND TAPE", tech: "LOCKED LOOP SLIPS", bpm: 84, key: 10, mode: 0, maj: "PORCH LIGHT", min: "EMBER STEPS", octs: [0, 1], shape: [4, 4, 4, 6], mono: false, dir: "turing", drift: 1, seed: 12, cx: 3, pat: "straight", rate: 1, gate: 5, swing: 0, poly: 3, chance: 1, ghost: 0, lv: 0, fx: [["djf", -24], ["crush", 3], ["verb", 12]], why: "A shift-register loop plays a found phrase that repeats like a sampled record and slips one note now and then, the way a producer re-flips a chop, and its seven-eighths length only lines up with the bar every seven bars. Tape-worn tones behind a dark low-pass carry a backdoor progression (Imaj9, flat-VImaj7, the borrowed iv9, flat-VII13) that comes home sideways."},
+   {name: "HARMATTAN", tech: "TWELVE-PULSE BELL", bpm: 120, key: 0, mode: 1, maj: "HIGH MEADOW", min: "DRY SEASON", octs: [0, 1], shape: [5, 6, 1, 5], mono: false, dir: "euclid", drift: 0, seed: 2, cx: 3, pat: "triplet", rate: 1, gate: 3, swing: 0, poly: 0, chance: 0, ghost: 0, lv: 0, fx: [["delay", 10], ["verb", 16]], why: "Seven strokes spread as evenly as possible over a twelve-pulse wheel give the standard bell timeline of West and Central African drumming, a steady three-against-two pull, locked so it never changes and voiced mostly on root and fifth like a double bell. A wooden mallet plays it over a warm minor loop whose roots fall by fourths from the relative major (i7, IIImaj7, VII6, iv9)."},
+   {name: "NITRATE REEL", tech: "CHROMATIC INNER LINE", bpm: 76, key: 6, mode: 1, maj: "THREE MOONS", min: "NOIR THREAD", octs: [1], shape: [4, 4, 5, 6], mono: false, dir: "down", drift: 0, seed: 1, cx: 3, pat: "dotted", rate: 1, gate: 6, swing: 2, poly: 0, chance: 0, ghost: 0, lv: 0, fx: [["verb", 24], ["delay", 10]], why: "On a minor chord that keeps its root, one voice falls by half steps (add9, minor-major ninth, minor ninth, minor six-nine) and carries on through iv9 to the root of the dominant: the noir line of old film scores. Each chord falls through its notes in a 3+3+2 lilt, so the sinking line is heard in every bar, on wobbling tape strings."},
+   {name: "BACK BOOTH", tech: "RANDOM-ONCE RIFF", bpm: 86, key: 8, mode: 0, maj: "ALWAYS LEAVING", min: "HONEY DUSK", octs: [0, 1], shape: [5, 6, 4, 5], mono: false, dir: "once", drift: 0, seed: 1, cx: 3, pat: "gallop", rate: 1, gate: 4, swing: 4, poly: 0, chance: 1, ghost: 0, lv: 0, fx: [["trem", 14], ["verb", 14], ["djf", -8]], why: "One eight-note figure is drawn for each chord and repeated while it lasts, the way a chopped keys loop behaves, so every change brings a new hook instead of a sweep. A barking reed piano with its amp tremolo leans on lazily swung sixteenths over a neo-soul cycle (IVmaj9, III7 flat thirteen, vi9, v9, I13) where the tonic only appears as a dominant that pulls straight back to IV."},
+   {name: "DAPPLED", tech: "SLOW PHASE DRIFT", bpm: 64, key: 5, mode: 1, maj: "SLOW THAW", min: "NIGHT RIVER", octs: [0, 1], shape: [4, 3, 7, 8], mono: false, dir: "phase", drift: 3, seed: 1, cx: 3, pat: "straight", rate: 1, gate: 9, swing: 0, poly: 0, chance: 0, ghost: 0, lv: 0, fx: [["verb", 34], ["ping", 8]], why: "The phase process began with two copies of one tape loop running a hair apart: here two copies of one twelve-note line play at once and one slips a note further ahead every few rounds, so the pad's pure partials overlap in shifting interference, like light moving through leaves, until the lines meet again. Under them ninth chords fall by fifths (B♭m9, E♭9sus4, A♭maj9, D♭maj9) and never touch the tonic, so nothing ever settles."},
+   {name: "DRAWN BREATH", tech: "BACKWARDS SWELL CYCLE", bpm: 70, key: 9, mode: 0, maj: "THREE MOONS", min: "PALE HARBOR", octs: [0, 1], shape: [5, 4, 5, 4], mono: false, dir: "chord", drift: 0, seed: 1, cx: 1, pat: "straight", rate: 0, gate: 10, swing: 0, poly: 0, chance: 0, ghost: 0, lv: 1, fx: [["delay", 12], ["verb", 22]], why: "Every chord swells up reversed across its whole bar and is cut off at the next bar line, a breath drawn in before each change. The harmony walks the hexatonic cycle, major to minor on one root and then down a major third, each move keeping two common tones, so the swells drift by dream logic instead of cadence."},
+   {name: "SUNKEN LIGHT", tech: "VOICE-LED DRIFT", bpm: 62, key: 7, mode: 0, maj: "LOW SUN", min: "SEVEN DOORS", octs: [0, 1], shape: [5, 3, 5, 8], mono: false, dir: "tonnetz", drift: 2, seed: 2, cx: 2, pat: "straight", rate: 0, gate: 9, swing: 0, poly: 0, chance: 0, ghost: 0, lv: 1, fx: [["verb", 32], ["phase", 6]], why: "Three fingers hold the notes each chord shares and slide the rest to the nearest tone, a pianist's hand that never jumps, while one major-ninth shape planes down by whole steps (I, flat-VII, flat-VI) and leans home on a suspended flat-VII. A deep drone's slow swells overlap into one shifting body of color."},
+   {name: "PAGER CODE", tech: "SWING-BEAT FM STABS", bpm: 102, key: 7, mode: 1, maj: "SOFT FOCUS", min: "HONEY DUSK", octs: [1], shape: [6, 6, 2, 4], mono: false, dir: "chord", drift: 0, seed: 1, cx: 3, pat: "broken", rate: 1, gate: 2, swing: 5, poly: 0, chance: 2, ghost: 0, lv: -1, fx: [["ping", 12], ["verb", 14]], why: "Late-eighties new jack swing: glassy FM chord stabs, the digital keyboard sound of the era, struck short on a syncopated grid whose sixteenths swing hard, about two thirds, so every late sixteenth skips, and now and then a stab stutters into a quick repeat. The harmony is classic R&B: a minor-ninth tonic, a Dorian major IV9, a VImaj9 and a dominant seven sharp nine whose blue clash pulls back home."},
+   {name: "PAPER CRANES", tech: "SEVEN-EIGHT VOCAL CHOP", bpm: 114, key: 2, mode: 0, maj: "HIGH MEADOW", min: "STEAM VENT", octs: [1], shape: [5, 7, 1, 4], mono: false, dir: "trigs", drift: 2, seed: 2, cx: 3, pat: "odd", rate: 1, gate: 2, swing: 0, poly: 0, chance: 1, ghost: 0, lv: 0, fx: [["ping", 10], ["verb", 14]], why: "Indie electronica cuts a sung phrase into syllables and plays them back as an instrument: conditional steps turn one bar into a long phrase, some slices sounding only on certain passes, one on a fixed coin toss and a few rolled into quick repeats. It runs in 7/8, felt 2+2+3, over plain folk shapes with ringing ninths (Iadd9, flat-VIIadd9, IVmaj9), a Mixolydian double plagal that comes home with no leading tone."},
+   {name: "DUST JACKET", tech: "CALL AND MEMORY", bpm: 90, key: 8, mode: 1, maj: "WET PAVEMENT", min: "SEVEN DOORS", octs: [0, 1], shape: [4, 4, 4, 6], mono: false, dir: "dejavu", drift: 2, seed: 23, cx: 3, pat: "swing", rate: 2, gate: 6, swing: 0, poly: 0, chance: 1, ghost: 5, lv: 0, fx: [["trem", 10], ["djf", -16], ["verb", 14]], why: "Like a keys player who states a lick, repeats it, bends the ending and brings it back, a coin-toss memory replays its own past with small changes, while a second hand answers upside down a 32nd late. Swung sixteenths on worn tones ride the minor circle of fifths through all seven degrees (i9, iv9, VII13, IIImaj9, VImaj9, a half-diminished ii, V7 flat thirteen), the turnaround jazz-rap loves to loop."},
+   {name: "SPRING TIDE", tech: "RISING TIDE SEQUENCE", bpm: 96, key: 11, mode: 1, maj: "SCENIC ROUTE", min: "STEAM VENT", octs: [1], shape: [5, 3, 4, 7], mono: false, dir: "climb", drift: 3, seed: 1, cx: 3, pat: "straight", rate: 0, gate: 8, swing: 0, poly: 0, chance: 0, ghost: 6, lv: 0, fx: [["verb", 28], ["djf", -8]], why: "Each pass the figure starts one chord tone higher and then drops back to where it began, the old melodic sequence run by an accumulator, so the line keeps rising while the harmony sinks: one minor-ninth shape planed down a whole step and back, two bars each. The drone's slow attacks let every note swell in like water, and a round restates the line a half note and a bar later."},
+   {name: "SATIN SKY", tech: "HOLDS AND ROLLS", bpm: 150, key: 3, mode: 0, maj: "WET PAVEMENT", min: "COLD LANTERN", octs: [1], shape: [6, 5, 1, 6], mono: false, dir: "stages", drift: 2, seed: 12, cx: 3, pat: "straight", rate: 0, gate: 5, swing: 0, poly: 0, chance: 2, ghost: 0, lv: 0, fx: [["verb", 28], ["ping", 14]], why: "The dreamy side of half-time rap, built on R&B chords, clocked at 150 and felt at 75: a stage sequencer plays a two-bar crystal melody whose notes are struck once, rolled into quick repeats or held long so the sound's own sixteenth-note chop stutters through them. Both dominants of a jazz turnaround are tritone-substituted (Imaj9, flat-III9, ii9, flat-II7 sharp eleven), so after the first lift the bass drips down by half steps."},
+   {name: "TOP FLOOR", tech: "TOP NOTE PEDAL", bpm: 100, key: 2, mode: 0, maj: "BLUE THIRD", min: "SLIPPED GEAR", octs: [1], shape: [7, 7, 1, 3], mono: false, dir: "pinky", drift: 0, seed: 1, cx: 4, pat: "sync", rate: 1, gate: 1, swing: 2, poly: 0, chance: 0, ghost: 0, lv: 0, fx: [["wah", 14], ["phase", 6]], why: "Eighties funk comping on an FM electric piano over two dominant chords a fourth apart, the bluesy tonic of funk, with the pinky tapping the top note between every other tone. The ninth of I9 is the thirteenth of IV13, so that top note never moves while the harmony changes under it, staccato on the off-sixteenths with a touch of wah."},
+   {name: "HALF SPEED", tech: "SLOWED HAZE", bpm: 68, key: 8, mode: 0, maj: "UNSPOKEN", min: "PALE HARBOR", octs: [1], shape: [3, 3, 6, 8], mono: false, dir: "downup", drift: 1, seed: 1, cx: 2, pat: "straight", rate: 1, gate: 9, swing: 0, poly: 0, chance: 0, ghost: 4, lv: -1, fx: [["verb", 36], ["delay", 12], ["djf", -20]], why: "Slowing a record down lowers and stretches it into something heavier and dreamier: a crawling tempo, long overlapping notes and a pitched-down twin an octave below, through a long reverb and a darkening filter. The chords climb the scale (ii9, iii7, IVmaj9) to a suspended dominant that relaxes back instead of resolving, so it never touches home."},
+   {name: "OPENING TITLES", tech: "AUGMENTED SIXTH BLOOM", bpm: 78, key: 10, mode: 1, maj: "ENDLESS HALLWAY", min: "OUTWARD BLOOM", octs: [0, 1], shape: [5, 4, 6, 7], mono: false, dir: "diverge", drift: 1, seed: 1, cx: 3, pat: "dotted", rate: 1, gate: 6, swing: 0, poly: 0, chance: 0, ghost: 2, lv: 0, fx: [["verb", 26], ["delay", 10]], why: "In minor, VI7 is enharmonically the German augmented sixth: its flat sixth falls and its seventh, heard as a sharp four, rises, so the voices open outward onto an octave on the dominant. Diverge order plays from the middle of the chord outward to mirror that expansion, and a canon voice two chord tones higher answers each note like a second desk of strings: classical logic in cinematic soul strings."},
+   {name: "TWO THUMBS", tech: "INTERLOCKING THUMB PARTS", bpm: 110, key: 0, mode: 0, maj: "STILL POINT", min: "DRY SEASON", octs: [1, 2], shape: [5, 6, 1, 5], mono: false, dir: "interlock", drift: 2, seed: 2, cx: 3, pat: "triplet", rate: 1, gate: 3, swing: 0, poly: 0, chance: 0, ghost: 0, lv: 0, fx: [["verb", 16], ["ping", 8]], why: "Thumb-piano music splits one melody between two interlocking parts of different lengths that take turns, so a dense rolling line grows out of two simple ones and the ear finds melodies neither part plays. Short knocking tones on a triplet grid turn over a cycle with no dominant (Imaj9, vi9, IVmaj7 sharp eleven, iii7) that moves by shared tones, a wheel rather than a cadence."},
+   {name: "HEAT SHIMMER", tech: "HEAT-HAZE CHAOS", bpm: 88, key: 1, mode: 1, maj: "PORCH LIGHT", min: "EMBER STEPS", octs: [0, 1], shape: [4, 4, 5, 6], mono: false, dir: "tangle", drift: 2, seed: 7, cx: 3, pat: "straight", rate: 1, gate: 7, swing: 0, poly: 2, chance: 0, ghost: 0, lv: 1, fx: [["djf", -18], ["flang", 6], ["verb", 18]], why: "A short loop of bits, clocked by a wobble the loop itself bends, finds a little phrase, holds it, loses it and finds another, like shapes forming and melting in heat haze; it sings two notes at a time, five eighth-notes long against the bar. A hazy pad carries the descending tetrachord in soul clothing (i9, VII6/9, VImaj9, then a V7 sharp nine whose sharp nine is the key's own flat seventh)."},
+   {name: "SLOW COLONY", tech: "MODULAR CELLS", bpm: 112, key: 11, mode: 0, maj: "SHIFTING ROOMS", min: "SLIPPED GEAR", octs: [1], shape: [5, 5, 3, 6], mono: false, dir: "cells", drift: 3, seed: 1, cx: 4, pat: "straight", rate: 1, gate: 4, swing: 0, poly: 0, chance: 0, ghost: 0, lv: 0, fx: [["verb", 14], ["ping", 8]], why: "Short cells repeat many times before giving way to the next while a second voice trails one cell behind, over a steady quarter-note pulse on the chord's top note: the open-score method of early minimalism. One major-seventh shape moves through chromatic rooms (I, flat-III, flat-VI, flat-II), so the same small cells keep finding new light."},
+   {name: "HOMEWARD", tech: "EDGE-LENGTH MELODY", bpm: 104, key: 6, mode: 0, maj: "SCENIC ROUTE", min: "LATE TWIST", octs: [0, 1], shape: [5, 4, 3, 7], mono: false, dir: "shapes", drift: 1, seed: 9, cx: 3, pat: "straight", rate: 0, gate: 5, swing: 0, poly: 0, chance: 0, ghost: 2, lv: 0, fx: [["verb", 28], ["delay", 14]], why: "Six chord tones sit on the corners of a shape and each note lasts as long as the road to the next, so a big saw stack sings long and short notes that walk every edge once and come home. A canon voice answers two chord tones higher over the full circle of fifths, the roots falling by fifths from vii back home (Imaj9, half-diminished vii, III7 flat nine, vi9, ii9, V13)."},
+   {name: "SUBLEVEL", tech: "PHRYGIAN GALLOP STAB", bpm: 126, key: 4, mode: 1, maj: "SCENIC ROUTE", min: "SULFUR", octs: [0], shape: [4, 7, 1, 4], mono: false, dir: "chord", drift: 0, seed: 1, cx: 3, pat: "gallop", rate: 1, gate: 1, swing: 3, poly: 0, chance: 0, ghost: 0, lv: -1, fx: [["djf", -14], ["delay", 10], ["verb", 12]], why: "The dark chord stab of UK house: a minor seventh struck short through a low-pass filter on a lightly swung gallop, an eighth and two sixteenths on each half of the bar, rocking against the implied kick. The harmony is Phrygian: the tonic trades places with a lush major seventh on the flat second, whose sharp eleven is the key's own fifth, and a subtonic minor seventh keeps the flat second ringing."},
+   {name: "PRE-DAWN", tech: "FILTER TIDE OSTINATO", bpm: 98, key: 4, mode: 1, maj: "LOW SUN", min: "IRON VEIL", octs: [0], shape: [3, 7, 1, 5], mono: true, dir: "berlin", drift: 2, seed: 3, cx: 5, pat: "gallop", rate: 1, gate: 3, swing: 0, poly: 0, chance: 0, ghost: 0, lv: 0, fx: [["delay", 14], ["verb", 18], ["phase", 6]], why: "Long-form sequencer music: a galloping root, octave and fifth figure on dark saws, transposed intact onto each new chord the way a keyboard shifted a running sequence, with step switches flipping now and then and a filter tide opening and closing over sixteen bars. The harmony is cinematic minor, a Neapolitan flat-II falling to a dominant seven flat nine."},
+   {name: "MALLET WHEEL", tech: "SUMMED LAMP DYADS", bpm: 108, key: 3, mode: 1, maj: "STILL POINT", min: "SLIPPED GEAR", octs: [1], shape: [6, 5, 1, 5], mono: false, dir: "lights", drift: 3, seed: 9, cx: 3, pat: "straight", rate: 1, gate: 3, swing: 0, poly: 0, chance: 0, ghost: 0, lv: 0, fx: [["verb", 16], ["ping", 8]], why: "Two-mallet marimba writing from an old analog sequencer idea: a ring of sixteen lamps, a few lit, marches round; lamps in the front half add up to the note and lamps in the back half add a second mallet above, so the line moves in dyads and one nudged lamp shifts every note it lights. The harmony is one static minor eleventh that side-slips a half step for one bar and returns."},
+   {name: "SIGNAL DECAY", tech: "CHORD MEMORY DUB", bpm: 124, key: 1, mode: 1, maj: "LOW SUN", min: "ASSEMBLY LINE", octs: [0], shape: [3, 5, 1, 6], mono: false, dir: "chord", drift: 0, seed: 1, cx: 2, pat: "sync", rate: 0, gate: 1, swing: 0, poly: 0, chance: 2, ghost: 0, lv: 0, fx: [["delay", 30], ["verb", 26], ["djf", -24]], why: "Dub techno's whole language in one gesture: a minor-ninth stab struck short and dark on the off-beat eighths, fed into a long echo that darkens with each repeat, so the echoes become the pad and the space becomes the groove. One voicing is planed across four roots the way chord-memory keyboards moved a single shape: minor ninths on the tonic, the fifth, the subtonic and the fourth."},
+   {name: "FRONT PEW", tech: "HARMONIZER WALK-UP", bpm: 74, key: 7, mode: 0, maj: "UP THE AISLE", min: "LONG BREATH", octs: [1], shape: [5, 3, 5, 7], mono: false, dir: "walk", drift: 0, seed: 1, cx: 3, pat: "straight", rate: 0, gate: 8, swing: 0, poly: 0, chance: 0, ghost: 9, lv: 0, fx: [["verb", 30], ["flang", 6], ["djf", -10]], why: "A gospel choir singing a walk-up: one stepwise line is stacked with the next two chord tones on every note, so the voices move in close three-part harmony and share one breath. Underneath, the bass climbs by half steps from I to V, a diminished seventh slipped between each pair of chords a whole step apart, the passing chords that give gospel its lift."},
+   {name: "SKY CHAPEL", tech: "LYDIAN SHIMMER HALO", bpm: 58, key: 4, mode: 0, maj: "STAINED LIGHT", min: "PALE HARBOR", octs: [1], shape: [6, 2, 8, 9], mono: false, dir: "condiv", drift: 0, seed: 1, cx: 2, pat: "straight", rate: 1, gate: 10, swing: 0, poly: 0, chance: 0, ghost: 3, lv: -1, fx: [["verb", 42], ["phase", 6]], why: "Ambient pop's sense of wonder: slow chord tones move from the outside in and back out, each haloed by quieter copies an octave and a chord tone or two above, under a huge reverb so the chord hangs in light. The tonic's ninth is the sharp eleven of the chromatic-mediant flat-VI, so as the chord turns from I to flat-VI and back the top note holds still while the color changes beneath."},
+   {name: "FEATHERFALL", tech: "TWO-BALL CASCADE", bpm: 80, key: 5, mode: 0, maj: "ENDLESS HALLWAY", min: "OUTWARD BLOOM", octs: [0, 1], shape: [4, 3, 3, 8], mono: false, dir: "bounce", drift: 1, seed: 1, cx: 2, pat: "straight", rate: 1, gate: 6, swing: 0, poly: 0, chance: 0, ghost: 0, lv: 1, fx: [["delay", 22], ["verb", 30]], why: "A dropped ball lands closer together and softer with each bounce, stepping down the chord, while a second ball rises from below: every bar a falling, accelerating sigh, thrown into a long echo that piles the cascades into a dream. The harmony is the jazz turnaround that never arrives (ii9, V13 slipping to iii7, VI7 flat thirteen back to ii)."}],
+  [   // LEAD — one TEST per sound, in its place among the 33
+   {name: "STEEL FEATHERS", tech: "PLANED STAGE RIFF", bpm: 106, key: 6, mode: 0, maj: "SHIFTING ROOMS", min: "ASSEMBLY LINE", octs: [0], shape: [6, 6, 4, 4], mono: false, dir: "stages", drift: 1, seed: 24, cx: 3, pat: "swing", rate: 1, gate: 4, swing: 0, poly: 0, chance: 0, ghost: 0, lv: 0, fx: [["djf", -10], ["delay", 12], ["verb", 14]], why: "A stage sequencer locked to the bar plays one syncopated riff of root, held major seventh and fifth, with a quick double hit and a long rest, and the riff is planed intact with its major-seventh shape through F♯maj7, Amaj7, Dmaj7 and Gmaj7, the constant-structure habit of jazz-funk keyboard players. A 62% swing loosens it, the held seventh gives the pulse waves' fluttering width time to sing, and the double hit flicks like a wingbeat."},
+   {name: "ATTIC HYMNAL", tech: "ROLLED GOSPEL KEYS", bpm: 70, key: 3, mode: 0, maj: "SCENIC ROUTE", min: "SEVEN DOORS", octs: [0, 1], shape: [4, 4, 5, 8], mono: false, dir: "down", drift: 0, seed: 1, cx: 1, pat: "straight", rate: 2, gate: 9, swing: 2, poly: 0, chance: 0, ghost: 7, lv: 0, fx: [["verb", 22], ["djf", -10]], why: "Church keyboard players roll a chord instead of striking it flat: here every beat starts a falling four-note roll (the RIPPLE ghost in 32nds) that begins one chord tone lower each time. Underneath, the gospel tour of the key steps from the tonic down to the seventh degree and then falls by fifths all the way home (1-7-3-6-2-5-1), and the felt piano's soft attack and long taped tail let each roll ring like a held pedal."},
+   {name: "SKIPPING VOWELS", tech: "2-STEP VOCAL CHOP", bpm: 132, key: 5, mode: 1, maj: "ALWAYS LEAVING", min: "HONEY DUSK", octs: [0, 1], shape: [5, 5, 3, 4], mono: false, dir: "dejavu", drift: 3, seed: 9, cx: 3, pat: "broken", rate: 1, gate: 3, swing: 4, poly: 0, chance: 2, ghost: 0, lv: 0, fx: [["ping", 12], ["verb", 14], ["djf", 8]], why: "UK garage skip without the drums: the chops fall on a broken sixteenth figure that keeps its downbeat, the ones off the beat swung late to 62%, with a fixed stutter doubling the second chop, and the vowel voice runs on a coin-toss memory that repeats its phrase with one slice changed now and then, like a half-remembered hook. Minor ninths, the Dorian IV9 and a sharp-nine dominant give it R&B colour, and the sound's own octave harmony does the singing."},
+   {name: "FOURTHS IN FIVE", tech: "FIVE-BEAT QUARTAL LOOP", bpm: 86, key: 1, mode: 1, maj: "SHIFTING ROOMS", min: "CAIRN", octs: [0, 1], shape: [4, 4, 5, 6], mono: true, dir: "diverge", drift: 1, seed: 1, cx: 3, pat: "straight", rate: 0, gate: 10, swing: 0, poly: 2, chance: 0, ghost: 0, lv: 0, fx: [["delay", 14], ["verb", 16], ["djf", -8]], why: "A figure five beats long cycles under 4/4, landing somewhere new each bar and only coming home after five, the lopsided loop of the instrumental beat scene. Its chords are stacked perfect fourths on the four minor-key degrees where they stay diatonic, neither major nor minor, and long slow eighths give the square wave time for its late vibrato to bloom."},
+   {name: "MUSIC BOX DREAD", tech: "HALF-TIME DARK BELL", bpm: 142, key: 0, mode: 1, maj: "STAINED LIGHT", min: "COLD LANTERN", octs: [1], shape: [6, 5, 4, 7], mono: false, dir: "pinky", drift: 0, seed: 1, cx: 3, pat: "dotted", rate: 0, gate: 4, swing: 0, poly: 0, chance: 0, ghost: 0, lv: -1, fx: [["verb", 30], ["ping", 14]], why: "Half-time trap phrasing at 142 BPM, felt at 71: a bell strikes three notes a bar on the 3+3+2 tresillo, high in the music-box register, and leaves the low end empty. The innocent struck metal against harmonic minor's uncanny chords (the minor-major tonic, the augmented III) is the whole effect, and the top-note pedal holds the same high D through the first two chords."},
+   {name: "OPEN HYDRANT", tech: "HOUSE PIANO MONTUNO", bpm: 122, key: 11, mode: 1, maj: "SOFT FOCUS", min: "LATE TWIST", octs: [0], shape: [6, 6, 2, 4], mono: false, dir: "condiv", drift: 0, seed: 1, cx: 4, pat: "dotted", rate: 1, gate: 4, swing: 2, poly: 0, chance: 0, ghost: 4, lv: -1, fx: [["verb", 14], ["delay", 8]], why: "The salsa piano montuno as Latin-inflected house plays it: a broken chord that leaps from the outside of the hand inward and back, doubled an octave below by the SHADOW ghost the way montunos are played in octaves, on a syncopated sixteenth figure that pushes ahead on the last sixteenth of beats one and three while the top note marks every beat. It vamps between the minor-ninth tonic and the minor dominant and saves one chromatic-mediant surprise, a minor seventh on the raised third degree, for bar eight."},
+   {name: "MIRROR SERIES", tech: "INFINITY SERIES 7/8", bpm: 88, key: 11, mode: 1, maj: "BLUE THIRD", min: "SLIPPED GEAR", octs: [0, 1], shape: [5, 4, 7, 6], mono: true, dir: "infinity", drift: 1, seed: 3, cx: 5, pat: "odd", rate: 1, gate: 9, swing: 0, poly: 0, chance: 0, ghost: 0, lv: 0, fx: [["verb", 22], ["delay", 10]], why: "A melody grown from a recursive rule in which every fourth note sings the whole line again, so it keeps unfolding inside the mode without obvious repetition, here in 7/8 felt 2+2+3 with a sixteenth pickup into each bar. One minor-eleventh shape side-slips a half step up for a bar and comes home, and the eighth-note pace gives the sine time to ease in and sway on every note."},
+   {name: "BREATH TRAILS", tech: "STEPPED BREATH MELISMA", bpm: 82, key: 2, mode: 1, maj: "UNSPOKEN", min: "EMBER STEPS", octs: [0, 1], shape: [4, 3, 5, 6], mono: true, dir: "walk", drift: 0, seed: 1, cx: 3, pat: "broken", rate: 1, gate: 9, swing: 3, poly: 0, chance: 0, ghost: 0, lv: 0, fx: [["delay", 14], ["verb", 22]], why: "A singer's melisma on a breath flute: a random walk that only ever moves to the neighbouring chord tone, on a lopsided broken groove, with the gate set so just one note a bar overlaps and slides into the next. Underneath, the descending minor tetrachord in soul extensions ends on a sharp-nine dominant whose sharp nine is the same pitch as the key's flat seventh, rubbing against its own leading tone."},
+   {name: "GRAVEL ROAD", tech: "ALTERNATING-THUMB PICKING", bpm: 96, key: 4, mode: 0, maj: "HIGH MEADOW", min: "DRY SEASON", octs: [0, 1], shape: [5, 5, 5, 6], mono: false, dir: "thumb", drift: 0, seed: 1, cx: 4, pat: "straight", rate: 1, gate: 5, swing: 0, poly: 0, chance: 0, ghost: 0, lv: 0, fx: [["verb", 14], ["ping", 8]], why: "Fingerstyle folk: the thumb comes back to the bass between every chord tone in steady eighths, so the harmony becomes the rhythm, and a high finger note rings out on every beat. Open add9 shapes on a Mixolydian double-plagal loop (I, flat VII, IV, I) ring the way open strings do, while the guitar's backwards ghost swells into each gap."},
+   {name: "HUSHED BRASS", tech: "GUIDE-TONE VOICE LEADING", bpm: 74, key: 10, mode: 0, maj: "ENDLESS HALLWAY", min: "SEVEN DOORS", octs: [0], shape: [4, 3, 6, 7], mono: true, dir: "tonnetz", drift: 1, seed: 4, cx: 3, pat: "straight", rate: 0, gate: 10, swing: 0, poly: 0, chance: 0, ghost: 0, lv: 0, fx: [["verb", 24], ["delay", 8]], why: "A late-night horn line through the 2-5-3-6 turnaround that never lands on I: three voices slide to the nearest tones of each new chord instead of jumping back to the root, so you hear the guide tones resolve (the seventh of ii falling a half step to the third of V). Three long notes and a breath in every bar give the muted flugelhorn room to bloom."},
+   {name: "VENETIAN BLINDS", tech: "MINOR LINE CLICHE", bpm: 66, key: 9, mode: 1, maj: "AMEN LINE", min: "NOIR THREAD", octs: [0], shape: [5, 4, 5, 7], mono: false, dir: "downup", drift: 0, seed: 1, cx: 3, pat: "straight", rate: 1, gate: 7, swing: 0, poly: 0, chance: 0, ghost: 6, lv: 0, fx: [["verb", 24], ["djf", -8]], why: "Over a held minor tonic one inner voice falls chromatically, 1 to 7 to flat 7 to 6, then carries on as the flat third of iv9 and lands on the root of a flat-thirteen dominant: one thread from tonic to dominant, the film-noir ballad move. The arp falls from the ninth through that moving voice, and the ROUND ghost re-strikes each note a beat later so it rubs against the next, like vibes ringing with the pedal down."},
+   {name: "DUST AND STRINGS", tech: "HARP-LUTE OSTINATO", bpm: 104, key: 1, mode: 1, maj: "HIGH MEADOW", min: "DRY SEASON", octs: [-2, -1], shape: [5, 6, 5, 6], mono: false, dir: "cells", drift: 3, seed: 12, cx: 5, pat: "triplet", rate: 1, gate: 4, swing: 0, poly: 0, chance: 0, ghost: 0, lv: 0, fx: [["verb", 16], ["delay", 8]], why: "The West African harp-lute way, played low where the harp's bass strings ring: short ostinato cells for the thumbs, each repeated until it gives way to the next, with a second voice one cell behind so the parts interlock, on a triplet grid while the top string answers on a 16-step cycle against the 12. The harmony is a chant-like minor chain that lifts to the relative major and then falls by fourths, with no leading tone, so the harp's long ring carries across every change."},
+   {name: "TERRACE DUSK", tech: "SHAPE-WALK PHRASING", bpm: 108, key: 2, mode: 0, maj: "SALT AIR", min: "PALE HARBOR", octs: [0, 1], shape: [4, 3, 6, 6], mono: true, dir: "shapes", drift: 2, seed: 7, cx: 3, pat: "swing", rate: 1, gate: 5, swing: 3, poly: 0, chance: 0, ghost: 0, lv: 0, fx: [["ping", 16], ["verb", 22]], why: "A flute that phrases like a player: its notes sit on the corners of a shape and each lasts as long as the road to the next, one to four steps, so long and short notes fall like breath over a light 58% swing. Under it is the Balearic sunset float, a major seven sharp-eleven moving to a six-nine on the major second degree, two bars each: pure Lydian, bright but never resolving."},
+   {name: "SNOW STATIC", tech: "FAKE ECHO ARP", bpm: 98, key: 8, mode: 0, maj: "STILL POINT", min: "PALE HARBOR", octs: [0, 1], shape: [5, 4, 1, 4], mono: false, dir: "up", drift: 0, seed: 1, cx: 4, pat: "straight", rate: 1, gate: 2, swing: 0, poly: 0, chance: 0, ghost: 6, lv: -2, fx: [["verb", 16], ["djf", -8]], why: "Sound chips had too few voices for a real echo, so game composers faked one, replaying the line a beat later on a spare channel, quieter, and again a beat after that. The ROUND ghost does exactly that to a pulse-wave arpeggio climbing two octaves in steady eighths, so every note answers itself in a soft cascade over a cycle with no dominant (A♭maj9, Fm9, D♭maj7♯11, Cm7) that never has to resolve."},
+   {name: "CELLULAR FROST", tech: "CELLULAR AUTOMATON STUTTER", bpm: 112, key: 0, mode: 0, maj: "THREE MOONS", min: "STEAM VENT", octs: [0, 1], shape: [6, 7, 4, 3], mono: false, dir: "rule", drift: 3, seed: 10, cx: 3, pat: "broken", rate: 1, gate: 2, swing: 0, poly: 0, chance: 4, ghost: 0, lv: -1, fx: [["crush", 6], ["ping", 14], ["verb", 10]], why: "A row of cells rewrites itself by one simple rule (rule 110, which wanders and then finds a tune), every lit run becoming a rising arpeggio, while fixed rests and ratchets cut it up like micro-edited samples. The harmony is a hexatonic cycle alternating parallel and leading-tone moves, two common tones kept at every step and the octave split into major thirds, so even the glitches sound dreamlike."},
+   {name: "CHROME BOOGIE", tech: "CONDITIONAL TRIG FUNK", bpm: 110, key: 8, mode: 0, maj: "BLUE THIRD", min: "SLIPPED GEAR", octs: [0], shape: [6, 7, 3, 4], mono: false, dir: "trigs", drift: 2, seed: 5, cx: 3, pat: "swing", rate: 1, gate: 3, swing: 0, poly: 0, chance: 0, ghost: 0, lv: 0, fx: [["wah", 12], ["fold", 5], ["delay", 8]], why: "Drum-machine trig conditions applied to a funk riff: each step has a rule for when it plays (every pass, the first of two, only on the fill, only if the step before was silent), so a one-bar loop becomes a written 8-bar phrase with no randomness, swung at 62%. Under it sits the funk tonic, I9 and IV13 both dominant, with IV's seventh as the tonic's blue third, and a touch of wah gives the robot a vocal bark."},
+   {name: "SHIFTING SAND", tech: "SHIFT-REGISTER CANON", bpm: 118, key: 10, mode: 1, maj: "WET PAVEMENT", min: "OUTWARD BLOOM", octs: [0, 1], shape: [5, 5, 4, 5], mono: false, dir: "turing", drift: 1, seed: 20, cx: 3, pat: "straight", rate: 1, gate: 4, swing: 0, poly: 3, chance: 0, ghost: 2, lv: 0, fx: [["ping", 10], ["verb", 18]], why: "A shift-register loop that recirculates its bits: the found melody repeats, and at a slip setting of 1 one note changes now and then and often comes back. Seven eighths long against the 4/4 bar, with a CANON ghost answering two chord tones up a dotted eighth later, it floats over a minor-ninth tonic that blooms into VI7, heard as a German augmented sixth spreading outward to the dominant."},
+   {name: "PARALLAX", tech: "PHASE PROCESS", bpm: 136, key: 7, mode: 0, maj: "SOFT FOCUS", min: "STEAM VENT", octs: [0], shape: [6, 5, 5, 5], mono: false, dir: "phase", drift: 3, seed: 1, cx: 3, pat: "straight", rate: 2, gate: 3, swing: 0, poly: 0, chance: 0, ghost: 0, lv: 0, fx: [["verb", 14]], why: "Two marimbas play the same twelve-note figure and one slips a note ahead every few rounds, drifting through every canon relationship until they meet again; the melodies that appear between them are played by no one. The harmony barely moves, IVmaj9 to iii7 two bars each, sharing two tones and never landing on I, so the ear can follow the phasing."},
+   {name: "COAT CHECK", tech: "PUSHED HOUSE STAB", bpm: 119, key: 3, mode: 1, maj: "LOW SUN", min: "STEAM VENT", octs: [0], shape: [6, 6, 1, 4], mono: false, dir: "chord", drift: 0, seed: 1, cx: 2, pat: "dotted", rate: 1, gate: 1, swing: 2, poly: 0, chance: 0, ghost: 0, lv: -1, fx: [["ping", 12], ["verb", 16]], why: "House music's pushed chord stab: one minor-ninth voicing struck short and bright on the 3+3+2 tresillo and again on beat three, then half a bar of space, swung lightly to 54% so the pushes lean late. Every two bars the shape drops a whole step to a minor ninth on the subtonic, which brings in the flat second, and a ping-pong echo answers each stab from the other side."},
+   {name: "UPSTREAM", tech: "ACCUMULATOR CLIMB", bpm: 92, key: 5, mode: 1, maj: "SCENIC ROUTE", min: "SEVEN DOORS", octs: [0], shape: [5, 4, 5, 6], mono: true, dir: "climb", drift: 4, seed: 2, cx: 3, pat: "dotted", rate: 1, gate: 10, swing: 0, poly: 0, chance: 0, ghost: 0, lv: 0, fx: [["delay", 12], ["verb", 20]], why: "An accumulator lifts the figure one chord tone higher every bar for four bars and then walks it back down, while the bass falls through the whole minor circle of fifths: the baroque melodic sequence, automated, the melody climbing as the roots descend. The gate lets the whistle slide from the short last note of each 3+3+2 group into the next downbeat, so it bends twice a bar and sings the rest straight."},
+   {name: "LONG SHADOWS", tech: "CARTESIAN GRID TOUR", bpm: 113, key: 11, mode: 0, maj: "LOW SUN", min: "ASSEMBLY LINE", octs: [0, 1], shape: [5, 6, 4, 5], mono: false, dir: "grid", drift: 1, seed: 24, cx: 3, pat: "straight", rate: 0, gate: 4, swing: 0, poly: 0, chance: 0, ghost: 0, lv: 0, fx: [["ping", 14], ["verb", 18], ["phase", 6]], why: "Sixteen notes on a 4 x 4 map read by two clocks, one stepping across on every note and one moving down a row every fifth, so the walk runs many bars before it repeats and a tiny table becomes a long melody. Steady eighths into a ping-pong echo spread it over planed major ninths sliding down by whole steps and leaning home on a flat-VII nine-sus-four: warm light rather than drama."},
+   {name: "STUTTER SOUL", tech: "FOOTWORK CHOP", bpm: 160, key: 6, mode: 0, maj: "UNSPOKEN", min: "HONEY DUSK", octs: [0], shape: [5, 6, 2, 4], mono: false, dir: "shuffle", drift: 0, seed: 1, cx: 3, pat: "dotted", rate: 1, gate: 3, swing: 0, poly: 0, chance: 3, ghost: 1, lv: 0, fx: [["crush", 4], ["delay", 8]], why: "Footwork at 160 BPM, felt at 80: a chopped soul vowel cut into groups of three sixteenths (3+3+2, twice a bar), with fixed stutter ratchets and an ECHO ghost that flips each chop an octave up an eighth later. The harmony is the tender slow-jam staircase (ii9, iii7, IVmaj9, V9sus4) climbing by step, so the frantic rhythm carries something soft."},
+   {name: "PLAIN HUNT", tech: "CHANGE-RINGING PERMUTATIONS", bpm: 100, key: 6, mode: 0, maj: "STAINED LIGHT", min: "COLD LANTERN", octs: [0, 1], shape: [5, 5, 5, 7], mono: false, dir: "permute", drift: 5, seed: 3, cx: 3, pat: "straight", rate: 0, gate: 5, swing: 0, poly: 0, chance: 0, ghost: 0, lv: -1, fx: [["verb", 28], ["ping", 8]], why: "The bell ringers' plain hunt: four bells swap places in neighbouring pairs, change after change, so every note passes through every position before the rounds return, always changing yet never random. Rung in steady eighths over chromatic-mediant shifts of light (Imaj9 to flat-VI and flat-III major sevenths with a sharp eleven, all keeping the tonic's ninth), the long glassy decays overlap like a tower ringing."},
+   {name: "STITCHWORK", tech: "INTERLOCKING HOCKET", bpm: 120, key: 5, mode: 0, maj: "PORCH LIGHT", min: "DRY SEASON", octs: [0, 1], shape: [5, 6, 1, 4], mono: false, dir: "interlock", drift: 1, seed: 12, cx: 3, pat: "straight", rate: 1, gate: 3, swing: 3, poly: 0, chance: 0, ghost: 0, lv: 0, fx: [["verb", 15], ["ping", 10]], why: "The hocket, the old trick of splitting one line between two players who sound only in each other's gaps, turned organic house: two figures 16 and 12 steps long share the line, so it only realigns every three bars and the ear hears melodies neither part plays. A light 58% swing and a warm backdoor loop (Imaj9, flat-VI major seven, the borrowed iv9 and flat-VII13 slipping home) keep the tiny sine pings human."},
+   {name: "LIQUID HOURS", tech: "HALF-TIME LIQUID ARP", bpm: 174, key: 4, mode: 1, maj: "SLOW THAW", min: "NIGHT RIVER", octs: [0, 1], shape: [5, 4, 2, 7], mono: false, dir: "converge", drift: 0, seed: 1, cx: 3, pat: "straight", rate: 1, gate: 4, swing: 0, poly: 0, chance: 0, ghost: 0, lv: 0, fx: [["delay", 16], ["verb", 24]], why: "Liquid drum and bass: jazz-soul harmony over a 174 BPM pulse that changes chord only once a bar, so the surface races while the harmony barely moves. The glass plays three eighths and a breath, twice a bar, in an outside-in order that leaps between the top and bottom of two octaves, and a half-note echo lays each group softly under the next, over a fifths chain that never lands on i."},
+   {name: "SPLINTERS", tech: "EUCLIDEAN TIMELINE", bpm: 124, key: 1, mode: 0, maj: "ALWAYS LEAVING", min: "HONEY DUSK", octs: [0], shape: [4, 7, 0, 3], mono: false, dir: "euclid", drift: 1, seed: 13, cx: 3, pat: "straight", rate: 1, gate: 1, swing: 2, poly: 0, chance: 2, ghost: 0, lv: -1, fx: [["delay", 12], ["djf", -14]], why: "Seven onsets spread as evenly as possible over sixteen steps and rotated so the first misses the downbeat, the maximally even timeline behind so much microhouse, played on clicks so short that placement is everything. Each onset takes every other chord tone of a neo-soul loop that shows the tonic only as a dominant (I13), and a darkened half-note echo answers every click two beats later, filling the timeline's gaps with a quieter second layer."},
+   {name: "MARBLE STAIRS", tech: "FILTERED BALL DROP", bpm: 114, key: 8, mode: 1, maj: "SALT AIR", min: "PALE HARBOR", octs: [0], shape: [5, 7, 4, 6], mono: false, dir: "bounce", drift: 1, seed: 2, cx: 4, pat: "straight", rate: 1, gate: 7, swing: 0, poly: 0, chance: 0, ghost: 0, lv: 0, fx: [["ping", 10], ["verb", 18]], why: "A dropped ball lands closer together and softer with each bounce: every bar the resonant saw falls from the top of the chord to its root, struck on beats one, three and four and then ever faster into the next downbeat, and the filter closes a little more on every bounce, so each bright strike ends in a dark landing. The harmony turns only every two bars (A♭m9 to F♭maj7♯11), and both chords carry B♭ on top, the tonic's ninth and VI's sharp eleven, so every drop starts on a B♭ while the colour beneath it changes."},
+   {name: "STONE BY STONE", tech: "ADDITIVE PROCESS", bpm: 156, key: 0, mode: 1, maj: "UP THE AISLE", min: "LONG BREATH", octs: [0], shape: [5, 4, 5, 5], mono: true, dir: "glass", drift: 7, seed: 1, cx: 4, pat: "straight", rate: 1, gate: 9, swing: 0, poly: 0, chance: 0, ghost: 0, lv: 0, fx: [["verb", 14], ["phase", 6]], why: "Minimalist additive process: a cell grows by one note each time it repeats (1-2, 1-2-3, 1-2-3-4) and then shrinks back, so the downbeat keeps being reheard against a steady stream of fast eighths. Under the soft, organ-like square, i and VI rock back and forth on three shared tones until a suspended dominant resolves 4 to 3 and lets in the leading tone: stasis, then one event."},
+   {name: "SHOEBOX REELS", tech: "DUSTED TAPE LOOPS", bpm: 78, key: 9, mode: 0, maj: "WET PAVEMENT", min: "NOIR THREAD", octs: [0], shape: [3, 4, 3, 7], mono: false, dir: "loops", drift: 1, seed: 61, cx: 3, pat: "swing", rate: 1, gate: 6, swing: 4, poly: 0, chance: 0, ghost: 5, lv: 0, fx: [["djf", -22], ["crush", 4], ["verb", 14]], why: "Beat-tape soul: each chord tone runs on its own tape loop of a different prime length, so the notes meet in ever-new groupings and the bed never sounds looped, pushed late by a 62% swing with a MIRROR ghost answering lazily. The turnaround has both dominants tritone-substituted, so the bass drips down by half steps into the tonic, heard through a worn low-pass and faint bit grit like a remembered record."},
+   {name: "SEARCHLIGHT", tech: "LAMP RING RIFF", bpm: 128, key: 2, mode: 1, maj: "SHIFTING ROOMS", min: "IRON VEIL", octs: [0], shape: [4, 7, 4, 3], mono: false, dir: "lights", drift: 2, seed: 12, cx: 3, pat: "straight", rate: 1, gate: 3, swing: 0, poly: 0, chance: 0, ghost: 0, lv: 0, fx: [["ping", 10], ["phase", 8], ["verb", 12]], why: "A summing sequencer of the analog era: sixteen lamps march round a ring and the lit ones add up to each pitch, a second voice joining above when the back half lights, so here the line comes out as a burst of seven zaps, a five-step breath and a four-note pickup. The riff keeps its shape on every chord of a dark Neapolitan loop (Dm(add9), B♭maj7, E♭maj7, A7♭9), so the flat second and the leading tone C♯ carry the drama, and a lamp nudged now and then shifts every note it lights."},
+   {name: "SUNBLEACHED", tech: "PUMPING CHORUSED ARP", bpm: 102, key: 7, mode: 0, maj: "SLOW THAW", min: "NIGHT RIVER", octs: [0, 1], shape: [4, 4, 2, 5], mono: false, dir: "updown", drift: 0, seed: 1, cx: 3, pat: "gallop", rate: 1, gate: 6, swing: 2, poly: 0, chance: 0, ghost: 0, lv: 0, fx: [["trem", 22], ["flang", 10], ["djf", -16]], why: "Chillwave's swimming synth bed: a plain up-down arp in a galloping eighth-and-two-sixteenths figure, through a pulsing eighth-note tremolo standing in for kick-triggered ducking, a gentle flanger for chorus and a worn low-pass top, so it breathes like a cassette left in the sun. The harmony slides a minor-seventh shape down a semitone (iii7 to flat-iii7) and eases home through ii9: glossy, slow-motion nostalgia."},
+   {name: "SLOW REVIVAL", tech: "12/8 GOSPEL ROLL", bpm: 60, key: 10, mode: 0, maj: "AMEN LINE", min: "NOIR THREAD", octs: [0, 1], shape: [5, 4, 5, 7], mono: false, dir: "updownin", drift: 0, seed: 1, cx: 4, pat: "triplet", rate: 1, gate: 9, swing: 0, poly: 0, chance: 0, ghost: 9, lv: -1, fx: [["trem", 14], ["verb", 26]], why: "The slow gospel ballad lives in 12/8: the organ rolls up and down the chord on a triplet grid with every note thickened by a soft CHOIR stack, through rotary-style tremolo. In the amen turnaround one inner voice falls a semitone at a time (7, flat 7, 6, flat 6, 5), then the bass slides down by half steps through a tritone substitute to a suspended V that floats instead of resolving."},
+   {name: "SMOULDER", tech: "DORIAN ACID LEAD", bpm: 130, key: 9, mode: 1, maj: "BLUE THIRD", min: "DORIAN", octs: [0], shape: [4, 8, 3, 4], mono: true, dir: "acid", drift: 2, seed: 27, cx: 3, pat: "straight", rate: 1, gate: 5, swing: 2, poly: 0, chance: 0, ghost: 0, lv: -1, fx: [["djf", -20], ["dist", 5], ["ping", 12]], why: "Acid house in the lead register: the squelching bassline box's accents, slides, rests and octave jumps, one step re-rolled now and then like hand programming, over a Dorian vamp (Am7 to D7, two bars each). Over D7 the line keeps landing on F♯, the chord's third and the mode's raised sixth, while the filter stays mostly shut and only the accents open it, so at 130 with a light 54% lean the screamer growls instead of shrieking."}]];
+const TESTS = TESTS_DATA.map((row, e) => row.map((t, s) => Object.assign({}, t, {eng: e, snd: s, octs: t.octs.slice(), shape: t.shape.slice(), fx: t.fx.map(x => x.slice())})));
+A.showcase = TESTS;
+A.slots = {list: SLOTS, oct: SLOT_OCT, name: slotName, lab: slotLab};   // (for the tests)
+/* MAKE A TEST YOUR OWN, AND SAVE IT (Build 66, developer, Zac 12-18: "how do you make it so i can tinker with the 99 synths and try to come up with
+   patterns i like and save it as the new TEST (future randomizer) feature? make it so I can save and update it" · "all the related fields and
+   patterns?" — yes: everything a FACTORY preset holds). On ENGINE: X plays a sound's TEST · Y KEEP makes it your own setup, to change anywhere in the
+   menu · back on that sound, X SAVE TEST (X twice) writes what you hear as its new TEST. Kept in the browser; on the artifact also in its database
+   (tests/zac), on the Nova in its log (ARPCADE TEST SAVE) — Stella writes them into the game. */
+const TEST_KEY = 'arpcade.test.edits.v1', TEST_ORIG = JSON.parse(JSON.stringify(TESTS));
+let testEdits = (() => { try { const o = JSON.parse(localStorage.getItem(TEST_KEY) || '{}'); return o && typeof o === 'object' && !Array.isArray(o) ? o : {} } catch (e) { return {} } })();
+const testKey = (e, s) => AU.ENGINES[e].name + ' · ' + slotName(e, s);
+function testApplyEdits() { TESTS.forEach((row, e) => row.forEach((t, s) => { Object.assign(t, JSON.parse(JSON.stringify(TEST_ORIG[e][s]))); const x = testEdits[testKey(e, s)]; if (x && x.eng === e) FAC_FIELDS.forEach(k => { if (x[k] !== undefined && edSafe(x, k)) t[k] = JSON.parse(JSON.stringify(x[k])) }); t.snd = s })) }
+testApplyEdits();
+function testKeep() { const T = S.test; if (!T) return; S.undo = T.p; S.test = null; S.testKept = {e: S.engine, s: S.sound[S.engine]}; toast('KEPT · ' + slotName(S.engine, S.sound[S.engine])) }
+const testChanged = () => { const K = S.testKept; if (!K || S.test || K.e !== S.engine || K.s !== S.sound[S.engine]) return false; const t = TESTS[K.e][K.s]; return facNorm(presetOf(t)) !== facNorm(t) };
+function testSave() { const e = S.engine, s = S.sound[e], t = TESTS[e][s]; const x = Object.assign(presetOf(t), {at: new Date().toISOString(), sv: 2}); testEdits[testKey(e, s)] = x; testApplyEdits();
+  try { localStorage.setItem(TEST_KEY, JSON.stringify(testEdits)) } catch (er) { return false }
+  try { console.log('ARPCADE TEST SAVE ' + JSON.stringify(Object.assign({sound: testKey(e, s)}, x))) } catch (er) {} A.log('test save', testKey(e, s)); try { dispatchEvent(new CustomEvent('arp-testsave')) } catch (er) {} return true }
+A.testEdits = () => JSON.parse(JSON.stringify(testEdits));
+A.testEditsMerge = d => { if (!d || typeof d !== 'object') return; let ch = false; for (const k in d) { const x = d[k]; if (x && typeof x === 'object' && (!testEdits[k] || String(x.at || '') > String(testEdits[k].at || ''))) { testEdits[k] = x; ch = true } } if (ch) { testApplyEdits(); try { localStorage.setItem(TEST_KEY, JSON.stringify(testEdits)) } catch (er) {} } };
+A.testRevert = k => { delete testEdits[k]; testApplyEdits(); try { localStorage.setItem(TEST_KEY, JSON.stringify(testEdits)) } catch (er) {} try { dispatchEvent(new CustomEvent('arp-testsave')) } catch (er) {} };
+/* each LAB patch's nearest ENGINE sound, by measurement (Build 66: the overtones and the envelope of one note, compared): in the LAB, X plays the patch inside
+   that sound's dream sequence (Zac 12-18: "create that test capacity for every single sound in lab and every single sound in engines") */
+/* (LAB_TWIN moved to the top: the ENGINE's 33 need it from the first moment) */
+/* RANDOM DEALS THE WHOLE DECK (Build 66, Zac 12-18: "when you press random, it should go through all of these, every single one, which is what? 78
+   total"): every FACTORY preset and every sound's TEST sequence, shuffled, each dealt once before any comes round again (never the same one twice
+   in a row across a reshuffle). Each brings its own tempo. */
+/* (Build 66, Zac 12-18: "randomizer should only do FACTORY PRESETS until i've tested and confirmed all your unique 99 tests in the menu") the TESTS join the deck when he says so */
+const DECK_TESTS = false; A.deckTests = DECK_TESTS;
+let deck = [], lastCard = -1;
+A.dealReset = () => { deck = []; lastCard = -1 };   // (for the tests: a fresh deck)
 /* SUMMON (the randomizer): a FACTORY preset that suits your tempo (within 12% of its range, or of half or double it — drum and bass lives at 86 as well
    as 172; if nothing fits, the three nearest), never the one before, the machine scenes twice as likely. No glitch, no name: the new world arrives */
 function roll(rnd, force) { rnd = rnd || Math.random; try { if (S.screen === 'play' || S.screen === 'menu') S.undo = capture() } catch (e) {}   // (Build 62) a roll can be taken back: PRESETS › X UNDO
-  const order = FACTORY.map((f, i) => [0, i]).filter(([, i]) => i !== lastRecipe);   // (Build 58) any preset but the one before; it brings its own tempo
-  const fit = order.filter(([d]) => d <= .12), cand = (fit.length ? fit : order.slice(0, 3)).map(([, i]) => i), bag = cand.flatMap(i => FACTORY[i].scene ? [i, i] : [i]);
-  const fi = force != null ? force : bag[Math.floor(rnd() * bag.length)]; lastRecipe = fi; applyFactory(FACTORY[fi]);
-  A.log && A.log('roll', {preset: FACTORY[fi].name, bpm: S.bpm, engine: S.engine, sound: S.sound[S.engine]});
+  const NF = FACTORY.length, cards = NF + (DECK_TESTS ? TESTS.reduce((a, r) => a + r.length, 0) : 0);
+  let ci = force != null ? force : -1;
+  if (ci < 0) { if (!deck.length) { deck = [...Array(cards).keys()]; for (let i = deck.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [deck[i], deck[j]] = [deck[j], deck[i]] } if (deck.length > 1 && deck[deck.length - 1] === lastCard) [deck[0], deck[deck.length - 1]] = [deck[deck.length - 1], deck[0]] } ci = deck.pop() }
+  lastCard = ci; let f;
+  if (ci < NF) { f = FACTORY[ci]; lastRecipe = ci; applyFactory(f) } else { let k = ci - NF, e = 0; while (k >= TESTS[e].length) { k -= TESTS[e].length; e++ } f = TESTS[e][k]; lastRecipe = -1; applyShowcase(f) }
+  A.log && A.log('roll', {preset: f.name, test: !!f.test, bpm: S.bpm, engine: S.engine, sound: S.sound[S.engine]});
   if (!S.playing) preview(); saveSettings();
-  return {recipe: FACTORY[fi].name, engine: S.engine, sound: S.sound[S.engine], cx: S.cx, bpm: S.bpm, prog: S.progIdx, fx: FACTORY[fi].fx.map(([id]) => [id, au.wets[id]])} }
+  return {recipe: f.name, test: !!f.test, engine: S.engine, sound: S.sound[S.engine], cx: S.cx, bpm: S.bpm, prog: S.progIdx, fx: f.fx.map(([id]) => [id, au.wets[id]])} }
 function enterPlay() { stopTitleSound(.6); au.unlock(); au.playSfx('click'); au.playSfx('ko_chime'); S.screen = 'play'; glitch(.9) }
 function toast(s) { S.toast = s; S.toastUntil = nowS() + 1.4 }
 function glitch(len) { S.glitchT0 = nowS(); S.glitchLen = len }
@@ -441,7 +733,7 @@ const regAdd = () => SHIFT[S.engine] + 12 * Math.min(...S.octs.filter(o => o !==
 const REC_RANGE = [[[0], [0], [0], [0], [0], [0], [0], [0], [0], [0], [0], [0], [0]],   // every bass: one octave at 0
   [[0, 1], [1], [0, 1], [0, 1], [0, 1], [0], [0, 1], [0, 1], [1], [0, 1], [0, 1], [0, 1], [0, 1]],      // TIDAL PAD · SEA GLASS · CHOIR HAZE · NORTHERN LIGHTS · RAIN KEYS · WIND ORGAN · MORNING FOG · FIREFLIES · DRIFTWOOD · MOSS · AMBER · CANOPY · UNDERTOW
   [[0, 1], [0, 1], [0], [0], [0, 1], [0], [0], [0], [0], [0, 1], [0], [0, 1], [0]]];             // WINGBEAT · SEPIA PIANO · PRISM · SQUARE ROOT · CRYSTAL BELL · KALEIDOSCOPE · CIRCLE · SPIRAL · MOBIUS · HELIX · VERTEX · SPHERE · TORUS
-const recRange = () => { const L = labNow(); if (L && L.rng) { const o = labTweak(L).oct; return L.rng.map(v => v + o) } return REC_RANGE[S.engine][S.sound[S.engine]] || [0] };   // (a LAB patch: its range, moved by the octave tested on it)
+const recRange = () => { const LP = labPage(); if (LP && LP.rng) { const o = labTweak(LP).oct; return LP.rng.map(v => v + o) } const L = slotLab(S.engine, S.sound[S.engine]); if (L) { const o = SLOT_OCT[SLOTS[S.engine][S.sound[S.engine]]] || 0; return (L.rng || [0]).map(v => v + o) } return REC_RANGE[S.engine][sndB()] || [0] };   // (a LAB patch: its range, moved by the octave tested on it)
 /* A NEW SOUND AT ONCE (Build 49, Zac 12-16: "when i click between sounds on instruments or lab - make the change instant, no hangover"): the old
    sound's notes fade in ~12 ms; the steps already handed to the sound engine but not yet heard are taken back and played again with the new sound
    (the drums run on untouched) */
@@ -838,21 +1130,25 @@ MM.tangle = {init(r, sd, L) { const len = L >= 16 ? 8 : Math.max(4, Math.min(L, 
 /* PATTERN → COMPLEX: the machines in the order they are offered (families together), and what each one does in a line */
 const MACH_IDS = ['turing', 'dejavu', 'tangle', 'lights', 'berlin', 'stages', 'trigs', 'munich', 'acid', 'euclid', 'bounce', 'grid', 'rule', 'phase', 'fugue', 'interlock', 'cells', 'loops', 'glass', 'climb', 'permute', 'infinity', 'tonnetz', 'shapes'];
 const MACH_INFO = {turing: 'A LOOP THAT SLIPS', dejavu: 'TWO HANDS ONE MEMORY', tangle: 'CHAOS THAT SETTLES', lights: 'LIT LAMPS ADD UP', berlin: 'OCTAVE PUMP ROWS', stages: 'TAPS HOLDS + ROLLS',
-  trigs: 'EVERY BAR A VERSE', munich: 'EVERY NOTE ECHOES', acid: '303 SLIDES + ACCENTS', euclid: 'HITS SPREAD EVENLY', bounce: 'A BOUNCING BALL', grid: 'TWO CLOCKS ONE MAP', rule: 'LIGHTS FOLLOW A RULE',
+  trigs: 'EVERY BAR A VERSE', munich: 'EVERY NOTE ECHOES', acid: 'SLIDES + ACCENTS', euclid: 'HITS SPREAD EVENLY', bounce: 'A BOUNCING BALL', grid: 'TWO CLOCKS ONE MAP', rule: 'LIGHTS FOLLOW A RULE',
   phase: 'TWO VOICES DRIFT APART', fugue: 'ONE TUNE TWO SPEEDS', interlock: 'TWO TUNES INTERLOCK', cells: 'SHORT CELLS IN A ROUND', loops: 'UNEQUAL TAPE LOOPS', glass: 'GROWS NOTE BY NOTE',
   climb: 'CLIMBS EACH PASS', permute: 'SAME NOTES NEW ORDER', infinity: 'A TUNE MADE OF ITSELF', tonnetz: 'SMOOTH VOICE LEADING', shapes: 'NOTES ON A SHAPE'};
 const machOn = () => { const id = R.DIRECTIONS[S.dir] && R.DIRECTIONS[S.dir].id; return MM[id] ? id : '' };   // the machine driving the notes ('' = SIMPLE)
 const nSimple = () => R.DIRECTIONS.findIndex(d => MM[d.id]);   // the simple directions come first in the list
 const machName = id => (R.DIRECTIONS.find(d => d.id === id) || {}).name || '';
 /* ◀▶ on the play screen: the machines while one is driving, else the simple directions */
-const cornerTxt = () => { const m = machOn(); return m ? machName(m) + ' · ' + (S.drift ? 'DRIFT ' + S.drift : 'LOCKED') : R.PATTERNS[S.pattern].name + ' · ' + R.DIRECTIONS[S.dir].name };
-function stepDir(d) { const m = machOn(); if (m) { const L = MACH_IDS.length, j = (MACH_IDS.indexOf(m) + d + L) % L; S.dir = R.DIRECTIONS.findIndex(x => x.id === MACH_IDS[j]) } else { const L = nSimple(); S.dir = (S.dir + d + L) % L; S.dirSimple = S.dir } mst.key = '' }
+function stepDir(d) { const L = R.DIRECTIONS.length, was = machOn(); S.dir = (S.dir + d + L) % L; if (!machOn()) S.dirSimple = S.dir; else if (!was) S.machLast = machOn(); mst.key = '' }   // (Build 66, Zac 12-18: combined) ◀▶ walks all 40 — the directions, then the machines — and round again
 /* a machine's figure as it stands now, for the staff: one pass played on a copy of its memory, LOCKED */
 function machFigure(id) { const P = pool(), ln = R.lanesFor(S.pattern, S.cx, S.poly).lanes[0], Ln = ln.n, M = MM[id]; if (!P.length) return {seq: [0]};
   const st = deep(machState(id, Ln)), own = machOwn(id, Ln), ms = []; delete st.clk;
   for (let k = 0; k < Ln; k++) { advance(st, k, Ln, (r, t) => M.tick(r, t, Ln, 0, own || !!ln.hits[t % Ln], P)); if (!own && !ln.hits[k]) continue; const o = M.out(st.r, k, k, P, Ln, 0); if (o && o.notes.length) ms.push(o.notes[0]) }
   if (!ms.length) return {seq: [0]}; const u = [...new Set(ms)].sort((a, b) => a - b); return {seq: ms.map(m => u.indexOf(m)), lines: Math.max(2, u.length), notes: u, scatter: id === 'loops' || id === 'tangle' || id === 'dejavu'} }   // (Build 62) notes: the pitch on each line, so the page can name it
 
+/* which steps the machine is sounding right now, over one bar of the groove's clock — so the PATTERN page shows exactly what is heard (Build 66) */
+function machSteps(id) { const P = pool(), ln = R.lanesFor(S.pattern, S.cx, S.poly).lanes[0], Ln = ln.n, M = MM[id]; if (!M || !P.length) return null;
+  const st = deep(machState(id, Ln)), own = machOwn(id, Ln), hits = []; delete st.clk;
+  for (let k = 0; k < Ln; k++) { advance(st, k, Ln, (r, t) => M.tick(r, t, Ln, 0, own || !!ln.hits[t % Ln], P)); if (!own && !ln.hits[k]) { hits.push(false); continue } const o = M.out(st.r, k, k, P, Ln, 0); hits.push(!!(o && (o.notes.length || o.second !== undefined))) }
+  return hits }
 /* DRIFT on a plain direction: the figure slowly morphs, one step a chord tone up or down, now and then */
 const LEAK = {seed: -1, leak: []}, leakOf = () => { if (LEAK.seed !== S.machSeed) { LEAK.seed = S.machSeed; LEAK.leak = Array(64).fill(0) } return LEAK };
 /* (Build 53, Zac 12-16: "ghosts are cool can you do more variations in there?") nine ghosts, every one of them still a chord tone, on the other side:
@@ -863,10 +1159,10 @@ const GHOSTS = ['OFF', 'ECHO', 'CANON', 'HALO', 'SHADOW', 'MIRROR', 'ROUND', 'RI
   [[0, 'dn', .4]], [[1, 'mir', .38]], [[4, 'same', .36], [8, 'same', .26]], [[1, 'dn1', .34], [2, 'dn2', .27], [3, 'dn3', .21]], [[4, 'oct2', .28]], [[0, 'up1', .26], [0, 'up2', .22]]];
 const ghostNote = (m, P, how) => { if (how === 'oct') return fold(m + 12); if (how === 'oct2') return fold(m + 24); if (how === 'dn') return fold(m - 12); if (how === 'same') return m;
   const i = P.indexOf(m); if (i < 0) return fold(m + 12); if (how === 'mir') return P[P.length - 1 - i];
-  if (how[0] === 'd') { const j = i - +how.slice(2); return j >= 0 ? P[j] : fold(P[j + P.length] - 12) }   // dn1 · dn2 · dn3: the chord tones below
-  const j = i + (how === 'up2' ? 2 : 1); return j < P.length ? P[j] : fold(P[j - P.length] + 12) };
+  /* (Build 66 audit) any number of steps round the pool, an octave each time round — a one- or two-note pool never reads past its end (that was NaN) */
+  const n = P.length, j = how[0] === 'd' ? i - +how.slice(2) : i + (how === 'up2' ? 2 : 1), jj = ((j % n) + n) % n; return fold(P[jj] + 12 * Math.floor(j / n)) };   // dn1 · dn2 · dn3 below · up · up2 above
 function emitStep(n, t0, step, L, P, order, shape, pk, note, event, tAt) { const grid = L.grid, ch = S.chance || 0;
-  const did0 = R.DIRECTIONS[S.dir].id, own = MM[did0] ? machOwn(did0, L.lanes[0].n) : false, lineMono = MM[did0] && (labNow() ? labTweak(labNow()).mono : monoNow());   // (a MONO line under a machine: no extra lanes cutting into it)
+  const did0 = R.DIRECTIONS[S.dir].id, own = MM[did0] ? machOwn(did0, L.lanes[0].n) : false, lineMono = MM[did0] && (labPage() ? labTweak(labPage()).mono : monoNow());   // (a MONO line under a machine: no extra lanes cutting into it)
   L.lanes.forEach((ln, li) => { const pos = n % ln.n; if (li > 0 && lineMono) return; const isM = li === 0 && !!MM[did0], rest = p => !!(ch && p !== 0 && hashU(p * 3 + 1 + S.machSeed % 997) < ch * .035), heard = !!((ln.hits[pos] || (li === 0 && own)) && !(li === 0 && rest(pos)));
     if (!heard && !isM) return;   // (Build 60) a machine is clocked on every step, heard or not, so its register keeps time with the bar   // (Build 51: by the step's place in the figure — so the loop you like comes round again)
     const accent = R.accent(grid, n % grid); let notes, idx, pi = -1;
@@ -882,7 +1178,7 @@ function emitStep(n, t0, step, L, P, order, shape, pk, note, event, tAt) { const
     for (let r = 0; r < reps; r++) { const t = t0 + r * step / reps, vel = (li ? .58 : accent * mv) * (r ? .72 : 1);
       notes.forEach(m => { const k = notes.length > 1 ? P.indexOf(m) : idx; note(t, m, vel, (hold ? Math.max(gate, step * 1.08) : gate) / reps, {shape: shp, pan: mpan !== undefined ? mpan : panFor(li, Math.max(0, k), P.length)}) });   // (a slide holds into the next note)
       if (second !== undefined) note(t, second, vel * .86, gate / reps, {shape: shp, pan: mpan !== undefined ? -mpan : (-panFor(li, Math.max(0, idx), P.length) || .5), ghost: true});   // PHASE's second voice, on the other side
-      if (event) event({t, lane: li, idx: Math.max(0, idx), vel, midi: notes[0], pi, slot: S.slot, pos, n: P.length}) }
+      if (event) event({t, lane: li, idx: Math.max(0, idx), vel, midi: notes[0], pi, slot: S.slot, pos, n: P.length, all: notes.length > 1 ? notes.map(m => P.indexOf(m)) : undefined}) }   // (all: a chord's notes, for ARCADE's fingers)
     if (li === 0 && S.ghost && tAt) { const gp = -panFor(li, Math.max(0, idx), P.length) || .4; for (const [ds, how, lv] of GHOST_PLAN[S.ghost]) { const tg = tAt(n + ds); notes.forEach(m => note(tg, ghostNote(m, P, how), lv * accent, gate * .9, {shape, pan: gp, ghost: true})) } } }) }
 /* EXPORT (Zac 12-16): the loop that is playing, as files for a DAW — a perfectly cut audio loop and the same notes as MIDI. The loop is rendered
    twice over and the second time is kept, so the echoes and tails of its end already lie under its start and it loops without a seam. Only the
@@ -891,7 +1187,7 @@ const EXPORT_BARS = [1, 2, 4, 8];
 function loopPlan() { const L = R.lanesFor(S.pattern, S.cx, S.poly), grid = L.grid, step = stepSeconds(grid, true), perBar = Math.round(grid / R.RATES[S.rate].mul), bars = EXPORT_BARS[S.exportBars], barSec = perBar * step; return {L, grid, step, perBar, bars, barSec, secs: bars * barSec} }
 function exportName() { const b = EXPORT_BARS[S.exportBars], safe = x => x.replace(/×/g, 'x').replace(/♯/g, '#').replace(/♭/g, 'b').replace(/[^A-Za-z0-9#]+/g, '-').replace(/^-|-$/g, '');
   const tonal = S.auto && S.slots.length > 1 ? T.keyName(S.key, S.mode).split(' ')[0] + (S.mode ? 'm' : '') : chordName();   // chords that step on by themselves: the file is named by the key; one chord: by the chord
-  return 'ARPCADE_' + safe(labNow() ? labNow().name : AU.ENGINES[S.engine].sounds[S.sound[S.engine]].name) + '_' + safe(tonal) + '_' + S.bpm + 'bpm_' + b + (b > 1 ? 'bars' : 'bar') }
+  return 'ARPCADE_' + safe(labPage() ? labPage().name : slotName(S.engine, S.sound[S.engine])) + '_' + safe(tonal) + '_' + S.bpm + 'bpm_' + b + (b > 1 ? 'bars' : 'bar') }
 /* (Build 60) the notes a setting plays over some bars, without a sound — for the audits that choose and check the FACTORY's pattern numbers.
    The machine starts fresh from its pattern number (as when a preset loads) and plays on a copy of its memory. */
 function simNotes(bars) { const L = R.lanesFor(S.pattern, S.cx, S.poly), perBar = Math.round(L.grid / R.RATES[S.rate].mul), keepM = JSON.stringify(mst), slot0 = S.slot, out = [], P = pool(), order = drawnOrder(), pk = new R.Picker(), shape = shapeNow();
@@ -901,7 +1197,7 @@ let renderHold = null; const renderRelease = () => { if (!renderHold) return; S.
 async function renderLoop() { const keepM = JSON.stringify(mst); try { return await renderLoop1() } finally { renderRelease(); const o = JSON.parse(keepM); for (const k in mst) delete mst[k]; Object.assign(mst, o) } }   // (an EXPORT plays the machine on a copy of its memory; the live one picks up exactly where it was)   // (an EXPORT plays the machine on a copy of its memory)
 async function renderLoop1() { const {L, grid, step, perBar, bars, barSec} = loopPlan(), sr = 48000, n = Math.round(bars * barSec * sr), lead = .02, swing = swingNow(L, grid), mul = R.RATES[S.rate].mul, tick0 = 60 / S.bpm / (grid === 12 ? 3 : 4);
   const OC = window.OfflineAudioContext || window.webkitOfflineAudioContext, oc = new OC(2, Math.round(lead * sr) + n * 2 + Math.round(.013 * sr), sr), oa = new AU.Audio(); oa.levelDb = S.level || 0; oa.tapeSpeed = () => 1; oa.build(oc); await oa.enableSynth(); if (au.limOn) await oa.enableLimiter(); oa.groove(grid === 12 ? 3 : 4, swing > .5); oa.setTempo(S.bpm); oa.drumsMuted = !!S.drumMute; for (const id in au.wets) oa.setWet(id, au.wets[id]);
-  const slot0 = S.slot, shape = shapeNow(), notes = [], eng = S.engine, snd = S.sound[eng]; let P = pool(), order = drawnOrder();
+  const slot0 = S.slot, shape = shapeNow(), notes = [], eng = S.engine, snd = slotB(eng, S.sound[eng]); let P = pool(), order = drawnOrder();
   renderHold = {d: S.drift}; S.drift = 0;   // (Build 60) an EXPORT is the loop as it stands: DRIFT holds still, the machine plays a copy of its memory
   for (let pass = 0; pass < 2; pass++) { const pk = new R.Picker(), base = lead + pass * bars * barSec; let es = slot0, ecb = 0;
     for (let k = 0; k < bars * perBar; k++) { const sw = swingAt(k * mul, swing, tick0), t0 = base + k * step + sw;
@@ -947,7 +1243,7 @@ function schedule() {
   { const G = R.lanesFor(S.pattern, S.cx, S.poly); au.groove(G.grid === 12 ? 3 : 4, swingNow(G, G.grid) > .5) }
   if (!S.playing) return;
   const L = R.lanesFor(S.pattern, S.cx, S.poly), grid = L.grid, step = stepSeconds(grid), swing = swingNow(L, grid), tick = tickSec(grid), mul = R.RATES[S.rate].mul, perBar = Math.round(grid / mul);   // perBar: the arp's steps in one bar of the groove (HALF half as many, DOUBLE twice)
-  const now = au.now(), horizon = now + .2;   // 200 ms ahead: handheld timers can stall ~100 ms
+  const now = au.now(), horizon = now + (arc.on && S.screen === 'arcade' && !arc.settings ? (arc.lead = Math.min(AR.LEAD, (arc.lead || .2) + .1)) : (arc.lead = .2));   // 200 ms ahead: handheld timers can stall ~100 ms · (Build 66) ARCADE: 1.85 s, so every note is on the road before it sounds
   diag.calls++; const gap = performance.now() - diag.lastCall; if (diag.lastCall) diag.maxGap = Math.max(diag.maxGap, gap); diag.lastCall = performance.now();
   // a stall (device busy) must never be "caught up" by firing every missed note at once — skip ahead cleanly instead
   if (nextT < now - .03) { const missed = Math.ceil((now - nextT) / step); diag.skipped += missed; stepNo += missed; nextT += missed * step }
@@ -967,16 +1263,16 @@ function schedule() {
     const snap = {nt: nextT, pi: picker.i, pw: picker.walk, ps: picker.seed, bar: barNo, slot: S.slot, cb: chordBars};   // (Build 49) where this step began: a new sound can play it again
     const sw = swingAt(stepNo * mul, swing, tick), t0 = nextT + sw;   // the arp's swing, read off the shared grid
     if (stepNo % perBar === 0) { if (S.auto && S.slots.length > 1 && barNo > 0 && ++chordBars >= barsOf(S.slot)) { chordBars = 0; S.slot = (S.slot + 1) % S.slots.length; P = pool(); order = drawnOrder() }   // the chords step on by themselves
-      barNo++; barTimes.push(t0); au.bar(t0, perBar * step, step, 60 / S.bpm / au.tapeSpeed() / (grid === 12 ? 3 : 2), swing > .5, tick) }   // each bar line: REPEAT and TREMOLO are planned for this bar, on its grid
+      barNo++; barTimes.push(t0); if (arc.on) arc.bars.push({t: t0, len: perBar * step, n: barNo}); au.bar(t0, perBar * step, step, 60 / S.bpm / au.tapeSpeed() / (grid === 12 ? 3 : 2), swing > .5, tick) }   // each bar line: REPEAT and TREMOLO are planned for this bar, on its grid
     stepLog.push(Object.assign({t: t0, n: stepNo, grid, dur: step}, snap));
-    emitStep(stepNo, t0, step, L, P, order, shape, picker, (t, m, v, d, o) => au.note(t, m, v, d, S.engine, S.sound[S.engine], soundOpt(o)), e => events.push(e), k => nextT + (k - stepNo) * step + swingAt(k * mul, swing, tick));
+    emitStep(stepNo, t0, step, L, P, order, shape, picker, (t, m, v, d, o) => au.note(t, m, v, d, S.engine, sndB(), soundOpt(o)), e => { events.push(e); if (arc.on && S.screen === 'arcade') arFeed(e) }, k => nextT + (k - stepNo) * step + swingAt(k * mul, swing, tick));
     nextT += step; stepNo++;
   }
   { const ds = 60 / S.bpm / 4 / au.tapeSpeed(), B = S.drums ? BEATS[S.drums].lv[S.drumLv] : null;   // (ds: a sixteenth — how long a swell or a reverse lasts)   // the drums keep the tempo's own sixteenths, whatever RATE the arp is at (and with the drums off this clock still runs, silently)
     if (drumT < now - .03) { let b0 = nextT - (stepNo % perBar) * step; while (b0 > now) b0 -= perBar * step; drumNo = Math.max(0, Math.ceil((now - b0) / tick - 1e-6)); drumT = b0 + drumNo * tick }   // (re)joined on the arp's bar line, on the arp's grid
     const sk = !!(S.drums && BEATS[S.drums].soft);   // the soft kit
     if (!!au.drumsMuted !== !!S.drumMute) au.muteDrums(!!S.drumMute);
-    while (drumT < horizon) { const qi = drumNo % grid, q = drumStep(grid, qi), t = drumT + swingAt(qi, swing, tick); if (!B) { drumT += tick; drumNo++; continue } if (B.k.includes(q)) au.drum(t, 0, kickVel(q), 0, sk); if (B.c.includes(q)) au.drum(t, 12, 1, 0, sk); if (B.s.includes(q)) au.drum(t, 1, 1, 0, sk); if (B.g.includes(q)) au.drum(t, 1, .28, 0, sk); if (B.h.includes(q) && !B.o.includes(q)) au.drum(t, 2, q % 4 === 2 ? 1 : q % 2 === 0 ? .7 : .4, 0, sk);   // (Build 55: on one step the open hat wins)
+    while (drumT < Math.min(horizon, now + .2)) { const qi = drumNo % grid, q = drumStep(grid, qi), t = drumT + swingAt(qi, swing, tick); if (!B) { drumT += tick; drumNo++; continue } if (B.k.includes(q)) au.drum(t, 0, kickVel(q), 0, sk); if (B.c.includes(q)) au.drum(t, 12, 1, 0, sk); if (B.s.includes(q)) au.drum(t, 1, 1, 0, sk); if (B.g.includes(q)) au.drum(t, 1, .28, 0, sk); if (B.h.includes(q) && !B.o.includes(q)) au.drum(t, 2, q % 4 === 2 ? 1 : q % 2 === 0 ? .7 : .4, 0, sk);   // (Build 55: on one step the open hat wins)
       if (B.o.includes(q)) au.drum(t, 3, .8, 0, sk); if (B.y.includes(q)) au.drum(t, 4, q % 4 === 0 ? .9 : .65, 0, sk);
       if (B.t.includes(q)) au.drum(t, 5, .55 + .45 * ((drumNo * 7919) % 13) / 13, 0, sk); if (B.w.includes(q)) au.drum(t, 6, 1, ds * 4, sk); if (B.f.includes(q)) au.drum(t, 7, 1, 0, sk);
       if (B.u.includes(q)) au.drum(t, 8, .9, 0, sk); if (B.v.includes(q)) au.drum(t, 9, .85, 0, sk); if (B.j.includes(q)) au.drum(t, 10, .8, 0, sk); if (B.r.includes((q + 2) % 16)) au.drum(t, 11, 1, ds * 2, sk);   // a reverse written on step q starts two steps before it and is cut right on q
@@ -985,6 +1281,19 @@ function schedule() {
   while (barTimes.length > 8) barTimes.shift();
   while (stepLog.length && stepLog[0].t < au.now() - 2) stepLog.shift();
 }
+/* THE KEEP-UP GUARD (Build 66, Zac 12-18: "I just selected beds and driftwood and my game like totally crashed ... super slow, chipped up and broken" ·
+   "crazy warbled terrible slow down sounds when I rate beds prog keys in the LAB"). Measured on the Nova: a BEDS sound costs a third of its chip on its
+   own, and with long pad tails up to 24 notes can ring at once — more than it can compute, so the sound falls behind real time (that IS the slow-down
+   and the warble). Every second the game checks that the sound kept real time; when it fell behind, fewer notes may ring at once (the oldest tails fade
+   in 10 ms, no click); after twelve healthy seconds they come back two at a time. A device that keeps up never trips it. */
+const guard = {c: 0, p: 0, cap: 24, ok: 0, trips: 0};
+setInterval(() => { const ac = au.ac; if (!ac || ac.state !== 'running' || document.hidden || !S.playing) { guard.c = 0; return } if (guard.ac !== ac) { guard.ac = ac; guard.c = 0 }   /* (Build 66 audit) a rebuilt sound clock starts at 0 */
+  const ts = ac.getOutputTimestamp ? ac.getOutputTimestamp() : null, c = ts && ts.contextTime ? ts.contextTime : ac.currentTime, p = ts && ts.performanceTime ? ts.performanceTime / 1000 : performance.now() / 1000;
+  if (guard.c) { const lag = (p - guard.p) - (c - guard.c);   // how far the sound fell behind the clock on the wall in this second
+    if (lag > .05) { guard.ok = 0; guard.trips++; const n = Math.max(6, guard.cap - 4); if (n !== guard.cap) { guard.cap = n; au.voiceCap(n); A.log('keep-up', {cap: n, lag: Math.round(lag * 1000)}) } }
+    else if (guard.cap < 24 && ++guard.ok >= 12) { guard.ok = 0; guard.cap = Math.min(24, guard.cap + 2); au.voiceCap(guard.cap) } }
+  guard.c = c; guard.p = p }, 1000);
+A.guard = () => Object.assign({}, guard);
 let schedErr = ''; setInterval(() => { try { schedule() } catch (e) { const m = String(e && e.stack || e).slice(0, 300); if (m !== schedErr) { schedErr = m; A.log('ERROR schedule', m); logFlush() } } }, 25);
 /* diagnostics: in the Android app, every 5 s the device logs how the clock, sound and drawing are keeping up (read with adb logcat) */
 const diag = {calls: 0, lastCall: 0, maxGap: 0, skipped: 0};
@@ -1021,68 +1330,80 @@ function octStep(d) { const i = S.octSel, cur = S.octs[i]; let nx;
 /* ───────── THE MENU'S CONTROLS (the two-level menu law, 2.36 — see press()) ─────────
    Every page is a list of controls, in reading order. pick: a choice (n options) · value: something that turns · act: a button · saves: the slots.
    box = where it sits on the page [x, y, w, h], from the page's corner — the white frame, and what a finger or the mouse hits. */
-const macro = (n, k) => ({n, get: () => shapeNow()[k], step: d => { const sh = shapeNow(), v = clamp(sh[k] + d, 0, 10); if (v === sh[k]) return; sh[k] = v }, repeat: true});
+const macro = (n, k) => ({n, get: () => shv(shapeNow(), k), step: d => { const sh = shapeNow(), v0 = shv(sh, k), v = clamp(v0 + d, 0, 10); if (v === v0) return; while (sh.length <= k) sh.push(SHAPE_DEF[sh.length]); sh[k] = v }, repeat: true});
 const OCTS = [-3, -2, -1, 0, 1, 2, 3, null];
 /* ENGINE page (Build 62, Zac 12-17: "line up the engines screen left. then a list of all 9 engine sounds top to bottom. MONO/POLY on the bottom"):
    the three worlds stacked down the left, the nine sounds in one column beside them, MONO | POLY across the bottom */
 const ENG_X = 6.5, ENG_Y = 18.9, ENG_W = 56, ENG_H = 42.6, ENG_GAP = 4.6, SND_X = 69.75, SND_W = 123.5, SND_Y = 18.9, SND_ROW = 9.4, VOICE_Y = 144.6, VOICE_H = 11.3, ERATE_Y = 161, ERATE_P = (123.5 + 1.3) / 10;   // (ERATE_P: one rating box and its gap, ten across the sounds' column)   // (Build 62, the menu law · 03-Engine) (Build 65: thirteen sounds — the rows 9.4 apart, the three engine cards ending level with VOICE, the RATE bar under both)
 const pickOf = (n, count, get, put, box, more) => Object.assign({n, k: 'pick', count, get, put, box}, more || {});
+/* WHICH NOTE, ONE CHOOSER (Build 66, Zac 12-18: "please combine MACHINE and DIRECTION" · "so you open pattern. scroll over to GROOVE. select your
+   groove. then down to MACHINE these are DIRECTION and MACHINE options"): all 40, the 16 directions then the 24 machines, on PATTERN under the groove
+   and on DIRECTION under its figure — the same setting in both places. Its label says DIRECTION or MACHINE; a machine's VARIATION (1–99) beside it. */
+function pickDir(i) { if (i < nSimple()) { S.dir = i; S.dirSimple = i } else { if (!machOn()) S.dirSimple = S.dir; S.dir = i } mst.key = '' }
+const noteCtl = box => pickOf('DIRECTION', () => R.DIRECTIONS.length, () => S.dir, pickDir, box, {word: () => R.DIRECTIONS[S.dir].name});
+const varCtl = box => pickOf('VARIATION', () => 99, () => (S.machSeed - 1) % 99, i => { S.machSeed = i + 1; mst.key = '' }, box);
+const cbarsPut = h => { chordBars = 0; if (h === 0) S.auto = false; else { const v = [1, 2, 4, 8][h - 1]; S.auto = true; S.prog = v; S.cbars = S.slots.map(() => v) } };   // BARS PER CHORD: OFF · 1 · 2 · 4 · 8, every chord at once
 const CTL = {
   RESET: [{n: 'RESET', k: 'act', act: () => resetAll(), box: () => [48, 0, 104, 106], noFrame: true}],   // (Build 62, the menu law · 01-Reset) the radar
   LAB: [pickOf('ENGINE', () => 3, () => S.labEng, i => { S.labEng = i; labPick(S.labSel[i]) }, () => [2, -2, PW - 4, 15]),
         {n: 'PATCHES', k: 'lab', box: () => [4.5, 25, PW - 9, 98.5], hit: (x, y) => { const r = Math.floor((y - 27.1) / 10.5); return r < 0 || r >= 9 ? -1 : S.labTop + r }},
-        {n: 'RATE', k: 'rate', box: () => [4.5, 152, PW - 9, 12], hit: (x, y) => clamp(Math.ceil((x - 28.9) / 16.4), 0, 10)}],
-  ENGINE: [pickOf('ENGINE', () => 3, () => S.engine, i => { S.engine = i }, () => [ENG_X - 2, ENG_Y - 2, ENG_W + 4, 3 * ENG_H + 2 * ENG_GAP + 4], {done: () => glitch(.7), grid: {rows: 3}, hit: (x, y) => x > ENG_X + ENG_W + 2 ? -1 : clamp(Math.floor((y - ENG_Y) / (ENG_H + ENG_GAP)), 0, 2)}),
+        {n: 'RATE', k: 'rate', box: () => [4.5, 152, PW - 9, 12], hit: (x, y) => clamp(Math.ceil((x - 28.9) / 16.4), 0, 10), row: {n: () => 10, zero: true, at: () => { const x = labList(S.labEng)[S.labSel[S.labEng]], r = x ? labRate[x.id] : null; return r ? r - 1 : -1 }, go: i => { const x = labList(S.labEng)[S.labSel[S.labEng]]; if (x) { labRate[x.id] = i + 1; labStore(); labKeep(x.id) } }, rect: i => [28.9 + i * 16.4, 153, 15, 9], hint: '◀▶ RATE · ▲▼ MOVE'}}],
+  ENGINE: [pickOf('ENGINE', () => 3, () => S.engine, i => { S.engine = i }, () => [ENG_X - 2, ENG_Y - 2, ENG_W + 4, 3 * ENG_H + 2 * ENG_GAP + 4], {done: () => glitch(.7), grid: {rows: 3}, cell: i => [ENG_X, ENG_Y + i * (ENG_H + ENG_GAP), ENG_W, ENG_H], hit: (x, y) => x > ENG_X + ENG_W + 2 ? -1 : clamp(Math.floor((y - ENG_Y) / (ENG_H + ENG_GAP)), 0, 2)}),
            /* VOICE (Zac 12-16): MONO or POLY for this engine, right under the engine cards (12-16: "bad use of space" — the sounds then fill
               the rest of the page) — ▼ from the engines, ◀▶ flips it, a click on a half picks it */
-           pickOf('VOICE', () => 2, () => monoNow() ? 0 : 1, i => { S.mono[S.engine][S.sound[S.engine]] = 1 - i }, () => [SND_X, VOICE_Y, SND_W, VOICE_H], {stop: true, hit: (x, y) => y < VOICE_Y || y > VOICE_Y + VOICE_H || x < SND_X ? -1 : x < SND_X + SND_W / 2 ? 0 : 1}),
-           pickOf('SOUND', () => NSOUND.length, () => S.sound[S.engine], i => { S.sound[S.engine] = i }, () => [SND_X, SND_Y, SND_W, NSOUND.length * SND_ROW], {grid: {rows: NSOUND.length}, rateOf: () => ['snd', sndNow()], hit: (x, y) => { if (x < SND_X) return -1; const r = Math.floor((y - SND_Y) / SND_ROW); return r < 0 || r >= NSOUND.length ? -1 : r }}),
-           {n: 'RATE', k: 'rate', box: () => [SND_X, ERATE_Y - 2.5, SND_W, 11.5], hit: (x, y) => clamp(Math.ceil((x - SND_X) / ERATE_P), 0, 10), by: d => rateBy('snd', sndNow(), d), set: v => rateSet('snd', sndNow(), v)}],   // (Build 65) the sound's rating
+           pickOf('VOICE', () => 2, () => monoNow() ? 0 : 1, i => { S.mono[S.engine][S.sound[S.engine]] = 1 - i }, () => [SND_X, VOICE_Y, SND_W, VOICE_H], {row: {n: () => 2, at: () => monoNow() ? 0 : 1, go: i => { S.mono[S.engine][S.sound[S.engine]] = 1 - i }, rect: i => [SND_X + i * SND_W / 2, VOICE_Y, SND_W / 2, VOICE_H], hint: '◀▶ MONO · POLY · ▲▼ MOVE'}, stop: true, hit: (x, y) => y < VOICE_Y || y > VOICE_Y + VOICE_H || x < SND_X ? -1 : x < SND_X + SND_W / 2 ? 0 : 1}),
+           pickOf('SOUND', () => NSOUND.length, () => S.sound[S.engine], i => { S.sound[S.engine] = i }, () => [SND_X, SND_Y, SND_W, SND_VIS * SND_ROW], {grid: {rows: NSOUND.length}, cell: i => [SND_X, SND_Y + (i - sndTop()) * SND_ROW, SND_W, SND_ROW], rateOf: () => ['snd', sndNow()], hit: (x, y) => { if (x < SND_X) return -1; const r = Math.floor((y - SND_Y) / SND_ROW); return r < 0 || r >= SND_VIS ? -1 : sndTop() + r }}),
+           {n: 'RATE', k: 'rate', box: () => [SND_X, ERATE_Y - 2.5, SND_W, 11.5], hit: (x, y) => clamp(Math.ceil((x - SND_X) / ERATE_P), 0, 10), by: d => rateBy('snd', sndNow(), d), set: v => rateSet('snd', sndNow(), v), row: {n: () => 10, zero: true, at: () => { const r = rates.snd[sndNow()]; return r ? r - 1 : -1 }, go: i => rateSet('snd', sndNow(), i + 1), rect: i => [SND_X + i * ERATE_P, ERATE_Y, ERATE_P - 1.3, 6.8], hint: '◀▶ RATE · ▲▼ MOVE'}}],   // (Build 65) the sound's rating
 
-  SOUND: [pickOf('SOUND', () => NSOUND.length, () => S.sound[S.engine], i => { S.sound[S.engine] = i }, () => [6.5, 82.9, 186.75, 19.7], {word: () => AU.ENGINES[S.engine].sounds[S.sound[S.engine]].name}),
-          ...['TONE', 'PUNCH', 'ATTACK', 'TAIL'].map((n, k) => Object.assign(macro(n, k), {k: 'value', box: () => [[19.5, 50, 146.5, 180][k] - 15, 108, 30, 44]})),   // (Build 62) mirrored round LEVEL
-          /* (Build 60) LEVEL: how loud this preset sits, -12 … +6 dB — the FACTORY presets use it to sit at one loudness, and it is saved with yours */
-          pickOf('LEVEL', () => 19, () => S.level + 12, i => { S.level = i - 12; au.setLevel(S.level) }, () => [83, 108, 34, 44], {word: () => lvTxt(S.level), stop: true})],
+  SOUND: [pickOf('SOUND', () => NSOUND.length, () => S.sound[S.engine], i => { S.sound[S.engine] = i }, () => [6.5, 82.9, 186.75, 19.7], {word: () => slotName(S.engine, S.sound[S.engine])}),
+          /* (Build 66, Zac 12-18: "just make level a knob too, so this whole page can be just uniform and linear") two rows of five dials, evenly spaced: the
+             sound's character on top — TONE PUNCH LEVEL WIDTH DRIVE — and under it the envelope in the order it is drawn above (ATTACK DECAY SUSTAIN
+             TAIL) with VIBRATO. LEVEL is a dial like the rest: -12 … +6 dB, saved with the sound (the FACTORY presets use it to sit level) */
+          ...SND_ROWS.map((k, p) => k === 'LEVEL' ? {n: 'LEVEL', k: 'value', repeat: true, get: () => S.level, step: d => { const v = clamp(S.level + d, -12, 6); if (v !== S.level) { S.level = v; au.setLevel(v) } }, put: i => { S.level = clamp(i - 12, -12, 6); au.setLevel(S.level) }, box: () => [SND2_X(p % 5) - 15, p < 5 ? 106 : 141, 30, 36]}
+            : Object.assign(macro(SHAPE_NAMES[k], k), {k: 'value', box: () => [SND2_X(p % 5) - 15, p < 5 ? 106 : 141, 30, 36]}))],
   PATTERN: [pickOf('GROOVE', () => R.PATTERNS.length, () => S.pattern, i => { S.pattern = i }, () => [2, -2, PW - 4, 15]),   // SIMPLE (the header)
-            pickOf('COMPLEX', () => MACH_IDS.length + 1, () => { const m = machOn(); return m ? MACH_IDS.indexOf(m) + 1 : 0 }, i => { const m = machOn(); if (i === 0) { if (m) S.dir = S.dirSimple || 0 } else { if (!m) S.dirSimple = S.dir; S.dir = R.DIRECTIONS.findIndex(d => d.id === MACH_IDS[i - 1]) } mst.key = '' }, () => [6.5, 36, 122.5, 17.5]),
-            pickOf('PATTERN', () => 99, () => (S.machSeed - 1) % 99, i => { S.machSeed = i + 1; mst.key = '' },   /* (Build 62, Zac 12-17: "1 to 9999 is way too many numbers. do 1-99") */ () => [134.5, 36, 58.5, 17.5]),   // (Build 60) the machine's pattern number: no hidden ingredient
+            noteCtl(() => [6.5, 36, 122.5, 17.5]), varCtl(() => [134.5, 36, 58.5, 17.5]),   // (Build 66) which note: a direction or a machine, all 40
             ...[['RATE', 3, 'rate'], ['GATE', 11, 'gate'], ['SWING', 8, 'swing']].map(([n, c, key], i) => pickOf(n, () => c, () => S[key], v => { S[key] = v }, () => [6.5 + i * 64, 79, 58.5, 38.5])),
             /* COMPLEXITY 1–8 (Zac 12-16: "i should be able to click on complexity too ... on a device ... click complexity as a box and change the dial 1-8"):
                a click or a finger on a bar sets that level; on a controller ▲▼ reach it and ◀▶ step it, stopping at 1 and 8 */
-            pickOf('COMPLEXITY', () => 8, () => S.cx - 1, i => { S.cx = i + 1 }, () => [4.5, 121, PW - 9, 57], {stop: true, hit: (x, y) => y < 150 ? -1 : clamp(Math.floor((x - 6.5) / 23.6), 0, 7)})],   // (Build 62) the value under its name, the bars below (Zac 12-17)
-  DIRECTION: [pickOf('DIRECTION', () => nSimple(), () => machOn() ? (S.dirSimple || 0) : S.dir, i => { S.dir = i; S.dirSimple = i; mst.key = '' }, () => [6.5, 137, 122.5, 18], {word: () => R.DIRECTIONS[machOn() ? (S.dirSimple || 0) : S.dir].name}),   // (Build 60) a choice here hands the notes back to SIMPLE
+            pickOf('COMPLEXITY', () => 8, () => S.cx - 1, i => { S.cx = i + 1 }, () => [4.5, 121, PW - 9, 57], {row: {n: () => 8, at: () => S.cx - 1, go: i => { S.cx = i + 1 }, rect: i => [6.5 + i * 23.6, 150, 21.1, 26], hint: '◀▶ LEVEL · ▲▼ MOVE'}, stop: true, hit: (x, y) => y < 150 ? -1 : clamp(Math.floor((x - 6.5) / 23.6), 0, 7)})],   // (Build 62) the value under its name, the bars below (Zac 12-17)
+  /* WHICH NOTE: DIRECTION AND MACHINE IN ONE LIST (Build 66, Zac 12-18: "okay so please combine MACHINE and DIRECTION" — the GROOVE decides WHEN,
+     and exactly one of the 16 directions or the 24 machines decides WHICH NOTE). The box steps through all 40, the directions first, then the
+     machines; its label says which kind is playing. A machine's VARIATION (1–99, which version of its melody) sits under DRIFT. */
+  DIRECTION: [noteCtl(() => [6.5, 137, 122.5, 18]),
               /* (Build 50) how the figure lives over time: POLYMETER · CHANCE · GHOSTS, the same three boxes as RATE · GATE · SWING */
               pickOf('POLYMETER', () => 4, () => S.poly, i => { S.poly = i }, () => [6.5, 92, 58.5, 37.5]),
               pickOf('CHANCE', () => 11, () => S.chance, i => { S.chance = i }, () => [70.5, 92, 58.5, 37.5]),
               pickOf('GHOSTS', () => GHOSTS.length, () => S.ghost, i => { S.ghost = i }, () => [134.5, 92, 58.5, 37.5]),
               /* (Build 51) DRIFT, the one big knob: 0 = LOCKED, up = it evolves */
-              pickOf('DRIFT', () => 11, () => S.drift, i => { S.drift = i }, () => [134.5, 137, 58.5, 18])],
+              pickOf('DRIFT', () => 11, () => S.drift, i => { S.drift = i }, () => [134.5, 137, 58.5, 18]),
+              varCtl(() => [134.5, 159, 58.5, 16])],   // (Build 60/62: a machine's number, 1–99)
   RANGE: [0, 1, 2].map(r => pickOf('KEYBOARD ' + (r + 1), () => 8, () => OCTS.indexOf(S.octs[r]), i => { S.octs[r] = S.octs[r] === null && OCTS[i] !== null ? 0 : OCTS[i] }, () => [6.5, 12.25 + r * 31, 186.5, 26.6],   // (Build 62, the menu law · 09-Range)   // (Build 53) a keyboard switched on comes in at 0
           {ok: i => OCTS[i] !== null || S.octs.some((o, k) => k !== r && o !== null), upIsMore: true})),   // at least one keyboard stays on · ▲ = an octave up (Zac 12-15: they were the wrong way round)
   TEMPO: [Object.assign({n: 'BPM', k: 'value', get: () => S.bpm, step: (d, rep) => setBpm(rep === false ? (d > 0 ? Math.floor(S.bpm / 10) * 10 + 10 : Math.ceil(S.bpm / 10) * 10 - 10) : S.bpm + d), repeat: true},   /* (Build 50, Zac 12-16: "clicks on the DPAD for tempo changes should move in intervals of 10") a click jumps to the next ten, a held arrow glides one at a time */ {box: () => [6.5, 24, 187, 86]}), {n: 'TAP', k: 'act', act: () => tapTempo(), box: () => [81, 133.2, 37.7, 16]}],
   DRUMS: [pickOf('BEAT', () => BEATS.length, () => S.drums, i => { S.drums = i }, () => [6.5, 86, 90.5, 17.5]), pickOf('LEVEL', () => 3, () => S.drumLv, i => { S.drumLv = i }, () => [103, 86, 90.5, 17.5]),   // (Build 62, the menu law · 11-Drums)
-          ...DRUM_KNOBS.map((n, k) => ({n, k: 'value', repeat: true, get: () => S.dfx[k], step: d => { const v = clamp(S.dfx[k] + d, k ? 0 : -10, 10); if (v !== S.dfx[k]) { S.dfx[k] = v; au.setDrumFx(k, v) } }, box: () => [100 + (k - 1.5) * 46 - 15, 108, 30, 44]}))],
+          ...DRUM_KNOBS.map((n, k) => ({n, k: 'value', repeat: true, get: () => S.dfx[k] || 0, step: d => { const v0 = S.dfx[k] || 0, v = clamp(v0 + d, DRUM_MIN[k], 10); if (v !== v0) { while (S.dfx.length <= k) S.dfx.push(0); S.dfx[k] = v; au.setDrumFx(k, v) } }, box: () => [100 + (k % 4 - 1.5) * 46 - 15, k < 4 ? 106 : 141, 30, 36]}))],   // (Build 66) two rows of four
   /* a new key: everything moves with it — a progression is built again in the new key, your own chords shift by the same distance (and so do the
      ones tucked away). A new scale: a progression becomes the one in the same place of the other list (POP ↔ EPIC); your own chords stay as written. */
   CHORDS: [pickOf('KEY', () => 12, () => S.key, i => { S.key = i }, () => [6.5, 26, 87, 36], {done: old => { if (S.key === old) return; const dk = ((S.key - old + 18) % 12) - 6;
               if (S.ownChords) S.ownChords = moveChords(S.ownChords.slots, S.ownChords.orders, dk);
               if (progActive()) applyProg(true); else { const mv = moveChords(S.slots, S.orders, dk); S.slots = mv.slots; S.orders = mv.orders } }}),
            pickOf('MODE', () => 2, () => S.mode, i => { S.mode = i }, () => [106.5, 26, 87, 36], {done: old => { if (S.mode === old) return;
-              if (progActive()) { const au0 = S.auto; S.progIdx = Math.min(S.progIdx, T.progsFor(S.mode).length - 1); applyProg(); S.auto = au0 } else S.progIdx = -1 }}),
+              if (progActive()) { const au0 = S.auto; S.progIdx = sameProgPlace(old, S.mode, S.progIdx); applyProg(); S.auto = au0 } else S.progIdx = -1 }}),
            /* PROGRESSION (2.36): the first entry is YOUR OWN CHORDS. Turning onto a preset tucks your own chords away; turning back to the first
               entry brings them back exactly — so browsing presets can never lose what you wrote */
            pickOf('PROGRESSION', () => T.progsFor(S.mode).length + 1, () => progActive() ? S.progIdx + 1 : 0, i => {
              if (i === 0) { S.cbars = []; if (S.ownChords) { S.slots = S.ownChords.slots.map(c => c.slice()); S.orders = S.ownChords.orders.map(o => o.slice()); S.slot = 0; S.ownChords = null } S.progIdx = -1 }
              else { stashOwn(); S.progIdx = i - 1; applyProg() } }, () => [6.5, 78, 187, 20]),
-           {n: 'EDIT', k: 'act', act: () => { S.screen = 'chords'; S.cursor = S.slots[S.slot][0] || 60 }, box: () => { const a = chordRect(0), b = chordRect(S.slots.length - 1); return [6.5, a[1] - 2, 187, b[1] + b[3] - a[1] + 4] },
+           {n: 'EDIT', k: 'act', act: () => { if (S.cfocus != null) S.slot = clamp(S.cfocus, 0, S.slots.length - 1); S.screen = 'chords'; S.cursor = S.slots[S.slot][0] || 60 }, row: {n: () => S.slots.length, at: () => clamp(S.cfocus == null ? S.slot : S.cfocus, 0, S.slots.length - 1), go: i => { S.cfocus = i }, rect: i => chordRect(i), hint: '◀▶ CHORD · A EDIT · ▲▼ MOVE'}, box: () => { const a = chordRect(0), b = chordRect(S.slots.length - 1); return [6.5, a[1] - 2, 187, b[1] + b[3] - a[1] + 4] },
             tap: (x, y) => { if (!cbShown) return false; for (let i = 0; i < S.slots.length; i++) { const [cx, cy, w] = chordRect(i);
               if (x >= cx + w - 12 && x <= cx + w && y >= cy && y <= cy + 9) { cbFill(); S.cbars[i] = S.auto ? S.cbars[i] % 8 + 1 : S.cbars[i]; S.auto = true; chordBars = 0; S.ctl = CTL.CHORDS.findIndex(q => q.k === 'cbars'); return true } } return false }},
            {n: 'BARS PER CHORD', k: 'cbars', get: () => JSON.stringify([S.auto, S.cbars]), box: () => [6.5, 143, 187, 26], hit: (x, y) => { const u = x - 45.75; return u < 0 || u >= 108.5 || y < 152 ? -1 : Math.floor(u / 21.7) },
-            put: h => { chordBars = 0; if (h === 0) S.auto = false; else { const v = [1, 2, 4, 8][h - 1]; S.auto = true; S.prog = v; S.cbars = S.slots.map(() => v) } }}],   // (Build 54) the chips: every chord at once · grabbed: ◀▶ a chord, ▲▼ its bars   // BARS PER CHORD (Zac 12-15: "a BARS TO TRANSITION box"): OFF · 1 · 2 · 4 · 8
+            put: h => cbarsPut(h), row: {n: () => 5, at: () => { if (!S.auto) return 0; const v = S.cbars.length && S.cbars.every(b => b === S.cbars[0]) ? S.cbars[0] : S.prog; let q = 0; [1, 2, 4, 8].forEach((c, j) => { if (Math.abs(Math.log2(c / v)) < Math.abs(Math.log2([1, 2, 4, 8][q] / v))) q = j }); return q + 1 }, go: h => cbarsPut(h), rect: h => [45.75 + h * 21.7, 152, 20.5, 14], hint: '◀▶ BARS · A EACH CHORD · ▲▼ MOVE'}}],   // (Build 54) the chips: every chord at once · grabbed: ◀▶ a chord, ▲▼ its bars   // BARS PER CHORD (Zac 12-15: "a BARS TO TRANSITION box"): OFF · 1 · 2 · 4 · 8
   NOTES: [pickOf('ARP PLAYS', () => 2, () => S.src, i => { S.src = i; if (i && !S.notes.length) toast('LIGHT SOME NOTES') }, () => [2, -2, PW - 4, 15]),
           {n: 'KEYS', k: 'keys', box: () => [4.5, 24, PW - 9, 66], step: d => { S.ncur = clamp(S.ncur + d, 0, 23) }, hit: (x, y) => notesKeyAt(x, y),
            toggle: i => { const m = NOTES_LO + i, j = S.notes.indexOf(m); if (j >= 0) S.notes.splice(j, 1); else if (S.notes.length < MAX_LIT) { S.notes.push(m); S.src = 1 } else return toast('TWELVE NOTES AT MOST');
-             S.ncur = i; if (!S.notes.length) S.src = 0; au.note(au.now() + .02, fold(m - 12 + regAdd()), .7, .35, S.engine, S.sound[S.engine], soundOpt({shape: shapeNow(), pan: 0})) }},
+             S.ncur = i; if (!S.notes.length) S.src = 0; au.note(au.now() + .02, fold(m - 12 + regAdd()), .7, .35, S.engine, sndB(), soundOpt({shape: shapeNow(), pan: 0})) }},
           /* KEY · CHORD (Zac 12-16: "pure music theory … every single variation of the A chord … so I can pick very specific variations of chords
              to just have a meditative arpeggiator rolling"): the key, then any of the theory library's 42 chords on it; choosing one lights its
              notes inside the two octaves and the arp plays them (single notes can still be changed by hand after) */
@@ -1099,6 +1420,7 @@ const CTL = {
   EXPORT: [{n: 'EXPORT', k: 'act', act: () => exportNow(), box: () => [82.2, 24.4, 35.6, 36]}, pickOf('BARS', () => EXPORT_BARS.length, () => S.exportBars, i => { S.exportBars = i }, () => [45.3, 86.8, 109.4, 19.7])],   // in reading order: ▼ goes down the page
   BUTTONS: [pickOf('LAYOUT', () => 2, () => layNow() === 'bottom' ? 1 : 0, i => setLay(i ? 'bottom' : 'right'), () => [48, 12, 104, 69])],   // (Build 62) for the controller in hand
   VISUAL: [pickOf('VIEW', () => 2, () => viewNow() === 'full' ? 1 : 0, i => setView(i ? 'full' : 'hand'), () => [35, 126, 130, 20])],   // (Build 62) the selector under the picture   // (Build 61) ◀ THE HANDHELD ▶ / ◀ 4:3 FULL SCREEN ▶
+  ARCADE: [{n: 'PLAY', k: 'act', act: () => arcOpen(), box: () => [20, 4, 160, 76], noFrame: true}],   // (Build 66) the picture and its lines are one big button
   QUIT: [{n: 'QUIT', k: 'act', act: () => quit(), box: () => [40, 46, 120, 78], noFrame: true}],   // (Build 62) the icon and both lines are one big button; the icon's frame lights instead
 };
 /* a change on the CHORDS page means you want to hear the chords: the source turns back to CHORDS (your notes are kept) */
@@ -1108,7 +1430,8 @@ for (const pg of ['ENGINE', 'SOUND']) for (const c of CTL[pg]) if (c.n === 'ENGI
 const ctlsOf = it => CTL[it.k] || [];
 /* which control of the open page lies under a point of the screen (-1 = none) */
 const ctlAt = (x, y) => { const px = x - PX, py = y - PY; return ctlsOf(MENU[S.menuIdx]).findIndex(c => { const [bx, by, bw, bh] = (c.tapBox && c.tapBox()) || c.box(); return px >= bx && px <= bx + bw && py >= by && py <= by + bh }) };
-function enterPage() { const cs = ctlsOf(MENU[S.menuIdx]); if (!cs.length) { const it = MENU[S.menuIdx]; if (it.open) it.open(); return } S.ctl = 0; S.mlv = 1; S.editing = false; S.recipe = false; if (MENU[S.menuIdx].k === 'SAVES') S.bank = 1 }   // (Build 59, Zac 12-17: "make the factory preset the default page when you open presets")   // (2.36) a page opens with its first control in focus; nothing happens until you turn something or press A
+function enterPage() { if (MENU[S.menuIdx] && MENU[S.menuIdx].k === 'ARCADE') { arcOpen(); return }   // (Build 66, Zac 12-18) ARCADE has no page to open: A starts the game
+  const cs = ctlsOf(MENU[S.menuIdx]); if (!cs.length) { const it = MENU[S.menuIdx]; if (it.open) it.open(); return } S.ctl = 0; S.mlv = 1; S.editing = false; S.recipe = false; if (MENU[S.menuIdx].k === 'SAVES') S.bank = 1 }   // (Build 59, Zac 12-17: "make the factory preset the default page when you open presets")   // (2.36) a page opens with its first control in focus; nothing happens until you turn something or press A
 function menuBack() { S.editing = false; if (S.mlv > 0) S.mlv = 0; else resume() }
 /* L / R (Zac 12-16): one chord at a time, and one step past the last chord is AUTO — the chords then step on by themselves */
 /* BARS PER CHORD grabbed (Build 54): ◀▶ walk the chords, ▲▼ the one you are on — 1 to 8 bars; below 1 is OFF (the chords stay until L / R) */
@@ -1134,7 +1457,7 @@ function moveChords(slots, orders, dk) { const out = {slots: [], orders: []}, ho
 function play(on) {
   if (on && !au.ready()) { try { au.unlock() } catch (e) {} }
   if (S.playing !== on) A.log(on ? 'play' : 'stop', on ? {bpm: S.bpm, eng: S.engine, snd: S.sound[S.engine], cx: S.cx, fx: Object.keys(au.wets).filter(k => au.wets[k] !== 0).map(k => k + ' ' + au.wets[k])} : null);
-  S.playing = on; if (!on) { au.plan = null; au.repeatOff(); au.drumRepeatOff(); au.trem() }
+  S.playing = on; if (!on) { au.plan = null; au.repeatOff(); au.drumRepeatOff(); au.trem(); if (nextT > au.now() + .3) { au.cutSynth(); au.cutDrums() } }   // (Build 66 audit) more than the usual 0.2 s planned (ARCADE): those notes and hits are taken back
   /* a step planned more than half a second ahead can only belong to an older sound clock (the sound system was rebuilt and its clock began again
      at 0): the arp would sit silent until the new clock caught up. Start from now, and drop the old clock's notes from the picture */
   if (on && nextT > au.now() + .5) { nextT = 0; for (let i = events.length - 1; i >= 0; i--) if (events[i].t > au.now() + .5) events.splice(i, 1) }
@@ -1167,7 +1490,11 @@ const labStore = () => { try { localStorage.setItem(LAB_KEY, JSON.stringify(labR
 const RATE_KEY = 'arpcade.ratings';
 let rates = (() => { try { const o = JSON.parse(localStorage.getItem(RATE_KEY) || '{}'); return {snd: (o && o.snd) || {}, fac: (o && o.fac) || {}} } catch (e) { return {snd: {}, fac: {}} } })();
 const rateStore = () => { try { localStorage.setItem(RATE_KEY, JSON.stringify(rates)) } catch (e) {} try { dispatchEvent(new CustomEvent('arp-rate')) } catch (e) {} };
-const sndKey = (e, s) => AU.ENGINES[e].name + ' · ' + AU.ENGINES[e].sounds[s].name, sndNow = () => sndKey(S.engine, S.sound[S.engine]), facNow = () => (FACTORY[S.facSel] || {}).name || '';
+/* (Build 66) the ENGINE shows 13 of its 33 at a time: the window follows the chosen sound */
+const SND_VIS = 13, sndTopA = [0, 0, 0], sndTop = () => { const e = S.engine, s = S.sound[e]; sndTopA[e] = clamp(clamp(sndTopA[e], s - SND_VIS + 1, s), 0, Math.max(0, NSOUND.length - SND_VIS)); return sndTopA[e] };
+const sndKey = (e, s) => AU.ENGINES[e].name + ' · ' + slotName(e, s), sndNow = () => sndKey(S.engine, S.sound[S.engine]), facNow = () => (FACTORY[S.facSel] || {}).name || '';
+/* (Build 66) a LAB sound now in the ENGINE keeps the rating Zac gave it in the LAB */
+(() => { let ch = false; SLOTS.forEach((row, e) => row.forEach((r, s) => { if (typeof r !== 'string') return; const k = sndKey(e, s), v = labRate[+r.slice(1)]; if (rates.snd[k] == null && typeof v === 'number') { rates.snd[k] = v; ch = true } })); if (ch) try { localStorage.setItem(RATE_KEY, JSON.stringify(rates)) } catch (e) {} })();
 function rateBy(kind, key, d) { if (!key) return; const r = rates[kind][key]; rates[kind][key] = clamp((r == null ? (d > 0 ? 0 : 1) : r) + d, 0, 10); rateStore() }
 function rateSet(kind, key, v) { if (!key) return; rates[kind][key] = clamp(v, 0, 10); rateStore() }
 A.ratings = () => { const lab = {}; for (const id in labRate) { const L = (A.LAB || [])[id]; lab[L ? AU.ENGINES[L.eng].name + ' · ' + L.name : id] = labRate[id] } return {sounds: Object.assign({}, rates.snd), factory: Object.assign({}, rates.fac), lab} };
@@ -1176,8 +1503,9 @@ A.ratingsMerge = d => { if (!d) return; let ch = false; for (const [kind, from] 
   const byName = {}; (A.LAB || []).forEach((L, id) => { if (L) byName[AU.ENGINES[L.eng].name + ' · ' + L.name] = id }); for (const k in d.lab || {}) { const id = byName[k]; if (id !== undefined && labRate[id] == null && typeof d.lab[k] === 'number') { labRate[id] = d.lab[k]; ch = true } }
   if (ch) { try { localStorage.setItem(RATE_KEY, JSON.stringify(rates)); localStorage.setItem(LAB_KEY, JSON.stringify(labRate)) } catch (e) {} } };
 const labList = e => (A.LAB || []).filter(x => x.eng === e);
-const labNow = () => S.lab >= 0 && A.LAB && A.LAB[S.lab] && A.LAB[S.lab].eng === S.engine ? A.LAB[S.lab] : null;
-const soundOpt = o => { const L = labNow(), r = Object.assign({}, o, L ? {lab: L, mono: labTweak(L).mono} : {mono: monoNow()}); if (o && o.ghost) { if (r.mono) r.strike = true }   // (Build 65, Zac 12-18: "Is this monophonic?") a ghost follows the sound's VOICE: on a MONO sound it takes over from the note before it — struck afresh, as a bass player plays the octave — never ringing over it
+const labPage = () => S.lab >= 0 && A.LAB && A.LAB[S.lab] && A.LAB[S.lab].eng === S.engine ? A.LAB[S.lab] : null;
+const labNow = () => labPage() || slotLab(S.engine, S.sound[S.engine]);   // (Build 66) the LAB page's patch, or a LAB sound chosen in the ENGINE
+const soundOpt = o => { const LP = labPage(), L = labNow(), r = Object.assign({}, o, L ? {lab: L, mono: LP ? labTweak(LP).mono : monoNow()} : {mono: monoNow()}); if (o && o.ghost) { if (r.mono) r.strike = true }   // (Build 65, Zac 12-18: "Is this monophonic?") a ghost follows the sound's VOICE: on a MONO sound it takes over from the note before it — struck afresh, as a bass player plays the octave — never ringing over it
  if (L && (L.wob || L.chop) && r.t0 === undefined && S.playing && drumT > 0) { r.t0 = drumT - (drumNo % clockGrid) * clockTick; r.bar = clockGrid * clockTick } return r };
 function labView() { S.labTop = clamp(clamp(S.labTop || 0, S.labSel[S.labEng] - 8, S.labSel[S.labEng]), 0, Math.max(0, labList(S.labEng).length - 9)) }
 function labPick(i) { const list = labList(S.labEng); if (!list.length) return; i = clamp(i, 0, list.length - 1); S.labSel[S.labEng] = i; S.lab = list[i].id; S.engine = list[i].eng; loadRange(); soundSwitch(); labView(); if (!S.playing) previewNote() }
@@ -1190,7 +1518,8 @@ function bootPreset() { const bag = FACTORY.flatMap((f, i) => f.scene ? [i, i] :
   applyFactory(f); lastRecipe = i; S.facSel = i; facView() }
 function labRateBy(d) { const x = labList(S.labEng)[S.labSel[S.labEng]]; if (!x) return; const r = labRate[x.id]; labRate[x.id] = clamp((r == null ? (d > 0 ? 0 : 1) : r) + d, 0, 10); labStore(); labKeep(x.id) }
 /* TESTING IN THE LAB (Zac 12-16: "in lab only. LB and RB change octave. L and R change MONO/POLY just for testing. if something is rated. those
-   determinations should stick to the instrument"): on the LAB page the shoulders test the chosen patch — LB / RB its octave, L MONO, R POLY. The
+   determinations should stick to the instrument"): on the LAB page the shoulders test the chosen patch — LB / RB (the snappy bumpers) its octave, LT MONO,
+   RT POLY (Build 66: Zac 12-18 "I would expect LB and RB to be the opposites of what you have mapped" — the names now follow the controller's). The
    test lasts the session; once the patch is RATED its octave and voice are kept with it (and every later change to a rated patch is kept too) */
 const LAB_TW_KEY = 'arpcade.lab.tweaks', labTwNow = {};
 let labTwKept = (() => { try { const o = JSON.parse(localStorage.getItem(LAB_TW_KEY) || '{}'); return o && typeof o === 'object' ? o : {} } catch (e) { return {} } })();
@@ -1199,10 +1528,10 @@ function labTweak(L) { const t = labTwNow[L.id] || labTwKept[L.id] || {}; return
 function labKeep(id) { const L = (A.LAB || [])[id]; if (!L || labRate[id] == null) return; labTwKept[id] = labTweak(L); labTwStore() }
 function labShoulder(k) { const x = labList(S.labEng)[S.labSel[S.labEng]]; if (!x) return; if (S.lab !== x.id) labPick(S.labSel[S.labEng]);
   const t = labTweak(x), lo = Math.min(...x.rng), hi = Math.max(...x.rng);
-  if (k === 'l2' || k === 'r2') t.oct = clamp(t.oct + (k === 'r2' ? 1 : -1), -3 - lo, 3 - hi); else t.mono = k === 'l';
+  if (k === 'l' || k === 'r') t.oct = clamp(t.oct + (k === 'r' ? 1 : -1), -3 - lo, 3 - hi); else t.mono = k === 'l2';   // (Build 66, Zac 12-18: the octave on the snappy bumpers LB · RB, MONO · POLY on the deep triggers LT · RT)
   labTwNow[x.id] = t; labKeep(x.id); loadRange(); if (!S.playing) previewNote() }
 function previewHold() { previewLetGo(); const before = new Set(au.voices || []); heldSynth = {eng: S.engine, id: ++holdId};
-  if (S.screen === 'menu' && MENU[S.menuIdx].k === 'NOTES') { if (au.ready()) au.note(au.now() + .02, fold(NOTES_LO + S.ncur - 12 + regAdd()), .7, 12, S.engine, S.sound[S.engine], soundOpt({shape: shapeNow(), pan: 0, hold: heldSynth.id})) }   // (Build 53, Zac 12-16: "on the notes page I would like to press Y and test a tone out") the key under the cursor, lit or not, for as long as Y is held
+  if (S.screen === 'menu' && MENU[S.menuIdx].k === 'NOTES') { if (au.ready()) au.note(au.now() + .02, fold(NOTES_LO + S.ncur - 12 + regAdd()), .7, 12, S.engine, sndB(), soundOpt({shape: shapeNow(), pan: 0, hold: heldSynth.id})) }   // (Build 53, Zac 12-16: "on the notes page I would like to press Y and test a tone out") the key under the cursor, lit or not, for as long as Y is held
   else if (S.screen === 'menu' && MENU[S.menuIdx].k === 'CHORDS' && S.engine !== 0) preview(12, heldSynth.id); else previewNote(12, heldSynth.id); heldVoices = (au.voices || []).filter(v => !before.has(v)) }
 function previewLetGo() { if (heldSynth) { au.releaseHeld(heldSynth.eng, heldSynth.id); heldSynth = null }   // the synth engine's notes (they carry the hold); below, the older voices of a device without it
   if (!heldVoices) return; const now = au.now(); heldVoices.forEach(v => { const p = v.amp.gain; if (p.cancelAndHoldAtTime) p.cancelAndHoldAtTime(now); else p.cancelScheduledValues(now);
@@ -1210,10 +1539,10 @@ function previewLetGo() { if (heldSynth) { au.releaseHeld(heldSynth.eng, heldSyn
 /* Y TO HEAR plays ONE note (Zac 12-16: "it sounds like 2 ranges are happening at once, it should be single notes for ANY sound test"): the chord's
    root, in the engine's own register — the sound itself, nothing else. (A chord change still sounds the whole chord: that is what changed.) */
 function previewNote(dur, hold) { if (!au.ready()) return; const n = Math.min(...chordNow());
-  au.note(au.now() + .02, fold(n + regAdd()), .7, dur || .45, S.engine, S.sound[S.engine], soundOpt({shape: shapeNow(), pan: 0, hold})) }
+  au.note(au.now() + .02, fold(n + regAdd()), .7, dur || .45, S.engine, sndB(), soundOpt({shape: shapeNow(), pan: 0, hold})) }
 function preview(dur, hold) { // a short stab of the current chord, even while paused (dur: how long it holds; Y held asks for a long one, and tags it so it can be let go)
   if (!au.ready()) return; const t = au.now() + .02;
-  const c = chordNow(); c.forEach((n, i) => au.note(t, fold(n + regAdd()), .7, dur || .45, S.engine, S.sound[S.engine], soundOpt({shape: shapeNow(), pan: panFor(0, i, c.length), hold})));
+  const c = chordNow(); c.forEach((n, i) => au.note(t, fold(n + regAdd()), .7, dur || .45, S.engine, sndB(), soundOpt({shape: shapeNow(), pan: panFor(0, i, c.length), hold})));
 }
 
 /* ───────── controls ───────── */
@@ -1221,32 +1550,42 @@ const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 /* the menu's rows, top to bottom. What each page holds is in CTL; RESUME has no page — A on it goes straight back to the music. */
 const MENU_NAME = {CHORDS: 'CHANGES', SAVES: 'PRESETS'};   // (Build 62, Zac 12-17: "do CHANGES instead please" — the musician's word for a chord progression)   // (Build 52, Zac 12-16: "SAVES becomes presets? with the same icon? USER vs. FACTORY?")   // (2.44, Zac 12-16: "instead of CHORDS we call that category in the MENU PROGRESSIONS")
 /* (2.45, Zac 12-16: "remove RESUME of MENUS and add LAB" — B or START already go back to playing) */
-const MENU = ['RESET', 'SAVES', 'ENGINE', 'CHORDS', 'NOTES', 'SOUND', 'PATTERN', 'DIRECTION', 'RANGE', 'TEMPO', 'DRUMS', 'EXPORT', 'BUTTONS', 'VISUAL', 'LAB', 'ABOUT', 'QUIT'].map(k => ({k}));   // (Build 62, the menu law) ABOUT before QUIT   // (Build 57, Zac 12-17: "move PRESETS top below RESET")
+const MENU = ['RESET', 'SAVES', 'ENGINE', 'CHORDS', 'NOTES', 'SOUND', 'PATTERN', 'DIRECTION', 'RANGE', 'TEMPO', 'DRUMS', 'ARCADE', 'EXPORT', 'BUTTONS', 'VISUAL', 'ABOUT', 'QUIT'].map(k => ({k}));   // (Build 66, Zac 12-18: "now that we've merged lab into engines, you can delete the lab tab" — every LAB sound worth keeping is in ENGINE's 33; its page code stays, unreached)   // (Build 66) ARCADE: play along with the arp (Zac 12-18: "right under drums")   // (Build 62, the menu law) ABOUT before QUIT   // (Build 57, Zac 12-17: "move PRESETS top below RESET")
 /* (2.36, Zac 12-15: "a clean line all the way down the side ... even length as this bar next to it") one even column, its first row level with the
    top of the workstation's frame and its last with the bottom: left = the menu, right = the workstation */
 /* (Build 62, the menu law) THE RAIL: every page one even row from the top of the panel to its foot (188 units ÷ 17 rows) */
 const RAIL = {x: 12, w: 80, y: 26, h: 188}, railP = () => RAIL.h / MENU.length, menuY = i => RAIL.y + i * railP() + (railP() - 5) / 2, inRow = (i, y) => y >= RAIL.y + i * railP() && y < RAIL.y + (i + 1) * railP();
 const hintOf = it => { const cs = ctlsOf(it), c = cs[S.ctl];
-  if (S.mlv === 0 || !c) return cs.length ? '▲▼ CHOOSE · A OPEN' + (it.k === 'DRUMS' || Y_HEAR.includes(it.k) ? yHint(it) : '') : it.k === 'ABOUT' ? '▲▼ CHOOSE' : '▲▼ CHOOSE · A PLAY';
+  /* (Build 66, Zac 12-18: "when you're on the initial menu screen where you're just selecting your category ... choose and open should be your only real two
+     options on that screen") — Y still hears and mutes on the list, unspoken */
+  if (S.mlv === 0 || !c) return cs.length ? '▲▼ CHOOSE · A OPEN' : it.k === 'ABOUT' ? '▲▼ CHOOSE' : '▲▼ CHOOSE · A PLAY';
+  if (S.pickList) return '▲▼ CHOOSE · A PICK · ◀▶ JUMP · B CLOSE';   // (Build 66) the whole list
   if (c.k === 'saves' && S.naming) return '▲▼ LETTER · ◀▶ MOVE · X DELETE · A DONE';
   /* (Build 62, Zac 12-17: "if Y is a HEAR at that on the bottom please" · "do we need UNDO and BACK here? maybe just BACK" · "that knowledge could be
      applied to other screens") the bottom line names the essential buttons only — X still takes a load back, unspoken */
   const yP = ' · Y ' + (S.playing ? 'STOP' : 'PLAY');   // (Build 63) Y plays on PRESETS
   if (c.k === 'saves' && S.bank && S.recipe) return '▲▼ LINE · A OPEN' + yP + ' · B CLOSE';
-  if (c.k === 'saves' && S.bank) return '▲▼ PRESET · Y HEAR · ◀▶ RATE · A LOAD · X RECIPE';
+  if (c.n === 'BANK' && it.k === 'SAVES' && !S.editing) return '◀▶ TO ' + (S.bank ? 'USER' : 'FACTORY') + ' · ▼ THE LIST';
+  if (c.k === 'saves' && S.bank) return '▲▼ PRESET · Y HEAR · ◀▶ RATE · ' + (S.hear ? 'A KEEP' : facChanged() ? 'A SAVE' : 'A LOAD') + ' · RB USER';
   if (c.k === 'saves') return '▲▼ SLOT · A ' + (saves[S.saveSel] ? 'LOAD · X SAVE' : 'SAVE') + yP + ' · LB FACTORY';
   /* (2.43) moving: the arrows go from box to box and change nothing · A grabs the box (orange) · then the arrows change it · A sets it · B puts it back */
   const hear = yHint(it);
   if (S.editing && c.k === 'cbars') return '◀▶ CHORD · ▲▼ BARS · A SET · B CANCEL';
-  if (S.editing) { if (c.k === 'keys') return '◀▶ KEY · ▲▼ OCTAVE · A ON / OFF · Y HEAR · B DONE'; if (c.k === 'lab') return '▲▼ PATCH · ◀▶ RATE · A DONE · Y HEAR'; if (c.k === 'rate') return '◀▶ RATE · A DONE'; if (c.rateOf) return '▲▼ SOUND · ◀▶ RATE · A DONE · Y HEAR'; return '▲▼◀▶ CHANGE · A SET · B CANCEL' + hear }
+  if (S.editing) { if (c.k === 'keys') return '◀▶ KEY · ▲▼ OCTAVE · A ON/OFF · Y HEAR · B DONE'; if (c.k === 'lab') return '▲▼ PATCH · ◀▶ RATE · X ' + (S.test ? 'END TEST' : 'TEST') + ' · A DONE'; if (c.k === 'rate') return '◀▶ RATE · A DONE'; if (c.rateOf) return '▲▼ SOUND · ◀▶ RATE · X ' + (S.test ? 'END TEST' : 'TEST') + ' · A DONE'; return '▲▼◀▶ CHANGE · A SET · B CANCEL' + hear }
   const mv = cs.length > 1 ? '▲▼◀▶ MOVE · ' : '';
   if (c.k === 'act') return mv + 'A ' + c.n + ' · B BACK';
+  if (c.row && !S.editing && c.row.hint) return c.row.hint;   // (Build 66) a row of pieces
+  if (it.k === 'ENGINE' && c.n === 'SOUND') return '▲▼ SOUND · A RATE · X ' + (S.test ? 'END TEST' : testChanged() ? 'SAVE TEST' : 'TEST') + ' · Y ' + (S.test ? 'KEEP' : 'HEAR');   // (Build 66) the sounds: step through them, A to rate, X to hear its dream sequence
+  if (it.k === 'ENGINE' && c.n === 'ENGINE') return '▲▼ ENGINE · ▶ SOUNDS · X ' + (S.test ? 'END TEST' : 'TEST');
+  if (it.k === 'ENGINE') return mv + 'A EDIT · LB ENGINE · RB MONO · RT POLY';   // (Build 66) LT · LB step the engine, RB MONO, RT POLY
+  if (it.k === 'CHORDS') return mv + 'A EDIT · LB KEY · RB MAJOR · RT MINOR';   // (Build 66) LT · LB step the key, RB MAJOR, RT MINOR
+  if ((it.k === 'DIRECTION' || it.k === 'PATTERN') && !S.editing) return mv + 'A EDIT · X LIST · B BACK';   // (Build 66) X opens the whole list
   return mv + 'A EDIT' + hear + ' · B BACK' };   // the same words on every page
 /* RESET (Zac 12-15: "takes everything back to 0 baseline"): every effect and stick blend off, the drum knobs to 0, the drums OFF, complexity 1, the
    groove, direction, rate, gate and swing to default, every sound's dials home (5), RANGE to its default keyboards. What you WROTE stays: the
    chords, the key, the tempo and the sound you are on. */
 function resetAll() { A.log('RESET'); S.resetFrom = resetAngles(); S.cx = 1; for (const r in AU.RACKS) { S.swirl[r] = false; AU.RACKS[r].fx.forEach(f => au.setWet(f.id, 0)) }
-  S.dfx = [0, 0, 0, 0]; S.dfx.forEach((v, i) => au.setDrumFx(i, v)); S.drums = 0; S.drumLv = 1; S.drumMute = false; S.pattern = 0; S.dir = 0; S.rate = 1; S.gate = 5; S.swing = 0;
+  S.dfx = [0, 0, 0, 0]; DRUM_KNOBS.forEach((n, i) => au.setDrumFx(i, 0)); S.drums = 0; S.drumLv = 1; S.drumMute = false; S.pattern = 0; S.dir = 0; S.rate = 1; S.gate = 5; S.swing = 0;
   S.shape = [0, 1, 2].map(() => NSOUND.map(() => [5, 5, 5, 5])); loadRange(); S.rackSel = {a: 0, b: 0, x: 0, y: 0}; S.mono = monoDefaults();
   S.resetFlash = nowS(); glitch(.35); saveSettings() }
 function setBpm(b) { S.bpm = Math.max(40, Math.min(240, Math.round(b))); au.setTempo(S.bpm); A.log('tempo', S.bpm) }
@@ -1268,6 +1607,7 @@ function press(k, rep) {
     else if (ph === 'intro' || ph === 'loading') return;   // the launch always plays whole (Zac 12-16: no skipping the animation and its sound)
     else if (k === 'a' || k === 'start' || k === 'home') enterPlay();
     return }
+  if (s === 'arcade') { arcPress(k, rep); return }   // (Build 66) every button belongs to the game: START quits, SELECT is SETTINGS
   if (s === 'play') {
     /* holding a rack (Zac 12-15): it always opens on the MIDDLE slider, the rack's main effect, and nothing switches on by itself — every level
        starts at zero and only moves when you move it. A plain tap on a rack that has anything on switches that whole rack off. */
@@ -1280,24 +1620,23 @@ function press(k, rep) {
       return }
     if (S.held && !rep) S.heldUsed = true;   // a rack held while another button is pressed is being HELD, not tapped: letting go of it leaves its effects as they are
     if (k === 'up' || k === 'down') { if (rep) return; const was = tierOf(S.cx); S.cx = Math.max(1, Math.min(8, S.cx + (k === 'up' ? 1 : -1))) }   // (the corner shows it: no pop-up, and no glitch — Zac 12-16: "looks glitchy and accidental, delete that")
-    else if (k === 'left' || k === 'right') { if (rep) return; stepDir(k === 'right' ? 1 : -1) }
+    else if (k === 'left' || k === 'right') { if (rep) return; stepDir(k === 'right' ? 1 : -1); S.cfD = nowS() }
     else if ((k === 'l' || k === 'r') && !rep) chordStep(k === 'r' ? 1 : -1);
-    else if ((k === 'l2' || k === 'r2') && !rep) { S.pattern = (S.pattern + (k === 'r2' ? 1 : R.PATTERNS.length - 1)) % R.PATTERNS.length }   // back triggers: the groove
+    else if ((k === 'l2' || k === 'r2') && !rep) { S.pattern = (S.pattern + (k === 'r2' ? 1 : R.PATTERNS.length - 1)) % R.PATTERNS.length; S.cfG = nowS() }   // back triggers: the groove (the corner flashes it, Build 66)
     else if (k === 'select') play(!S.playing);
     else if (k === 'start') pause();
     return;
   }
   if (s === 'menu') {
     if (S.naming) { nameKey(k, rep); return }
+    if (S.pickList) { plKey(k, rep); return }   // (Build 66) THE WHOLE LIST: every button belongs to it
     if (S.recipe) { recipeKey(k, rep); return }   // (Build 60) OPEN RECIPE: ▲▼ a line · A opens its page · B or Y closes   // naming a save: every button belongs to the name
     if (k === 'esc') { if (rep) return; S.editing = false; if (S.mlv > 0) S.mlv = 0; else resume(); return }   // Esc on a keyboard: straight out to the list, then back to playing
     const it = MENU[S.menuIdx], cs = ctlsOf(it), c = cs[S.ctl], arrow = k === 'up' || k === 'down' || k === 'left' || k === 'right', d = k === 'right' || k === 'down' ? 1 : -1;
     if (k === 'select' && !rep) play(!S.playing);
     else if (['l', 'r', 'l2', 'r2'].includes(k) && S.mlv === 1 && it.k === 'LAB') { if (!rep) labShoulder(k) }   // the LAB page: the shoulders test the patch
-    else if ((k === 'l2' || k === 'r2') && S.mlv === 1 && it.k === 'SAVES' && !S.naming) { if (!rep) { S.bank = 1 - S.bank; S.replaceUntil = 0 } }   // (Build 65) PRESETS: LB · RB are the tabs, FACTORY | USER (◀▶ rate a FACTORY preset)
-    else if ((k === 'l' || k === 'r') && !rep) chordStep(k === 'r' ? 1 : -1);   // the shoulders do the same job on every screen
-    else if ((k === 'l2' || k === 'r2') && !rep) S.pattern = (S.pattern + (k === 'r2' ? 1 : R.PATTERNS.length - 1)) % R.PATTERNS.length;
-    else if (k === 'start' && !rep) resume();
+    else if (['l', 'r', 'l2', 'r2'].includes(k)) { if (!rep && !S.editing) menuBumper(k, it) }   // (Build 66) in the menu the four bumpers pick on the page — never the chord or the groove
+    else if (k === 'start' && !rep) { if (it.k === 'ARCADE') arcOpen(); else resume() }   // (Build 66, Zac 12-18) on ARCADE, START plays it too
     else if (k === 'b' && !rep) { if (S.editing && c) editEnd(c, c.k !== 'keys'); else menuBack() }   // editing: B puts the box back as it was (the keyboard: B is done)
     /* THE MENU, TWO LEVELS, ONE MEANING PER BUTTON (2.36, Zac 12-15: "no switching meanings mid menu"). On the list and on every page alike:
        ▲▼ = move between things (rows, or the controls on a page) · ◀▶ = change the thing you are on, at once (you hear it) · A = the page's
@@ -1306,12 +1645,20 @@ function press(k, rep) {
        ONLY A OPENS A PAGE (2.38.1, Zac 12-16: "you should have to press A to open the SUBMENU"): on the list ◀▶ do nothing — they change
        things, and the list has nothing to change. */
     else if (S.mlv === 0) {   // the list
-      if ((k === 'up' || k === 'down') && !rep) S.menuIdx = (S.menuIdx + d + MENU.length) % MENU.length;
+      if (k === 'up' || k === 'down') { if (!rep) S.menuIdx = (S.menuIdx + d + MENU.length) % MENU.length; else S.menuIdx = clamp(S.menuIdx + d, 0, MENU.length - 1) }   // (Build 66) held, it steps on and stops at the ends
+      else if (k === 'right' && !rep) { if (ctlsOf(MENU[S.menuIdx]).length && MENU[S.menuIdx].k !== 'ARCADE') enterPage() }   // (Build 66, Zac 12-18: "If I hover over Engine and I press right, that should take me to base") ▶ opens the page (A still does)
       else if (k === 'a' && !rep) enterPage();
       else if (k === 'y' && !rep) { const ik = MENU[S.menuIdx].k; if (ik === 'DRUMS') drumMute(); else if (Y_HEAR.includes(ik)) previewHold() } }   // (Build 63) Y on the list too
     else if (c && c.k === 'saves') {   // SAVES: the slots are the rows
       if ((k === 'left' || k === 'right') && !rep) { if (S.bank) rateBy('fac', facNow(), k === 'right' ? 1 : -1); else { S.bank = 1 - S.bank; S.replaceUntil = 0 } }   // ◀▶ on FACTORY: its rating (Build 65) · on USER: over to FACTORY
+      else if (k === 'up' && !rep && !S.recipe && (S.bank ? S.facSel : S.saveSel) === 0) S.ctl = cs.findIndex(q => q.n === 'BANK')   // (Build 66, Zac 12-18: "I can't go up and switch it to user") ▲ from the first row goes UP to FACTORY | USER
       else if (k === 'up' || k === 'down') c.step(d, rep); else if (k === 'a' && !rep) saveAct('a'); else if ((k === 'y' || k === 'x') && !rep) saveAct(k) }
+    else if (c && c.n === 'BANK' && it.k === 'SAVES' && !S.editing && (k === 'left' || k === 'right' || k === 'down')) {   // (Build 66) the FACTORY | USER header: ◀▶ switch at once, ▼ back down to the list
+      if (k === 'down') S.ctl = cs.findIndex(q => q.k === 'saves'); else if (!rep) { S.bank = 1 - S.bank; S.replaceUntil = 0 } }
+    else if (k === 'x' && !rep && (it.k === 'DIRECTION' || it.k === 'PATTERN') && S.mlv === 1 && !S.editing) plOpen()   // (Build 66) X: the whole list
+    else if (k === 'x' && !rep && it.k === 'ENGINE' && S.mlv === 1 && testChanged()) { const t = nowS(); if (t > (S.tsUntil || 0)) { S.tsUntil = t + 2.5; toast('X AGAIN TO SAVE TEST') } else { S.tsUntil = 0; toast(testSave() ? 'TEST SAVED' : 'COULD NOT SAVE') } }   // (Build 66, developer) your changes become this sound's TEST
+    else if (k === 'x' && !rep && (it.k === 'ENGINE' || it.k === 'LAB') && S.mlv === 1) { if (S.test) testOff(); else testOn() }   // (Build 66) X: TEST, and back — rating as you go
+    else if (k === 'y' && !rep && S.test && it.k === 'ENGINE' && S.mlv === 1) testKeep()   // (Build 66) Y while testing: KEEP it as your own setup
     else if (c) {   // a page
       /* MOVE, THEN EDIT (2.43, Zac 12-16: "you can press up/down/left/right everywhere within a submenu with no changes. then you press A and the box
          HIGHLIGHTS ORANGE - now you can change parameters. LOCK the change in and return to navigation with A"). Moving: every arrow goes to the
@@ -1320,7 +1667,7 @@ function press(k, rep) {
          rows and columns; the NOTES keyboard: ◀▶ a key, ▲▼ an octave, A lights or darkens it, B is done. */
       const dir = k === 'up' || k === 'down' || k === 'left' || k === 'right', dd = k === 'up' || k === 'right' ? 1 : -1;
       if (!S.editing) {
-        if (dir && !rep) { const nx = boxNext(cs, S.ctl, k); if (nx >= 0) S.ctl = nx }
+        if (dir) navMove(cs, c, k, rep)   // (Build 66) RELATIVE POSITIONS
         else if (k === 'a' && !rep) { if (c.k === 'act') c.act(); else { if (c.k === 'cbars') S.cbSel = Math.max(0, Math.min(S.slot, S.slots.length - 1)); editStart(c) } }
         else if (k === 'y' && !rep) yPage(it) }
       else {
@@ -1328,7 +1675,7 @@ function press(k, rep) {
         else if (c.k === 'rate' && dir) { if (!rep) (c.by || labRateBy)(k === 'right' || k === 'up' ? 1 : -1) }
         else if (c.rateOf && (k === 'left' || k === 'right')) { if (!rep) { const [kind, key] = c.rateOf(); rateBy(kind, key, k === 'right' ? 1 : -1) } }   // (Build 65) a list of sounds: ▲▼ the sound (you hear it), ◀▶ its rating — as in the LAB
         else if (c.k === 'cbars' && dir) { if (!rep) cbarsKey(k) }
-        else if (c.grid && dir) { if (!rep) gridMove(c, k) }
+        else if (c.grid && dir) { if (!rep || k === 'up' || k === 'down') gridMove(c, k) }   // (Build 66) holding ▲▼ steps on
         else if (dir && c.k === 'pick' && (!rep || c.count() > 4)) applyStep(c, dd)
         else if (dir && c.k === 'value' && (!rep || c.repeat)) c.step(dd, !!rep)
         else if (dir && c.k === 'keys') c.step(k === 'up' || k === 'down' ? 12 * dd : dd)
@@ -1374,6 +1721,7 @@ function libApply() {
   S.slots[S.slot] = notes; S.orders[S.slot] = []; S.cursor = notes[0]; preview();
 }
 function release(k) {
+  if (S.screen === 'arcade') { if (k === 'y') previewLetGo(); return }
   if (k === 'y') { previewLetGo(); if (S.screen === 'chords' && S.yDeleted === false && S.slots.length < 8) { cbFill(); S.slots.splice(S.slot + 1, 0, S.slots[S.slot].slice()); S.orders.splice(S.slot + 1, 0, S.orders[S.slot].slice()); S.cbars.splice(S.slot + 1, 0, S.cbars[S.slot]); S.slot++ }
     S.yDeleted = true }   // every release of Y closes the question, on any screen
   if (S.screen === 'play' && S.held === k) {
@@ -1425,7 +1773,7 @@ addEventListener('keydown', e => { if (e.metaKey || e.ctrlKey || e.altKey || e.r
 addEventListener('keydown', e => { if (e.metaKey || e.ctrlKey || e.altKey) return; const k = keyFor(e); if (!k) return; e.preventDefault();
   if (e.repeat) return;   // (Build 62) a held key is one press — the game repeats held arrows itself; a held Esc no longer reopens the menu
   au.unlock(); keyHeld.set(e.code || e.key, k);
-  if (down.has(k)) return; down.set(k, {t: nowS(), last: nowS()}); press(k) });
+  if (down.has(k)) return; down.set(k, {t: nowS(), last: nowS()}); padAge = evAge(e); press(k); padAge = 0 });
 addEventListener('keyup', e => { const id = e.code || e.key, k = keyHeld.has(id) ? keyHeld.get(id) : keyFor(e); keyHeld.delete(id); if (!k) return; down.delete(k); release(k) });   // (Build 62) let go of the button this key pressed
 /* (Build 65, Zac 12-18: "when I hold certain buttons ... it zooms in on them on my phone ... I don't want it to zoom ever") a finger on a button
    belongs to the game alone: the phone gets no long-press magnifier, no callout and no double-tap zoom from it (the presses themselves are pointer
@@ -1439,7 +1787,7 @@ document.querySelectorAll('[data-k]').forEach(b => { gameTouch(b);
     if (RACKKEYS.includes(k) && S.screen === 'play' && e.pointerType === 'mouse') {   // a mouse can't hold a rack and press the arrows at once, so with a mouse a rack button latches — click = held down, click again = let go. A FINGER holds it, like the real button (Zac 12-16: "HOLD A or HOLD B and do sound effects, not toggle them")
       const was = latched; if (was) unlatch(was === k); if (was === k) return;
       latched = k; b.classList.add('down'); press(k); return }
-    b.classList.add('down'); down.set(k, {t: nowS(), last: nowS()}); press(k) });
+    b.classList.add('down'); down.set(k, {t: nowS(), last: nowS()}); padAge = evAge(e); press(k); padAge = 0 });
   const up = () => { if (latched === k || !down.has(k)) return; b.classList.remove('down'); down.delete(k); release(k) };
   b.addEventListener('pointerup', up); b.addEventListener('pointercancel', up); b.addEventListener('lostpointercapture', up);
 });
@@ -1467,6 +1815,7 @@ function latchRack(k) { const was = latched; if (was) unlatch(was === k); else i
 function openTempo() { if (S.screen === 'play') tapKey('start'); if (S.screen !== 'menu') return; S.menuIdx = MENU.findIndex(m => m.k === 'TEMPO'); S.mlv = 0; enterPage() }
 function screenClick(e) { const [x, y] = screenPoint(e), s = S.screen, now = nowS();
   if (s === 'boot') return tapKey('a');
+  if (s === 'arcade') { padAge = evAge(e); arTap(x, y); padAge = 0; return }
   if (s !== 'play' && hintTap(x, y)) return;
   if (s === 'chords') { if (y < 22 && x >= 74) { const i = Math.floor((x - 74) / 24);   // the numbered tabs: that chord · the + after them: one more (a copy of this one, as Y gives)
       if (i < S.slots.length) { if (i !== S.slot) { S.slot = i; S.cursor = S.slots[i][0]; preview() } } else if (i === S.slots.length && S.slots.length < 8) { press('y'); release('y') } return }
@@ -1479,6 +1828,7 @@ function screenClick(e) { const [x, y] = screenPoint(e), s = S.screen, now = now
   if (s === 'menu') { const it = MENU[S.menuIdx];
     if (x < LISTW) { if (S.naming) nameDone(true); for (let i = 0; i < MENU.length; i++) { if (inRow(i, y)) { S.menuIdx = i; S.mlv = 0; enterPage(); return } } return }   // one click opens a row
     if (y > 216) return;
+    if (S.pickList && S.mlv === 1) return plTap(x - PX, y - PY);   // (Build 66) a finger picks a row of the whole list
     const cs = ctlsOf(it); if (!cs.length) return tapKey('a');
     if (S.mlv === 0) enterPage();
     const px = x - PX, py = y - PY, j = ctlAt(x, y); if (j < 0) return;
@@ -1512,17 +1862,84 @@ function editEnd(c, back) { if (back && c === S.editCtl && S.editOld != null && 
   S.editing = false; S.editOld = null; S.editCtl = null; S.editSnap = null }
 /* the nearest box that way: its centre must lie that way, past this box's middle; the score is the distance along the arrow plus twice the gap
    across it (none when the two overlap across), so a box straight ahead wins over a nearer one off to the side */
-function boxNext(cs, i, k) { const b = cs[i].box(), cx = b[0] + b[2] / 2, cy = b[1] + b[3] / 2; let best = -1, bs = Infinity;
+function boxNext(cs, i, k, from) { const b = from || cs[i].box(), cx = b[0] + b[2] / 2, cy = b[1] + b[3] / 2; let best = -1, bs = Infinity;
   cs.forEach((c, j) => { if (j === i) return; const o = c.box(), ox = o[0] + o[2] / 2, oy = o[1] + o[3] / 2, vert = k === 'up' || k === 'down';
     const ahead = k === 'down' ? oy - cy : k === 'up' ? cy - oy : k === 'right' ? ox - cx : cx - ox; if (ahead <= 1) return;
     if (k === 'right' ? o[0] < cx : k === 'left' ? o[0] + o[2] > cx : k === 'down' ? o[1] < cy : o[1] + o[3] > cy) return;   // it must really lie that way: start past this box's middle (a full-width box above is not 'to the right')
     const gap = vert ? Math.max(0, Math.max(o[0], b[0]) - Math.min(o[0] + o[2], b[0] + b[2])) : Math.max(0, Math.max(o[1], b[1]) - Math.min(o[1] + o[3], b[1] + b[3]));
+    if (!vert && gap > 0 && ahead < Math.abs(oy - cy)) return;   // (Build 66 audit) ◀▶: out of line and more up/down than across is not that way (▲▼ keep reaching a box below and beside)
     const sc = (gap > 0 ? 1000 : 0) + ahead + 2 * gap + .01 * Math.abs(vert ? ox - cx : oy - cy); if (sc < bs) { bs = sc; best = j } });   // (Build 51) a box in the same row / column wins first (RIGHT from DIRECTION = DRIFT beside it, not CHANCE up a row)
   return best }
+/* RELATIVE POSITIONS (Build 66, Zac 12-18: "If I hover over Engine and I press right, that should take me to base. And if I press right from base,
+   that should take me to suborbit ... if I'm on Eclipse and I press down, that takes me to mono ... Left from Eclipse would land on base ... If I'm
+   on base and I press down, it should go to beds. And if I press right from beds, it should take me into tidal pad ... this theme, this rule, this
+   law, this feeling has to be populated throughout every single menu page" · "holding up and down ... should keep ticking"). Every arrow goes to
+   what lies that way on the screen: ▶ from a category opens its page; ◀ from the leftmost thing on a page goes back to the categories; inside a
+   list (the engines, the sounds) the arrows step row by row and the row you land on is the one picked — BASS ▼ BEDS shows the BEDS sounds — and
+   at a list's edge the arrow carries on to whatever is next to that row; coming into a list lands on its picked row, so ◀ from any sound, from MONO
+   or from RATE lands on the engine they belong to. Holding ▲▼ keeps stepping through a list (it stops at the ends). */
+const cellBox = (c, i) => { if (c.cell) return c.cell(i); const b = c.box(), g = c.grid, cols = Math.max(1, Math.ceil(c.count() / g.rows)), w = b[2] / cols, h = b[3] / g.rows; return [b[0] + Math.floor(i / g.rows) * w, b[1] + (i % g.rows) * h, w, h] };
+/* ROWS OF PIECES (Build 66, Zac 12-18: "if I'm hovering over bars per chord ... right should work and to take you over to 2, and left should work to
+   take you over to off. Same with the progression sequence above ... the first E minor should be highlighted, and then I can click right from there and
+   it takes you over to C ... a new menu rule book ... do more and go deeper"): a box drawn as a row of pieces — the chord cards, BARS PER CHORD,
+   MONO | POLY, the RATE bars, COMPLEXITY — is walked piece by piece, and the arrows leave it only past its edge. A choice is picked as you land on it
+   (BARS PER CHORD, MONO | POLY, COMPLEXITY); the chord cards only show which one A will edit; a RATE bar never rates by being arrived on — ◀▶ rate,
+   ◀ past 1 gives a 0, then leaves. */
+function nearIn(rects, b, k) { const cx = b[0] + b[2] / 2, cy = b[1] + b[3] / 2, vert = k === 'up' || k === 'down'; let best = -1, bs = Infinity;
+  rects.forEach((o, j) => { const ox = o[0] + o[2] / 2, oy = o[1] + o[3] / 2, ahead = k === 'down' ? oy - cy : k === 'up' ? cy - oy : k === 'right' ? ox - cx : cx - ox; if (ahead <= 1) return;
+    const gap = vert ? Math.max(0, Math.max(o[0], b[0]) - Math.min(o[0] + o[2], b[0] + b[2])) : Math.max(0, Math.max(o[1], b[1]) - Math.min(o[1] + o[3], b[1] + b[3])); if (gap > 0) return; if (ahead < bs) { bs = ahead; best = j } });
+  return best }
+function navMove(cs, c, k, rep) { const vert = k === 'up' || k === 'down';
+  if (c.row) { const R = c.row, n = R.n(), i = R.at(), rects = [...Array(n).keys()].map(R.rect), from = i >= 0 && i < n ? rects[i] : c.box();
+    if (R.zero && k === 'left' && i === 0) { R.go(-1); return } if (R.zero && k === 'right' && i < 0) { R.go(0); return }
+    const j = i >= 0 ? nearIn(rects, from, k) : -1; if (j >= 0) { R.go(j); return }
+    if (rep) return; const b = boxNext(cs, S.ctl, k, from); if (b >= 0) { S.ctl = b; return } if (k === 'left') menuBack(); return }
+  if (c.grid && c.k === 'pick') { const g = c.grid, n = c.count(), i = Math.max(0, c.get()), col = Math.floor(i / g.rows), row = i % g.rows, cols = Math.ceil(n / g.rows); let nx = -1;
+    if (k === 'down' && row < g.rows - 1 && i + 1 < n) nx = i + 1; else if (k === 'up' && row > 0) nx = i - 1;
+    else if (k === 'right' && col < cols - 1 && i + g.rows < n) nx = i + g.rows; else if (k === 'left' && col > 0) nx = i - g.rows;
+    if (nx >= 0) { if (rep && !vert) return; c.put(nx); if (c.done) c.done(i); return }
+    if (rep) return;   // a held arrow stops at the end of the list
+    const j = boxNext(cs, S.ctl, k, cellBox(c, i)); if (j >= 0) { S.ctl = j; return } }
+  else { if (rep) return; const j = boxNext(cs, S.ctl, k); if (j >= 0) { S.ctl = j; return } }
+  if (k === 'left') menuBack() }   // nothing further left: back to the categories
 function gridMove(c, k) { const g = c.grid, i = c.get(), col = i < g.rows ? 0 : 1, row = col ? i - g.rows : i, last = c.count() - 1; let nx = i;
   if (last < g.rows && (k === 'left' || k === 'right')) k = k === 'right' ? 'down' : 'up';   // (Build 62) one column: ▼ / ▶ the next, ▲ / ◀ the one before (every arrow changes a grabbed box, 2.43)
   if (k === 'down') nx = Math.min(col ? last : g.rows - 1, i + 1); else if (k === 'up') nx = row === 0 ? i : i - 1; else nx = k === 'right' ? (col ? i : Math.min(last, g.rows + row)) : (col ? row : i);
   if (nx !== i) { c.put(nx); if (c.done) c.done(i) } }
+/* THE BUMPERS IN THE MENU (Build 66, Zac 12-18: "what if all 4 bumpers in the menu screen do bumper menu things? But then the only button that changes
+   the music while you're in the menu screen is just the play button ... everything else in the start menu help you navigate the start menu, not the
+   music itself playing in the loop" · "Left would be key, scale would be right" · his pick: LEFT HAND, RIGHT HAND). In the menu no bumper steps the
+   chord or the groove any more (on the play screen they still do). The left pair steps the page's first choice (LB back, L on) and the right pair picks
+   its second (R the first option, RB the second): ENGINE — BASS · BEDS · LEAD | MONO, POLY · CHANGES — the KEY | MAJOR, MINOR · PRESETS — any bumper
+   flips FACTORY | USER. On every other page they rest (the LAB keeps its own: the shoulders test the patch). */
+/* THE WHOLE LIST (Build 66, Zac 12-18: "there should also be an option to press X or Y on the MACHINE and the whole list opens up. exact same size screen
+   as the rightside box. it just clicked into all the options to scroll down and select" · "you might not want to press over 30 times to find the one
+   you want"): X on PATTERN or DIRECTION opens all 40 in the page's own frame — the 16 directions, then the 24 machines. ▲▼ move (hold to fly), ◀▶
+   jump between the two, A picks (you hear it at once, and the list stays open to try another), B or X closes. A finger picks a row. */
+const PL_ROW = 10.4, PL_TOP = 6, PL_VIS = 16, plRow = i => i < nSimple() ? i + 1 : i + 2;   // display rows: a heading, the 16, a heading, the 24
+function plOpen() { S.pickList = {sel: S.dir, top: 0}; plView() }
+function plView() { const P = S.pickList; if (!P) return; const r = plRow(P.sel), n = R.DIRECTIONS.length + 2; P.top = clamp(clamp(P.top, r - PL_VIS + 2, r - 1), 0, Math.max(0, n - PL_VIS)) }
+function plKey(k, rep) { const P = S.pickList, N = R.DIRECTIONS.length;
+  if (k === 'up' || k === 'down') { P.sel = clamp(P.sel + (k === 'down' ? 1 : -1), 0, N - 1); plView() }
+  else if ((k === 'left' || k === 'right') && !rep) { P.sel = k === 'right' ? nSimple() : 0; plView() }
+  else if (k === 'a' && !rep) pickDir(P.sel);
+  else if ((k === 'b' || k === 'x') && !rep) S.pickList = null;
+  else if (k === 'select' && !rep) play(!S.playing);
+  else if (k === 'start' && !rep) { S.pickList = null; resume() } }
+function plTap(px, py) { if (py < PL_TOP || py >= PL_TOP + PL_VIS * PL_ROW) return; const P = S.pickList, r = P.top + Math.floor((py - PL_TOP) / PL_ROW), ns = nSimple(), i = r >= 1 && r <= ns ? r - 1 : r >= ns + 2 ? r - 2 : -1; if (i >= 0 && i < R.DIRECTIONS.length) { P.sel = i; pickDir(i) } }
+function pgPickList() { const P = S.pickList, ns = nSimple(), N = R.DIRECTIONS.length, n = N + 2;
+  for (let r = P.top; r < Math.min(n, P.top + PL_VIS); r++) { const y = PY + PL_TOP + (r - P.top) * PL_ROW;
+    if (r === 0 || r === ns + 1) { hi.text(r ? 'MACHINE' : 'DIRECTION', PX + 8, y + 2.2, {c: MID, sc: .55, track: 1.2}); hi.uline(PX + 8 + hi.textW(r ? 'MACHINE' : 'DIRECTION', .55) + 12, y + 4, PX + PW - 8, y + 4, HAIR); continue }
+    const i = r <= ns ? r - 1 : r - 2, on = i === S.dir, cur = i === P.sel;
+    if (cur) hi.frame(PX + 4, y - .5, PW - 12, PL_ROW - 1, WHITE);
+    if (on) hi.udisc(PX + 11, y + 4.4, 1.5, EMB);
+    hi.text(R.DIRECTIONS[i].name, PX + 17, y + 2, {c: on ? EMB : cur ? WHITE : LIGHT, sc: .62, track: .5}) }
+  const th = Math.max(8, (PH - 12) * PL_VIS / n), ty = PY + PL_TOP + (PH - 12 - th) * (P.top / Math.max(1, n - PL_VIS)); hi.rect(PX + PW - 5, ty, 1.2, th, HG) }   // where you are in the list
+function plWatch() { if (S.pickList && !(S.screen === 'menu' && S.mlv === 1 && MENU[S.menuIdx] && ['PATTERN', 'DIRECTION'].includes(MENU[S.menuIdx].k))) S.pickList = null }
+function menuBumper(k, it) { const cs = ctlsOf(it), by = n => cs.find(q => q.n === n), left = k === 'l2' || k === 'l', d = k === 'l2' ? -1 : 1, pick = (c, v) => { if (c && c.get() !== v) applyStep(c, v - c.get()) };
+  if (it.k === 'SAVES') { S.bank = 1 - S.bank; S.replaceUntil = 0; return }
+  if (it.k === 'ENGINE') { if (left) { const c = by('ENGINE'); if (c) applyStep(c, d) } else pick(by('VOICE'), k === 'r' ? 0 : 1); return }
+  if (it.k === 'CHORDS') { if (left) { const c = by('KEY'); if (c) applyStep(c, d) } else pick(by('MODE'), k === 'r' ? 0 : 1) } }
 function applyStep(c, d) { const n = c.count(), old = c.get(), nx = c.stop ? clamp(old + d, 0, n - 1) : ((old < 0 ? 0 : old) + d + n) % n; if (nx === old && c.stop) return; if (c.ok && !c.ok(nx)) { toast('ONE KEYBOARD STAYS ON'); return }
   c.put(nx); if (c.done) c.done(old) }
 /* THE MOUSE, COMPUTER-STYLE (2.25.1): hover a menu row to see its page, one click opens it · the scroll wheel moves through the menu list, turns
@@ -1539,11 +1956,12 @@ hiCv.addEventListener('wheel', e => { e.preventDefault(); const [x, y] = screenP
   const tw = nowS(); if (tw - (hiCv._w || 0) < .06) return; hiCv._w = tw;   // one step per notch, even on a fast trackpad
   if (S.screen === 'play') { if (S.held) { const f = fxOf(S.held); au.setWet(f.id, Math.max(f.bi ? -100 : 0, Math.min(100, au.wets[f.id] + d * 2))); S.heldUsed = true } else S.cx = clamp(S.cx + d, 1, 8); return }
   if (S.screen !== 'menu') return;
+  if (S.pickList) { plKey(d > 0 ? 'up' : 'down'); return } if (S.recipe) { recipeKey(d > 0 ? 'up' : 'down'); return }   // (Build 66 audit) the open list / recipe takes the wheel
   S.editing = false; S.editOld = null;   // (the wheel changes things directly, like a click: no grab survives it)
   if (x < LISTW) { S.menuIdx = clamp(S.menuIdx - d, 0, MENU.length - 1); S.mlv = 0; return }
   /* over the page: the wheel turns the control under it (or the one in focus) at once, exactly as ◀▶ would. It never PRESSES anything: an action
      (RESET, QUIT, EXPORT, TAP, EDIT) answers only to A or a click — a scroll over the RESET page used to reset the instrument */
-  const cs = ctlsOf(MENU[S.menuIdx]); if (!cs.length) return; if (S.mlv === 0) enterPage();
+  const cs = ctlsOf(MENU[S.menuIdx]); if (!cs.length || MENU[S.menuIdx].k === 'ARCADE') return; if (S.mlv === 0) enterPage();
   const j = ctlAt(x, y), k = j >= 0 ? j : S.ctl, c = cs[k]; if (!c) return; S.ctl = k;
   if (c.k === 'value' || c.k === 'keys') c.step(d); else if (c.k === 'pick') applyStep(c, c.upIsMore ? d : -d); else if (c.k === 'saves') c.step(-d); else if (c.k === 'lab') labPick(S.labSel[S.labEng] - d); else if (c.k === 'rate') (c.by || labRateBy)(d) }, {passive: false});
 hiCv.addEventListener('pointermove', e => { if ((e.buttons & 1) && S.screen === 'play' && S.held) { const [x, y] = screenPoint(e); sliderAt(x, y, false) } });
@@ -1607,6 +2025,8 @@ function pickPad() { let pads = []; try { pads = navigator.getGamepads ? [...nav
   return pads.slice().sort((a, b) => (padLast[b.index] || 0) - (padLast[a.index] || 0) || (b.mapping === 'standard') - (a.mapping === 'standard') || a.index - b.index)[0] }
 const hatDirs = v => { if (!(Math.abs(v) <= 1.05)) return []; const i = ((Math.round((v + 1) * 3.5) % 8) + 8) % 8; return [['up'], ['up', 'right'], ['right'], ['down', 'right'], ['down'], ['down', 'left'], ['left'], ['up', 'left']][i] };
 let stickDir = null;
+let padAge = 0;   // (Build 66 audit) how long ago, in s, the press being handled really happened (a controller is read once a frame)
+const evAge = e => S.screen === 'arcade' && e && e.timeStamp > 0 ? clamp((performance.now() - e.timeStamp) / 1000, 0, .06) : 0;   // (Build 66) a key or a touch: its own time stamp
 function pollPad() {
   const p = nativePad.connected ? nativePad : pickPad();   // inside the apps: their buttons, not the browser's gamepad list
   padHere = !!p; padActive = p; if (!nativePad.connected && padSeen !== padHere) { padSeen = padHere; applyLayout() }
@@ -1634,7 +2054,7 @@ function pollPad() {
   if (R) { const h = axes.length > 9 ? axes[9] : null; if (h != null) for (const d of hatDirs(h)) state[d] = true }   // a raw pad's d-pad is its hat
   for (const k of ['up', 'down', 'left', 'right', 'a', 'b', 'x', 'y', 'l', 'r', 'l2', 'r2', 'select', 'start', 'home']) {
     if (fresh) { padPrev[k] = !!state[k]; continue }   // just connected: whatever is already held must be released first
-    if (state[k] && !padPrev[k]) { down.set(k, {t: nowS(), last: nowS()}); press(k) }
+    if (state[k] && !padPrev[k]) { down.set(k, {t: nowS(), last: nowS()}); padAge = S.screen === 'arcade' && p.timestamp ? clamp((performance.now() - p.timestamp) / 1000, 0, .04) : 0; press(k); padAge = 0 }
     if (!state[k] && padPrev[k]) { down.delete(k); release(k) }
     padPrev[k] = !!state[k];
   }
@@ -1683,7 +2103,7 @@ function drawPlay(t, c) {
   // top bar
   /* (Build 62, the Claude Design layout) TOP LEFT: the sound, big; under it its engine and the level, small. TOP RIGHT: the preset, big; under it ▶ and the tempo. */
   const BIG = 1.05, big = (str, xx, yy, al, room) => { const k = Math.min(BIG, room / (hi.textW(str) + (str.length - 1) * .45)); hi.text(str, xx, yy + 3.6 * (BIG - k), {c: WHITE, sc: k, track: .45, align: al, shadow: INK}) };
-  big(labNow() ? 'LAB · ' + labNow().name : AU.ENGINES[S.engine].sounds[S.sound[S.engine]].name, 8, 6, undefined, 120);
+  big(labPage() ? 'LAB · ' + labPage().name : slotName(S.engine, S.sound[S.engine]), 8, 6, undefined, 120);
   { const ew = hi.text(AU.ENGINES[S.engine].name, 8, 17.5, {c: LIGHT, sc: .5, track: .6, shadow: INK}), lit = Math.round(Math.min(1, ((c && c.m && c.m.rms) || 0) * 1.6) * 16);
     for (let i = 0; i < 16; i++) hi.rect(12 + ew + i * 2, 17.6, 1.2, 3.4, i < lit ? (i < 13 ? LIGHT : EMB) : HD) }   // the level, sixteen cells
   { const bw = hi.text('BPM', W - 8, 18.2, {c: MID, sc: .45, track: .4, align: 'r'}), nw = hi.text(String(S.bpm), W - 10.5 - bw, 17.5, {c: WHITE, sc: .55, track: .4, align: 'r'});
@@ -1732,7 +2152,14 @@ function drawPlay(t, c) {
     hi.text('STEP ' + String(c8 + 1).padStart(2, '0') + '/08', x0, 213.8, {c: on ? LIGHT : DIM, sc: .5, track: .5});
     hi.text('NOTE ' + ((c && c.note) || '--'), W / 2 + 46.2, 213.8, {c: c && c.note ? LIGHT : DIM, sc: .5, track: .5, align: 'r'});
     for (let i = 0; i < 8; i++) { const h = i % 2 ? 2.5 : 4; hi.rect(x0 + i * 11.7, 229.5 - h, 10.5, h, i === c8 ? EMB : i < c8 ? [90, 87, 80] : [42, 42, 42]) } }
-  hi.text(cornerTxt(), W - 8, 213.8, {c: machOn() ? EMB : LIGHT, sc: .55, track: .5, align: 'r'});   // (Build 60) a machine driving says so, in orange
+  /* THE CORNER SHOWS BOTH LAYERS (Build 66, Zac 12-18: "I'm pressing left and right bumper and I'm not seeing that happening. Are those competing
+     things?"): they are not — the GROOVE is the rhythm (LT · RT) and the DIRECTION or MACHINE the notes (◀▶), and both always play. So the corner
+     always names both, GROOVE · DIRECTION (a machine in orange, as since Build 60, with its DRIFT when there is room), and whichever you just changed
+     flashes white */
+  { const m = machOn(), tn = nowS(), fl = t0 => tn - (t0 || -9) < .8, gN = R.PATTERNS[S.pattern].name, dN = m ? machName(m) : R.DIRECTIONS[S.dir].name, dr = m ? (S.drift ? 'DRIFT ' + S.drift : 'LOCKED') : '';
+    const sc = .55, tr = .5, wOf = s => hi.textW(s, sc) + Math.max(0, s.length - 1) * tr, parts = [[gN, fl(S.cfG) ? WHITE : LIGHT], [' · ', MID], [dN, fl(S.cfD) ? WHITE : m ? EMB : LIGHT]];
+    if (dr && parts.reduce((a, [s]) => a + wOf(s) + tr, 0) + wOf(' · ' + dr) + tr <= 98) parts.push([' · ', MID], [dr, m ? EMB : LIGHT]);
+    let x = W - 8 - parts.reduce((a, [s]) => a + wOf(s) + tr, 0) + tr; for (const [s, col] of parts) { hi.text(s, x, 213.8, {c: col, sc, track: tr}); x += wOf(s) + tr } }
   big('CX' + S.cx + ' · ' + R.LEVEL_NAMES[S.cx - 1], W - 8, 222.5, 'r', 92);   // (Zac 12-17: CX8 with no space, clear of the step meter)   // (Build 62) as the PATTERN page writes it
 }
 /* ───────── the menu: the list on the left, a live drawing on the right for whatever row you're on — every line a hairline ───────── */
@@ -1772,11 +2199,12 @@ function drawMenu(t) {
   S.field = inPage && cc ? S.ctl : -1; if (MENU[it].k === 'RANGE' && inPage) S.octSel = S.ctl;
   if (MENU[it].k === 'SAVES' && !inPage) { S.bank = 1; S.recipe = false }   // (Build 61, Zac 12-17: "when you hover over presets [it] should always show and lead with FACTORY, not USER")
   for (const q in chipHalf) delete chipHalf[q]; legends.length = 0;
-  ({RESET: pgReset, ENGINE: pgEngine, CHORDS: pgChords, NOTES: pgNotes, SOUND: pgSound, PATTERN: pgPattern, DIRECTION: pgDirection, RANGE: pgRange, TEMPO: pgTempo, DRUMS: pgDrums, SAVES: pgSaves, EXPORT: pgExport, BUTTONS: pgButtons, VISUAL: pgVisual, LAB: pgLab, ABOUT: pgAbout, QUIT: pgQuit})[MENU[it].k](L, t);
+  if (S.pickList) pgPickList(); else ({RESET: pgReset, ENGINE: pgEngine, CHORDS: pgChords, NOTES: pgNotes, SOUND: pgSound, PATTERN: pgPattern, DIRECTION: pgDirection, RANGE: pgRange, TEMPO: pgTempo, DRUMS: pgDrums, SAVES: pgSaves, EXPORT: pgExport, BUTTONS: pgButtons, VISUAL: pgVisual, ARCADE: pgArcade, LAB: pgLab, ABOUT: pgAbout, QUIT: pgQuit})[MENU[it].k](L, t);
   /* the control you are on: a white frame (BOX GLOW); a chooser box wears ◀ ▶ at its ends (see chips); the hint below says what ◀▶ and A do */
-  if (inPage && cc && !cc.noFrame) { const [bx, by, bw, bh] = cc.box(); hi.frame(PX + bx, PY + by, bw, bh, S.editing ? EMB : WHITE); const lg = legends.find(q => Math.abs(q.x - PX - bx) < .5 && Math.abs(q.y - PY - by) < .5); if (lg) lg.draw(true) }   // (Build 62) a legend keeps its gap in the focus frame   // (Zac 12-16: one neat line — white while moving, orange while grabbed)   // (2.43) moving = white · grabbed = orange
+  /* (Build 66) on a list (the engines, the sounds) the frame sits on the picked row, not round the whole list */
+  if (inPage && cc && !cc.noFrame && !S.pickList) { const [bx, by, bw, bh] = cc.box(), fb = cc.row && cc.row.at() >= 0 && cc.row.at() < cc.row.n() ? cc.row.rect(cc.row.at()) : cc.grid && cc.k === 'pick' ? cellBox(cc, Math.max(0, cc.get())) : [bx, by, bw, bh]; hi.frame(PX + fb[0], PY + fb[1], fb[2], fb[3], S.editing ? EMB : WHITE); const lg = legends.find(q => Math.abs(q.x - PX - bx) < .5 && Math.abs(q.y - PY - by) < .5); if (lg) lg.draw(true) }   // (Build 62) a legend keeps its gap in the focus frame   // (Zac 12-16: one neat line — white while moving, orange while grabbed)   // (2.43) moving = white · grabbed = orange
   hi.uline(0, 220, W, 220, HAIR);
-  { const say = t < S.toastUntil && !!S.toast; if (say) hi.text(S.toast, 160, 227.6, {c: EMB, sc: .67, track: .5, align: 'c'}); else hintBar(hintOf(MENU[it]), 230) }
+  { const say = t < S.toastUntil && !!S.toast; if (say) hi.text(S.toast, 160, 227.6, {c: EMB, sc: .67, track: .5, align: 'c'}); else hintBar(hintOf(MENU[it]), 230, inPage ? PX : 16.5, inPage ? PX + PW : PX - 6) }
 }
 /* THE MENU ICONS (2.22, Zac 12-15: "make every icon TE level"). One system: every icon sits in the same 8 × 8 box, drawn with the same
    single stroke, plain geometry only, and each carries ONE solid accent — the part that says what it is (an arrowhead, a key, a weight). */
@@ -1786,7 +2214,7 @@ function menuIcon(k, x, y, c) { const g = hi.pen(c, 255, hi.lw * 1.2), P = Math.
   const head = (px, py, ang, len, wid) => { const ux = Math.cos(ang), uy = Math.sin(ang); tri(px, py, px - ux * len - uy * wid, py - uy * len + ux * wid, px - ux * len + uy * wid, py - uy * len - ux * wid) };   // a solid arrowhead pointing along ang
   g.beginPath();
   if (k === 'RESET') { const e = -P * .5; g.arc(x, y, 3.3, -P * .12, e + P * 2 - .05); head(x + 1.6, y - 3.3, 0, 1.8, 1.25) }                                    // ↻ round, its head solid at the top, pointing on
-  else if (k === 'ENGINE') { const tl = -.28, rx = 4, ry = 1.3, at = a => [x + Math.cos(tl) * rx * Math.cos(a) - Math.sin(tl) * ry * Math.sin(a), y + Math.sin(tl) * rx * Math.cos(a) + Math.cos(tl) * ry * Math.sin(a)];
+  else if (k === 'WORLD') { const tl = -.28, rx = 4, ry = 1.3, at = a => [x + Math.cos(tl) * rx * Math.cos(a) - Math.sin(tl) * ry * Math.sin(a), y + Math.sin(tl) * rx * Math.cos(a) + Math.cos(tl) * ry * Math.sin(a)];
     const ring = (a0, a1) => { const [px, py] = at(a0); g.moveTo(px, py); g.ellipse(x, y, rx, ry, tl, a0, a1) };
     ring(P, P * 1.5 - .62); ring(P * 1.5 + .62, P * 2); ring(0, P); dot(x, y, 2.3); const [mx, my] = at(-.35); fdot(mx, my, .62) }   // a ringed world (the far ring hidden behind it), a solid moon on the ring
   else if (k === 'CHORDS') { g.rect(x - 4, y - 3, 8, 6); for (const kx of [-2, 0, 2]) { g.moveTo(x + kx, y); g.lineTo(x + kx, y + 3) } for (const kx of [-2, 0, 2]) box(x + kx - .55, y - 3, 1.1, 3.2) }   // four white keys, three black (solid)
@@ -1803,31 +2231,39 @@ function menuIcon(k, x, y, c) { const g = hi.pen(c, 255, hi.lw * 1.2), P = Math.
   else if (k === 'BUTTONS') { for (const [dx, dy] of [[0, -2.8], [0, 2.8], [-2.8, 0]]) dot(x + dx, y + dy, 1.2); fdot(x + 2.8, y, 1.2) }   // the four buttons, A (right) solid
   else if (k === 'VISUAL') { for (const [sx, sy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { g.moveTo(x + sx * 4, y + sy * 1.2); g.lineTo(x + sx * 4, y + sy * 3.2); g.lineTo(x + sx * 1.8, y + sy * 3.2) } box(x - 1.6, y - 1.2, 3.2, 2.4) }   // four corners round a solid picture (Build 61)
   else if (k === 'ABOUT') { g.arc(x, y, 3.6, 0, P * 2); g.moveTo(x, y - .2); g.lineTo(x, y + 2.2); fdot(x, y - 2, .55) }   // (Build 62) an i in a circle
-  else if (k === 'LAB') { g.moveTo(x - 1.4, y - 4); g.lineTo(x - 1.4, y - 1); g.lineTo(x - 4, y + 3.6); g.lineTo(x + 4, y + 3.6); g.lineTo(x + 1.4, y - 1); g.lineTo(x + 1.4, y - 4); g.moveTo(x - 2.4, y - 4); g.lineTo(x + 2.4, y - 4) }   // a flask
+  else if (k === 'ENGINE' || k === 'LAB') { g.moveTo(x - 1.4, y - 4); g.lineTo(x - 1.4, y - 1); g.lineTo(x - 4, y + 3.6); g.lineTo(x + 4, y + 3.6); g.lineTo(x + 1.4, y - 1); g.lineTo(x + 1.4, y - 4); g.moveTo(x - 2.4, y - 4); g.lineTo(x + 2.4, y - 4) }   // a flask — ENGINE's now (Build 66, Zac 12-18: "maybe the beaker is cooler"); the ringed world above is kept, unused
+  else if (k === 'ARCADE') { g.moveTo(x + 4.4, y + 1.4); g.ellipse(x, y + 1.4, 4.4, 1.7, 0, 0, P * 2); F.push(f => { f.moveTo(x + 2.3, y + .5); f.arc(x, y + .5, 2.3, 0, P, true); f.closePath() }) }   // a saucer, its dome solid
   else if (k === 'QUIT') { g.arc(x, y + .4, 3.3, -P * .3, P * 1.3); box(x - .55, y - 4, 1.1, 3.9) }   // the power mark, its stem solid
   g.stroke();
   if (F.length) { g.fillStyle = g.strokeStyle; g.beginPath(); F.forEach(fn => fn(g)); g.fill() } }
 /* a hint line is drawn AND remembered, so a finger or the mouse can press what it says: "A LOAD" is a button, "◀▶ SLOT" is two (Zac 12-16:
    everything on the screen answers to touch) */
 const hints = [];
+A.hints = () => hints.map(h => ({s: h.s, cut: h.cut || 0}));   // (Build 66) for the tests: what the bottom line says, and how much of it had to go
 function hint(s, x, y, o) { const w = hi.text(s, x, y, o); hints.push({s, y, x0: o && o.align === 'c' ? x - w / 2 : o && o.align === 'r' ? x - w : x}) }
 /* (Build 62, the menu law) THE HINT BAR: "A LOAD · B BACK" drawn as buttons and words — arrows as a d-pad, A a filled orange disc, B X Y
    outlined discs, the rest as small keys — centred, 11 apart; every hint stays a button for a finger or the mouse */
 const btnR = () => hi.scOf(.5) > .5 ? 4.15 : 3.75;   // (Build 64) a button's ring: a little roomier where the letter is drawn bigger (a small screen), so the letter sits centred with air round it
 function btnGlyph(k, x, cy) {   // draws the button for key word k with its left edge at x; returns its width
-  if (/^[▲▼◀▶]+$/.test(k)) { const g = hi.pen(LIGHT), r = 4.2, a = 1.35; g.beginPath(); g.moveTo(x + r - a, cy - r); g.lineTo(x + r + a, cy - r); g.lineTo(x + r + a, cy - a); g.lineTo(x + 2 * r, cy - a); g.lineTo(x + 2 * r, cy + a); g.lineTo(x + r + a, cy + a); g.lineTo(x + r + a, cy + r); g.lineTo(x + r - a, cy + r); g.lineTo(x + r - a, cy + a); g.lineTo(x, cy + a); g.lineTo(x, cy - a); g.lineTo(x + r - a, cy - a); g.closePath(); g.stroke(); return 2 * r }
+  if (/^[▲▼◀▶]+$/.test(k)) { const g = hi.pen(LIGHT), r = 4.2, a = 1.35; g.beginPath(); g.moveTo(x + r - a, cy - r); g.lineTo(x + r + a, cy - r); g.lineTo(x + r + a, cy - a); g.lineTo(x + 2 * r, cy - a); g.lineTo(x + 2 * r, cy + a); g.lineTo(x + r + a, cy + a); g.lineTo(x + r + a, cy + r); g.lineTo(x + r - a, cy + r); g.lineTo(x + r - a, cy + a); g.lineTo(x, cy + a); g.lineTo(x, cy - a); g.lineTo(x + r - a, cy - a); g.closePath(); g.stroke(); /* (Build 66, Zac 12-18: "MY D PAD on the sub menu screen fail to show which direction to click") the arms to press are filled */ if (k.includes('▲')) hi.rect(x + r - a, cy - r, 2 * a, r - a, LIGHT); if (k.includes('▼')) hi.rect(x + r - a, cy + a, 2 * a, r - a, LIGHT); if (k.includes('◀')) hi.rect(x, cy - a, r - a, 2 * a, LIGHT); if (k.includes('▶')) hi.rect(x + r + a, cy - a, r - a, 2 * a, LIGHT); return 2 * r }
   if (k === 'A' || k === 'B' || k === 'X' || k === 'Y') { const r = btnR(); if (k === 'A') hi.udisc(x + r, cy, r, EMB); else hi.ucirc(x + r, cy, r, LIGHT); hi.text(k, x + r + .1, cy - 1.75, {c: k === 'A' ? INK : LIGHT, sc: .5, align: 'c'}); return 2 * r }
   const w = hi.textW(k, .5) + 5; hi.frame(x, cy - 3.5, w, 7, LIGHT); hi.text(k, x + w / 2, cy - 1.75, {c: LIGHT, sc: .5, align: 'c'}); return w }
-function hintBar(s, cy) { const segs = s.split(' · ').map(seg => { const sp = seg.indexOf(' '), k = sp > 0 ? seg.slice(0, sp) : seg, w = sp > 0 ? seg.slice(sp + 1) : ''; return {k, w} }), keyed = q => /^([▲▼◀▶]+|A|B|X|Y|L|R|LB|RB|START|SELECT)$/.test(q.k);
+/* WHERE THE BOTTOM LINE STANDS (Build 66, Zac 12-18: "they should probably be under the text ... choose and open all the way left. And then when you
+   select a menu, put as many of the text options as you can with the right side of the page framing out its paragraph space"): it starts at x0 and
+   stays inside x1 — on the list, under the list from its left edge; on a page, inside the page's frame from its left edge. When it is too long the gaps
+   close up first, then MOVE goes (the arrows explain themselves), then the last words */
+function hintBar(s, cy, x0 = 6, x1 = 314) { let segs = s.split(' · ').map(seg => { const sp = seg.indexOf(' '), k = sp > 0 ? seg.slice(0, sp) : seg, w = sp > 0 ? seg.slice(sp + 1) : ''; return {k, w} }), keyed = q => /^([▲▼◀▶]+|A|B|X|Y|L|R|LB|RB|LT|RT|START|SELECT)$/.test(q.k);
   const tw = q => hi.textW(q.w, .67) + (q.w.length - 1) * .5, gw = q => keyed(q) ? (/^[▲▼◀▶]+$/.test(q.k) ? 8.4 : /^[ABXY]$/.test(q.k) ? 2 * btnR() : hi.textW(q.k, .5) + 5) : hi.textW(q.k, .67) + (q.k.length - 1) * .5;
-  const wid = q => keyed(q) ? gw(q) + (q.w ? 4 + tw(q) : 0) : gw(q) + (q.w ? 3 + tw(q) : 0), total = segs.reduce((a, q) => a + wid(q), 0) + 11 * (segs.length - 1);
-  let x = Math.max(6, 160 - total / 2); const h = {s, y: cy - 4, segs: []};
+  const wid = q => keyed(q) ? gw(q) + (q.w ? 4 + tw(q) : 0) : gw(q) + (q.w ? 3 + tw(q) : 0); let gap = 11, cut = 0; const total = () => segs.reduce((a, q) => a + wid(q), 0) + gap * (segs.length - 1);
+  while (total() > x1 - x0 && gap > 6) gap -= .5;
+  while (total() > x1 - x0 && segs.length > 1) { const mv = segs.findIndex(q => q.k === '▲▼◀▶' && q.w === 'MOVE'); segs.splice(mv >= 0 ? mv : segs.length - 1, 1); cut++ }
+  let x = x0; const h = {s, y: cy - 4, segs: [], cut};
   for (const q of segs) { const x0 = x; if (keyed(q)) { x += btnGlyph(q.k, x, cy); if (q.w) { x += 4; x += hi.text(q.w, x, cy - 2.35, {c: LIGHT, sc: .67, track: .5}) } }
     else { x += hi.text(q.k + (q.w ? ' ' + q.w : ''), x, cy - 2.35, {c: LIGHT, sc: .67, track: .5}) }
-    h.segs.push({x0, x1: x, k: q.k}); x += 11 }
+    h.segs.push({x0, x1: x, k: q.k}); x += gap }
   hints.push(h) }
 function hintTap(x, y) { for (const h of hints) { if (h.segs) { if (y < h.y - 4 || y > h.y + 12) continue; for (const g of h.segs) { if (x < g.x0 - 3 || x > g.x1 + 3) continue; const k = g.k, mid = (g.x0 + g.x1) / 2;
-        if (k === '◀▶') tapKey(x < mid ? 'left' : 'right'); else if (k === '▲▼' || k === '▲▼◀▶') tapKey(y < h.y + 4 ? 'up' : 'down'); else { const key = {A: 'a', B: 'b', X: 'x', Y: 'y', SELECT: 'select', START: 'start'}[k]; if (key) tapKey(key) } return true } continue }
+        if (k === '◀▶') tapKey(x < mid ? 'left' : 'right'); else if (k === '▲▼' || k === '▲▼◀▶') tapKey(y < h.y + 4 ? 'up' : 'down'); else { const key = {A: 'a', B: 'b', X: 'x', Y: 'y', SELECT: 'select', START: 'start', LB: 'l', RB: 'r', LT: 'l2', RT: 'r2', '◀': 'left', '▶': 'right', '▲': 'up', '▼': 'down'}[k]; if (key) tapKey(key) } return true } continue }
     if (y < h.y - 4 || y > h.y + 11) continue; let at = 0;
     for (const seg of h.s.split(' · ')) { const x0 = h.x0 + at * 6, wd = seg.length * 6; at += seg.length + 3; if (x < x0 - 3 || x > x0 + wd + 3) continue; const k = seg.split(' ')[0];
       if (k === '◀▶') tapKey(x < x0 + wd / 2 ? 'left' : 'right'); else if (k === '▲▼') tapKey(x < x0 + wd / 2 ? 'up' : 'down'); else { const key = {A: 'a', B: 'b', X: 'x', Y: 'y', SELECT: 'select', START: 'start'}[k]; if (key) tapKey(key) }
@@ -1875,11 +2311,12 @@ function chips(names, sel, y, on, dim) { const n = names.length, w = hi.textW(na
  }   // (2.36: no neighbours either side — just the choice)
 /* a dial: a 270° sweep, 5 straight up (the detent tick), the value in orange when it's the one being turned */
 // shown: what to print under it (the drum FILTER prints LO 4 / HI 3 / 0)
-function dial(x, y, r, v10, name, on, shown, mode) { const a0 = Math.PI * .75, a1 = a0 + Math.PI * 1.5, av = a0 + (a1 - a0) * v10 / 10, top = Math.PI * 1.5;
+function dial(x, y, r, v10, name, on, shown, mode, cmp) { const a0 = Math.PI * .75, a1 = a0 + Math.PI * 1.5, av = a0 + (a1 - a0) * v10 / 10, top = Math.PI * 1.5;
   hi.ucirc(x, y, r, HD, 255, a0, a1); if (mode === 'bi') { if (Math.abs(av - top) > .01) hi.ucirc(x, y, r, EMB, 255, Math.min(top, av), Math.max(top, av)) } else if (av > a0 + .01) hi.ucirc(x, y, r, EMB, 255, a0, av);   // the value arc: the one accent (the design)
   if (mode) hi.uline(x, y - r - 2.5, x, y - r - 1, MID);
   hi.uline(x, y, x + Math.cos(av) * (r - 2), y + Math.sin(av) * (r - 2), WHITE);
-  hi.text(name, x, y + r + 6.5, TX(on ? WHITE : LIGHT, {align: 'c'})); hi.text(shown != null ? String(shown) : String(v10), x, y + r + 16.5, TX(on && S.editing ? EMB : WHITE, {align: 'c'})) }   // (Build 62) name and value one style
+  const dn = cmp ? 4.2 : 6.5, dv = cmp ? 11.6 : 16.5, ts = cmp ? {align: 'c', sc: .6, track: .55} : {align: 'c'};   // (Build 66) compact: two rows of dials on one page
+  hi.text(name, x, y + r + dn, TX(on ? WHITE : LIGHT, ts)); hi.text(shown != null ? String(shown) : String(v10), x, y + r + dv, TX(on && S.editing ? EMB : WHITE, ts)) }   // (Build 62) name and value one style
 /* small hairline pictures of the three worlds */
 /* the dodecahedron's twenty corners and thirty edges (the LEAD icon, Build 62) */
 const DODECA_V = (() => { const f = (1 + Math.sqrt(5)) / 2, g = 1 / f, v = []; for (const x of [-1, 1]) for (const y of [-1, 1]) for (const z of [-1, 1]) v.push([x, y, z]);
@@ -1909,33 +2346,102 @@ function iconWorld(e, cx, cy, t, L, lit, k) { k = k || 1;   // k: smaller in a t
 /* a ledger row: label ········· value */
 function ledger(k, v, y, hot) { hi.text(k, PX + 8, y, {c: MID}); const lw = hi.textW(k) + 4, vw = hi.textW(v) + 4; hi.dash(PX + 8 + lw, y + 5, PX + PW - 8 - vw, y + 5, HD, 255, 1, 3); hi.text(v, PX + PW - 8, y, {c: hot ? WHITE : DIM, align: 'r'}) }
 /* (Build 62, the menu law · 01-Reset) how far each thing RESET touches is from home, as an angle from 12 o'clock */
-const grooveDirty = () => S.pattern !== 0 || S.dir !== 0 || S.rate !== 1 || S.gate !== 5 || S.swing !== 0 || S.shape.some(en => en.some(sh => sh.some(v => v !== 5)));
+const grooveDirty = () => S.pattern !== 0 || S.dir !== 0 || S.rate !== 1 || S.gate !== 5 || S.swing !== 0 || S.shape.some(en => en.some(sh => sh.some((v, k) => v !== SHAPE_DEF[k])));
 const fxCount = () => Object.values(au.wets).filter(w => w !== 0).length + S.dfx.filter(v => v).length;
-function resetAngles() { const far = f => f > 0 ? (.12 + .7 * Math.min(1, f)) * Math.PI * 2 : 0, gd = [S.pattern !== 0, S.dir !== 0, S.rate !== 1, S.gate !== 5, S.swing !== 0, S.shape.some(en => en.some(sh => sh.some(v => v !== 5)))].filter(Boolean).length;
-  return {fx: far(fxCount() / 8), cx: far((S.cx - 1) / 7), gr: far(gd / 6), dr: S.drums ? far((S.drumLv + 1) / 3) : 0} }
+/* (Build 66, the RESET handoff) each setting is a ship on an orbit notched once per value it can take; the ship sits as many notches clockwise of 12 o'clock
+   as the setting is steps from home — θ = position / steps × 360° */
+const rsSteps = () => ({fx: Object.keys(au.wets).length + DRUM_KNOBS.length + 1, cx: 8, gr: 7, key: 12, dr: 4});
+function resetAngles() { const st = rsSteps(), gd = [S.pattern !== 0, S.dir !== 0, S.rate !== 1, S.gate !== 5, S.swing !== 0, S.shape.some(en => en.some(sh => sh.some((v, k) => v !== SHAPE_DEF[k])))].filter(Boolean).length,
+    pos = {fx: Math.min(st.fx - 1, fxCount()), cx: clamp(S.cx - 1, 0, 7), gr: gd, key: 0, dr: S.drums ? clamp(S.drumLv + 1, 1, 3) : 0}, o = {};
+  for (const k in pos) o[k] = pos[k] / st[k] * Math.PI * 2; return o }
+/* RESET (Build 66, Zac 12-18: "do your best to integrate these visual systems into a new reset page ... reset is the only button. You just click A and it
+   happens" · "box off and make sure the spacing is good on that whole bottom row" · "the orange lines with all the spaceships could be thinner so the
+   spaceships stick out more"), after his Claude Design handoff (Claude Design/RESET/Reset Claude Design OG): a planetary map. The planet is the button
+   and the only glow; each thing RESET touches is a ship on its own notched orbit — EFFECTS + KNOBS (manta), COMPLEXITY (ufo), GROOVE + DIALS (jet),
+   CHORDS KEY TEMPO (satellite: reset never moves it, so it stays home, muted, in a dashed box) and DRUMS (probe). Home is 12 o'clock; a ship off
+   home sits clockwise, orange, locked in brackets, with a fine trail. A flies every ship home counter-clockwise, each in time with its own arc
+   (the longest ~0.6 s), the numbers counting down live; each turns white as it lands, then the glow fades. No words on the map: the corners hold
+   numbers only (orbit size and angle · arc home · ships away · total arc), the names live in the boxed key under it. */
+const RS_ORB = [['fx', 62], ['cx', 54], ['gr', 46], ['key', 38], ['dr', 30]], RS_DUR = .6;
+const mixC = (a, b, f) => [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, a[2] + (b[2] - a[2]) * f];
+/* the five ships, exactly the handoff's shapes: nose up on a 20 × 20 box about 0,0, solid with BG cut-outs; s = logical units per box unit */
+function rsShip(k, x, y, rot, c, s) { const g = hi.ctx, TAU = Math.PI * 2; g.save(); g.translate(x, y); g.rotate(rot); g.scale(s, s); g.lineCap = 'butt';
+  const ink = col => { hi.pen(col); g.fillStyle = g.strokeStyle }, disc = (px, py, r) => { g.beginPath(); g.arc(px, py, r, 0, TAU); g.fill() },
+    poly = p => { g.beginPath(); for (let i = 0; i < p.length; i += 2) if (i) g.lineTo(p[i], p[i + 1]); else g.moveTo(p[i], p[i + 1]); g.closePath(); g.fill() },
+    seg = (w, ...p) => { g.lineWidth = w; g.beginPath(); for (let i = 0; i < p.length; i += 4) { g.moveTo(p[i], p[i + 1]); g.lineTo(p[i + 2], p[i + 3]) } g.stroke() };
+  ink(c);
+  if (k === 'fx') { g.beginPath(); g.moveTo(0, -6.8); g.bezierCurveTo(3.2, -6.8, 5.4, -2.4, 8.8, 3); g.lineTo(6.2, 3.8); g.bezierCurveTo(4.2, 1.8, 2.4, 1.6, 1.3, 2.6); g.lineTo(0, 7.6); g.lineTo(-1.3, 2.6);
+    g.bezierCurveTo(-2.4, 1.6, -4.2, 1.8, -6.2, 3.8); g.lineTo(-8.8, 3); g.bezierCurveTo(-5.4, -2.4, -3.2, -6.8, 0, -6.8); g.closePath(); g.fill(); ink(BG); disc(0, -2.6, 1.2) }   // manta
+  else if (k === 'cx') { disc(0, 0, 7); ink(BG); disc(0, 0, 3.6); for (let q = 0; q < 6; q++) disc(5.3 * Math.cos(q * Math.PI / 3), 5.3 * Math.sin(q * Math.PI / 3), .7); ink(c); disc(0, 0, 2.2) }   // ufo
+  else if (k === 'gr') poly([0, -8.5, 1.3, -4.5, 1.3, -1.2, 7.8, 3.6, 7.8, 5.2, 1.3, 3.2, 1.1, 5.4, 3.8, 7.6, 3.8, 8.4, 0, 7.6, -3.8, 8.4, -3.8, 7.6, -1.1, 5.4, -1.3, 3.2, -7.8, 5.2, -7.8, 3.6, -1.3, -1.2, -1.3, -4.5]);   // jet
+  else if (k === 'key') { g.fillRect(-2.6, -4.2, 5.2, 8.4); g.fillRect(-9.4, -2.8, 5, 5.6); g.fillRect(4.4, -2.8, 5, 5.6); seg(1.2, -4.4, 0, -2.6, 0, 2.6, 0, 4.4, 0); seg(1, 0, -4.2, 0, -7.8); disc(0, -8.3, 1.1);
+    ink(BG); seg(.7, -6.9, -2.8, -6.9, 2.8, 6.9, -2.8, 6.9, 2.8); g.fillRect(-1.2, -1.6, 2.4, 2.4) }   // satellite
+  else { poly([0, -8.4, 1.7, -1.7, 8.4, 0, 1.7, 1.7, 0, 8.4, -1.7, 1.7, -8.4, 0, -1.7, -1.7]); disc(0, 0, 3.2); ink(BG); disc(0, 0, 1.5) }   // probe
+  g.restore() }
 function pgReset() {
-  const now = nowS(), u = Math.min(1, (now - (S.resetFlash || -9)) / .6), sweep = u < 1 && S.resetFrom, ease = 1 - Math.pow(1 - u, 3), a = resetAngles(), cx = PC, cy = PY + 54.8;
-  const ang = k => sweep ? S.resetFrom[k] * (1 - ease) : a[k], dirty = a.fx || a.cx || a.gr || a.dr, ring = dirty ? [96, 38, 16] : HD;
-  /* the dial: rings, a tick every 6°, longer every 30°, the home mark on top */
-  for (const r of [10.8, 19, 27.2, 35.4, 43.6]) hi.ucirc(cx, cy, r, ring);
-  for (let k = 0; k < 60; k++) { const t = k / 60 * Math.PI * 2 - Math.PI / 2, mj = k % 5 === 0, r0 = mj ? 47 : 48; hi.uline(cx + Math.cos(t) * r0, cy + Math.sin(t) * r0, cx + Math.cos(t) * 49.8, cy + Math.sin(t) * 49.8, mj ? (dirty ? EMB : LIGHT) : DIM) }
-  { const g = hi.pen(dirty ? EMB : WHITE); g.fillStyle = g.strokeStyle; g.beginPath(); g.moveTo(cx - 2, PY + 1.2); g.lineTo(cx + 2, PY + 1.2); g.lineTo(cx, PY + 4); g.closePath(); g.fill() }
-  /* the needles, each to its symbol: ● effects · ■ complexity · ◆ groove · ○ the key (stays) · ▲ drums */
-  const sym = (k, x, y, c) => { const g = hi.pen(c); g.fillStyle = g.strokeStyle; g.beginPath();
-    if (k === 'fx') { g.arc(x + .25, y + .25, 1.5, 0, Math.PI * 2); g.fill() } else if (k === 'cx') { g.rect(x - 1.4, y - 1.4, 2.8, 2.8); g.fill() } else if (k === 'gr') { g.moveTo(x, y - 1.9); g.lineTo(x + 1.9, y); g.lineTo(x, y + 1.9); g.lineTo(x - 1.9, y); g.closePath(); g.fill() }
-    else if (k === 'dr') { g.moveTo(x, y - 1.8); g.lineTo(x + 1.8, y + 1.4); g.lineTo(x - 1.8, y + 1.4); g.closePath(); g.fill() } else { hi.udisc(x, y, 1.5, BG); hi.ucirc(x, y, 1.5, c) } };
-  const keyA = S.key / 12 * Math.PI * 2, at = (t, r) => [cx + Math.sin(t) * r, cy - Math.cos(t) * r];
-  { const [x, y] = at(keyA, 19); hi.dash(cx, cy, x, y, MID, 255, 1, 1.5); sym('key', x, y, MID) }
-  [['dr', 10.8], ['gr', 27.2], ['cx', 35.4], ['fx', 43.6]].forEach(([k, r]) => { const t = ang(k), [x, y] = at(t, r), c = a[k] && !sweep ? EMB : t > .01 ? EMB : sweep || !dirty ? WHITE : MID; hi.uline(cx, cy, x, y, c); sym(k, x, y, c) });
-  hi.udisc(cx, cy, 2, BG); hi.ucirc(cx, cy, 2, WHITE);
-  /* the legend: what each symbol is, where it is now ▶ where RESET takes it */
-  const rows = [['fx', 'EFFECTS + KNOBS', a.fx ? fxCount() + ' ▶' : '', '0'], ['cx', 'COMPLEXITY', a.cx ? S.cx + ' ▶' : '', '1'], ['gr', 'GROOVE + DIALS', '', 'DEFAULT'], ['key', 'CHORDS KEY TEMPO', '', 'STAY'], ['dr', 'DRUMS', a.dr ? fitW(BEATS[S.drums].name, 50) + ' ▶' : '', 'OFF']];
-  rows.forEach(([k, nm, from, to], i) => { const y = PY + 116.4 + i * 11.5, hot = k !== 'key' && a[k] > 0, stay = k === 'key', nc = stay ? LIGHT : hot || !dirty ? WHITE : LIGHT;
-    sym(k, PX + 28.5, y, stay ? MID : hot ? EMB : nc); hi.text(nm, PX + 34, y - 2.5, TX(nc, {track: .45}));
-    if (from) hi.text(from, PX + 133, y - 2.5, TX(LIGHT, {align: 'r', track: .45}));
-    hi.text(to, PX + 175, y - 2.5, TX(stay ? MID : hot ? EMB : nc, {align: 'r', track: .45})); hi.uline(PX + 25, y + 5.75, PX + 175, y + 5.75, HAIR) });
-  hi.uline(PX + 25, PY + 110.65, PX + 175, PY + 110.65, HAIR);
-
+  const TAU = Math.PI * 2, now = nowS(), T = now - (S.resetFlash || -99), A0 = resetAngles(), F = S.resetFrom, cx = PC, cy = PY + 72, MX0 = PX + 6, MX1 = PX + 193, MY0 = PY - 2, MY1 = PY + 146;
+  const ease = u => u < .5 ? 2 * u * u : 1 - Math.pow(2 - 2 * u, 2) / 2;
+  let maxArc = 0; if (F) for (const [k, r] of RS_ORB) if (k !== 'key') maxArc = Math.max(maxArc, r * (F[k] || 0));
+  const sweep = !!F && maxArc > 0 && T >= 0 && T < RS_DUR + .35;
+  /* where each ship is now: its angle, and how white it has turned (1 = home) */
+  const at = {}; for (const [k, r] of RS_ORB) { if (k === 'key') { at[k] = {t: 0, w: 1, back: false}; continue }
+    if (sweep && F[k] > .001) { const d = Math.max(.12, RS_DUR * r * F[k] / maxArc), u = clamp(T / d, 0, 1); at[k] = {t: F[k] * (1 - ease(u)), w: clamp((T - d) / .12, 0, 1), back: u < 1} }
+    else at[k] = {t: A0[k], w: A0[k] > .001 ? 0 : 1, back: false} }
+  const away = RS_ORB.filter(([k]) => k !== 'key' && at[k].t > .001).length, hot = RS_ORB.some(([k]) => k !== 'key' && at[k].w < 1);
+  /* 1 · the starfield, only far out */
+  for (let k = 0; k < 60; k++) { const sx = MX0 + hashU(k * 7 + 7) * (MX1 - MX0), sy = MY0 + hashU(k * 13 + 7) * (MY1 - MY0); if (Math.hypot(sx - cx, sy - cy) < 69) continue; hi.udisc(sx, sy, .25 + .15 * hashU(k * 3 + 1), WHITE, 26 + 76 * hashU(k * 5 + 2)) }
+  /* 2 · the crosshair: a hairline across, ticks every 5 (longer every 25) both ways, 60 and 120 under it; the upper ticks fainter */
+  hi.uline(MX0 + 3, cy, MX1 - 3, cy, HAIR);
+  for (let d = 5; d <= 92; d += 5) { const l = d % 25 === 0 ? 2 : 1, c = d % 25 === 0 ? DIM : HD;
+    for (const sg of [-1, 1]) { const x = cx + sg * d; if (x > MX0 + 3 && x < MX1 - 3) hi.uline(x, cy - l, x, cy + l, c); const y = cy + sg * d; if (y > MY0 + 1 && y < MY1 - 1) hi.uline(cx - l, y, cx + l, y, c, sg < 0 ? 102 : 255) } }
+  for (const [d, lb] of [[30, '60'], [60, '120']]) for (const sg of [-1, 1]) hi.text(lb, cx + sg * d, cy + 3, {c: MID, sc: .39, align: 'c'});
+  /* 3 · the bearing ring: a tick every 3°, longer every 30° */
+  for (let q = 0; q < 120; q++) { const t = q / 120 * TAU, mj = q % 10 === 0, r1 = 65.5 + (mj ? 2.5 : 1), g = hi.pen(mj ? MID : HD, 255, hi.lw * .8); g.beginPath(); g.moveTo(cx + Math.sin(t) * 65.5, cy - Math.cos(t) * 65.5); g.lineTo(cx + Math.sin(t) * r1, cy - Math.cos(t) * r1); g.stroke() }
+  /* 4 · the baseline (home) and its marker */
+  hi.dash(cx, cy - 26, cx, cy - 69.5, away ? MID : LIGHT, 255, 1, 2.5);
+  { const g = hi.pen(WHITE); g.fillStyle = g.strokeStyle; g.beginPath(); g.moveTo(cx - 2, cy - 73.5); g.lineTo(cx + 2, cy - 73.5); g.lineTo(cx, cy - 70.5); g.closePath(); g.fill() }
+  /* 5 · the orbits, notched once per value (the held one dashed) · 6 · each trail and its home slot */
+  const st = rsSteps();
+  for (const [k, r] of RS_ORB) { { const g = hi.pen(HD); if (k === 'key') g.setLineDash([1, 1.5]); g.beginPath(); g.arc(cx + .25, cy + .25, r, 0, TAU); g.stroke(); g.setLineDash([]) }
+    for (let q = 1; q < st[k]; q++) { const t = q / st[k] * TAU, s = Math.sin(t), c0 = Math.cos(t); hi.uline(cx + s * (r - 1.25), cy - c0 * (r - 1.25), cx + s * (r + 1.25), cy - c0 * (r + 1.25), MID) } }
+  for (const [k, r] of RS_ORB) { const t = at[k].t; if (t <= .001) continue;
+    const g = hi.pen(EMB, 255, hi.lw * .7); g.beginPath(); g.arc(cx + .25, cy + .25, r, -Math.PI / 2, -Math.PI / 2 + t); g.stroke(); hi.udisc(cx, cy - r, 1.3, BG); hi.ucirc(cx, cy - r, 1.3, EMB) }
+  /* 7 · the planet: three thin rings, the body, a honeycomb, the night side, an inner circle, the outline */
+  [[23.95, 89], [24.6, 153], [25.25, 89]].forEach(([r, a]) => { const g = hi.pen(LIGHT, a, hi.lw * .7); g.beginPath(); g.arc(cx + .25, cy + .25, r, 0, TAU); g.stroke() });
+  { const R = 22, g = hi.ctx; hi.udisc(cx, cy, R, [11, 11, 11]); g.save(); g.beginPath(); g.arc(cx + .25, cy + .25, R, 0, TAU); g.clip();
+    const hx = 1.7, p = hi.pen(LIGHT, 255, hi.lw * .6); p.beginPath();
+    for (let row = -9; row <= 9; row++) for (let col = -8; col <= 8; col++) { const x0 = cx + (col + (row & 1 ? .5 : 0)) * hx * Math.sqrt(3), y0 = cy + row * hx * 1.5;
+      for (let s = 0; s <= 6; s++) { const a = (s / 6 + 1 / 12) * TAU - Math.PI / 2 + Math.PI / 6, px = x0 + Math.cos(a) * hx, py = y0 + Math.sin(a) * hx; if (s) p.lineTo(px, py); else p.moveTo(px, py) } }
+    p.stroke(); { const n = hi.pen(BG, 184); g.fillStyle = n.strokeStyle; g.beginPath(); g.arc(cx + .25, cy + .25, R, -Math.PI / 2, Math.PI / 2); g.ellipse(cx + .25, cy + .25, .42 * R, R, 0, Math.PI / 2, -Math.PI / 2, true); g.fill() }
+    g.restore(); { const q = hi.pen(DIM, 153, hi.lw * .5); q.beginPath(); q.arc(cx + .25, cy + .25, .55 * R, 0, TAU); q.stroke() } { const o = hi.pen(WHITE, 255, hi.lw * 1.1); o.beginPath(); o.arc(cx + .25, cy + .25, R, 0, TAU); o.stroke() } }
+  /* 8 · the ships: nose along the way it travels (clockwise out, counter-clockwise home), orange in lock brackets while away, white at home */
+  for (const [k, r] of RS_ORB) { const {t, w, back} = at[k], x = cx + Math.sin(t) * r, y = cy - Math.cos(t) * r, c = k === 'key' ? MID : mixC(EMB, WHITE, w);
+    rsShip(k, x, y, t + (back ? -Math.PI / 2 : Math.PI / 2), c, .44);
+    if (w < 1 && k !== 'key') { const b = 5, q = 1.75, g = hi.pen(EMB, 255 * (1 - w), hi.lw * .9); g.beginPath(); for (const [sx, sy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { g.moveTo(x + sx * (b - q), y + sy * b); g.lineTo(x + sx * b, y + sy * b); g.lineTo(x + sx * b, y + sy * (b - q)) } g.stroke() }
+    if (k === 'key') { const g = hi.pen(MID, 255, hi.lw * .8); g.setLineDash([1, 1]); g.strokeRect(x - 5, y - 3.5, 10, 7); g.setLineDash([]) } }
+  /* 9 · the RESET button — the only glow: armed while anything is away; on A it flashes, holds while the ships fly, then fades to a white outline */
+  { const gl = sweep ? (T < .08 ? 2 : T < RS_DUR ? 1 : clamp(1 - (T - RS_DUR) / .2, 0, 1)) : hot ? 1 : 0, f = Math.min(1, gl), bw = 29, bh = 12, bx = cx - bw / 2, by = cy - bh / 2, g = hi.ctx;
+    const edge = mixC(WHITE, EMB, f), fill = mixC([11, 11, 11], [26, 11, 5], f);
+    if (gl > 0) { g.save(); const glow = (blur, a) => { g.shadowColor = 'rgba(251,87,1,' + Math.min(1, a * gl).toFixed(3) + ')'; g.shadowBlur = blur * hi.k * (gl > 1 ? 1.5 : 1); hi.rect(bx, by, bw, bh, fill) };
+      glow(7, .55); glow(1.5, .9); g.restore() }
+    hi.rect(bx, by, bw, bh, fill);
+    if (gl > 0) { g.save(); g.beginPath(); g.rect(bx, by, bw, bh); g.clip(); g.shadowColor = 'rgba(251,87,1,' + (.25 * f).toFixed(3) + ')'; g.shadowBlur = 4 * hi.k; const p = hi.pen(EMB, 255, 4); p.strokeRect(bx - 2, by - 2, bw + 4, bh + 4); g.restore() }
+    hi.frame(bx, by, bw, bh, edge); hi.text('RESET', cx, cy - 2.4, {c: edge, sc: .68, track: .9, align: 'c'}) }
+  /* the corners: numbers only. Top left: each orbit's size and its ship's angle · top right: the arc home · bottom: ships away, and the whole arc */
+  let total = 0; RS_ORB.forEach(([k, r], i) => { const t = at[k].t, arc = 2 * r * t, y = PY + i * 5.7, on = t > .001; total += k === 'key' ? 0 : arc;
+    hi.text(String(2 * r).padStart(3, '0'), PX + 8, y, {c: MID, sc: .46}); hi.text((t / TAU * 360).toFixed(1).padStart(5, '0'), PX + 19.3, y, {c: on ? EMB : LIGHT, sc: .46});
+    hi.text(arc.toFixed(1).padStart(5, '0'), PX + 186, y, {c: on ? EMB : LIGHT, sc: .46, align: 'r'}); rsShip(k, PX + 189, y + 1.6, 0, MID, .225) });
+  hi.uline(PX + 8, PY + 134, PX + 36, PY + 134, DIM); hi.uline(PX + 163, PY + 134, PX + 191, PY + 134, DIM);
+  hi.text(String(away).padStart(2, '0'), PX + 8, PY + 137.2, {c: away ? EMB : WHITE, sc: .9, track: .45}); hi.text(total.toFixed(1).padStart(5, '0'), PX + 191, PY + 137.2, {c: total > .05 ? EMB : WHITE, sc: .9, track: .45, align: 'r'});
+  /* the key: five boxes in orbit order — a rule on top (orange while its ship is away), the ship and where it goes, the name */
+  const fxN = fxCount(), keyRows = [['fx', ['EFFECTS +', 'KNOBS'], fxN ? [String(fxN), '0'] : ['0']], ['cx', ['COMPLEXITY'], S.cx !== 1 ? [String(S.cx), '1'] : ['1']], ['gr', ['GROOVE +', 'DIALS'], ['DEFAULT']], ['key', ['CHORDS KEY', 'TEMPO'], ['STAY']], ['dr', ['DRUMS'], ['OFF']]];
+  keyRows.forEach(([k, lines, val], i) => { const w = 34.2, x = MX0 + i * (w + 4), y = PY + 150, stay = k === 'key', aw = !stay && at[k].w < 1, wv = at[k].w, c = stay ? MID : mixC(EMB, WHITE, wv);
+    hi.frame(x, y, w, 23, HD); hi.uline(x, y, x + w, y, stay ? HD : mixC(EMB, HD, wv));
+    rsShip(k, x + 5.2, y + 5.4, 0, stay ? MID : aw ? c : WHITE, .325);
+    const to = val[val.length - 1], tk = Math.min(.55, (w - 13) / Math.max(1, hi.textW(val.join(' > '), 1))); let vx = x + w - 2.5;
+    hi.text(to, vx, y + 4, {c: stay ? MID : c, sc: tk, align: 'r'}); vx -= hi.textW(to, tk);
+    if (val.length > 1 && aw) { vx -= 1.4; hi.text('▶', vx, y + 4.6, {c: MID, sc: tk * .7, align: 'r'}); vx -= hi.textW('▶', tk * .7) + 1.4; hi.text(val[0], vx, y + 4, {c, sc: tk, align: 'r'}) }
+    lines.forEach((ln, q) => { const k2 = Math.min(.46, (w - 5 - .25 * (ln.length - 1)) / Math.max(1, hi.textW(ln, 1))); hi.text(ln, x + 2.5, y + 11 + q * 5.2, {c: stay ? MID : WHITE, sc: k2, track: .25}) }) });
 }
 /* ENGINE: three worlds on top, the chosen one's nine sounds below. Choosing: the engine you are on wears a white frame. A locks it in — the
    frame turns orange — and the white frame drops to the sounds; A again locks the sound in and both show orange for a moment. */
@@ -1944,13 +2450,15 @@ function pgEngine(L, t) {
   for (let e = 0; e < 3; e++) { const x = PX + ENG_X, y = PY + ENG_Y + e * (ENG_H + ENG_GAP), sel = e === S.engine;
     if (sel) hi.rect(x, y, ENG_W, ENG_H, GLOW); hi.frame(x, y, ENG_W, ENG_H, sel ? EMB : HD);
     { const g = hi.ctx, cx = x + ENG_W / 2, cy = y + 15.5, k = .5 * ICON_BULK[e], lw = hi.lw; g.save(); g.translate(cx, cy); g.scale(k, k); g.translate(-cx, -cy); hi.lw = lw / k; iconWorld(e, cx, cy, t, L, sel); hi.lw = lw; g.restore() }   /* the world's icon, small (the design) */ hi.text(AU.ENGINES[e].name, x + ENG_W / 2, y + 30.5, TX(sel ? WHITE : LIGHT, {align: 'c', track: .9})) }
-  /* the nine sounds, a ruled list: the chosen one lit with an orange edge and dot; a sound you have shaped wears a white dot */
-  AU.ENGINES[S.engine].sounds.forEach((sd, i) => { const y = PY + SND_Y + i * SND_ROW, x = PX + SND_X, sel = i === S.sound[S.engine], shaped = S.shape[S.engine][i].some(v => v !== 5);
+  /* the sounds, a ruled list (Build 66: 13 of the 33 at a time, a thin mark at the right showing where): the chosen one lit with an orange edge and dot;
+     a sound you have shaped wears a white dot */
+  { const top = sndTop(); NSOUND.slice(top, top + SND_VIS).forEach((i, q) => { const sd = {name: slotName(S.engine, i)}, y = PY + SND_Y + q * SND_ROW, x = PX + SND_X, sel = i === S.sound[S.engine], shaped = S.shape[S.engine][i].some(v => v !== 5);
     if (sel) { hi.rect(x, y, SND_W, SND_ROW, SELF); hi.rect(x, y, 1, SND_ROW, EMB) }
     hi.uline(x, y + SND_ROW, x + SND_W, y + SND_ROW, HAIR);
     hi.udisc(x + 6, y + SND_ROW / 2, .9, sel ? EMB : shaped ? WHITE : MID);
     const tw = hi.textW(sd.name, .714) + (sd.name.length - 1) * .45, avail = SND_W - 26, k = tw > avail ? .714 * avail / tw : .714; hi.text(sd.name, x + 12, y + SND_ROW / 2 - 2.5 * k / .714, TX(sel ? WHITE : LIGHT, {sc: k, track: .45}));
     const r = rates.snd[sndKey(S.engine, i)]; hi.text(r == null ? '-' : String(r), x + SND_W - 3, y + SND_ROW / 2 - 2.5, TX(r == null ? DIM : r >= 7 ? EMB : sel ? WHITE : MID, {align: 'r'})) });   // (Build 65) its rating, as in the LAB
+    const H = SND_VIS * SND_ROW; hi.rect(PX + SND_X + SND_W + 1.6, PY + SND_Y + H * top / NSOUND.length, .8, H * SND_VIS / NSOUND.length, HG) }
   { const r = rates.snd[sndNow()], on = S.mlv === 1 && S.ctl === 3;   // (Build 65) RATE: the chosen sound's rating, ten boxes, as in the LAB
     hi.text('RATE', PX + ENG_X + ENG_W, PY + ERATE_Y + 1.3, {c: on ? WHITE : LIGHT, sc: .61, track: .65, align: 'r'});   // (under the sounds' column, so ▼ from the engines still reaches VOICE)
     for (let k = 1; k <= 10; k++) { const xx = PX + SND_X + (k - 1) * ERATE_P; if (r != null && k <= r) hi.rect(xx, PY + ERATE_Y, ERATE_P - 1.3, 6.8, k === r ? EMB : LIGHT); else hi.frame(xx, PY + ERATE_Y, ERATE_P - 1.3, 6.8, HD) } }
@@ -1972,8 +2480,9 @@ function pgDrums(L) { const B = S.drums ? BEATS[S.drums].lv[S.drumLv] : null, sx
   [['BEAT', BEATS[S.drums].name, 6.5], ['LEVEL', LEVELS[S.drumLv], 103]].forEach(([nm, v, x], k) => { const bx = PX + x, on = S.field === k, sc = Math.min(.714, 68 / (hi.textW(v) + (v.length - 1) * .65));
     legendBox(bx, PY + 86, 90.5, 17.5, nm, on ? WHITE : LIGHT); hi.text(v, bx + 45.25, PY + 94.75 - 3.5 * sc, TX(k && !B ? DIM : on && S.editing ? EMB : WHITE, {align: 'c', sc})); sideArrows(bx + 5, bx + 85.5, PY + 92, on) });
   /* the four drum knobs (Zac 12-15): FILTER is centre-zero (− low pass, + high pass), the others 0..10 */
-  DRUM_KNOBS.forEach((nm, k) => { const v = S.dfx[k], on = S.field === k + 2, v10 = k ? v : (v + 10) / 2, shown = k === 0 ? (v ? (v < 0 ? 'LO ' : 'HI ') + Math.abs(v) : '0') : v;
-    dial(PX + 100 + (k - 1.5) * 46, PY + 119.5, 7.5, v10, nm, on, shown, k ? '' : 'bi') }) }
+  DRUM_KNOBS.forEach((nm, k) => { const v = S.dfx[k] || 0, on = S.field === k + 2, bi = DRUM_MIN[k] < 0, v10 = bi ? (v + 10) / 2 : v,
+      shown = k === 0 ? (v ? (v < 0 ? 'LO ' : 'HI ') + Math.abs(v) : '0') : k === 6 ? (v > 0 ? '+' : '') + (v * 1.2).toFixed(1).replace('.0', '') + ' DB' : k === 7 ? (v > 0 ? '+' : '') + (v / 2) : v;   // VOLUME in dB, TUNE in semitones
+    dial(PX + 100 + (k % 4 - 1.5) * 46, PY + (k < 4 ? 117 : 152), 7, v10, nm, on, shown, bi ? 'bi' : '', true) }) }
 /* EXPORT: what will be written, how long it is, and the one thing to choose — how many bars */
 function pgExport() {   // (Build 62, the menu law · 12-Export)
   const p = loopPlan(), now = nowS(), busy = S.exporting, said = busy || now < S.exportMsgUntil, c = said ? EMB : WHITE, g = hi.pen(c, 255, hi.lw * 1.15), x = PC, y = PY + 42.4, lift = busy ? (now * 2 % 1) * 3 : 0;
@@ -2011,41 +2520,54 @@ function pgSound(L) {   // (Build 62, the menu law · 06-Sound)
   /* THE ENVELOPE. Its four stages — attack, decay, sustain, release — each drawn in its true shape (a straight rise, then curves that settle), each
      as wide as its time allows on a gentle scale, so a 4 ms attack and a 2 s tail share one drawing. The dashed line is the peak as designed:
      PUNCH lifts the peak above it or eases it below. A dot rides the curve with every note that plays. */
-  const E = AU.shaped(e, sd, sh), ex = PX + 102.5, ew = 90.75, ey = by, eh = bh, x0 = ex + 5, x1 = ex + ew - 5, base = ey + eh - 11, topY = ey + 11, pk = 1 + .18 * (sh[1] - 5) / 5, yOf = v => base - v / 1.18 * (base - topY);
+  const E = AU.shaped(e, slotB(e, sd), sh, (slotLab(e, sd) || {}).env), ex = PX + 102.5, ew = 90.75, ey = by, eh = bh, x0 = ex + 5, x1 = ex + ew - 5, base = ey + eh - 11, topY = ey + 11, pk = 1 + .18 * (sh[1] - 5) / 5, yOf = v => base - v / 1.18 * (base - topY);
   /* the note's real length on this pattern (TAIL below 5 shortens the note itself) · an attack longer than the note is fitted inside it and blooms late */
   const gate0 = [.85, 2.6, .7][e] * stepSeconds(R.PATTERNS[S.pattern].grid) * R.GATES[S.gate], gate = AU.holdFor(gate0, sh, hz || 220), ea = Math.min(E.a, gate), aw = E.a > gate ? Math.min(1, (E.a / gate - 1) / 3) : 0;
   const wr = x => Math.pow(Math.max(.002, x), .45), ws = [wr(E.a), wr(E.d), wr(.25 * gate / gate0), wr(E.r)], wt = ws[0] + ws[1] + ws[2] + ws[3], W4 = ws.map(w => w / wt * (x1 - x0)), X = [x0, x0 + W4[0], x0 + W4[0] + W4[1], x0 + W4[0] + W4[1] + W4[2], x1];
   const dk = u => (Math.exp(-4 * u) - Math.exp(-4)) / (1 - Math.exp(-4)), lev = [u => pk * u * (1 - aw + aw * u * u), u => E.s + (pk - E.s) * dk(u), () => E.s, u => E.s * dk(u)];
   hi.frame(ex, ey, ew, eh, HD); dots(ex, ey, ew, eh); hi.uline(x0, base, x1, base, HD); hi.dash(x0, yOf(E.s), x1, yOf(E.s), MID, 255, 1, 2);
-  for (let k = 0; k < 4; k++) { const p = hi.pen((k === 0 && fd === 3) || (k === 3 && fd === 4) ? EMB : HL, 255, hi.lw * 1.15); p.beginPath();
+  const segOn = k => fd === 6 + k;   // (Build 66) ATTACK DECAY SUSTAIN TAIL light their parts of the curve   // (Build 66) DECAY and SUSTAIN light their parts of the curve
+  for (let k = 0; k < 4; k++) { const p = hi.pen(segOn(k) ? EMB : HL, 255, hi.lw * 1.15); p.beginPath();
     for (let q = 0; q <= 24; q++) { const u = q / 24, x = X[k] + u * W4[k] + .25, y = yOf(lev[k](u)) + .25; if (q) p.lineTo(x, y); else p.moveTo(x, y) } p.stroke();
     if (k) hi.uline(X[k], base, X[k], base + 2, HG);
-    hi.text('ADSR'[k], (X[k] + X[k + 1]) / 2, base + 4, {c: (k === 0 && fd === 3) || (k === 3 && fd === 4) ? EMB : HG, sc: .5, align: 'c'}) }
+    hi.text('ADSR'[k], (X[k] + X[k + 1]) / 2, base + 4, {c: segOn(k) ? EMB : HG, sc: .5, align: 'c'}) }
   const node = (x, y, c) => { hi.rect(x - 1.1, y - 1.1, 2.2, 2.2, BG); hi.frame(x - 1.1, y - 1.1, 2.2, 2.2, c) }   // square nodes, the attack's orange
   node(X[1], yOf(pk), EMB); node(X[2], yOf(E.s), fd === 2 ? EMB : HL); node(X[3], yOf(E.s), HL); node(X[4], base, HL);
-  hi.text('A ' + fmtT(E.a), ex + 4, ey + 3.5, {c: fd === 3 ? EMB : LIGHT, sc: .55, track: .5}); hi.text('R ' + fmtT(E.r), ex + ew - 4, ey + 3.5, {c: fd === 4 ? EMB : LIGHT, sc: .55, track: .5, align: 'r'});
+  hi.text('A ' + fmtT(E.a), ex + 4, ey + 3.5, {c: fd === 6 ? EMB : LIGHT, sc: .55, track: .5}); hi.text('R ' + fmtT(E.r), ex + ew - 4, ey + 3.5, {c: fd === 9 ? EMB : LIGHT, sc: .55, track: .5, align: 'r'});
   if (L.ev) { const el = au.heard() - L.ev.t, td = E.d * 3; let st = -1, u = 0;
     if (el < 0) st = -1; else if (el < ea) { st = 0; u = el / ea } else if (el < gate) { if (el - ea < td) { st = 1; u = (el - ea) / td } else { st = 2; u = Math.min(1, (el - ea - td) / Math.max(.001, gate - ea - td)) } } else if (el - gate < E.r) { st = 3; u = (el - gate) / E.r }
     if (st >= 0) hi.udisc(X[st] + u * W4[st], yOf(lev[st](u)), 1.5, EMB) }
-  /* the sound's name across the width; under it TONE · PUNCH | LEVEL | ATTACK · TAIL, mirrored round LEVEL */
-  { const nm = AU.ENGINES[e].sounds[sd].name, on0 = fd === 0, x = PX + 6.5, y = PY + 82.9, w = 186.75, h = 19.7; hi.frame(x, y, w, h, HD); hi.text(nm, x + w / 2, y + h / 2 - 3.4, TX(WHITE, {align: 'c', sc: .96, track: .8})); sideArrows(x + 6, x + w - 6, y + 7.4, on0) }
-  [19.5, 50, 146.5, 180].forEach((cx, k) => dial(PX + cx, PY + 119.5, 7.5, sh[k], ['TONE', 'PUNCH', 'ATTACK', 'TAIL'][k], fd === k + 1, null, 'detent'));
-  for (const sx of [82, 118]) hi.uline(PX + sx, PY + 110, PX + sx, PY + 151, HAIR);
-  { const on = fd === 5, cx = PX + 100; hi.text((S.level > 0 ? '+' : '') + S.level, cx, PY + 116, TX(on && S.editing ? EMB : WHITE, {align: 'c', sc: .96})); sideArrows(cx - 11, cx + 11, PY + 117, on);
-    hi.text('LEVEL', cx, PY + 133.5, TX(on ? WHITE : LIGHT, {align: 'c'})); hi.text('DB', cx, PY + 143.5, TX(MID, {align: 'c'})) }
+  /* the sound's name across the width; under it the ten dials */
+  { const nm = slotName(e, sd), on0 = fd === 0, x = PX + 6.5, y = PY + 82.9, w = 186.75, h = 19.7; hi.frame(x, y, w, h, HD); hi.text(nm, x + w / 2, y + h / 2 - 3.4, TX(WHITE, {align: 'c', sc: .96, track: .8})); sideArrows(x + 6, x + w - 6, y + 7.4, on0) }
+  /* two rows of five (Build 66): the sound's character, then its envelope — field 1 + the dial's place */
+  SND_ROWS.forEach((k, p) => { const x = PX + SND2_X(p % 5), y = PY + (p < 5 ? 117 : 152), on = fd === p + 1;
+    if (k === 'LEVEL') dial(x, y, 7, (S.level + 12) / 18 * 10, 'LEVEL', on, lvTxt(S.level), '', true);
+    else dial(x, y, 7, shv(sh, k), SHAPE_NAMES[k], on, null, SHAPE_DEF[k] === 5 ? 'detent' : '', true) });
+  hi.uline(PX + 10, PY + 143.5, PX + 190, PY + 143.5, HAIR);
 }
 function pgPattern(L) {
   const LF = R.lanesFor(S.pattern, S.cx, S.poly), swing = S.swing ? R.SWINGS[S.swing] : (LF.swing || .5), fd = S.field, mo = machOn(), own = mo && machOwn(mo, LF.lanes[0].n);
   /* (Build 62, the menu law · 07-Pattern) the groove on top as the header; the machine and its PATTERN number; the steps in fours; RATE ·
-     GATE · SWING; COMPLEXITY across the foot. Whatever a machine takes over dims (Build 60). */
-  header(R.PATTERNS.map(p => p.name), S.pattern, fd === 0, own);
-  { const x = PX + 6.5, y = PY + 36, w = 122.5, h = 17.5; hi.frame(x, y, w, h, HD); hi.text(mo ? machName(mo) : 'OFF', x + w / 2, y + 6.3, TX(mo ? WHITE : LIGHT, {align: 'c'})); sideArrows(x + 5, x + w - 5, y + 6.3, fd === 1) }
-  { const x = PX + 134.5, y = PY + 36, w = 58.5, h = 17.5; legendBox(x, y, w, h, 'PATTERN'); hi.text(String(S.machSeed), x + w / 2, y + 6.3, TX(mo ? (fd === 2 && S.editing ? EMB : WHITE) : MID, {align: 'c'})); sideArrows(x + 5, x + w - 5, y + 6.3, fd === 2) }
+     GATE · SWING; COMPLEXITY across the foot.
+     GROOVE AND MACHINE TOGETHER (Build 66, Zac 12-18: "I change it to triplet, and I do hear the triplet now happening, but it's grayed out like it's
+     not working ... Are these two different methods of patterning where you're selecting one or the other? ... That relationship is confusing ...
+     Find out the best way to communicate simply and clearly"). They are not one-or-the-other: the GROOVE is the clock (16 straight steps, 12 triplet,
+     14 odd meter, its swing) and, with no machine, which steps play; a MACHINE writes the notes on that clock, and most also choose their own steps.
+     So the groove never dims (it is always heard); the machine's box is labelled MACHINE, OFF or its name; one line between them says who does what;
+     and the steps show what is heard — the machine's own steps when it chooses them. */
+  header(R.PATTERNS.map(p => p.name), S.pattern, fd === 0, false);
+  /* (Build 66) the line says who does what, always: the groove (here) decides when; DIRECTION decides which note, a direction or a machine */
+  { const gn = R.PATTERNS[S.pattern].name, mn = mo ? machName(mo) : R.DIRECTIONS[S.dir].name, parts = own ? [['STEPS BY ', LIGHT], [mn, WHITE], ['   ·   TIME BY ', LIGHT], [gn, WHITE]] : [['STEPS BY ', LIGHT], [gn, WHITE], ['   ·   NOTES BY ', LIGHT], [mn, WHITE]];
+    const sc = .58, tr = .45, wOf = s => hi.textW(s, sc) + Math.max(0, s.length - 1) * tr, tot = parts.reduce((a, [s]) => a + wOf(s) + tr, 0); let x = PC - tot / 2;
+    for (const [s, c] of parts) { hi.text(s, x, PY + 22.5, {c, sc, track: tr}); x += wOf(s) + tr } }
+  { const x = PX + 6.5, y = PY + 36, w = 122.5, h = 17.5, nm = R.DIRECTIONS[S.dir].name; legendBox(x, y, w, h, mo ? 'MACHINE' : 'DIRECTION'); const k = Math.min(.85, (w - 26) / hi.textW(nm)); hi.text(nm, x + w / 2, y + 8.75 - 3.5 * k, TX(fd === 1 && S.editing ? EMB : WHITE, {align: 'c', sc: k})); sideArrows(x + 5, x + w - 5, y + 6.3, fd === 1) }
+  { const x = PX + 134.5, y = PY + 36, w = 58.5, h = 17.5; legendBox(x, y, w, h, 'VARIATION'); hi.text(mo ? String(S.machSeed) : '--', x + w / 2, y + 6.3, TX(mo ? (fd === 2 && S.editing ? EMB : WHITE) : MID, {align: 'c'})); sideArrows(x + 5, x + w - 5, y + 6.3, fd === 2) }
   /* the steps: the first lane full size, in groups of four where the bar divides that way; any other lanes as fine strips under it */
+  const mh = own ? machSteps(mo) : null;   // (Build 66) a machine that chooses its own steps: show its steps, lit, with the playhead
   LF.lanes.forEach((ln, li) => { const n = ln.n, grp = n % 4 === 0 && n <= 32 ? 4 : n, ng = Math.ceil(n / grp), gap = ng > 1 ? 5.25 : 0, cw = (186.5 - 2 - gap * (ng - 1)) / n,
       x0 = PX + 7.5, y = PY + (li ? 71.5 + li * 2.5 : 62), h = li ? 1.5 : 8.75, cur = L.step >= 0 ? L.step % n : -1;
-    for (let k = 0; k < n; k++) { const x = x0 + k * cw + Math.floor(k / grp) * gap + (k % 2 && li === 0 ? (swing - .5) * 2 * cw * .6 : 0), w = cw - (li ? 1 : 2.25), on = ln.hits[k];
-      if (k === cur && !own) hi.rect(x, y, w, h, on ? EMB : HD); else if (on) hi.rect(x, y, w, h, own ? HD : li ? LIGHT : WHITE); else if (!li) hi.frame(x, y, w, h, DIM) } });
+    for (let k = 0; k < n; k++) { const x = x0 + k * cw + Math.floor(k / grp) * gap + (k % 2 && li === 0 ? (swing - .5) * 2 * cw * .6 : 0), w = cw - (li ? 1 : 2.25), on = li === 0 && mh ? !!mh[k] : !!ln.hits[k];
+      if (k === cur) hi.rect(x, y, w, h, on ? EMB : HD); else if (on) hi.rect(x, y, w, h, li ? LIGHT : WHITE); else if (!li) hi.frame(x, y, w, h, DIM) } });
   /* RATE · GATE · SWING: name, a small picture, the value — name and value in one style */
   [['RATE', R.RATES[S.rate].name], ['GATE', Math.round(R.GATES[S.gate] * 100) + '%'], ['SWING', S.swing ? Math.round(R.SWINGS[S.swing] * 100) + '%' : 'GROOVE']].forEach(([nm, val], i) => {
     const x = PX + 6.5 + i * 64, y = PY + 79, w = 58.5, h = 38.5, on = fd === i + 3, gy = y + 18.5; card(x, y, w, h, nm, val, on, on && S.editing ? EMB : WHITE);
@@ -2103,8 +2625,9 @@ function pgDirection(L) {
        your note, and each ghost is one more dot — as far right as it is steps later, higher or lower as it sounds, as big as it is loud. OFF is one dot. */
     else { const plan = GHOST_PLAN[S.ghost] || [], x0 = x + 12, y0 = gy + 1.5, DY = {oct: -4.6, oct2: -6, up1: -3.3, up2: -6, same: 0, mir: -3.3, dn: 4.4, dn1: 2.4, dn2: 3.8, dn3: 5.2};
       hi.udisc(x0, y0, 1.9, WHITE); plan.forEach(([d, how, lv]) => { const gx = x0 + d * 4, g2 = y0 + (DY[how] || 0), r = .8 + lv * 2; if (d) hi.uline(x0 + 2.3, y0, gx - r - .8, g2, HD); hi.udisc(gx, g2, r, on ? EMB : LIGHT) }) } });   // a note and its ghosts
-  { const on0 = S.field === 0, on4 = S.field === 4, mo = machOn(), nm = R.DIRECTIONS[mo ? (S.dirSimple || 0) : S.dir].name, x = PX + 6.5, y = PY + 137, w = 122.5, h = 18;
-    hi.frame(x, y, w, h, HD); const k = Math.min(.85, (w - 26) / hi.textW(nm)); hi.text(nm, x + w / 2, y + 9 - 3.5 * k, TX(mo ? DIM : WHITE, {align: 'c', sc: k})); sideArrows(x + 5, x + w - 5, y + 6.3, on0);   // (Build 60) taken over by a machine: dimmed, never broken
+  { const on0 = S.field === 0, on4 = S.field === 4, on5 = S.field === 5, mo = machOn(), nm = R.DIRECTIONS[S.dir].name, x = PX + 6.5, y = PY + 137, w = 122.5, h = 18;
+    legendBox(x, y, w, h, mo ? 'MACHINE' : 'DIRECTION'); const k = Math.min(.85, (w - 26) / hi.textW(nm)); hi.text(nm, x + w / 2, y + 9 - 3.5 * k, TX(on0 && S.editing ? EMB : WHITE, {align: 'c', sc: k})); sideArrows(x + 5, x + w - 5, y + 6.3, on0);   // (Build 66) one list: the label says DIRECTION or MACHINE
+    { const x5 = PX + 134.5, y5 = PY + 159, w5 = 58.5, h5 = 16; legendBox(x5, y5, w5, h5, 'VARIATION'); hi.text(mo ? String(S.machSeed) : '--', x5 + w5 / 2, y5 + 5.3, TX(mo ? (on5 && S.editing ? EMB : WHITE) : MID, {align: 'c'})); sideArrows(x5 + 4, x5 + w5 - 4, y5 + 5.3, on5) }
     const x4 = PX + 134.5, w4 = 58.5, val = S.drift ? 'DRIFT ' + S.drift : 'LOCKED'; hi.frame(x4, y, w4, h, HD);
     const k4 = Math.min(.714, (w4 - 22) / hi.textW(val)); hi.text(val, x4 + w4 / 2, y + 9 - 3.5 * k4, TX(S.drift ? (on4 && S.editing ? EMB : WHITE) : MID, {align: 'c', sc: k4})); sideArrows(x4 + 4, x4 + w4 - 4, y + 6.3, on4) }
 }
@@ -2179,7 +2702,7 @@ function pgChords(L) { const ps = T.progsFor(S.mode), pv = S.progIdx >= 0 && ps[
     const nm = T.nameChord(c, keyCtx()).name.split('/')[0].split(' +')[0], k = Math.min(.96, (w - (cbShown ? 14 : 5)) / hi.textW(nm)), rn = T.romanOf(c, S.key, S.mode);   // (the root chord: a bass note or an added note is shown in the editor)
     hi.text(nm, x + w / 2, y + (two ? 2.8 : 5.5) + 3.4 * (1 - k / .96), {c: sel ? WHITE : LIGHT, sc: k, align: 'c'}); if (rn !== '—' && hi.textW(rn, .55) <= w - 3) hi.text(rn, x + w / 2, y + (two ? 11.2 : 16.5), {c: MID, sc: .55, align: 'c'}) });
   /* BARS PER CHORD: how many bars each chord lasts before the next (AUTO); OFF = the chords stay until L / R */
-  { const all = S.slots.map((_, i) => barsOf(i)), same = all.every(v => v === all[0]), cur = S.auto ? (same ? [1, 2, 4, 8].indexOf(all[0]) + 1 : -1) : 0, on = fd === cbi;   // (a chip lights when every chord has that many bars)
+  { const all = S.slots.map((_, i) => barsOf(i)), same = all.every(v => v === all[0]), cur = S.auto ? (same && [1, 2, 4, 8].includes(all[0]) ? [1, 2, 4, 8].indexOf(all[0]) + 1 : -1) : 0, on = fd === cbi;   // (a chip lights when every chord has that many bars)
     hi.text('BARS PER CHORD', PC, PY + 145.3, {c: on ? WHITE : LIGHT, sc: .61, track: .65, align: 'c'});
     const order = [0, 1, 2, 3, 4].filter(q => q !== cur).concat(cur >= 0 ? [cur] : []);
     order.forEach(q => { const x = PX + 45.75 + q * 21.7, y = PY + 153.6, lit = q === cur; if (lit) hi.rect(x, y, 21.7, 13.8, TINT); hi.frame(x, y, 21.7, 13.8, lit ? EMB : HD); hi.text(['OFF', '1', '2', '4', '8'][q], x + 10.85, y + 4.4, TX(lit ? EMB : LIGHT, {align: 'c', track: .45})) }) }
@@ -2198,7 +2721,7 @@ function applyNC() { S.notes = ncVoice(); S.src = 1; ncPreview() }
 /* a big chord is heard as it is chosen — at most every .12 s while ◀▶ is held (the last one always plays), so a held arrow never piles up voices */
 let ncT = 0, ncPend = 0;
 function ncPreview() { if (S.playing || !au.ready()) return; const now = nowS(); if (now - ncT < .12) { if (!ncPend) ncPend = setTimeout(() => { ncPend = 0; ncPreview() }, (.12 - (now - ncT)) * 1000 + 5); return }
-  ncT = now; const t = au.now() + .02; S.notes.forEach((m, i) => au.note(t + i * .03, fold(m - 12 + regAdd()), .6, .6, S.engine, S.sound[S.engine], Object.assign(soundOpt({shape: shapeNow(), pan: panFor(0, i, S.notes.length)}), {mono: false}))) }
+  ncT = now; const t = au.now() + .02; S.notes.forEach((m, i) => au.note(t + i * .03, fold(m - 12 + regAdd()), .6, .6, S.engine, sndB(), Object.assign(soundOpt({shape: shapeNow(), pan: panFor(0, i, S.notes.length)}), {mono: false}))) }
 const NK = {x: 6.5, y: 26, ww: 187 / 14, wh: 62, bw: 8, bh: 37};   // (Build 62, the menu law · 05-Notes)
 function notesKeys() { const out = []; let wi = 0; for (let i = 0; i < 24; i++) { const black = [1, 3, 6, 8, 10].includes(i % 12);
   if (!black) { out.push({i, black, x: NK.x + wi * NK.ww, w: NK.ww, h: NK.wh}); wi++ } else out.push({i, black, x: NK.x + wi * NK.ww - NK.bw / 2, w: NK.bw, h: NK.bh}) } return out }
@@ -2269,7 +2792,7 @@ function pgSaves(L, t) {
 /* a FACTORY preset's card, in the slot card's words: your key (a preset never changes it), its tempo range, its progression, groove · direction · DRIFT, level, effects */
 function facCard(i) { const f = FACTORY[i]; if (!f) return null; const pat = R.PATTERNS.find(p => p.id === f.pat), dir = R.DIRECTIONS.find(d => d.id === f.dir), fx = [];
   for (const r of RACKKEYS) AU.RACKS[r].fx.forEach(x => { if (f.fx.some(([id]) => id === x.id)) fx.push(x.short) });
-  return {name: f.name, tech: f.tech, info: {fac: true, e: f.eng, engine: AU.ENGINES[f.eng].name, sound: AU.ENGINES[f.eng].sounds[f.snd].name, key: T.keyName(S.key, S.mode).split(' ')[0] + (S.mode ? 'm' : '') + ' · ' + (S.mode ? f.min : f.maj),
+  return {name: f.name, tech: f.tech, info: {fac: true, e: f.eng, engine: AU.ENGINES[f.eng].name, sound: slotName(f.eng, f.snd), key: T.keyName(S.key, S.mode).split(' ')[0] + (S.mode ? 'm' : '') + ' · ' + (S.mode ? f.min : f.maj),
     chords: [], feel: [dir ? dir.name : 'UP', f.drift ? 'DRIFT ' + f.drift : '', pat && pat.id !== 'straight' ? pat.name : ''].filter(Boolean).join(' · '), level: 'CX' + f.cx + ' ' + R.LEVEL_NAMES[f.cx - 1], fx}} }
 /* (Build 60) lv: the preset's LEVEL in dB, set from a K-weighted loudness audit so the 36 sit within a few dB of -14 LUFS (visible on SOUND, listed in its RECIPE) */
 /* the FACTORY ledger: its number (▶ = the one the randomizer dealt last, or you loaded), its name, its tempo range */
@@ -2278,20 +2801,20 @@ function facCard(i) { const f = FACTORY[i]; if (!f) return null; const pat = R.P
    opens that page, so you can see the tool and turn it. Nothing is hidden: these lines are everything the preset sets. */
 function recipeLines(i) { const f = FACTORY[i]; if (!f) return []; const dir = R.DIRECTIONS.find(d => d.id === f.dir), pat = R.PATTERNS.find(p => p.id === f.pat), mach = !!MM[f.dir], fx = [], sh = f.shape || [5, 5, 5, 5];
   for (const r of RACKKEYS) AU.RACKS[r].fx.forEach(x => { const w = f.fx.find(([id]) => id === x.id); if (w) fx.push(x.short + ' ' + w[1]) });
-  const L = [['ENGINE', AU.ENGINES[f.eng].name + ' · ' + AU.ENGINES[f.eng].sounds[f.snd].name], ['ENGINE', f.mono ? 'VOICE MONO' : 'VOICE POLY'],
+  const L = [['ENGINE', AU.ENGINES[f.eng].name + ' · ' + slotName(f.eng, f.snd)], ['ENGINE', f.mono ? 'VOICE MONO' : 'VOICE POLY'],
     ['SOUND', 'LEVEL ' + lvTxt(f.lv || 0)], ['SOUND', 'TONE ' + sh[0] + ' · PUNCH ' + sh[1]], ['SOUND', 'ATTACK ' + sh[2] + ' · TAIL ' + sh[3]], ['CHORDS', S.mode ? f.min : f.maj],
     ['PATTERN', (pat ? pat.name : 'STRAIGHT') + ' · CX ' + f.cx], ['PATTERN', R.RATES[f.rate].name + ' · GATE ' + Math.round(R.GATES[f.gate] * 100) + '%'],
-    ['PATTERN', mach ? dir.name + ' · NO ' + (f.seed || 1) + ' · ' + (f.drift ? 'DRIFT ' + f.drift : 'LOCKED') : 'COMPLEX OFF']];
+    ['PATTERN', mach ? dir.name + ' · VARIATION ' + (f.seed || 1) + ' · ' + (f.drift ? 'DRIFT ' + f.drift : 'LOCKED') : 'NO MACHINE']];
   if (!mach) L.push(['DIRECTION', (dir ? dir.name : 'UP') + (f.drift ? ' · DRIFT ' + f.drift : '')]);
   L.push(['DIRECTION', 'METER ' + ['OFF', '3/4', '5/8', '7/8'][f.poly || 0] + ' · CHANCE ' + (f.chance || 'OFF')], ['DIRECTION', 'GHOSTS ' + GHOSTS[f.ghost || 0]],
     ['RANGE', 'OCTAVES ' + (f.octs || [0]).map(o => (o > 0 ? '+' : '') + o).join(' ')], ['TEMPO', f.bpm + ' BPM' + (f.swing ? ' · SWING ' + Math.round(R.SWINGS[f.swing] * 100) + '%' : '')],
     ['PLAY', fx.length ? fx.join(' · ') : 'NO EFFECTS']); return L }
-const RECIPE_PAGE = {ENGINE: 'ENGINE', SOUND: 'SOUND', CHORDS: 'CHORDS', PATTERN: 'PATTERN', DIRECTION: 'DIRECTION', RANGE: 'RANGE', TEMPO: 'TEMPO', PLAY: 'EFFECTS'};
+const RECIPE_PAGE = {ENGINE: 'ENGINE', SOUND: 'SOUND', CHORDS: 'CHANGES', PATTERN: 'PATTERN', DIRECTION: 'DIRECTION', RANGE: 'RANGE', TEMPO: 'TEMPO', PLAY: 'EFFECTS'};
 const recTop = n => clamp(S.recSel - 4, 0, Math.max(0, n - SAVE_ROWS));   // the recipe scrolls: its line stays in view
 function recipeKey(k, rep) { const n = recipeLines(S.facSel).length;
-  if ((k === 'up' || k === 'down') && !rep) S.recSel = clamp(S.recSel + (k === 'down' ? 1 : -1), 0, n - 1); else if (k === 'a' && !rep) recipeGo(); else if ((k === 'b' || k === 'x') && !rep) S.recipe = false; else if (k === 'y' && !rep) play(!S.playing) }
-function recipeGo() { const ln = recipeLines(S.facSel)[S.recSel]; if (!ln) return; if (lastRecipe !== S.facSel || S.presetName !== FACTORY[S.facSel].name) { S.undo = capture(); loadFactory(S.facSel) } S.recipe = false;
-  if (ln[0] === 'PLAY') { S.mlv = 0; S.screen = 'play'; return } const mi = MENU.findIndex(m => m.k === ln[0]); if (mi >= 0) { S.menuIdx = mi; S.mlv = 0; enterPage(); if (ln[0] === 'PATTERN' && /· NO \d|COMPLEX/.test(ln[1])) { S.ctl = 1; S.field = 1 } } }
+  if (k === 'up' || k === 'down') S.recSel = clamp(S.recSel + (k === 'down' ? 1 : -1), 0, n - 1); else if (k === 'a' && !rep) recipeGo(); else if ((k === 'b' || k === 'x') && !rep) S.recipe = false; else if ((k === 'y' || k === 'select') && !rep) play(!S.playing); else if (k === 'start' && !rep) { S.recipe = false; resume() } }   // (Build 66 audit: START and SELECT keep their meaning here too)
+function recipeGo() { const ln = recipeLines(S.facSel)[S.recSel]; if (!ln) return; const mine = S.hear ? S.hear.p : null; S.hear = null; if (lastRecipe !== S.facSel || S.presetName !== FACTORY[S.facSel].name) { S.undo = mine || capture(); loadFactory(S.facSel) } else if (mine) S.undo = mine; S.recipe = false;
+  if (ln[0] === 'PLAY') { S.mlv = 0; S.screen = 'play'; return } const mi = MENU.findIndex(m => m.k === ln[0]); if (mi >= 0) { S.menuIdx = mi; S.mlv = 0; enterPage(); if (ln[0] === 'PATTERN' && /· VARIATION \d|NO MACHINE/.test(ln[1])) { S.ctl = 1; S.field = 1 } } }
 function recipeRows() { const L = recipeLines(S.facSel), top = recTop(L.length); scrollBar(top, L.length);
   for (let q = 0; q < SAVE_ROWS && top + q < L.length; q++) { const r = top + q, [pg, txt] = L[r], y = PY + SAVE_Y + q * SAVE_ROW, sel = r === S.recSel, nm = RECIPE_PAGE[pg] || pg;
     rowSel(y, sel); hi.text(nm, PX + 11, y + .6, {c: sel ? EMB : DIM, sc: .55, track: .3}); hi.text(fitW(txt, 132), PX + 54, y, TX(sel ? WHITE : LIGHT, {track: .45})) } }
@@ -2313,7 +2836,7 @@ function pgButtons() {   // (Build 62, the menu law · 13-Buttons)
   hi.uline(PX + 6.5, PY + 89, PX + PW - 6.5, PY + 89, HAIR);
   /* the whole instrument on one card, in two columns */
   const tri = (x, y, dir) => { const g = hi.pen(WHITE); g.fillStyle = g.strokeStyle; g.beginPath(); if (dir === 'u') { g.moveTo(x, y - 1.6); g.lineTo(x + 1.9, y + 1.2); g.lineTo(x - 1.9, y + 1.2) } else if (dir === 'd') { g.moveTo(x, y + 1.6); g.lineTo(x + 1.9, y - 1.2); g.lineTo(x - 1.9, y - 1.2) } else if (dir === 'l') { g.moveTo(x - 1.6, y); g.lineTo(x + 1.2, y - 1.9); g.lineTo(x + 1.2, y + 1.9) } else { g.moveTo(x + 1.6, y); g.lineTo(x - 1.2, y - 1.9); g.lineTo(x - 1.2, y + 1.9) } g.closePath(); g.fill() };
-  [[['▲▼', 'COMPLEXITY'], ['L · R', 'CHORD'], ['HOLD ABXY', 'EFFECTS'], ['START', 'MENU']], [['◀▶', 'DIRECTION'], ['LB · RB', 'GROOVE'], ['SELECT', 'PLAY · STOP'], ['●', 'RANDOMIZE']]].forEach((col, ci) => {
+  [[['▲▼', 'COMPLEXITY'], ['LB · RB', 'CHORD'], ['HOLD ABXY', 'EFFECTS'], ['START', 'MENU']], [['◀▶', 'DIRECTION'], ['LT · RT', 'GROOVE'], ['SELECT', 'PLAY · STOP'], ['●', 'RANDOMIZE']]].forEach((col, ci) => {
     const x0 = PX + (ci ? 104.5 : 6.5), x1 = x0 + 88.5, vx = x0 + (ci ? 36.5 : 40.7);
     col.forEach(([k, v], r) => { const y = PY + 97 + r * 16.5;
       if (k === '▲▼') { tri(x0 + 2.5, y - 2.4, 'u'); tri(x0 + 2.5, y + 2.4, 'd') } else if (k === '◀▶') { tri(x0 + 2, y, 'l'); tri(x0 + 7, y, 'r') } else if (k === '●') hi.udisc(x0 + 2, y, 1.4, WHITE);
@@ -2338,7 +2861,7 @@ function pgLab(L) { const fd = S.field, list = labList(S.labEng), sel = S.labSel
     hi.text(r == null ? '-' : String(r), PX + 184, y + 2.75, TX(r == null ? DIM : r >= 7 ? EMB : cs ? WHITE : MID, {align: 'r'})) }
   /* the chosen patch as it is being tested, and the buttons that test it */
   const cur = list[sel], r = cur ? labRate[cur.id] : null;
-  if (cur) { const t = labTweak(cur); [[t.mono ? 'MONO' : 'POLY', 'L · R', 6.5], ['OCTAVE ' + (t.oct > 0 ? '+' + t.oct : t.oct), 'LB · RB', 103]].forEach(([v, k, x]) => {
+  if (cur) { const t = labTweak(cur); [[t.mono ? 'MONO' : 'POLY', 'LT · RT', 6.5], ['OCTAVE ' + (t.oct > 0 ? '+' + t.oct : t.oct), 'LB · RB', 103]].forEach(([v, k, x]) => {
     hi.frame(PX + x, PY + 126.7, 90.5, 22.4, HD); hi.text(v, PX + x + 45.25, PY + 131, TX(WHITE, {align: 'c', track: .6})); hi.text(k, PX + x + 45.25, PY + 140.8, {c: LIGHT, sc: .55, track: .3, align: 'c'}) }) }
   hi.text('RATE', PX + 6.5, PY + 155.9, {c: fd === 2 ? WHITE : LIGHT, sc: .61, track: .65});
   for (let k = 1; k <= 10; k++) { const x = PX + 28.9 + (k - 1) * 16.4; if (r != null && k <= r) hi.rect(x, PY + 154.6, 14.8, 6.8, k === r ? EMB : LIGHT); else hi.frame(x, PY + 154.6, 14.8, 6.8, HD) }
@@ -2383,6 +2906,236 @@ function pgQuit() {   // (Build 62, the menu law · 17-Quit)
   hi.text('STOP THE MUSIC', PC, PY + 100.9, {c: WHITE, sc: .96, track: 1.2, align: 'c'}); hi.text('BACK TO THE TITLE', PC, PY + 114, {c: LIGHT, sc: .61, track: .9, align: 'c'});
 
 }
+/* ══ ARCADE (Build 66, Zac 12-18) ═══════════════════════════════════════════════════════════════════════════════════════════════════════════════
+   "a true arcade style ... with all of the buttons on the Game Boy ... start is the only way to leave" · "settings is how we start and stop the music
+   ... and it makes the activated buttons list available to modify" · "however many of these buttons you have activated ... you make the patterns fit
+   the arpeggiator. The whole point of this is to feel like you're finger drumming the beat" · "how many can you get in a row ... and then there's a
+   point system with multipliers ... if you have 2 lanes on, you get 100 in a row, that's X amount of points. But if you have 8 on and you get 100 in a
+   row, that's 10X" · "instead of an infinity sign at the very end, there's just one big white pixel art spaceship looming in the sky" · "just the
+   visual cues, the little impact explosions and the perfects". After his Claude Design handoff (Arpcade Chronicles/Arcade/star-lane-handoff): its
+   road, lanes, colours, gates and feel — drawn in ARPCADE's own lettering, frames and lines, on ARPCADE's own clock.
+   THE CHART IS THE ARP. While ARCADE is open the sequencer plans 1.85 s ahead instead of 0.2 s, so every note it is going to play is known before
+   it sounds and flies down the road toward its gate, crossing it exactly when you hear it (the heard clock: the device's output delay counted).
+   Each note takes the armed button that matches its place among the chord's notes — low on the left, high on the right — so the arpeggio's shape
+   is the fingering, on as many buttons as you armed.
+   SCORE (Zac 12-18: "it's all about density over time ... amount of clicks and amount of lanes open equals a high minute-to-minute score ... that's
+   how you can kind of compete scores across different engines and complexities and patterns"): each hit earns PERFECT 100 / GREAT 60 / GOOD 30 × the
+   BUTTONS multiplier (1 = ×0.5, 2 = ×1, 3 = ×1.5, 4 = ×2, 5 = ×3, 6 = ×4.5, 7 = ×7, 8 = ×10) × the STREAK multiplier (×1, then ×2 from 10 in a row,
+   ×3 from 25, ×4 from 50, ×5 from 100, ×6 from 200). A note let past, or a press with nothing to hit, ends the streak. THE MINUTE: your first press
+   starts a one-minute clock that runs round and round (SETTINGS pauses it); what you score inside one turn of it is that minute's score — the one
+   number that compares any sound, groove and speed. Kept: this SESSION's total (the big number), best minute and best streak; and for ALL TIME the
+   best minute, the best streak and the total of every hit ever. Arming other buttons starts a fresh minute and a fresh streak. */
+const AR_RED = [255, 45, 58], AR_GREEN = [47, 209, 88], AR_BLUE = [61, 123, 255], AR_OFF = [74, 74, 74];   // (the one place the palette branches: Zac 12-18)
+const AR_LANES = [{keys: ['l', 'l2'], sym: 'LB', c: AR_RED}, {keys: ['left'], sym: '<', c: AR_GREEN}, {keys: ['up', 'down'], sym: '^', c: EMB}, {keys: ['right'], sym: '>', c: AR_BLUE},
+  {keys: ['y'], sym: 'Y', c: EMB}, {keys: ['x', 'b'], sym: 'X/B', c: AR_BLUE}, {keys: ['a'], sym: 'A', c: AR_GREEN}, {keys: ['r', 'r2'], sym: 'RB', c: AR_RED}];   // hand order, left to right: A is the rightmost face button
+const AR = {VX: 160, VY: 50.7, HY: 181.3, APP: 1.8, LEAD: 1.85, GR: 10.7, SY: 216, P: .035, G: .07, OK: .11};   // vanishing point · strike line · approach · gate radius · ship · the timing windows (s)
+const AR_BUTTONS_X = [0, .5, 1, 1.5, 2, 3, 4.5, 7, 10], AR_BASE = [100, 60, 30], AR_TAGS = ['PERFECT', 'GREAT', 'GOOD', 'MISS'], AR_KEY = 'arpcade.arcade.v1';
+const AR_LEVELS = ['', 'DORMANT', 'STARDUST', 'METEOR', 'SOLAR FLARE', 'RED GIANT', 'STARQUAKE', 'GAMMA BURST', 'BIG BANG'];   // how many buttons are armed, as a sky growing more violent (Zac 12-18: "planetary escalations ... of intensity, of explosivity, of largeness")
+const arStreakX = s => s >= 200 ? 6 : s >= 100 ? 5 : s >= 50 ? 4 : s >= 25 ? 3 : s >= 10 ? 2 : 1;
+const arc = {on: false, settings: false, armed: [0, 0, 1, 1, 1, 1, 0, 0], notes: [], bars: [], fx: [], press: new Array(8).fill(-9), glow: new Array(8).fill(-9),
+  streak: 0, judged: 0, acc: 0, bank: 0, bankT: 0, bankAt: -9, shake: -9, toast: '', toastT: -9, wasPlaying: false, ui: {},
+  min: {on: false, el: 0, t0: 0, score: 0, k: 0}, ses: {total: 0, bestMin: 0, bestStreak: 0}, all: {total: 0, bestMin: 0, bestStreak: 0}, saveT: 0, dirty: false,
+  cal: 0, calS: [], ghosts: [], lastT: -9, duck: false, duckT: -9};
+{ const num = v => Math.max(0, Math.floor(+v || 0)); try { const o = JSON.parse(localStorage.getItem(AR_KEY) || 'null'); if (o) { if (Array.isArray(o.armed) && o.armed.length === 8 && o.armed.some(Boolean)) arc.armed = o.armed.map(v => v ? 1 : 0);
+  const a = o.all || {}; arc.all = {total: num(a.total), bestMin: num(a.bestMin), bestStreak: Math.max(num(a.bestStreak), o.best ? num(o.best.streak) : 0)}; if (Number.isFinite(+o.cal)) arc.cal = Math.max(-.12, Math.min(.35, +o.cal)) } } catch (e) {} }
+const arSave = () => { arc.dirty = false; arc.saveT = nowS(); try { localStorage.setItem(AR_KEY, JSON.stringify({armed: arc.armed, all: arc.all, cal: +arc.cal.toFixed(4)})) } catch (e) {} };
+/* ARCADE's clock (Build 66, Zac 12-18: "the timing for the arcade was off with the arpeggio hits ... It needs to be impeccable timing"): what you
+   hear, less what this device's speaker path adds beyond what the browser reports (many phones under-report it). arc.cal is learned from your own
+   presses — the median of eight, half of it taken each time — and kept for this device; notes are drawn and judged on this one clock. */
+const arNow = () => au.heard() - arc.cal;
+function arLearn(err) { arc.calS.push(err); if (arc.calS.length < 8) return; const s = arc.calS.slice().sort((a, b) => a - b), med = s[s.length >> 1]; arc.calS.length = 0;
+  if (Math.abs(med) > .012) { arc.cal = Math.max(-.12, Math.min(.35, arc.cal + med * .6)); arc.dirty = true } }
+/* THE MISS (Zac 12-18: "in arcade mode only, maybe we can replicate the missing sound when you actually miss"): the instrument drops out — its voices
+   fall to a whisper in 15 ms — until your next hit brings it back (or 1.2 s passes). Echoes and the drums ring on. ARCADE only. */
+const arDuck = on => { if (arc.duck === on) return; arc.duck = on; arc.duckT = nowS(); au.arcDuck(on) };
+const arDigits = (v, pad) => String(Math.floor(Math.min(Math.max(0, v), 999999999999))).padStart(pad || 1, '0');   // room for twelve digits
+/* what a hit is worth now: the armed buttons, but never more buttons than the playing sound has notes (its pool, as last heard) */
+const arReach = () => { const n = arOn().length; return Math.min(n, arc.pool || n) }, arWorth = () => { const n = arOn().length, r = arReach(); return n + (n === 1 ? ' BUTTON' : ' BUTTONS') + ' · EVERY HIT ×' + AR_BUTTONS_X[r] + (r < n ? ' · ' + r + ' NOTES' : '') };
+const arMinEl = () => arc.min.on ? arc.min.el + (arc.settings ? 0 : nowS() - arc.min.t0) : 0;   // how far round the minute's clock is
+const arOn = () => arc.armed.map((v, i) => v ? i : -1).filter(i => i >= 0), arLaneX = L => 62 + L * 28, arLaneOf = k => AR_LANES.findIndex(l => l.keys.includes(k));
+const arQ = dt => (1 / (1 + 4 * dt / AR.APP) - .2) / .8, arY = q => AR.VY + (AR.HY - AR.VY) * q, arX = (lx, q) => AR.VX + (lx - AR.VX) * q;   // the road's perspective: q = 1 at the gates, 0 at the vanishing point
+const arToast = s => { arc.toast = s; arc.toastT = nowS() };
+function arFresh() { arc.min = {on: false, el: 0, t0: 0, score: 0, k: 0}; arc.streak = 0; arc.judged = 0; arc.acc = 0; arc.fx.length = 0; arc.ghosts.length = 0; arc.lastT = -9; arDuck(false) }   // a fresh minute and streak (the session's totals stay)
+function arcOpen() { if (arc.on) return; arc.on = true; arc.settings = false; arc.wasPlaying = S.playing; arFresh(); arc.notes.length = 0; arc.bars.length = 0; S.screen = 'arcade'; S.held = null;
+  { const LF = R.lanesFor(S.pattern, S.cx, S.poly), len = Math.round(LF.grid / R.RATES[S.rate].mul) * stepSeconds(LF.grid); barTimes.forEach((t, i) => arc.bars.push({t, len, n: barNo - (barTimes.length - 1 - i)})) }   // the bar lines already planned: the chart knows the beat from the first note
+  const now = arNow(); for (const e of events) if (e.t > now + .05) arFeed(e);   // what is already planned flies in from where it is
+  if (!S.playing) play(true); A.log('arcade', {armed: arc.armed.join('')}) }
+function arcQuit() { arDuck(false); arSave(); const back = arc.wasPlaying || arc.settings; arc.on = false; arc.settings = false; arc.notes.length = 0; arc.bars.length = 0;
+  if (!S.playing && back) play(true);   // the music goes on as it was (SETTINGS' pause is ARCADE's own)
+  S.screen = 'menu'; S.mlv = 0; A.log('arcade out', {total: arc.ses.total, bestMin: arc.ses.bestMin, bestStreak: arc.ses.bestStreak}) }
+/* SETTINGS (SELECT): the music stops — every planned note with it — the minute's clock waits, and the buttons become the menu: each press arms or
+   disarms its own lane */
+function arSettings(open) { if (open === arc.settings) return; const m = arc.min;
+  if (open) { arDuck(false); if (m.on) m.el += nowS() - m.t0; arc.settings = true; play(false); au.cutSynth(); arc.notes.length = 0; arc.bars.length = 0; arSave() }
+  else { arc.settings = false; m.t0 = nowS(); play(true) } }
+/* a note the arp has just planned (Zac 12-18: "we need to be like Guitar Hero in doing stripped down versions of everything ... strip it down to just
+   the essentials and hit the big hits. It needs to be way, way, way simpler. Obviously on harder modes, like beyond 4 controls, the complexity will set
+   in"). Every note still plays; the CHART is chosen by how many buttons you armed, from where the note falls in the bar and how hard it is struck:
+     1–2 buttons  the main line on the beat, one finger, at most one a beat
+     3–4          and the accented off-beats, one finger, at most one an eighth
+     5–6          the main line on eighths (and accented sixteenths), the other layers on the beat, two fingers
+     7            the main line up to sixteenths, the other layers on the beat, three fingers
+     8            the main line all through, the other layers on eighths and accents (the hardest)
+   It takes the armed button for its place among the chord's notes, low on the left; a sound with fewer notes than buttons spreads them end to end and
+   pays only for the buttons it can reach. A note left off the chart can still be played along: a press on it never breaks the streak. Each note
+   counts from when it is heard to strike — a slow attack later than its start. */
+function arFeed(e) { if (arc.settings) return; const on = arOn(), N = on.length; if (!N) return; const n = Math.max(1, e.n || 1);
+  const laneOf = idx => { idx = clamp(Math.max(0, idx), 0, n - 1); return n < N ? on[n > 1 ? Math.round(idx * (N - 1) / (n - 1)) : Math.floor((N - 1) / 2)] : on[Math.min(N - 1, Math.floor((n > 1 ? idx / (n - 1) : .5) * N))] };
+  const E0 = AU.shaped(S.engine, sndB(), shapeNow(), ((labPage() || slotLab(S.engine, S.sound[S.engine])) || {}).env), t = e.t + Math.min(.07, E0.a * .4);   // (its strike: a pad's slow rise is heard later than it starts)
+  const beat = 60 / S.bpm / au.tapeSpeed(); let bar = null; for (const b of arc.bars) if (b.t <= e.t + .002) bar = b;
+  const ph = bar ? (e.t - bar.t) / beat : NaN, lev = !bar ? 2 : Math.abs(ph - Math.round(ph)) < .08 ? 0 : Math.abs(2 * ph - Math.round(2 * ph)) < .3 ? 1 : 2, acc = (e.vel || 0) >= .95, main = !e.lane;
+  const keep = N <= 2 ? main && lev === 0 : N <= 4 ? main && (lev === 0 || (lev === 1 && acc)) : N <= 6 ? (main && (lev <= 1 || acc)) || (!main && lev === 0) : N === 7 ? main || lev === 0 : main || lev <= 1 || acc;
+  const gap = beat * (N <= 2 ? .9 : N <= 4 ? .45 : N <= 6 ? .2 : N === 7 ? .2 : 0), fingers = N <= 4 ? 1 : N <= 6 ? 2 : 3;
+  const mono = labPage() ? labTweak(labPage()).mono : monoNow();   // a MONO sound plays one note at a time: only that one is on the road
+  const lanes = [...new Set((mono || fingers === 1 ? [e.idx] : (e.all || [e.idx]).slice(0, fingers)).map(laneOf))], r = Math.min(N, n); arc.pool = n;
+  if (!keep || (gap && t - arc.lastT < gap - .005) || (mono && arc.notes.some(q => Math.abs(q.t - t) < .003))) { for (const lane of lanes) arc.ghosts.push({t, lane}); return }
+  let put = false; for (const lane of lanes) { let same = 0, dup = false; for (const q of arc.notes) { if (q.lane === lane && Math.abs(q.t - t) < .09) { dup = true; break } if (Math.abs(q.t - t) < .02) same++ }
+    if (!dup && same < 3) { arc.notes.push({t, lane, r, born: arNow(), done: 0}); put = true } }
+  if (put) arc.lastT = t }
+function arcPress(k, rep) { if (rep) return;
+  if (k === 'start') { arcQuit(); return }
+  if (k === 'select') { arSettings(!arc.settings); return }
+  const L = arLaneOf(k); if (L < 0) return; arc.press[L] = nowS();
+  if (arc.settings) { if (arc.armed[L] && arOn().length === 1) { arToast('ONE BUTTON STAYS ARMED'); return } arc.armed[L] = arc.armed[L] ? 0 : 1; arFresh(); arSave(); return }
+  if (!arc.armed[L]) return;
+  if (!arc.min.on) arc.min = {on: true, el: 0, t0: nowS(), score: 0, k: 1};   // the first press starts the minute's clock
+  const now = arNow() - padAge; padAge = 0; let hit = null, near = null;
+  for (const q of arc.notes) if (!q.done && q.lane === L) { const d = Math.abs(now - q.t); if (d <= AR.OK && (!hit || d < Math.abs(now - hit.t))) hit = q; if (d <= .25 && (!near || d < Math.abs(now - near.t))) near = q }
+  if (near) arLearn(now - near.t);   // (every press near a note on its button teaches the timing, hit or not)
+  if (!hit) { if (arc.ghosts.some(g => g.lane === L && Math.abs(now - g.t) < .07)) return; arMiss(L, false); return }   // played along with a note off the chart: free · else a press with nothing to hit
+  const err = Math.abs(now - hit.t), j = err <= AR.P ? 0 : err <= AR.G ? 1 : 2; hit.done = 1;
+  arc.streak++; arc.judged++; arc.acc += 1 - err / AR.OK;
+  const pts = Math.round(AR_BASE[j] * AR_BUTTONS_X[Math.min(arOn().length, hit.r || 8)] * arStreakX(arc.streak)), ss = arc.ses, al = arc.all;
+  ss.total += pts; al.total += pts; arc.min.score += pts; arc.dirty = true;
+  ss.bestMin = Math.max(ss.bestMin, arc.min.score); al.bestMin = Math.max(al.bestMin, arc.min.score); ss.bestStreak = Math.max(ss.bestStreak, arc.streak); al.bestStreak = Math.max(al.bestStreak, arc.streak);
+  arc.fx.push({t: nowS(), L, j}); arc.glow[L] = nowS(); arc.bankT = L < 4 ? -1 : 1; arc.bankAt = nowS(); arDuck(false) }
+function arMiss(L, note) { arc.streak = 0; if (note) arc.judged++; arc.fx.push({t: nowS(), L, j: 3}); arc.shake = nowS(); arDuck(true) }
+function arTick(now) {
+  for (const q of arc.notes) if (!q.done && now - q.t > AR.OK) { q.done = 2; arMiss(q.lane, true) }   // let past: grey, and the streak ends
+  for (let i = arc.notes.length - 1; i >= 0; i--) { const q = arc.notes[i]; if (q.done === 1 || now - q.t > .35) arc.notes.splice(i, 1) }
+  const m = arc.min; if (m.on && !arc.settings && m.el + nowS() - m.t0 >= 120) { m.el = 0; m.t0 = nowS(); m.score = 0; m.k++ }   // (a stalled clock starts a fresh minute)
+  if (m.on && !arc.settings && m.el + nowS() - m.t0 >= 60) { const sc = m.score;   // the minute comes round: its score is counted, and a new one begins
+    arToast('MINUTE ' + m.k + ' · ' + arDigits(sc) + (sc > 0 && sc >= arc.all.bestMin ? ' · ALL-TIME BEST' : sc > 0 && sc >= arc.ses.bestMin ? ' · SESSION BEST' : ''));
+    m.el += nowS() - m.t0 - 60; m.t0 = nowS(); m.score = 0; m.k++ }
+  if (arc.dirty && nowS() - arc.saveT > 8) arSave();
+  if (arc.duck && nowS() - arc.duckT > 1.2) arDuck(false);
+  while (arc.ghosts.length && arc.ghosts[0].t < now - .3) arc.ghosts.shift();
+  while (arc.bars.length && arc.bars[0].t < now - 4) arc.bars.shift() }
+/* pixels — only for the ships, the UFOs, the score, the streak and the judgements (the handoff's rule); the letters are ARPCADE's own 5 × 7 */
+const AR_PX = {'×': [0, 17, 10, 4, 10, 17, 0]};
+function pxText(s, x, y, sz, c, align, a) { const w = s.length * 6 * sz - sz; if (align === 'c') x -= w / 2; else if (align === 'r') x -= w; if (a !== undefined && a < 1) return;
+  for (let i = 0; i < s.length; i++) { const rows = AR_PX[s[i]] || G.GLYPH[s[i]]; if (!rows) continue;
+    for (let r = 0; r < 7; r++) { let b = 0; while (b < 5) { if (!(rows[r] >> (4 - b) & 1)) { b++; continue } let e = b; while (e < 5 && rows[r] >> (4 - e) & 1) e++; hi.rect(x + (i * 6 + b) * sz, y + r * sz, (e - b) * sz, sz, c, a); b = e } } } }
+function pxSprite(rows, cx, cy, s, cmap, a) { if (a !== undefined && a < 1) return; const h = rows.length, w = rows[0].length, x0 = cx - w * s / 2, y0 = cy - h * s / 2;
+  for (let r = 0; r < h; r++) { const row = rows[r]; let i = 0; while (i < w) { const ch = row[i]; if (ch === '.') { i++; continue } let e = i; while (e < w && row[e] === ch) e++; hi.rect(x0 + i * s, y0 + r * s, (e - i) * s, s, cmap[ch] || WHITE, a); i = e } } }
+const AR_UFO = [['..XXXXX..', '.XXXXXXX.', 'XWXXWXXWX', '.XXXXXXX.', '..X...X..'], ['..XXXXX..', '.XXXXXXX.', 'XXWXXXWXX', '.XXXXXXX.', '.X.....X.']];   // ours: a round saucer, two frames, white lights
+const AR_SHIP = ['.....X.....', '....XXX....', '...XXXXX...', '.X.XXOXX.X.', 'XXXXXXXXXXX', 'XX..XXX..XX', 'X....X....X'];
+const AR_MOTHER = ['.........XXXXX.........', '.......XXXXXXXXX.......', '.....XXXXXXXXXXXXX.....', '...XXXX.XX.X.XX.XXXX...', '.XXXXXXXXXXXXXXXXXXXXX.',
+  'XXLXXXLXXXXLXXXXLXXXLXX', '..XXX..XXX...XXX..XXX..', '...X....X.....X....X...'];   // the mothership looming at the end of the road: the notes come out of her
+/* the gate's symbol: letters in ARPCADE's lettering, the arrows solid */
+function arSym(L, x, y, c, k) { k = k || 1; const s = AR_LANES[L].sym, g = hi.pen(c); g.fillStyle = g.strokeStyle;
+  const poly = p => { g.beginPath(); for (let i = 0; i < p.length; i += 2) if (i) g.lineTo(x + p[i] * k, y + p[i + 1] * k); else g.moveTo(x + p[i] * k, y + p[i + 1] * k); g.closePath(); g.fill() };
+  if (s === '<') poly([-5, 0, -1, -4, -1, -1.5, 4.5, -1.5, 4.5, 1.5, -1, 1.5, -1, 4]);
+  else if (s === '>') poly([5, 0, 1, -4, 1, -1.5, -4.5, -1.5, -4.5, 1.5, 1, 1.5, 1, 4]);
+  else if (s === '^') poly([0, -6, 3.8, -2.2, 1.4, -2.2, 1.4, 2.2, 3.8, 2.2, 0, 6, -3.8, 2.2, -1.4, 2.2, -1.4, -2.2, -3.8, -2.2]);
+  else { const sc = (s.length > 1 ? .62 : 1.12) * k; hi.text(s, x + .3 * k, y - 3.3 * sc + .2, {c, sc, align: 'c', weight: .95, track: s.length > 1 ? .2 : 0}) } }
+function drawArcade(t) { const now = arNow(), T = nowS(), g = hi.ctx, TAU = Math.PI * 2; arTick(now);
+  const sh = T - arc.shake < .12 ? (1 - (T - arc.shake) / .12) * .5 : 0; g.save(); if (sh) g.translate(Math.sin(T * 91) * sh, Math.cos(T * 73) * sh * .6);   // a very small shake on a miss
+  const lastHit = arc.fx.length ? arc.fx[arc.fx.length - 1] : null, kick = lastHit && lastHit.j < 3 ? Math.max(0, 1 - (T - lastHit.t) / .3) : 0, run = S.playing && !arc.settings;
+  /* hyperspace: long thin streaks, the field mirrored about the centre line, quicker with the tempo, a little longer on each hit */
+  { const sp = run ? S.bpm / 120 * .36 : .015; for (let k = 0; k < 60; k++) { const an = -Math.PI / 2 + Math.PI * hashU(k * 17 + 3), z = 1 - ((hashU(k * 29 + 5) + T * sp * (.7 + .6 * hashU(k * 7 + 2))) % 1);
+      const r0 = 8 / (z + .05), r1 = 8 / (Math.max(.001, z - .1 * (1 + kick)) + .05), a = 30 + 130 * (1 - z), dx = Math.cos(an), dy = Math.sin(an);
+      for (const m of [1, -1]) hi.uline(AR.VX + m * dx * r0, AR.VY + dy * r0, AR.VX + m * dx * Math.min(r1, 420), AR.VY + dy * Math.min(r1, 420), WHITE, a) } }
+  /* the hoops you fly through: one on every bar line, orange every fourth; thin, a fine tick every 15° */
+  for (const b of arc.bars) { const q = arQ(b.t - now); if (q <= .02 || q > 1.35) continue; const cy = AR.VY + (AR.HY - AR.VY) * q * .82, r = 125 * q, a = 255 * Math.min(.4, q * .55) * (q > 1 ? Math.max(0, 1 - (q - 1) / .35) : 1); if (a < 2) continue;
+    const c = b.n % 4 === 1 ? EMB : WHITE; hi.ucirc(AR.VX, cy, r, c, a); for (let k = 0; k < 24; k++) { const an = k / 24 * TAU; hi.uline(AR.VX + Math.cos(an) * r, cy + Math.sin(an) * r, AR.VX + Math.cos(an) * (r - 2.6 * q), cy + Math.sin(an) * (r - 2.6 * q), c, a) } }
+  /* the road: dark, a wash in each lane's colour (grey when it is not armed), thin dividers, white edges, the strike line, a fret on every beat */
+  { const q1 = 1.2, yb = arY(q1); g.fillStyle = 'rgb(7,8,10)'; g.beginPath(); g.moveTo(AR.VX, AR.VY); g.lineTo(arX(272, q1), yb); g.lineTo(arX(48, q1), yb); g.closePath(); g.fill();
+    for (let L = 0; L < 8; L++) { const on = arc.armed[L], c = on ? AR_LANES[L].c : [42, 42, 42], hb = Math.max(0, 1 - (T - arc.glow[L]) / .3), gr = g.createLinearGradient(0, AR.VY, 0, yb), a = on ? .2 + .25 * hb : .45;
+      gr.addColorStop(0, 'rgba(' + c.join(',') + ',0)'); gr.addColorStop(.75, 'rgba(' + c.join(',') + ',' + a.toFixed(3) + ')'); gr.addColorStop(1, 'rgba(' + c.join(',') + ',' + (a * .6).toFixed(3) + ')'); g.fillStyle = gr;
+      g.beginPath(); g.moveTo(AR.VX, AR.VY); g.lineTo(arX(48 + (L + 1) * 28, q1), yb); g.lineTo(arX(48 + L * 28, q1), yb); g.closePath(); g.fill() }
+    for (const b of arc.bars) for (let k = 0; k < 4; k++) { const q = arQ(b.t + k * b.len / 4 - now); if (q <= .03 || q > 1) continue; hi.uline(arX(48, q), arY(q), arX(272, q), arY(q), k ? [34, 34, 36] : [64, 64, 68]) }
+    for (let i = 0; i <= 8; i++) hi.uline(AR.VX, AR.VY, arX(48 + i * 28, q1), yb, i === 0 || i === 8 ? WHITE : i === 4 ? LIGHT : HD, i === 0 || i === 8 ? 150 : i === 4 ? 120 : 255);
+    hi.uline(48, AR.HY, 272, AR.HY, WHITE, 60) }
+  /* the mothership, looming where the road ends; her lights blink on the beat */
+  { let bt = .5; for (const b of arc.bars) if (b.t <= now) bt = ((now - b.t) / (b.len / 4)) % 1; pxSprite(AR_MOTHER, AR.VX, AR.VY - 7.5, 1.25, {X: WHITE, L: bt < .18 ? EMB : WHITE}) }
+  /* the notes: round saucers in their lane's colour, growing as they come; a missed one turns grey and is gone */
+  { const fr = Math.floor(T * 4) & 1; for (const q of arc.notes) { if (q.done === 1) continue; const dt = q.t - now, qq = dt >= 0 ? arQ(dt) : 1 + (-dt) * 1.4, a = 255 * Math.min(1, (now - q.born) / .2 + (dt > 1.5 ? 0 : 1)) * (dt < 0 ? Math.max(0, 1 - (-dt) / .3) : 1);
+      if (qq < .02 || a < 2) continue; const x = arX(arLaneX(q.lane), qq), y = arY(qq), s = 1.39 * Math.min(qq, 1.1); pxSprite(AR_UFO[fr], x, y, s, {X: q.done === 2 || dt < -AR.OK ? AR_OFF : AR_LANES[q.lane].c, W: WHITE}, a) } }
+  /* the gates: a ring per lane on the strike line, outlined and tinted in its colour when armed, grey when not; a press lights it */
+  for (let L = 0; L < 8; L++) { const x = arLaneX(L), y = AR.HY, on = !!arc.armed[L], c = on ? AR_LANES[L].c : AR_OFF, pr = Math.max(0, 1 - (T - arc.press[L]) / .12), hb = Math.max(0, 1 - (T - arc.glow[L]) / .25);
+    hi.udisc(x, y, AR.GR, on ? mixC([6, 6, 8], c, .12 + .3 * pr + .3 * hb) : mixC([12, 12, 12], AR_OFF, .25 * pr));
+    { const p = hi.pen(c, 255, hi.lw * (on ? 1.5 : 1)); p.beginPath(); p.arc(x + .25, y + .25, AR.GR, 0, TAU); p.stroke() }
+    if (arc.settings) { const pu = .5 + .5 * Math.sin(T * 5 + L * .6); hi.ucirc(x, y, AR.GR + 2.2, c, 60 + 80 * pu) }
+    arSym(L, x, y, on ? (hb > .5 ? WHITE : c) : AR_OFF) }
+  /* the ship: white, banking toward the hand that just played; lasers from its nose to the gate hit */
+  { const tg = T - arc.bankAt < .25 ? arc.bankT : 0; arc.bank += (tg - arc.bank) * .25; const sx = AR.VX + arc.bank * 4.8;
+    for (const f of arc.fx) { const u = (T - f.t) / .14; if (f.j > 2 || u >= 1) continue; hi.pen(AR_LANES[f.L].c, 255 * (1 - u), hi.lw * 1.8); g.beginPath(); g.moveTo(sx, AR.SY - 8); g.lineTo(arLaneX(f.L), AR.HY + AR.GR * .4); g.stroke() }
+    pxSprite(AR_SHIP, sx, AR.SY, 2.2, {X: WHITE, O: EMB}) }
+  /* the impacts — kept modest: a flash and a white core, eight rays, two thin rings, twelve sparks, and the judgement rising off the gate */
+  for (let i = arc.fx.length - 1; i >= 0; i--) { const f = arc.fx[i], u = (T - f.t) / .55; if (u >= 1) { arc.fx.splice(i, 1); continue }
+    const x = arLaneX(f.L), y = AR.HY, k = 1 - u, e = 1 - Math.pow(1 - u, 3), c = f.j === 3 ? AR_OFF : AR_LANES[f.L].c;
+    if (f.j < 3) { if (u < .25) { const v = 1 - u / .25; hi.udisc(x, y, AR.GR * (1 + .3 * e), c, 80 * v); hi.udisc(x, y, 3.4 * v, WHITE, 220 * v) }
+      for (let r = 0; r < 8; r++) { const an = r / 8 * TAU + .39, r0 = AR.GR + 1.5 + 6 * e; hi.uline(x + Math.cos(an) * r0, y + Math.sin(an) * r0, x + Math.cos(an) * (r0 + 3.5 * k), y + Math.sin(an) * (r0 + 3.5 * k), c, 200 * k) }
+      hi.ucirc(x, y, AR.GR + 2 + 13 * e, c, 150 * k); hi.ucirc(x, y, AR.GR + 1 + 7 * e, WHITE, 80 * k);
+      for (let s = 0; s < 12; s++) { const an = hashU(f.t * 97 + s * 13) * TAU, d = AR.GR + 3 + 16 * e * (.5 + .5 * hashU(s * 7 + f.L)); hi.uline(x + Math.cos(an) * d, y + Math.sin(an) * d, x + Math.cos(an) * (d + 2.2 * k), y + Math.sin(an) * (d + 2.2 * k), c, 200 * k) } }
+    pxText(AR_TAGS[f.j], x, y - AR.GR - 8 - 6 * e, .5, f.j === 0 ? EMB : f.j === 3 ? AR_OFF : WHITE, 'c', 255 * Math.min(1, k * 1.6)) }
+  g.restore();
+  /* the HUD. Top left: this session's total, the big chunky number, then the streak and the accuracy (pixels). Top centre: START and SELECT. Top right:
+     what is playing. Bottom left: the level — your buttons as a sky. Bottom right: the minute — its clock, its score, the best minute. Thin corner brackets. */
+  for (const [cx0, cy0, sx, sy] of [[5, 5, 1, 1], [315, 5, -1, 1], [5, 235, 1, -1], [315, 235, -1, -1]]) { hi.uline(cx0, cy0, cx0 + 6 * sx, cy0, MID); hi.uline(cx0, cy0, cx0, cy0 + 6 * sy, MID) }
+  { const s = arDigits(arc.ses.total, 8), sz = Math.min(1.15, 82 / (s.length * 6)); pxText(s, 14, 10 + (1.15 - sz) * 3.5, sz, WHITE);
+    pxText('×' + arDigits(Math.min(999, arc.streak), 3), 14, 22.5, .8, arc.streak ? WHITE : LIGHT);
+    pxText((arc.judged ? arc.acc / arc.judged * 100 : 100).toFixed(1) + '%', 14 + 4 * 4.8 + 6, 22.5, .8, LIGHT);
+    const sx2 = arStreakX(arc.streak), y = 32.5; let x = 14; const seg = (s2, c) => { hi.text(s2, x, y, {c, sc: .42, track: .3}); x += hi.textW(s2, .42) + .3 * (s2.length - 1) + 2.2 };
+    seg('STREAK', MID); seg('×' + sx2, sx2 > 1 ? EMB : LIGHT); seg('BEST', MID); seg(String(arc.ses.bestStreak), arc.streak && arc.streak >= arc.ses.bestStreak ? EMB : LIGHT) }
+  { const tw = s => hi.textW(s, .45) + .3 * (s.length - 1), box = (lbl, act, x) => { const w = 8 + tw(lbl) + 4 + tw(act); hi.rect(x, 9, w, 12, BG, 200); hi.frame(x, 9, w, 12, LIGHT);
+      hi.text(lbl, x + 4, 12.6, {c: MID, sc: .45, track: .3}); hi.text(act, x + w - 4, 12.6, {c: WHITE, sc: .45, track: .3, align: 'r'}); return [x, 9, w, 12] };
+    const w1 = 8 + tw('START') + 4 + tw('QUIT'), w2 = 8 + tw('SELECT') + 4 + tw('BUTTONS'), x1 = 160 - (w1 + 4 + w2) / 2;
+    arc.ui.start = box('START', 'QUIT', x1); arc.ui.set = box('SELECT', 'BUTTONS', x1 + w1 + 4);   // (Zac 12-18: no colours up here — it just says what SELECT does)
+    if (T - arc.toastT < 2.6 && arc.toast) hi.text(arc.toast, 160, 25, {c: LIGHT, sc: .42, track: .3, align: 'c'}) }
+  { const nm = slotName(S.engine, S.sound[S.engine]) || '', sc = Math.min(1.05, 80 / Math.max(1, hi.textW(nm, 1) + .9 * nm.length)); hi.text(nm, 306, 9.5, {c: WHITE, sc, track: .9, align: 'r'});
+    const sub = S.bpm + ' BPM · ' + A.theory.keyName(S.key, S.mode) + ' · ' + AU.ENGINES[S.engine].name; hi.text(sub, 306, 21.5, {c: LIGHT, sc: .42, track: .3, align: 'r'}); hi.text('▶', 306 - hi.textW(sub, .42) - .3 * (sub.length - 1) - 4, 21.5, {c: S.playing ? EMB : MID, sc: .42}) }
+  { const n = arOn().length; hi.text(AR_LEVELS[n], 14, 213, {c: WHITE, sc: .8, track: .8}); hi.text(arWorth(), 14, 224, {c: MID, sc: .42, track: .3}) }   // (the sound has fewer notes than buttons: it pays for the notes)   // (the sound has fewer notes than buttons: it pays for the notes)
+  { const m = arc.min, el = Math.min(60, arMinEl()), x1 = 306, clk = m.on ? Math.floor(el / 60) + ':' + String(Math.floor(el) % 60).padStart(2, '0') : '0:00', best = arc.ses.bestMin, hot = m.score > 0 && m.score >= best;
+    hi.text(clk, x1, 205, {c: m.on ? WHITE : MID, sc: .45, track: .3, align: 'r'}); hi.text(m.on ? 'MINUTE ' + m.k : 'FIRST PRESS STARTS THE MINUTE', x1 - hi.textW(clk, .45) - .3 * (clk.length - 1) - 3, 205, {c: MID, sc: .42, track: .3, align: 'r'});
+    hi.uline(x1 - 70, 211.5, x1, 211.5, HD); if (m.on) hi.uline(x1 - 70, 211.5, x1 - 70 + 70 * el / 60, 211.5, EMB);
+    { const s = arDigits(m.score, 7), sz = Math.min(.9, 70 / (s.length * 6)); pxText(s, x1, 214.5, sz, hot ? EMB : WHITE, 'r') }
+    hi.text('BEST MINUTE ' + arDigits(best), x1, 225, {c: hot ? EMB : MID, sc: .42, track: .3, align: 'r'}) }
+  if (arc.settings) arSettingsPanel(T) }
+/* SETTINGS: paused; your buttons are the menu — press one to arm it or let it go. The more you arm, the more every hit is worth; the level names it. */
+function arStats(x0, y0, w, sc) { const cs = x0 + w * .64, ca = x0 + w - 2, row = (lb, a, b, y, c) => { hi.text(lb, x0 + 2, y, {c: MID, sc, track: .3}); hi.text(a, cs, y, {c, sc, track: .3, align: 'r'}); hi.text(b, ca, y, {c, sc, track: .3, align: 'r'}) };
+  row('', 'SESSION', 'ALL TIME', y0, LIGHT); hi.uline(x0, y0 + 6.2, x0 + w, y0 + 6.2, HD);
+  row('BEST MINUTE', arDigits(arc.ses.bestMin), arDigits(arc.all.bestMin), y0 + 9, WHITE); row('BEST STREAK', arDigits(arc.ses.bestStreak), arDigits(arc.all.bestStreak), y0 + 17, WHITE); row('TOTAL', arDigits(arc.ses.total), arDigits(arc.all.total), y0 + 25, WHITE) }
+function arSettingsPanel(T) { const x0 = 52, y0 = 44, w = 216, h = 126; hi.rect(0, 0, W, H, BG, 150); hi.rect(x0, y0, w, h, BG, 245); hi.frame(x0, y0, w, h, HL);
+  pxText('SETTINGS', 160, y0 + 7, .9, WHITE, 'c');
+  hi.text('ARMED BUTTONS · PRESS ANY BUTTON TO ARM OR DISARM IT', 160, y0 + 19, {c: LIGHT, sc: .4, track: .2, align: 'c'});
+  for (let L = 0; L < 8; L++) { const x = 160 + (L - 3.5) * 22, y = y0 + 37, on = !!arc.armed[L], c = on ? AR_LANES[L].c : AR_OFF, pr = Math.max(0, 1 - (T - arc.press[L]) / .2);
+    hi.udisc(x, y, 8, on ? mixC([6, 6, 8], c, .18 + .4 * pr) : [14, 14, 14]); { const p = hi.pen(c, 255, hi.lw * (on ? 1.4 : 1)); p.beginPath(); p.arc(x + .25, y + .25, 8, 0, Math.PI * 2); p.stroke() } arSym(L, x, y, c, .72) }
+  const n = arOn().length; hi.text(AR_LEVELS[n], 160, y0 + 52, {c: WHITE, sc: .95, track: 1, align: 'c'});
+  hi.text(arWorth(), 160, y0 + 63, {c: EMB, sc: .45, track: .3, align: 'c'});
+  arStats(x0 + 30, y0 + 75, w - 60, .42);
+  hi.text('TIMING ' + (arc.cal >= 0 ? '+' : '') + Math.round(arc.cal * 1000) + ' MS · LEARNED FROM YOUR PLAYING', 160, y0 + 105, {c: MID, sc: .38, track: .25, align: 'c'});
+  hi.text('SELECT ▶ PLAY     START ▶ QUIT', 160, y0 + 114, {c: MID, sc: .45, track: .3, align: 'c'});
+  if (T - arc.toastT < 2.2 && arc.toast) hi.text(arc.toast, 160, y0 + h + 4, {c: EMB, sc: .45, track: .3, align: 'c'}) }
+/* a tap: the START and SELECT boxes, or a gate (or, in SETTINGS, a gate on the panel) */
+function arTap(x, y) { const inB = r => r && x >= r[0] && x <= r[0] + r[2] && y >= r[1] && y <= r[1] + r[3];
+  if (inB(arc.ui.start)) return arcPress('start'); if (inB(arc.ui.set)) return arcPress('select');
+  if (arc.settings && Math.abs(y - 81) < 11) { const L = Math.round((x - 160) / 22 + 3.5); if (L >= 0 && L < 8) arcPress(AR_LANES[L].keys[0]); return }
+  if (Math.abs(y - AR.HY) < 18) { const L = Math.round((x - 62) / 28); if (L >= 0 && L < 8) arcPress(AR_LANES[L].keys[0]) } }
+/* the menu page: the road in miniature with your armed buttons and level; the scores, this session and all time. A or START plays. */
+function pgArcade() { const x0 = PX + 20, y0 = PY + 4, w = 160, h = 76, vx = PC, vy = y0 + 18, hy = y0 + h - 12;
+  hi.frame(x0, y0, w, h, LIGHT);
+  for (let i = 0; i <= 8; i++) hi.uline(vx, vy, vx + (i - 4) * 17, hy + 8, i === 0 || i === 8 ? LIGHT : HD);
+  pxSprite(AR_MOTHER, vx, vy - 5.5, .7, {X: WHITE, L: EMB});
+  for (let L = 0; L < 8; L++) { const x = vx + (L - 3.5) * 15.5, on = !!arc.armed[L], c = on ? AR_LANES[L].c : AR_OFF; hi.udisc(x, hy, 5.6, on ? mixC([6, 6, 8], c, .15) : [12, 12, 12]); hi.ucirc(x, hy, 5.6, c); arSym(L, x, hy, c, .48) }
+  [[2, .45], [4, .7], [5, .3]].forEach(([L, q]) => { if (!arc.armed[L]) return; const lx = vx + (L - 3.5) * 15.5; pxSprite(AR_UFO[0], vx + (lx - vx) * q, vy + (hy - vy) * q, .9 * q + .2, {X: AR_LANES[L].c, W: WHITE}) });
+  const n = arOn().length; hi.text('PLAY ALONG', PC, PY + 87, {c: WHITE, sc: .96, track: 1.2, align: 'c'});
+  hi.text(AR_LEVELS[n] + ' · ' + arWorth(), PC, PY + 99, {c: EMB, sc: .45, track: .4, align: 'c'});
+  arStats(PX + 24, PY + 110, PW - 48, .45);
+  hi.text('A OR START TO PLAY', PC, PY + 144, {c: LIGHT, sc: .5, track: .5, align: 'c'}); hi.text('IN THE GAME · SELECT PICKS YOUR BUTTONS · START QUITS', PC, PY + 153, {c: MID, sc: .42, track: .3, align: 'c'}) }
+A.testsApi = {slotName, applyShowcase, tests: () => TESTS, renderLoop: () => renderLoop()};   // (for the tests: read only)
+A.arcade = arc; A.arcadeRules = {buttons: AR_BUTTONS_X, base: AR_BASE, streak: arStreakX, lanes: AR_LANES.map(l => l.keys[0]), levels: AR_LEVELS};   // (for the tests: the run and the rules, read only)
 function drawChords(t) {
   hi.veil(0, 0, W, H, true);
   hi.text('CHORDS', 12, 9, {c: WHITE, track: 2});
@@ -2459,7 +3212,7 @@ let lastT = nowS(), seen = 0, seenArt = 0, lastBar = 0, chordKey = '', chordPcs 
 let artMs = 0, artHalf = false, artFresh = true, frameNo = 0, poolN = 6; const stepMem = [[], [], []];
 const perf = {n: 0, sum: 0, max: 0}; A.perf = perf;
 let frameErr = '';
-function frame() { try { drawFrame() } catch (e) { const m = String(e && e.stack || e); if (m !== frameErr) { frameErr = m; A.log('ERROR frame', m.slice(0, 300)); console.error('ARPCADE frame: ' + m) } } requestAnimationFrame(frame) }   // one bad frame is skipped, never the end of the picture
+function frame() { try { hearWatch(); testWatch(); plWatch(); if (arc.on && S.screen !== 'arcade') { arc.on = false; arc.settings = false } if (S.recipe && !(S.screen === 'menu' && S.mlv === 1 && MENU[S.menuIdx] && MENU[S.menuIdx].k === 'SAVES')) S.recipe = false; drawFrame() } catch (e) { const m = String(e && e.stack || e); if (m !== frameErr) { frameErr = m; A.log('ERROR frame', m.slice(0, 300)); console.error('ARPCADE frame: ' + m) } } requestAnimationFrame(frame) }   // one bad frame is skipped, never the end of the picture
 function drawFrame() {
   const f0 = performance.now();
   pollPad(); repeats();
@@ -2485,7 +3238,10 @@ function drawFrame() {
   if (stepF >= 0) { const frac = (stepF % LN.grid) / LN.grid, est = barsAcc + (lastStepF >= 0 && stepF > lastStepF && stepF - lastStepF < 8 ? (stepF - lastStepF) / LN.grid : 0), base = Math.floor(est);
     let best = base + frac; for (const cand of [base - 1 + frac, base + 1 + frac]) if (Math.abs(cand - est) < Math.abs(best - est)) best = cand; barsAcc = Math.max(0, est + (best - est) * .2); lastStepF = stepF }   // (a change of groove length glides, it never jumps)
   else { lastStepF = -1; barsAcc += (Math.round(barsAcc) - barsAcc) * .06 }   // stopped: everything glides to rest on the nearest bar line, where the figures are symmetric
-  const ctx = {hi, vx: vec, wave: S.engine === 0 ? waveShot() : null, held: S.screen === 'play' ? S.held : null, bars: barsAcc, barN: heardBars, hud: S.screen === 'play', bpmTxt: (S.playing ? '▶ ' : '❚ ') + S.bpm, playingNow: S.playing, stepMem, poolN, stepNow, stepF, stepDur: stepSeconds(LN.grid), slot: S.slot, dir: S.dir, pcs, note: S.playing ? noteNow : '', bpm: S.bpm, t, beat, phase: ph, bar: bar % 1, cx: S.cx, I: S.I, tier: tierOf(S.cx), hits, m, barFresh, lanes: LN.lanes};
+  /* (Build 66, Zac 12-18: "The bird movement on Firefly's faded snapshot seems really aggressive for how tame the actual tonal wave is. Needs to match
+     the intensity more") how hard the playing sound strikes, 0.35 (a slow swell) to 1 (a pluck), from its own attack — the worlds move as gently as it plays */
+  const E0 = AU.shaped(S.engine, sndB(), shapeNow(), ((labPage() || slotLab(S.engine, S.sound[S.engine])) || {}).env), energy = clamp(1 - (E0.a - .01) / .3, .35, 1);
+  const ctx = {energy, hi, vx: vec, wave: S.engine === 0 ? waveShot() : null, held: S.screen === 'play' ? S.held : null, bars: barsAcc, barN: heardBars, hud: S.screen === 'play', bpmTxt: (S.playing ? '▶ ' : '❚ ') + S.bpm, playingNow: S.playing, stepMem, poolN, stepNow, stepF, stepDur: stepSeconds(LN.grid), slot: S.slot, dir: S.dir, pcs, note: S.playing ? noteNow : '', bpm: S.bpm, t, beat, phase: ph, bar: bar % 1, cx: S.cx, I: S.I, tier: tierOf(S.cx), hits, m, barFresh, lanes: LN.lanes};
   const P = fxPost; P.t = t; P.beat = beat; P.bars = barsAcc; P.play = S.playing; ctx.fx = P;   // the worlds see the effects too (WAH breathes elements inside them)
   const wet = id => au.wets[id] / 100;
   const live = S.screen === 'play' || S.screen === 'menu' || S.screen === 'chords' || S.screen === 'lib';
@@ -2504,12 +3260,12 @@ function drawFrame() {
     if (!half || frameNo % 2 === 0 || !vec.shown) { const a0 = performance.now();
       vec.begin(0);   // (Build 53: the echoes show as shooting stars now, not as trails smeared behind everything)
       { const rp0 = au.fx && au.fx.rpt; ctx.stutter = !!(live && rp0 && rp0.fbk.gain.value > .5) }
-      ctx.steps = half ? 2 : 1; ctx.echo = au.echoTimes(); ctx.playing = S.playing; if (live) sky.back(vec, ctx); worlds[S.engine].draw(null, ctx); if (live) sky.front(vec, ctx); seenArt = at; if (gl > 0) vec.glitch(gl, t);
+      ctx.steps = half ? 2 : 1; ctx.echo = au.echoTimes(); ctx.playing = S.playing; if (live) sky.back(vec, ctx); if (S.screen !== 'arcade') worlds[S.engine].draw(null, ctx); if (live) sky.front(vec, ctx); seenArt = at; if (gl > 0) vec.glitch(gl, t);
       artMs = artMs * .9 + (performance.now() - a0) * .1 }   // a held frame simply leaves the world's canvas as it is
     const rp = au.fx && au.fx.rpt, stutter = !!(live && rp && rp.fbk.gain.value > .5);   // REPEAT is stuttering right now
     vec.present(live ? P : {}, m, t, beat, false); ctx.stutter = stutter;   // (Build 56) REPEAT no longer glitches the picture: the sky's rings pulse with it   // REPEAT: the worlds keep moving; the stutter shows as a quick clean glitch in time with it (2.25.1)
     if (ctx.hud) { SC.hudMini(hi, ctx); if (gl > 0) hi.glitch(gl, t) }
-    if (S.screen === 'play') drawPlay(t, ctx); else if (S.screen === 'menu') drawMenu(t); else if (S.screen === 'chords') drawChords(t); else if (S.screen === 'lib') drawLib() }   // (distortion never touches the text, only the artwork — Zac 12-15)
+    if (S.screen === 'play') drawPlay(t, ctx); else if (S.screen === 'menu') drawMenu(t); else if (S.screen === 'chords') drawChords(t); else if (S.screen === 'lib') drawLib(); else if (S.screen === 'arcade') drawArcade(t) }   // (distortion never touches the text, only the artwork — Zac 12-15)
   if (t < S.toastUntil && S.screen === 'play' && !S.held) { const w = hi.textW(S.toast) + 12; hi.veil(W / 2 - w / 2, 20, w, 13, true); hi.text(S.toast, W / 2, 23, {c: WHITE, align: 'c'}) }
   const ft = performance.now() - f0; perf.n++; perf.sum += ft; perf.max = Math.max(perf.max, ft);
 }
@@ -2547,6 +3303,7 @@ function watchAc(ac) { if (!ac) return; A.log('audio ' + ac.state, {sr: ac.sampl
    a broken sound system: build a fresh one (the music carries on from the same place; a phone may need one tap to let it start). */
 function rebuildAudio(why) { const was = au.ac && au.ac.state; A.log('SOUND REBUILT', {why, was}); logFlush();
   try { au.rebuild() } catch (e) { A.log('ERROR rebuild', String(e)); return }
+  arc.notes.length = 0; arc.bars.length = 0;   // (Build 66 audit) ARCADE's chart belonged to the old clock
   /* the music comes back ON A BAR LINE: the arp jumps to the start of its next bar and the drums rejoin on that same line, so the two can never
      come back out of step with each other (Zac 12-15: "my clock just got OFF on the nova") */
   const pb = Math.round(R.lanesFor(S.pattern, S.cx, S.poly).grid / R.RATES[S.rate].mul); stepNo = Math.ceil(stepNo / pb) * pb; nextT = au.now() + .1; drumT = nextT; drumNo = 0; au.rptLive(false);

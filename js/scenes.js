@@ -16,7 +16,7 @@ const HOME = (() => {
   const REF_W = 960, REF_H = 720;           // design reference; everything scales from here
   const C = {
     // (Build 65, Zac 12-18: the milky home background clashed with the flat worlds) bg: the worlds' own black
-    bg: '#000000', cream: '#EEEADC', orange: '#FF5A00',
+    bg: '#000000', cream: '#EEEADC', orange: '#FB5701',
     tagline: '#A19E92', byline: '#8E8B80', flash: '#FFF8EC',
   };
   const CX = 0.5 * REF_W, CY = 0.5 * REF_H;
@@ -513,6 +513,25 @@ Saturn.prototype.draw = function (g, c) {
     for (let q = 0; q < M; q++) { const u = q / (M - 1), X = cx - 62 + u * 124, Y = yy - sg * Math.max(-1, Math.min(1, wv2[q] * 2.2)) * 7 * Math.sin(PI * u); if (q) p.lineTo(X, Y); else p.moveTo(X, Y) } p.stroke(); x.globalAlpha = 1 }
 };
 
+/* the sign above the PADS sun (Build 66, Zac 12-18: "I want that shape on top of the sunset water image to be a 3-dimensional shape" · of LEAD's side
+   pyramids: "that vibe is a little bit of what I'm trying to capture on the sunrise"): a wireframe solid with their feel — tetrahedron, octahedron, cube,
+   dodecahedron, then the tetrahedron again with the four-bar phrase. It steps a quarter turn on every beat and rests mirror-true between (every one
+   of these solids is still symmetric a quarter turn on); on the ONE the next solid grows in, lit orange as it lands; every note swells it and lights its
+   near edges orange; the edges behind are a mid grey, and its outline is filled black so nothing shows through it. Stopped: the tetrahedron, at rest. */
+/* [solid, turn at rest, size, tilt toward us] — the cube tips less: at the others' tilt its hidden corner sits right behind its near one, hiding its back edges */
+const SIG_SOLIDS = () => [[TETRA, Math.PI / 4, 1, .5], [OCTA, 0, 1, .5], [CUBE, Math.PI / 4, .86, .3], [DODECA, 0, 1, .5]];
+function sigil(x, c, st, cx, cy, r) { const bars = c.bars || 0, b = Math.floor(bars), ph = bars - b, on = c.stepNow >= 0, k = on ? ((b % 4) + 4) % 4 : 0, [P, off, sc, tilt] = SIG_SOLIDS()[k];
+  const bt = bars * 4, b4 = Math.floor(bt), turn = on ? Math.PI / 2 * (b4 - 1 + easeQ(Math.min(1, (bt - b4) / .45))) : 0;
+  let pe = (st.sgE || 0) * Math.pow(.86, c.steps || 1); c.hits.forEach(h => { if (h.fresh) pe = Math.max(pe, .55 + .45 * Math.min(1, h.vel == null ? .8 : h.vel)) }); st.sgE = pe;
+  const u = on ? easeQ(Math.min(1, ph / .12)) : 1, land = on ? Math.exp(-ph * 8) : 0, hot = Math.max(land, pe > .5 ? pe : 0), ay = off + turn, ax = tilt, R = r * sc * (.6 + .4 * u) * (1 + .16 * pe);
+  const ca = Math.cos(ay), sa = Math.sin(ay), cb = Math.cos(ax), sb = Math.sin(ax), pts = P.V.map(([vx, vy, vz]) => { const x1 = vx * ca + vz * sa, z1 = -vx * sa + vz * ca, y2 = vy * cb - z1 * sb, z2 = vy * sb + z1 * cb; return [cx + x1 * R, cy - y2 * R, z2] });
+  // the outline, filled black (the convex hull of what is drawn)
+  const h = pts.map(p => [p[0], p[1]]).sort((a, b2) => a[0] - b2[0] || a[1] - b2[1]), cr = (o, a, b2) => (a[0] - o[0]) * (b2[1] - o[1]) - (a[1] - o[1]) * (b2[0] - o[0]), lo = [], up = [];
+  for (const p of h) { while (lo.length > 1 && cr(lo[lo.length - 2], lo[lo.length - 1], p) <= 0) lo.pop(); lo.push(p) }
+  for (let q = h.length - 1; q >= 0; q--) { const p = h[q]; while (up.length > 1 && cr(up[up.length - 2], up[up.length - 1], p) <= 0) up.pop(); up.push(p) }
+  const hull = lo.slice(0, -1).concat(up.slice(0, -1)); x.beginPath(); hull.forEach((p, q) => q ? x.lineTo(p[0], p[1]) : x.moveTo(p[0], p[1])); x.closePath(); x.fillStyle = '#000'; x.fill();
+  x.lineCap = 'round'; for (const front of [false, true]) { x.beginPath(); for (const [i, j2] of P.E) { const zf = (pts[i][2] + pts[j2][2]) / 2 > -.02; if (zf !== front) continue; x.moveTo(pts[i][0], pts[i][1]); x.lineTo(pts[j2][0], pts[j2][1]) }
+    x.strokeStyle = front ? (hot > .5 ? C.or : C.ink) : C.g1; x.lineWidth = front ? .85 + .6 * hot : .7; x.stroke() } }   // (Build 66, Zac 12-18) the back edges a little more visible
 /* ───────── PADS · TIDE: the sun lifts out of a sea of hairline swells while a great flock wheels around it.
    The flock is the music. Every note runs through the birds as a wave of wingbeats (low notes at one end of the flock, high
    notes at the other); the way the arp travels turns the flock; a new chord, direction or level scatters them, and they
@@ -556,7 +575,12 @@ Ocean.prototype.draw = function (g, c) {
     if (c.cx >= 7) { const ph0 = ((c.bars || 0) % 1) * PI, p = v.pen(C.g3); p.beginPath(); for (let k = 0; k < 2; k++) for (const sg of [1, -1]) { const a = -PI / 2 + sg * (ph0 + k * PI); p.moveTo(sx + Math.cos(a) * (sR + 13), sy + Math.sin(a) * (sR + 13)); p.lineTo(sx + Math.cos(a) * (r3 + 4), sy + Math.sin(a) * (r3 + 4)) } p.stroke() }   // two mirrored pairs of arms: they part at the top on the one and meet again at the bottom
     const kal = kaleido(this, c, bm); if (kal) { x.save(); x.beginPath(); x.arc(sx, sy, sR - .5, 0, TAU); x.clip(); x.globalAlpha = Math.min(1, kal.s * 2); const p = v.pen(C.blk, 1.1); p.beginPath(); plateLines(p, plateSegs(kal.field, 30), sx, sy, sR); p.stroke(); x.globalAlpha = 1; x.restore() } }
   x.restore();
-  { const p = v.pen(C.g4); p.setLineDash([1.4, 3]); p.beginPath(); p.moveTo(sx, 26); p.lineTo(sx, Math.max(26, sy - sR - 16)); p.stroke(); p.setLineDash([]) }
+  /* THE SIGN ABOVE THE SUN (Build 66, Zac 12-18: "how about a triangle or something above the sun? ... Changes shape on the 1 down beat"): one
+     hairline figure on the sun's centre line, riding just above its outermost ring as the sun climbs. On the one of every bar it becomes the next —
+     triangle, diamond, pentagon, hexagon, and the triangle again with each four-bar phrase — melting into it in a moment, lit orange as it lands. */
+  const sgR = 10, sgY = Math.max(30 + sgR, sy - sR - [17, 17, 23, 23, 30, 30, 34, 34][Math.max(0, Math.min(7, (c.cx || 1) - 1))] - 6 - sgR);
+  { const p = v.pen(C.g4); p.setLineDash([1.4, 3]); p.beginPath(); p.moveTo(sx, sgY + sgR + 3); p.lineTo(sx, Math.max(sgY + sgR + 3, sy - sR - 16)); p.stroke(); p.setLineDash([]) }
+  sigil(x, c, this, sx, sgY, sgR);
   v.line(0, hz, W, hz, C.g1);
   // ── the sea is the rhythm: every step sends one ridge out from the horizon toward us, sixteen deep, so a whole bar lies on the water. A step that
   //    plays raises a pair of mirrored crests (low notes near the middle, high notes wide); a rest runs calm. Each nearer ridge hides what is behind it ──
@@ -593,14 +617,17 @@ Ocean.prototype.draw = function (g, c) {
   if (key !== this.key) { if (this.key !== '') this.disorder = 1; this.key = key }
   this.disorder = Math.max(0, this.disorder - .014 * st);
   const mel = this.mel || (this.mel = []); if (hit0.fresh) { mel.push({t, u: Math.min(1, hit0.idx / (pn - 1))}); if (mel.length > 48) mel.shift() }
-  const pitchAt = td => { for (let k = mel.length - 1; k >= 0; k--) if (mel[k].t <= td) return mel[k].u; return .5 }, flapPh = c.stepNow >= 0 ? TAU * bars * 4 : t * 6;
+  /* (Build 66, Zac 12-18: the birds "really aggressive for how tame the actual tonal wave is") they fly as hard as the sound strikes: a slow pad swell lifts and
+     sways them less and its wings beat every other beat; a pluck keeps the full flight */
+  const en = this.en = (this.en == null ? 1 : this.en) + ((c.energy == null ? 1 : c.energy) - (this.en == null ? 1 : this.en)) * Math.min(1, .05 * st);
+  const pitchAt = td => { for (let k = mel.length - 1; k >= 0; k--) if (mel[k].t <= td) return mel[k].u; return .5 }, flapPh = c.stepNow >= 0 ? TAU * bars * (en < .6 ? 2 : 4) : t * (en < .6 ? 3 : 6);
   for (let i = 0; i < NB; i++) { let tx, ty, u = 0;
     if (i < n) { const p = i >> 1, side = i & 1 ? -1 : 1, row = p % rowsN, k = (p / rowsN) | 0; u = Math.min(1, k / (perRow - 1));
       const td = t - u * 1.4, mv = (pitchAt(td) + pitchAt(td - .07) + pitchAt(td + .07)) / 3;
-      let lift = 0; for (const q of bm.notes) { const a = t - q.t0, d = (u - a * .7) / .07; lift += 18 * q.vel * Math.exp(-d * d) * Math.exp(-a / .9) }
+      let lift = 0; for (const q of bm.notes) { const a = t - q.t0, d = (u - a * .7) / .07; lift += 18 * en * q.vel * Math.exp(-d * d) * Math.exp(-a / .9) }
       const off = 62 + u * 258 + row * 12 + this.disorder * 40 * (this.j1[p] * .5 + .5);
       tx = X + side * (off + this.j1[p] * 6 + sn(t * 1.3 + p * 2.1) * 2.5);
-      ty = HZ - 95 - 70 * Math.sin(PI * u * .9) - (mv - .5) * 110 + 16 * sn(TAU * (u * 1.6 - bars / 2)) + row * 16 - lift + this.j2[p] * (3.5 + row) + sn(t * 1.7 + p * 1.3) * 1.6 + this.disorder * this.j2[p] * 24 }
+      ty = HZ - 95 - 70 * Math.sin(PI * u * .9) - (mv - .5) * 110 * (.4 + .6 * en) + 16 * (.5 + .5 * en) * sn(TAU * (u * 1.6 - bars / 2)) + row * 16 - lift + this.j2[p] * (3.5 + row) + sn(t * 1.7 + p * 1.3) * 1.6 + this.disorder * this.j2[p] * 24 }
     else { tx = this.j1[i] < 0 ? -90 : 730; ty = 90 + this.j2[i] * 60 }   // not needed at this level: off beyond the edge of the sky
     if (ty > HZ - 12) ty = HZ - 12; if (ty < 48) ty = 48;
     const f = Math.min(1, .3 * st), bx = this.x[i] + (tx - this.x[i]) * f, by = this.y[i] + (ty - this.y[i]) * f;   // a bird follows its place with a little lag: that lag is what makes it look alive
@@ -612,7 +639,7 @@ Ocean.prototype.draw = function (g, c) {
   const batch = this.batch || (this.batch = {ink: [], g1: [], or: [], blk: []}); for (const k in batch) batch[k].length = 0;
   for (const i of this.order) { const bx = this.x[i], by = this.y[i]; if (bx < -10 || bx > 650 || by < 44 || by > HZ - 4) continue;
     const sz = this.sz[i >> 1], fx = bx - X, fy = by - Y, d2 = fx * fx + fy * fy, back = this.zz[i] < -.15; if (back && d2 < R2) continue;   // gone behind the sun
-    const lit = this.lit[i], s = [2.3, 3.7, 5.3][this.sz[i >> 1]], glide = lit < .2 && this.vy[i] > 1.2, f = glide ? -s * .1 : Math.sin(this.ph[i]) * s * .6, bank = Math.max(-.5, Math.min(.5, this.vx[i] * .14)), over = d2 < R2;
+    const lit = this.lit[i], s = [2.3, 3.7, 5.3][this.sz[i >> 1]], glide = lit < .2 && this.vy[i] > 1.2, f = glide ? -s * .1 : Math.sin(this.ph[i]) * s * .6 * (.45 + .55 * (this.en == null ? 1 : this.en)), bank = Math.max(-.5, Math.min(.5, this.vx[i] * .14)), over = d2 < R2;
     batch[over ? (lit > .3 ? 'ink' : 'blk') : lit > .3 ? 'or' : (back || sz === 0) ? 'g1' : 'ink'].push(bx / 2, by / 2, s, f, bank) }
   for (const k in batch) { const b = batch[k]; if (!b.length) continue; const p = v.pen(C[k], k === 'blk' ? 1.7 : 1.15); p.beginPath();
     for (let q = 0; q < b.length; q += 5) { const ax = b[q], ay = b[q + 1], s = b[q + 2], f = b[q + 3], tl = b[q + 4] * s * .5; p.moveTo(ax - s, ay - f + tl); p.quadraticCurveTo(ax - s * .45, ay - f * .25 - s * .3, ax, ay); p.quadraticCurveTo(ax + s * .45, ay - f * .25 - s * .3, ax + s, ay - f - tl) } p.stroke() }
@@ -676,14 +703,15 @@ Sculpture.prototype.draw = function (g, c) {
        double pyramid (an octahedron), then six- and eight-sided double pyramids. Holding a rack turns them orange. */
     { const n = c.cx >= 7 ? 8 : c.cx >= 5 ? 6 : 4, dbl = c.cx >= 3, bt = (c.bars || 0) * 4, b0 = Math.floor(bt), turn = TAU / n / 4 * (b0 + easeQ((bt - b0) / .45));
       let pe = (this.pyE || 0) * Math.pow(.86, c.steps || 1); c.hits.forEach(h => { if (h.fresh) pe = Math.max(pe, .55 + .45 * Math.min(1, h.vel == null ? .8 : h.vel)) }); this.pyE = pe;
-      const sc = 1 + .16 * pe + .05 * bnc, R = 21 * sc, HT = (dbl ? 33 : 37) * sc, ct = Math.cos(.38), st = Math.sin(.38), P = [], E = [];
+      /* (Build 66, Zac 12-18: "those are a bit too big ... shrink those two side shapes down a good bit") two-thirds of their Build 64 size, same places */
+      const sc = (1 + .16 * pe + .05 * bnc) * .66, R = 21 * sc, HT = (dbl ? 33 : 37) * sc, ct = Math.cos(.38), st = Math.sin(.38), P = [], E = [];
       for (let k = 0; k < n; k++) { const a = turn + k / n * TAU; P.push([Math.cos(a) * R, dbl ? 0 : HT * .35, Math.sin(a) * R]) }   // the ring of corners (the base, or the waist once doubled)
       P.push([0, dbl ? -HT : -HT * .65, 0]); if (dbl) P.push([0, HT, 0]);   // the apex, and the second apex below
       for (let k = 0; k < n; k++) { E.push([k, (k + 1) % n], [k, n]); if (dbl) E.push([k, n + 1]) }
       for (const sd of [-1, 1]) { const ox = cx + sd * 124, pr = P.map(([px, py, pz]) => [ox + sd * px, cy + py * ct + pz * st, -py * st + pz * ct]);   // tipped toward us, mirrored left to right
         for (const [i0, i1] of E) { const a = pr[i0], b = pr[i1], near = (a[2] + b[2]) / 2 > -.5;
-          v.line(a[0], a[1], b[0], b[1], near ? (c.held || pe > .5 ? C.or : C.ink) : c.held ? 'rgba(251,87,1,.35)' : C.g3, near ? .9 + .6 * pe : .7) }
-        const ap = pr[n]; v.disc(ap[0], ap[1], 1.1 + 1.5 * pe, pe > .5 || c.held ? C.or : C.ink) } } }
+          v.line(a[0], a[1], b[0], b[1], near ? (c.held || pe > .5 ? C.or : C.ink) : c.held ? 'rgba(251,87,1,.6)' : C.g1, near ? .9 + .6 * pe : .75) }   // (Build 66, Zac 12-18) the back edges a little more visible
+        const ap = pr[n]; v.disc(ap[0], ap[1], .9 + 1.1 * pe, pe > .5 || c.held ? C.or : C.ink) } } }
   v.ell(cx, cy, RR + 1.2 * kE, RR + 1.2 * kE, C.cream, 1.25);   // (Build 62) the ring pulses on every beat
   { const p = v.pen(C.cream); p.beginPath(); for (let k = 1; k < 12; k++) { const a = at(k); p.moveTo(cx + Math.cos(a) * (RR - 4), cy + Math.sin(a) * (RR - 4)); p.lineTo(cx + Math.cos(a) * RR, cy + Math.sin(a) * RR) } p.stroke() }
   v.line(cx, cy - RR - 8, cx, cy - RR - 1, C.or, 1.8);
@@ -717,7 +745,8 @@ Sculpture.prototype.draw = function (g, c) {
   const MI = mirrorOf(P, lvl, ay0);   // (Build 64) each corner's mirror twin across the centre line
   for (const o of this.out) if (o.v < NV) { const f = 1 - (t - o.t0) / .6; FL[o.v] = Math.max(FL[o.v], f); FL[MI[o.v]] = Math.max(FL[MI[o.v]], f) }
   for (let i = 0; i < NV; i++) { const q = P.V[i], x1 = q[0] * cyA + q[2] * syA, z1 = -q[0] * syA + q[2] * cyA, y1 = q[1] * cxA - z1 * sxA, z2 = q[1] * sxA + z1 * cxA, k = 3.4 / (3.4 + z2); PX[i] = cx + x1 * S * k; PY[i] = cy + y1 * S * k; PZ[i] = z2 }
-  for (const front of [false, true]) { const p = v.pen(front ? C.edge : (lvl > 5 ? 'rgba(251,87,1,.3)' : C.emb), front ? 1.2 : 1); p.beginPath(); for (let e = 0; e < E.length; e++) { const a = E[e][0], b = E[e][1]; if ((PZ[a] + PZ[b] <= .2) === front) { p.moveTo(PX[a], PY[a]); p.lineTo(PX[b], PY[b]) } } p.stroke() }
+  /* (Build 66, Zac 12-18: "the front is so crystal clear and bright, and then the back is so much more distant and faded ... the back should be a little more visible") */
+  for (const front of [false, true]) { const p = v.pen(front ? C.edge : (lvl > 5 ? 'rgba(251,87,1,.5)' : 'rgba(251,87,1,.62)'), front ? 1.2 : 1); p.beginPath(); for (let e = 0; e < E.length; e++) { const a = E[e][0], b = E[e][1]; if ((PZ[a] + PZ[b] <= .2) === front) { p.moveTo(PX[a], PY[a]); p.lineTo(PX[b], PY[b]) } } p.stroke() }
   for (let i = 0; i < NV; i++) { const fl = FL[i]; if (PZ[i] >= .1 && !fl) continue; if (fl > 0) { v.disc(PX[i], PY[i], 3.2 + fl * 2.4, 'rgba(251,87,1,.4)'); v.disc(PX[i], PY[i], 1.9 + fl * 1.4, C.edge) } v.disc(PX[i], PY[i], (1 + 1.4 * wahPulse(c)) * (fl > 0 ? 1.2 : NV > 32 ? .7 : 1), fl > 0 ? C.hot : C.ink) }
   /* THE LASER (Build 62, Zac 12-17: "I love how the orange dot zips and lasers around the dodecahedron"): every note of the arp lights its corner and the
      orange dot zips there from the last one in a sixth of a second, drawing a laser; the last four links stay, fading as they age; each note rings out

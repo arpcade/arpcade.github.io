@@ -26,7 +26,7 @@
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:500 14px/1.4 ui-monospace,"SF Mono",Menlo,monospace;letter-spacing:.06em}
 body{display:flex;flex-direction:column;align-items:center;padding:20px 16px 40px;min-height:100%;overscroll-behavior:none}
-.testbar{width:calc(100% + 32px);margin:-20px -16px 14px;padding:8px 16px;text-align:center;background:#ff5c22;color:#140600;font-size:11px;font-weight:700;letter-spacing:.24em}
+.testbar{width:calc(100% + 32px);margin:-20px -16px 14px;padding:8px 16px;text-align:center;background:var(--ember);color:#140600;font-size:11px;font-weight:700;letter-spacing:.24em}
 header{text-align:center;margin:2px 0 42px}
 header .mark{display:block;width:44px;height:44px;margin:0 auto 14px;image-rendering:pixelated}
 header h1{margin:0;font-size:22px;letter-spacing:.42em;font-weight:700}
@@ -46,7 +46,7 @@ header p.hook{margin:10px 0 0;color:var(--ink);font-size:14px;letter-spacing:.26
 .z.down{background:rgba(0,0,0,.34);box-shadow:inset 0 3px 6px rgba(0,0,0,.5)}
 .z.p.down{background:none}.z.p.down:after{content:"";position:absolute;left:12%;right:12%;top:30%;bottom:22%;border-radius:99px;background:rgba(0,0,0,.4);transform:rotate(-34deg)}
 .z.c.down{transform:scale(.97)}
-.z:focus-visible{box-shadow:0 0 0 2px #ff5c22}
+.z:focus-visible{box-shadow:0 0 0 2px var(--ember)}
 /* CONTROLS (Zac 12-15): closed until someone presses CONTROLS; one sheet over the page, on a computer and a phone alike */
 .ctlbtn{margin:14px auto 0;display:block;background:none;border:1px solid #303034;border-radius:99px;color:var(--mute);font:700 10px/1 ui-monospace,"SF Mono",Menlo,monospace;letter-spacing:.24em;padding:8px 14px 7px;cursor:pointer}
 .ctlbtn:hover{color:var(--ink);border-color:#55555a}
@@ -110,7 +110,7 @@ body.phone .dev,body.appmode .dev{--dw:min(100vw,calc((100svh - 64px) * .7156));
 .z.s.down+.lbl{color:#fb5701}
 .lbl:after{content:"";position:absolute;left:50%;top:calc(100% + 3px);width:1px;height:8px;background:currentColor;opacity:.45}   /* the little line down to its shoulder (Zac 12-15: the browser was missing them) */
 /* the shoulders on a phone: the whole top of the screen is the four shoulders — everything above the glass, from the very top edge down,
-   split LB · L · R · RB (outer corners = the bumpers). The names sit in the middle of the space above the handheld. */
+   split LT · LB · RB · RT (outer corners = the triggers, inside them the bumpers — Build 66: the controller's own names). The names sit in the middle of the space above the handheld. */
 body.phone .z.s,body.appmode .z.s{top:calc(-1 * var(--up)) !important;height:calc(var(--up) + 4.6%) !important;border-radius:0}
 body.phone .z.s.shlb,body.appmode .z.s.shlb{left:0 !important;width:16% !important}
 body.phone .z.s.shl,body.appmode .z.s.shl{left:16% !important;width:34% !important}
@@ -147,7 +147,7 @@ body.turn:not(.full) .dev{--dw:min(var(--vw),calc((var(--vh) - 64px) * .7156));-
 /* THE HORIZONTAL FULL SCREEN ON A PHONE (Build 65, Zac 12-18: "make the 4:3 screen take up as much of the iPhone screen as you can ... copy exactly how
    these buttons kind of look and feel. Same kind of shape ... some on the left, some on the right" · "just draw in that vectored style ... Similar to how
    you have LB, L, R, and RB, do the same thing for all the other ones"): the screen as tall as the phone, and the handheld's controls drawn in hairline
-   either side of it — left: LB · L, the d-pad, SELECT; right: R · RB, A B X Y, ● and START. A whole quarter of a pad is its arm or its button, so a
+   either side of it — left: LT · LB, the d-pad, SELECT; right: RB · RT, A B X Y, ● and START. A whole quarter of a pad is its arm or its button, so a
    thumb never misses; whatever is pressed lights orange. Gone while a controller is connected (body.tpads, js/main.js). */
 .pads{display:none}
 body.full.tpads{--safe:max(env(safe-area-inset-left,0px),env(safe-area-inset-right,0px));--sw:min(calc(var(--vh) * 4 / 3),calc(var(--vw) - 2 * (150px + var(--safe))));--bh:clamp(40px,calc(var(--vh) * .15),64px)}
@@ -225,21 +225,21 @@ body.phone,body.appmode{touch-action:none}
     <button class="z c" data-k="b" aria-label="b" style="left:71.781%;top:73.058%;width:8.683%;height:6.106%"></button>
     <button class="z p" data-k="select" aria-label="select" style="left:36.826%;top:83.235%;width:10.180%;height:4.821%"></button>
     <button class="z p" data-k="start" aria-label="start" style="left:51.048%;top:83.235%;width:10.180%;height:4.821%"></button>
-    <button class="z s shlb" data-k="l2" aria-label="left bumper" style="left:1.5%;top:1.4%;width:14.2%;height:4%"></button><span class="lbl" style="left:1.5%;width:14.2%">LB</span>
-    <button class="z s shl" data-k="l" aria-label="l" style="left:17.814%;top:0.107%;width:8.683%;height:2.785%"></button><span class="lbl" style="left:17.814%;width:8.683%">L</span>
-    <button class="z s shr" data-k="r" aria-label="r" style="left:73.503%;top:0.107%;width:8.533%;height:2.785%"></button><span class="lbl" style="left:73.503%;width:8.533%">R</span>
-    <button class="z s shrb" data-k="r2" aria-label="right bumper" style="left:84.6%;top:1.4%;width:13.6%;height:4%"></button><span class="lbl" style="left:84.6%;width:13.6%">RB</span>
+    <button class="z s shlb" data-k="l2" aria-label="left trigger" style="left:1.5%;top:1.4%;width:14.2%;height:4%"></button><span class="lbl" style="left:1.5%;width:14.2%">LT</span>
+    <button class="z s shl" data-k="l" aria-label="left bumper" style="left:17.814%;top:0.107%;width:8.683%;height:2.785%"></button><span class="lbl" style="left:17.814%;width:8.683%">LB</span>
+    <button class="z s shr" data-k="r" aria-label="right bumper" style="left:73.503%;top:0.107%;width:8.533%;height:2.785%"></button><span class="lbl" style="left:73.503%;width:8.533%">RB</span>
+    <button class="z s shrb" data-k="r2" aria-label="right trigger" style="left:84.6%;top:1.4%;width:13.6%;height:4%"></button><span class="lbl" style="left:84.6%;width:13.6%">RT</span>
     <div class="phfoot"><p>A BAZOOKA ZAC PRODUCTION</p><button class="ctlbtn" id="ctl-open" type="button">CONTROLS</button></div>
 </div>
 <!-- (Build 65) the horizontal FULL SCREEN on a phone: the handheld's controls drawn either side of the screen (see .pads in the style above) -->
 <div class="pads">
   <div class="grip gl">
-    <div class="sh"><button class="tp sb" data-k="l2" aria-label="left bumper"><span>LB</span></button><button class="tp sb" data-k="l" aria-label="l"><span>L</span></button></div>
+    <div class="sh"><button class="tp sb" data-k="l2" aria-label="left trigger"><span>LT</span></button><button class="tp sb" data-k="l" aria-label="left bumper"><span>LB</span></button></div>
     <div class="disc dp"><button class="tp w wu" data-k="up" aria-label="up"></button><button class="tp w wr" data-k="right" aria-label="right"></button><button class="tp w wd" data-k="down" aria-label="down"></button><button class="tp w wl" data-k="left" aria-label="left"></button><svg viewBox="0 0 100 100" aria-hidden="true"><circle class="rim" cx="50" cy="50" r="49"/><path class="arm u" d="M36 36V9a2 2 0 0 1 2-2h24a2 2 0 0 1 2 2v27"/><path class="arm r" d="M64 36h27a2 2 0 0 1 2 2v24a2 2 0 0 1-2 2H64"/><path class="arm d" d="M64 64v27a2 2 0 0 1-2 2H38a2 2 0 0 1-2-2V64"/><path class="arm l" d="M36 64H9a2 2 0 0 1-2-2V38a2 2 0 0 1 2-2h27"/><path class="tri u" d="M50 14l5.5 8h-11z"/><path class="tri r" d="M86 50l-8 5.5v-11z"/><path class="tri d" d="M50 86l-5.5-8h11z"/><path class="tri l" d="M14 50l8-5.5v11z"/><circle cx="50" cy="50" r="5"/></svg></div>
     <div class="sys"><button class="tp pl" data-k="select" aria-label="select"><span>SELECT</span></button></div>
   </div>
   <div class="grip gr">
-    <div class="sh"><button class="tp sb" data-k="r" aria-label="r"><span>R</span></button><button class="tp sb" data-k="r2" aria-label="right bumper"><span>RB</span></button></div>
+    <div class="sh"><button class="tp sb" data-k="r" aria-label="right bumper"><span>RB</span></button><button class="tp sb" data-k="r2" aria-label="right trigger"><span>RT</span></button></div>
     <div class="disc fb"><button class="tp w wu" data-k="x" aria-label="x"></button><button class="tp w wr" data-k="a" aria-label="a"></button><button class="tp w wd" data-k="b" aria-label="b"></button><button class="tp w wl" data-k="y" aria-label="y"></button><svg viewBox="0 0 100 100" aria-hidden="true"><circle class="kx" cx="50" cy="21" r="16"/><text x="50" y="25.5">X</text><circle class="ka" cx="79" cy="50" r="16"/><text x="79" y="54.5">A</text><circle class="kb" cx="50" cy="79" r="16"/><text x="50" y="83.5">B</text><circle class="ky" cx="21" cy="50" r="16"/><text x="21" y="54.5">Y</text></svg></div>
     <div class="sys"><button class="tp pl hm" data-k="home" aria-label="home"><span>●</span></button><button class="tp pl" data-k="start" aria-label="start"><span>START</span></button></div>
   </div>
@@ -256,8 +256,8 @@ body.phone,body.appmode{touch-action:none}
   <div class="grp"><h2>Shape the pattern</h2>
     <div class="row"><span class="keys"><kbd>▲</kbd><kbd>▼</kbd></span><span>Complexity, 1 to 8</span></div>
     <div class="row"><span class="keys"><kbd>◀</kbd><kbd>▶</kbd></span><span>Direction</span></div>
-    <div class="row"><span class="keys"><kbd>L</kbd><kbd>R</kbd></span><span>Previous / next chord. One past the last is AUTO: the chords change by themselves</span></div>
-    <div class="row"><span class="keys"><kbd>LB</kbd><kbd>RB</kbd></span><span>Groove (on a controller: the triggers; L and R are the bumpers)</span></div>
+    <div class="row"><span class="keys"><kbd>LB</kbd><kbd>RB</kbd></span><span>Previous / next chord. One past the last is AUTO: the chords change by themselves</span></div>
+    <div class="row"><span class="keys"><kbd>LT</kbd><kbd>RT</kbd></span><span>Groove (the triggers; LB and RB, the bumpers, step the chords)</span></div>
   </div>
   <div class="grp"><h2>Effects</h2>
     <div class="row"><span class="keys quad"><kbd class="o">A</kbd><kbd>B</kbd><kbd>X</kbd><kbd>Y</kbd></span><span>Hold one to open its rack: A DRIVE · B SPACE · X MOTION · Y FILTER</span></div>
@@ -275,7 +275,7 @@ body.phone,body.appmode{touch-action:none}
   </div>
   <div class="grp touch"><h2>Touch</h2>
     <div class="row"><span class="keys"><kbd class="w">HOLD</kbd></span><span>Hold a button with one finger, press the d-pad with another</span></div>
-    <div class="row"><span class="keys"><kbd class="w">TOP</kbd></span><span>The top of the screen is the shoulders: LB · L · R · RB</span></div>
+    <div class="row"><span class="keys"><kbd class="w">TOP</kbd></span><span>The top of the screen is the shoulders: LT · LB · RB · RT</span></div>
     <div class="row"><span class="keys"><kbd class="w">TAP</kbd></span><span>Tap the middle of the game screen to play / stop. The words along its top and bottom edges are buttons too</span></div>
   </div>
   <div class="grp mouse"><h2>Mouse</h2>
@@ -287,7 +287,7 @@ body.phone,body.appmode{touch-action:none}
   <div class="grp kbd"><h2>Keyboard</h2>
     <div class="row"><span class="keys quad"><kbd>↑</kbd><kbd>↓</kbd><kbd>←</kbd><kbd>→</kbd></span><span>D-pad</span></div>
     <div class="row"><span class="keys quad"><kbd class="o">D</kbd><kbd>X</kbd><kbd>S</kbd><kbd>Z</kbd></span><span>A · B · X · Y, the same diamond as the buttons: S top, Z left, D right, X bottom</span></div>
-    <div class="row"><span class="keys"><kbd>Q</kbd><kbd>W</kbd><kbd>E</kbd><kbd>R</kbd></span><span>LB · L · R · RB, the four shoulders in order</span></div>
+    <div class="row"><span class="keys"><kbd>Q</kbd><kbd>W</kbd><kbd>E</kbd><kbd>R</kbd></span><span>LT · LB · RB · RT, the four shoulders in order</span></div>
     <div class="row"><span class="keys"><kbd class="w">SPACE</kbd></span><span>Select: play / stop</span></div>
     <div class="row"><span class="keys"><kbd class="w">ENTER</kbd></span><span>Start: the menu. In the menu, Enter opens and sets</span></div>
     <div class="row"><span class="keys"><kbd class="w">ESC</kbd></span><span>In the menu, back. From the list, back to playing</span></div>

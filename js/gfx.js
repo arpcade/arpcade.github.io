@@ -16,6 +16,7 @@ function hash(x, y) { let h = (x * 374761393 + y * 668265263) | 0; h = (h ^ (h >
 /* ── the lettering's design: 5 × 7 caps, digits, symbols. Each glyph = 7 rows of 5 bits (strokesOf() traces them into pen strokes). ── */
 const FONT = {
  '=':'00000,00000,11111,00000,11111,00000,00000',   // (2.25.1: the shortcut keys)
+ '×':'00000,10001,01010,00100,01010,10001,00000',   // (Build 66: ARCADE's multipliers)
  '@':'01110,10001,10111,10101,10110,10000,01111',"'":'00100,00100,01000,00000,00000,00000,00000',   // (Build 62: the contact line on ABOUT)
  'A':'01110,10001,10001,11111,10001,10001,10001','B':'11110,10001,10001,11110,10001,10001,11110','C':'01111,10000,10000,10000,10000,10000,01111',
  'D':'11110,10001,10001,10001,10001,10001,11110','E':'11111,10000,10000,11110,10000,10000,11111','F':'11111,10000,10000,11110,10000,10000,10000',
@@ -257,5 +258,5 @@ Vec.prototype.glitch = function (amt, t) { if (!(amt > 0)) return;
 Hi.prototype.glitch = Vec.prototype.glitch;
 // the same glitch on the picture as it is shown (REPEAT's stutter, 2.25.1)
 Vec.prototype.glitchOut = function (amt, t) { const keep = [this.ctx, this.cv]; this.ctx = this.octx; this.cv = this.out; try { this.glitch(amt, t) } finally { this.ctx = keep[0]; this.cv = keep[1] } };
-A.gfx = { strokesOf, Hi, Vec, W, H, RAMP, EMBER, EMBER_DIM, hash, fsin, fcos };
+A.gfx = { strokesOf, GLYPH, Hi, Vec, W, H, RAMP, EMBER, EMBER_DIM, hash, fsin, fcos };
 })(typeof window !== 'undefined' ? (window.ARP = window.ARP || {}) : (globalThis.ARP = globalThis.ARP || {}));

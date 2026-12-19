@@ -116,7 +116,9 @@ function dsp() {
     constructor(ev, sr) {
       this.ev = ev; this.sr = sr; this.t = 0; this.n = 0; this.lv = ev.lv; this.done = false; this.fade = 1; this.fading = 0; this.fw = 0;
       const sh = ev.sh, tone = (sh[0] - 5) / 5, punch = (sh[1] - 5) / 5, tail = (sh[3] - 5) / 5, P = patchFor(ev, tone, punch, tail);
-      this.P = P; this.drift = ev.eng === 0 ? 0 : (ev.rnd - .5) * 6; this.wander = rnd() * 100;
+      this.P = P; this.drift = ev.eng === 0 ? 0 : (ev.rnd - .5) * 6; this.wander = rnd() * 100; this.vv = P.v ? (Array.isArray(P.v[0]) ? P.v : [P.v]) : null;   // (the vibratos, listed once)
+      /* (Build 66) VIBRATO (0 = none … 10 = ±40 cents, 5.4 Hz, easing in over a third of a second) and DRIVE (0 = none … 10: a warm saturation, level held) */
+      { const vb = Number.isFinite(sh[7]) ? sh[7] / 10 : 0, dr = Number.isFinite(sh[8]) ? sh[8] / 10 : 0; this.vib = 40 * Math.pow(vb, 1.4); this.udr = dr > 0 ? 1 + 7 * Math.pow(dr, 1.3) : 0 }
       const p = clamp(ev.pan, -1, 1); this.pl = Math.cos((p + 1) * Math.PI / 4); this.pr = Math.sin((p + 1) * Math.PI / 4);
       this.osc = [];
       for (const o of P.o) {
@@ -133,15 +135,19 @@ function dsp() {
       this.pb = (ev.pb || 0) * .12; this.hph = 0; this.f0inc = ev.f / sr; this.hk = this.hkOf(ev.f); this.hkStep = 1 / (sr * .015);   // the four overtones start at the first one a small speaker plays (~260 Hz): 2–5 for an A2, 7–10 for an E1
       this.ch = ev.ch; this.gv = ev.ch && ev.ch[2] && !ev.ch[2][0] ? 0 : 1; this.gk = 1 - Math.exp(-1 / (sr * .004));   // CHOP (LAB): a gate in time with the tempo, its edges softened (4 ms)
       this.env = 0; this.stage = 0; this.E = ev.E; this.off = Math.max(1, Math.round((ev.off - ev.t) * sr)); this.hold = ev.hold;
-      this.aInc = 1 / Math.max(1, ev.E.a * sr); this.dK = Math.exp(-1 / Math.max(1, ev.E.d * sr)); this.rK = Math.exp(-1 / Math.max(1, ev.E.r / 3 * sr));
+      /* (Build 66, Zac 12-18: "a high popping click at every bar reset" — LOCKED ORBIT's accented A0 on a phone speaker) NO NOTE RISES FASTER THAN A
+         QUARTER OF ITS OWN CYCLE: a 2 ms attack on a 27.5 Hz note is a step — a speaker that cannot play the note plays only its click. The floor is
+         9 ms at A0, 4.5 ms at A1, 2.3 ms at A2 and nothing that matters above (capped at 12 ms) */
+      const aMin = Math.min(.012, .25 / Math.max(20, ev.f)); this.aMin = aMin;
+      this.aInc = 1 / Math.max(1, Math.max(aMin, ev.E.a) * sr); this.dK = Math.exp(-1 / Math.max(1, ev.E.d * sr)); this.rK = Math.exp(-1 / Math.max(1, ev.E.r / 3 * sr));
       this.mul = new Float32Array(this.osc.length).fill(1); this.ctl = 0; this.flr = .75 + rnd() * .5; this.flp = rnd() * TAU; if (P.fl && P.flT != null) { this.flr = 1; this.flp = TAU * P.fl[0] * P.flT - Math.PI / 2 }   // (a LAB wobble: in time with the bar)
       /* PUNCH, the same gesture on every sound (2.34): above 5 a short, tight transient at the start of the note (the bite); below 5 the start is
          softened. TONE's TILT (sounds marked tilt): the console-style bright/dark control — the top is lifted or lowered around 1.2 kHz, and the
          level is held (it changes the colour, not the volume). */
       this.bite = Math.max(0, punch) * .9; this.soft = Math.max(0, -punch) * .035; this.tk = Math.pow(2, tone * 1.4 * (P.tilt || 0)); this.tn = this.tk > 1 ? 1 / Math.pow(this.tk, .35) : 1; this.warm = P.warm ? 1 + 3 * Math.max(0, tone) * P.warm : 0; this.tl = 0; this.tc = 1 - Math.exp(-TAU * 1200 / sr);
       // (WARMTH, for pure tones: TONE above 5 grows real harmonics with a soft saturation, level held)
-      if (this.soft) this.aInc = 1 / Math.max(1, (ev.E.a + this.soft) * sr);
-      else if (punch > 0 && ev.E.a > .03) this.aInc = 1 / Math.max(1, ev.E.a * (1 - .75 * punch) * sr);   // a pad's punch: a snappier start
+      if (this.soft) this.aInc = 1 / Math.max(1, Math.max(aMin, ev.E.a + this.soft) * sr);
+      else if (punch > 0 && ev.E.a > .03) this.aInc = 1 / Math.max(1, Math.max(aMin, ev.E.a * (1 - .75 * punch)) * sr);   // a pad's punch: a snappier start
       /* A SLOW ATTACK NEVER MOVES OR STRETCHES A NOTE (Zac 12-16: "it should still keep intact the starting position of every note right? just slower
          onset?"). Every note starts on its step and ends when the pattern says. An attack longer than the note is fitted inside it: the rise takes the
          whole note and arrives exactly as it ends; and the further ATTACK is turned past that point, the later the rise blooms (aw bends the straight
@@ -169,16 +175,15 @@ function dsp() {
        note itself, from the first a small speaker plays: one note on a phone, only higher — the same energy as before, so the bass still carries.
        That is for a MONO sound. A POLY one keeps the old four in a row (Zac 12-18: "if I change it to polyphonic, then hey, I'm open to abstraction and
        harmonics and mud more because I've triggered it on"). */
-    hkOf(f) { return this.ev.mono ? Math.max(2, Math.pow(2, Math.ceil(Math.log2(260 / f)))) : Math.max(2, Math.ceil(260 / f)) }
-    ot(k, q) { return this.ev.mono ? 1.19 * Math.sin(k * q) + .71 * Math.sin(2 * k * q) + .36 * Math.sin(4 * k * q)
-      : Math.sin(k * q) + .8 * Math.sin((k + 1) * q) + .55 * Math.sin((k + 2) * q) + .35 * Math.sin((k + 3) * q) }
+    hkOf(f) { return Math.max(2, Math.pow(2, Math.ceil(Math.log2(260 / f)))) }   // (Build 66) octaves of the note only, MONO and POLY alike: the same note, never a chord or a second tone
+    ot(k, q) { return 1.19 * Math.sin(k * q) + .71 * Math.sin(2 * k * q) + .36 * Math.sin(4 * k * q) }
     control() {   // every 16 samples: pitch (drift, vibrato, glide), filter coefficients
       const ev = this.ev, t = this.t, P = this.P, sr = this.sr;
       let cents = this.drift + (ev.eng === 0 ? 0 : Math.sin(TAU * .17 * t + this.wander) * 1.2);
-      if (P.v) for (const [hz, c, after] of (Array.isArray(P.v[0]) ? P.v : [P.v])) if (t > after) cents += Math.min(1, (t - after) / .25) * c * Math.sin(TAU * hz * (t - after));
+      if (this.vv) for (const [hz, c, after] of this.vv) if (t > after) cents += Math.min(1, (t - after) / .25) * c * Math.sin(TAU * hz * (t - after));
+      if (this.vib) cents += Math.min(1, t / .33) * this.vib * Math.sin(TAU * 5.4 * t + this.wander);
       let g = 1; if (this.lgT !== undefined) { const u = t - this.lgT; g = u <= 0 ? this.lgFrom / ev.f : u < this.lgDur ? Math.pow(this.lgFrom / ev.f, 1 - u / this.lgDur) : 1 }   // LEGATO: from the pitch it was sounding to the new note
-      if (this.pb) this.f0inc = ev.f * g / sr;   // (Build 57) the phone-bass overtones follow the glide (they stayed at the first note's pitch)
-      else if (ev.gf && t < ev.gs) g = Math.pow(ev.gf / ev.f, 1 - t / ev.gs);
+      if (ev.gf && t < ev.gs) g = Math.pow(ev.gf / ev.f, 1 - t / ev.gs);   // (Build 66 audit: an `if (pb) … else` here switched the glide and the 808 drop off whenever the phone-bass overtones were on; f0inc follows g below)
       else if (!ev.gf && P.pe && t < P.pe[1]) g = Math.pow(P.pe[0], 1 - t / P.pe[1]);   // the pitch envelope (an 808 falling into its note); a glide replaces it
       this.gNow = g;
       for (let i = 0; i < this.osc.length; i++) { const o = this.osc[i]; o.inc = (ev.f * o.mul * g * Math.pow(2, (cents + o.det) / 1200) + (o.hz || 0)) / sr; o.lvNow = o.ae ? o.lv * (o.ae[1] + (o.ae[0] - o.ae[1]) * Math.exp(-t / o.ae[2])) : o.lv; if (o.type === 'fm') o.minc = o.inc * o.ratio;
@@ -246,7 +251,8 @@ function dsp() {
         if (this.ev.lab) { this.dcz2 += (ym - this.dcz2) * this.dcc; ym -= this.dcz2 }   // (2.45.1) a LAB voice never carries a DC offset (a narrow pulse sits off centre — the FLANGER's feedback would pile it up)
         if (P.dust) { if (rnd() < 9 / sr) { this.dk = 0; this.da = (rnd() * .8 + .2) * (rnd() < .5 ? -1 : 1) } if (this.dk !== undefined && this.dk < 60) { post += P.dust * this.da * Math.exp(-this.dk / 12) * Math.sin(TAU * 2500 * this.dk / sr); this.dk++ } }   // vinyl dust: a soft, rounded tick around 2.5 kHz, like a real record (not a hard digital edge)
         const trem = P.tr ? 1 - P.tr[1] * .5 * (1 - Math.sin(TAU * P.tr[0] * this.t)) : 1;
-        if (this.warm > 1) ym = sat(ym * this.warm) / sat(this.warm * .35) * .35;   // unity at the voice's working level (about 0.35), so warmth adds harmonics, not loss
+        if (this.warm > 1) ym = sat(ym * this.warm) / sat(this.warm * .35) * .35;
+        if (this.udr) ym = sat(ym * this.udr) / sat(this.udr * .35) * .35;   // (Build 66) DRIVE   // unity at the voice's working level (about 0.35), so warmth adds harmonics, not loss
         if (P.tilt) { const x = ym + post; this.tl += (x - this.tl) * this.tc; ym = (this.tl + (x - this.tl) * this.tk) * this.tn; post = 0 }
         if (this.pb) { this.hph += this.f0inc; if (this.hph >= 1) this.hph -= 1; const q = TAU * this.hph;   // PHONE BASS (2.41): four quiet overtones of the note (see js/audio.js)
           let o = this.ot(this.hk, q); if (this.hkTo !== undefined && this.hkTo !== this.hk && this.t >= this.lgT) { this.hkx = Math.min(1, this.hkx + this.hkStep); o += (this.ot(this.hkTo, q) - o) * this.hkx; if (this.hkx >= 1) { this.hk = this.hkTo; this.hkx = 0 } }
@@ -260,10 +266,11 @@ function dsp() {
   }
 
   class ArpSynth extends AudioWorkletProcessor {
-    constructor(opt) { super(); const po = (opt && opt.processorOptions) || {}; this.q = (po.events || []).slice().sort((a, b) => a.t - b.t); this.v = []; this.offline = !!po.offline;
+    constructor(opt) { super(); const po = (opt && opt.processorOptions) || {}; this.q = (po.events || []).slice().sort((a, b) => a.t - b.t); this.v = []; this.offline = !!po.offline; this.cap = po.cap || 24;
       this.port.onmessage = e => { const ev = e.data;
         /* a HELD note let go (Y TO HEAR): the notes that carry this hold end now — or a quarter of a second after they began, so a quick tap is still heard */
         /* A NEW SOUND AT ONCE (Build 49, Zac 12-16: "make the change instant, no hangover"): every voice still ringing fades in 12 ms and every note not yet begun is dropped (the main thread plays those steps again with the new sound) */
+        if (ev.cmd === 'cap') { this.cap = Math.max(4, Math.min(24, ev.n | 0)); this.trim(); return }   // (Build 66) THE KEEP-UP GUARD (js/main.js): how many notes may ring at once — trimmed to it at once
         if (ev.cmd === 'cut') { const k = 1 / (sampleRate * .012); for (const x of this.v) if (!x.done && !(x.fading >= k)) { x.fading = k; x.fw = 0 } this.q.length = 0; return }
         if (ev.cmd === 'release') { const min = Math.round(.25 * sampleRate); for (const x of this.v) if (x.hold === ev.hold && x.stage !== 3 && x.off > Math.max(x.n, min)) x.off = Math.max(x.n, min);
           for (const q of this.q) if (q.hold === ev.hold) q.off = Math.min(q.off, q.t + .25); return }
@@ -271,6 +278,14 @@ function dsp() {
            MONO notes due at the same instant (the line and a ghost, or two lanes on one step) only the stronger is kept — the line's own note */
         if (ev.mono) { let keepNew = true; for (let j = this.q.length - 1; j >= 0; j--) { const q = this.q[j]; if (!q.mono || Math.abs(q.t - ev.t) >= .003) continue; if ((q.vel || 0) >= (ev.vel || 0)) { keepNew = false; break } this.q.splice(j, 1) } if (!keepNew) return }
         let i = this.q.length; while (i > 0 && this.q[i - 1].t > ev.t) i--; this.q.splice(i, 0, ev) } }
+    /* THE VOICE LIMIT (Build 66 audit: it faded one voice per new note, so once over the cap — the keep-up guard lowering it — the count never came down
+       while notes kept coming): past the cap (24, fewer while the device is falling behind) voices fade out over 10 ms, no click, until the cap holds —
+       first the oldest already letting go (a tail), then the oldest not held by Y, a held one last */
+    trim() { const cap = this.cap || 24, kf = 1 / (sampleRate * .01); let live = 0; for (const x of this.v) if (!x.fading && !x.done) live++;
+      while (live > cap) { let pick = null; for (const x of this.v) if (!x.fading && !x.done && x.stage === 3) { pick = x; break }
+        if (!pick) for (const x of this.v) if (!x.fading && !x.done && !x.hold) { pick = x; break }
+        if (!pick) for (const x of this.v) if (!x.fading && !x.done) { pick = x; break }
+        if (!pick) break; pick.fading = kf; live-- } }
     process(ins, outs) {
       const out = outs[0], L = out[0], R = out[1] || out[0], N = L.length, f0 = currentFrame;
       while (this.q.length && Math.round(this.q[0].t * sampleRate) < f0 + N) { const ev = this.q.shift(), at = Math.max(0, Math.round(ev.t * sampleRate) - f0);
@@ -283,8 +298,7 @@ function dsp() {
            ~80 ms at 10 — the old note's tail flows into the new note's start instead of being chopped */
         if (ev.mono) { const k = 1 / (sampleRate * (ev.mf || .008)); for (const x of this.v) if (!x.fading && !x.done && Math.abs(x.ev.t - ev.t) >= .003) { x.fading = k; x.fw = Math.max(0, at - (x.at || 0)) } }
         this.v.push(v);
-        // voice limit: past 24 the oldest fades out over 10 ms (no click)
-        let live = 0, oldest = null; for (const x of this.v) if (!x.fading) { live++; if (!oldest) oldest = x } if (live > 24) oldest.fading = 1 / (sampleRate * .01) }
+        this.trim() }
       let keep = 0; for (let k = 0; k < this.v.length; k++) { const v = this.v[k]; v.render(L, R, v.at || 0, N); v.at = 0; if (!v.done) this.v[keep++] = v } this.v.length = keep;   // (kept in place: nothing is allocated on the audio thread while it plays)
       // live, the engine stays on for good; an offline render (EXPORT, the tests) lets it go once its last note has rung out, so its memory is freed
       return !this.offline || this.q.length > 0 || this.v.length > 0;
@@ -443,6 +457,7 @@ function dsp() {
         this.slow += (this.gr - this.slow) * sc;
         this.gr += (want - this.gr) * (want > this.gr ? atk : rel);
         const g = Math.pow(10, -this.gr / 20) * this.make; L[i] = xl * g; R[i] = xr * g }
+      if (!(this.rms >= 0) || !Number.isFinite(this.gr) || !Number.isFinite(this.hl + this.hr + this.slow)) { this.rms = 0; this.gr = 0; this.slow = 0; this.hl = 0; this.hr = 0; L.fill(0); R.fill(0) }   // (Build 66 audit) one bad sample never silences the instrument for good
       return !this.end || currentFrame + N < this.end }
   }
   sleepy(ArpGlue, 1); registerProcessor('arp-glue', ArpGlue);

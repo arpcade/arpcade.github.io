@@ -54,7 +54,16 @@ def main(out):
              ' const R = () => window.ARP && window.ARP.ratings ? window.ARP.ratings() : null; let tm = 0, ready = false;'
              ' const push = () => { const r = R(); if (!r || !ready) return; db.doc("ratings/zac").set({sounds: r.sounds, factory: r.factory, lab: r.lab, at: new Date().toISOString()}).catch(() => {}) };'
              ' addEventListener("arp-rate", () => { clearTimeout(tm); tm = setTimeout(push, 1200) });'
-             ' db.doc("ratings/zac").get().then(s => { if (s && s.exists && window.ARP && window.ARP.ratingsMerge) window.ARP.ratingsMerge(s.data()); ready = true }, () => { ready = true }) })()</script>\n')
+             ' db.doc("ratings/zac").get().then(s => { if (s && s.exists && window.ARP && window.ARP.ratingsMerge) window.ARP.ratingsMerge(s.data()); ready = true }, () => { ready = true });'
+             # FACTORY EDITS (Build 66, developer, Zac 12-18: "so that me and you get all of these randomizers ... fully dialed"): a FACTORY preset saved over
+             # here is written to factory/zac, where Stella reads it to write into the game; on opening, the newer ones come back to this browser
+             ' const FE = () => window.ARP && window.ARP.factoryEdits ? window.ARP.factoryEdits() : null; let feReady = false;'
+             ' addEventListener("arp-facsave", () => { const e = FE(); if (e && feReady) db.doc("factory/zac").set({edits: e, at: new Date().toISOString()}).catch(() => {}) });'
+             ' db.doc("factory/zac").get().then(s => { if (s && s.exists && window.ARP && window.ARP.factoryEditsMerge) window.ARP.factoryEditsMerge((s.data() || {}).edits); feReady = true }, () => { feReady = true });'
+             # TEST EDITS (Build 66, developer, Zac 12-18: "save it as the new TEST ... make it so I can save and update it"): a sound's TEST saved here goes to tests/zac
+             ' const TE = () => window.ARP && window.ARP.testEdits ? window.ARP.testEdits() : null; let teReady = false;'
+             ' addEventListener("arp-testsave", () => { const e = TE(); if (e && teReady) db.doc("tests/zac").set({edits: e, at: new Date().toISOString()}).catch(() => {}) });'
+             ' db.doc("tests/zac").get().then(s => { if (s && s.exists && window.ARP && window.ARP.testEditsMerge) window.ARP.testEditsMerge((s.data() || {}).edits); teReady = true }, () => { teReady = true }) })()</script>\n')
     page = head.strip() + '\n' + body.strip() + '\n'
     assert page.lstrip().startswith('<meta name="viewport"') or '<title>' in page[:8000], 'the title must sit in the first 8 KB'
     if os.path.isdir(out): shutil.rmtree(out)

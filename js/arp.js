@@ -8,7 +8,7 @@ function euclid(k, n, rot) {
   const a = [];
   for (let i = 0; i < n; i++) {
     const j = (i + (rot || 0)) % n;
-    a.push(k > 0 && Math.floor(j * k / n) !== Math.floor(((j - 1 + n) % n) * k / n) ? 1 : 0);
+    a.push(k > 0 && (j === 0 || Math.floor(j * k / n) !== Math.floor(((j - 1 + n) % n) * k / n)) ? 1 : 0);   // (Build 66 audit: j = 0 always starts a cycle — euclid(1, 8) used to be empty)
   }
   return a;
 }
