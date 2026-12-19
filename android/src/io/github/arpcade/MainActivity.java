@@ -86,9 +86,13 @@ public class MainActivity extends Activity {
             n = d.getName() == null ? "" : d.getName(); String mm = (android.os.Build.MANUFACTURER + " " + android.os.Build.MODEL).toLowerCase(java.util.Locale.ROOT);
             int v = d.getVendorId(), p = d.getProductId();
             boolean moore = (v == 0x2022 || v == 0x2020) && (n.contains("Retroid") || n.contains("Odin") || n.contains("Retro Station") || n.equals("Xbox Wireless Controller") || n.equals("X-Box Controller"));
-            /* (Build 63, measured on the Retroid Pocket Nova 12-17: with its switch at flip_button_layout=1 it sends each button by its PRINTED letter —
-               Zac pressed the printed Y and Android said BUTTON_Y — so 1 = by letter, 0 = by place, Xbox style) */
-            if (moore) { int flip = sysInt("flip_button_layout"); boolean xbox = flip == 0 || (flip < 0 && (p == 0x3002 || p == 0x0112 || n.startsWith("X")));   // Retroid / AYN built-in controls
+            /* (Build 65, measured on the Retroid Pocket Nova 12-18 with getevent — Zac pressed A, B, X, Y: they sent BTN_B, BTN_A, BTN_Y, BTN_X. The pad
+               was "Xbox Wireless Controller" 2022:3002, Retroid's Xbox mode, which sends BY POSITION — as the research says (flip_button_layout 1 = Xbox).
+               Build 63 had read 12-17's test the other way round and swapped A↔B, X↔Y. The pad re-enumerates in each mode, and Retroid can set the mode
+               per app, so its OWN identity decides: Xbox name / 3002 / 0112 = by position · Retroid / Odin name / 3001 / 0111 = by printed letter; the
+               switch only when the pad's name can't tell.) */
+            if (moore) { int flip = sysInt("flip_button_layout"); boolean xboxId = p == 0x3002 || p == 0x0112 || n.startsWith("Xbox") || n.startsWith("X-Box"), retroId = p == 0x3001 || p == 0x0111 || n.contains("Retroid") || n.contains("Odin") || n.contains("Retro Station");
+                boolean xbox = xboxId || (!retroId && flip == 1);   // Retroid / AYN built-in controls
                 letter = !xbox; print = mm.matches(".*(odin ?2 ?mini|odin ?3 ?portal).*") ? "bottom" : "right"; }
             else if (v == 0x484b) { letter = sysInt("abxy_mode") != 1; print = "right"; }                                       // Anbernic
             else if (v == 0x057e) print = "right";                                                                                // Nintendo pads (numbered by place)
