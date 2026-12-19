@@ -4,3 +4,7 @@ img/device-src.jpg
 sfx_src/*.mp3
 sfx_src/*.wav
 AUDIT_BRIEF.md
+# this machine's own release settings (device ids, signing team, folders): never public
+scripts/local.env
+# a bare run of scripts/artifact_stage.py stages here
+.artifact/
