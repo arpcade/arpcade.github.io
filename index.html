@@ -1,0 +1,368 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>ARPCADE</title>
+<meta name="description" content="An arcade inspired synthesizer. A Bazooka Zac production.">
+<meta name="theme-color" content="#000000">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/svg+xml" href="img/logo-mark.svg">
+<link rel="icon" type="image/png" sizes="32x32" href="img/favicon-32.png">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta property="og:title" content="ARPCADE">
+<meta property="og:description" content="An arcade inspired synthesizer. A Bazooka Zac production.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://arpcade.github.io/">
+<meta property="og:image" content="https://arpcade.github.io/img/share.png?v=2.37.1">
+<meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://arpcade.github.io/img/share.png?v=2.37.1">
+<style>
+:root{--bg:#000;--body:#1d1d20;--body2:#151517;--edge:#2b2b2f;--ink:#e9e6df;--mute:#8a8885;--ember:#fb5701;--btn:#e8e4dc}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:500 14px/1.4 ui-monospace,"SF Mono",Menlo,monospace;letter-spacing:.06em}
+body{display:flex;flex-direction:column;align-items:center;padding:20px 16px 40px;min-height:100%;overscroll-behavior:none}
+.testbar{width:calc(100% + 32px);margin:-20px -16px 14px;padding:8px 16px;text-align:center;background:var(--ember);color:#140600;font-size:11px;font-weight:700;letter-spacing:.24em}
+header{text-align:center;margin:2px 0 42px}
+header .mark{display:block;width:44px;height:44px;margin:0 auto 14px;image-rendering:pixelated}
+header h1{margin:0;font-size:22px;letter-spacing:.42em;font-weight:700}
+header p{margin:6px 0 0;color:var(--mute);font-size:11px;letter-spacing:.24em}
+header p.hook{margin:10px 0 0;color:var(--ink);font-size:14px;letter-spacing:.26em}   /* the hook and the byline are one style: same face, size and spacing (Zac 12-16) */
+/* ── the handheld: Zac's device art, the game lives in its glass ── */
+.dev{position:relative;margin-bottom:110px;width:min(600px,100%,max(440px,calc((100svh - 250px) * .7156)));aspect-ratio:1336/1867;background:url(img/device.jpg) center/100% 100% no-repeat;user-select:none;-webkit-user-select:none;touch-action:none}
+.glass{position:absolute;left:8.907%;top:7.124%;width:82.111%;height:45.046%;background:#0c0c0d;display:flex;align-items:center}
+.stack{position:relative;width:100%;aspect-ratio:4/3}
+#screen{position:absolute;inset:0;width:100%;height:100%;display:block;image-rendering:pixelated;image-rendering:crisp-edges}
+#hi{position:absolute;inset:0;width:100%;height:100%;display:block;cursor:pointer;touch-action:none}
+#screen{background:#000}
+#world{position:absolute;inset:0;width:100%;height:100%;display:block}
+#hi.soft{image-rendering:auto}
+.z{position:absolute;border:0;padding:0;margin:0;background:transparent;cursor:pointer;touch-action:none;outline:none}
+.z.c{border-radius:50%}.z.r{border-radius:6px}.z.p{border-radius:99px}.z.s{border-radius:6px 6px 0 0}
+.z.down{background:rgba(0,0,0,.34);box-shadow:inset 0 3px 6px rgba(0,0,0,.5)}
+.z.p.down{background:none}.z.p.down:after{content:"";position:absolute;left:12%;right:12%;top:30%;bottom:22%;border-radius:99px;background:rgba(0,0,0,.4);transform:rotate(-34deg)}
+.z.c.down{transform:scale(.97)}
+.z:focus-visible{box-shadow:0 0 0 2px var(--ember)}
+/* CONTROLS (Zac 12-15): closed until someone presses CONTROLS; one sheet over the page, on a computer and a phone alike */
+.ctlbtn{margin:14px auto 0;display:block;background:none;border:1px solid #303034;border-radius:99px;color:var(--mute);font:700 10px/1 ui-monospace,"SF Mono",Menlo,monospace;letter-spacing:.24em;padding:8px 14px 7px;cursor:pointer}
+.ctlbtn:hover{color:var(--ink);border-color:#55555a}
+/* the retro lettering (js/retro.js): each word a small drawing that sits on the line like text; the words themselves stay for screen readers */
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+header h1 svg.blk{display:block;height:20px;width:auto;margin:0 auto;color:#f3f1e4}
+svg.rw{display:inline-block;vertical-align:-.04em;overflow:visible}
+kbd svg.rw{vertical-align:middle}
+/* UNDER THE HANDHELD, SMALL, EVERYWHERE (Zac 12-15): the byline in white, CONTROLS in orange */
+.phfoot{display:flex;flex-direction:column;align-items:center;gap:12px;position:absolute;left:0;right:0;top:calc(100% + 22px)}
+body.phone .phfoot,body.appmode .phfoot{top:calc(100% + var(--up) * .34);transform:translateY(-50%);gap:6px}
+body.phone .phfoot p,body.appmode .phfoot p{font-size:8px}
+body.phone .phfoot .ctlbtn,body.appmode .phfoot .ctlbtn{font-size:7.5px;padding:4px 9px 3px}
+.phfoot p{margin:0;color:var(--ink);font-size:14px;letter-spacing:.26em}
+.phfoot .ctlbtn{margin:0;color:var(--ember);border-color:var(--ember);font-size:17px;padding:9px 18px 8px;letter-spacing:.22em;border-radius:99px}
+.phfoot .ctlbtn:hover{color:#fff;border-color:#fff}
+.help{position:fixed;inset:0;z-index:50;}.logv{z-index:60}.help{background:#000;overflow-y:auto;overscroll-behavior:contain;padding:max(14px,env(safe-area-inset-top)) 14px 28px}
+.help[hidden]{display:none}
+/* THE WINDOW = the in-game MENU (Zac 12-15 "same vibe"): black, a hairline frame with crop marks at its corners, grey spaced caps for
+   names, white for what you read, orange only for A and the lit bar. Keys are hairline boxes like the menu's chord cards. */
+.sheet{position:relative;width:min(600px,100%);margin:0 auto;border:1px solid #2c2c2e;padding:6px 18px 18px;font:400 13.5px/1.6 ui-monospace,"SF Mono",Menlo,monospace;letter-spacing:.08em;text-transform:uppercase;color:var(--ink)}
+.sheet:before,.sheet:after{content:"";position:absolute;width:14px;height:14px;border:0 solid #8a8885;pointer-events:none}
+.sheet:before{top:-1px;left:-1px;border-top-width:1px;border-left-width:1px}
+.sheet:after{bottom:-1px;right:-1px;border-bottom-width:1px;border-right-width:1px}
+.shead{display:flex;align-items:stretch;gap:12px;margin:10px 0 6px;border-bottom:1px solid #2c2c2e;padding-bottom:12px}
+.shead .title{flex:1;display:flex;align-items:center;gap:12px;background:#151517;border:0;border-left:2px solid var(--ember);color:var(--ink);font:400 18px/1 ui-monospace,"SF Mono",Menlo,monospace;letter-spacing:.36em;padding:12px 14px;cursor:pointer;text-align:left}
+.close{flex:none;width:44px;background:none;border:1px solid #3a3a3d;color:var(--mute);font-size:14px;cursor:pointer}
+.close:hover,.shead .title:hover{color:#fff}
+.grp{padding:16px 0 4px}
+.grp h2{margin:0 0 6px;font-size:11.5px;font-weight:400;letter-spacing:.34em;color:var(--ember)}
+.row{display:grid;grid-template-columns:140px 1fr;align-items:center;gap:16px;padding:9px 0;border-top:1px solid #161618;color:#d8d5ce}
+.grp h2+.row{border-top:0}
+.keys{display:flex;gap:6px}
+.keys.quad{display:grid;grid-template-columns:repeat(2,28px);gap:6px}   /* A B over X Y (and the arrows ▲▼ over ◀▶): a square, like the buttons themselves */
+kbd{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;border:1px solid #6b6a68;background:none;color:#fff;font:400 11px/1 ui-monospace,"SF Mono",Menlo,monospace;letter-spacing:.04em;box-sizing:border-box}
+kbd.w{width:auto;min-width:62px;padding:0 10px;letter-spacing:.12em}
+kbd.o{border-color:var(--ember);color:var(--ember)}
+kbd.dot{border-radius:50%}
+.sfoot2{margin:10px 0 0;text-align:center}.lhint{margin:14px 0 8px;color:var(--mute);font-size:11px}.lbtns{display:flex;gap:10px;margin:0 0 12px}.lbtns .ctlbtn,.sfoot2 .ctlbtn{margin:0;display:inline-block}
+#log-text{margin:0;max-height:none;white-space:pre-wrap;word-break:break-word;font:400 10.5px/1.55 ui-monospace,"SF Mono",Menlo,monospace;letter-spacing:0;text-transform:none;color:#c4c1bb}
+.sfoot{margin-top:14px;padding-top:12px;border-top:1px solid #2c2c2e;text-align:center;color:var(--mute);font-size:11px;letter-spacing:.24em}
+/* the help fits the device: a touch screen (phone, iPad) gets TOUCH, a mouse gets MOUSE; phones and the apps skip the keyboard */
+.grp.touch{display:none}
+@media (pointer:coarse){.grp.touch{display:block}.grp.mouse{display:none}}
+body.phone .grp.kbd,body.appmode .grp.kbd{display:none}
+@media (max-width:420px){.row{grid-template-columns:120px 1fr;gap:10px}.sheet{padding:4px 12px 14px}}
+/* screen-only mode: the Nova, any controller, or F — the game fills the display at 4:3, nothing else */
+body.full{padding:0;justify-content:center;background:#000}
+body.full .testbar,body.full header,body.full .help,body.full .z,body.full .phfoot{display:none}
+body.full .dev,body.phone .dev,body.appmode .dev{margin-bottom:0}
+body.full .dev{width:min(100vw,133.333vh);aspect-ratio:4/3;background:none}
+body.full .glass{position:static;width:100%;height:100%;background:#000}
+body.full .stack{width:100%;height:100%}
+@media (max-width:480px){body{padding:12px 10px 30px}.testbar{width:calc(100% + 20px);margin:-12px -10px 12px}}
+/* on a phone (browser or app) the phone IS the handheld (Zac 12-16): it fills the width, sits dead centre, nothing else on the page */
+body.phone{padding:0;justify-content:center;min-height:100svh;height:100svh;overflow:hidden;background:#000}
+body.phone .testbar,body.phone header{display:none}
+body.phone .dev,body.appmode .dev{--dw:min(100vw,calc((100svh - 64px) * .7156));width:var(--dw);--up:max(0px,calc((100svh - var(--dw) * 1.3975) / 2))}   /* 64px stays free for the byline and CONTROLS under the handheld: on a short screen they used to hang off the bottom */
+/* the shoulders' printed names, just above each one; they light orange while held */
+.lbl{position:absolute;bottom:100%;margin-bottom:14px;text-align:center;font-size:10px;letter-spacing:.12em;color:#68635e;pointer-events:none;transition:color .08s}
+.z.s.down+.lbl{color:#fb5701}
+.lbl:after{content:"";position:absolute;left:50%;top:calc(100% + 3px);width:1px;height:8px;background:currentColor;opacity:.45}   /* the little line down to its shoulder (Zac 12-15: the browser was missing them) */
+/* the shoulders on a phone: the whole top of the screen is the four shoulders — everything above the glass, from the very top edge down,
+   split LT · LB · RB · RT (outer corners = the triggers, inside them the bumpers — Build 66: the controller's own names). The names sit in the middle of the space above the handheld. */
+body.phone .z.s,body.appmode .z.s{top:calc(-1 * var(--up)) !important;height:calc(var(--up) + 4.6%) !important;border-radius:0}
+body.phone .z.s.shlb,body.appmode .z.s.shlb{left:0 !important;width:16% !important}
+body.phone .z.s.shl,body.appmode .z.s.shl{left:16% !important;width:34% !important}
+body.phone .z.s.shr,body.appmode .z.s.shr{left:50% !important;width:34% !important}
+body.phone .z.s.shrb,body.appmode .z.s.shrb{left:84% !important;width:16% !important}
+body.phone .z.s.down,body.appmode .z.s.down{background:none;box-shadow:none}
+body.phone .lbl,body.appmode .lbl{bottom:auto;top:calc(var(--up) / -2);transform:translateY(-50%);margin:0;font-size:13px}
+body.phone .lbl:after,body.appmode .lbl:after{content:"";position:absolute;left:50%;top:calc(100% + 8px);width:1px;height:calc(var(--up) / 2 - 22px);background:currentColor;opacity:.45}
+body.full .lbl{display:none}
+@media (orientation:landscape){
+  body.phone:not(.turn) .dev,body.appmode:not(.turn) .dev{width:calc(86svh * .7156);--up:7svh;margin-top:7svh}
+  body.phone:not(.turn),body.appmode:not(.turn){justify-content:flex-start}
+  body.phone:not(.turn) .phfoot,body.appmode:not(.turn) .phfoot{top:50%;left:100%;right:auto;width:max-content;margin-left:28px}
+  body.phone:not(.turn) .lbl,body.appmode:not(.turn) .lbl{font-size:11px}
+  body.phone:not(.turn) .lbl:after,body.appmode:not(.turn) .lbl:after{display:none}
+}
+/* inside the phone app: only the handheld, fitted to the screen (the website's banner, heading and help stay on the website) */
+body.appmode{padding:0;justify-content:center;min-height:100svh;background:#000}
+body.appmode .testbar,body.appmode header{display:none}
+/* screen-only on a phone or in the phone app (a controller was connected): the game fills the display here too — the phone rules above must not shrink it */
+body.full.phone .dev,body.full.appmode .dev{width:min(100vw,133.333vh);margin-top:0}
+body.full.phone,body.full.appmode{justify-content:center}
+/* ON A PHONE THE VIEW IS PICKED, NEVER TILTED (Build 65, Zac 12-18: "No tilt/change on the handheld ... It should have to be like something you
+   select, because I really want people on the phone to just default to the Game Boy"). js/main.js sets body.turn (and which way: turnL / turnR)
+   when the screen is held the other way from the view: THE HANDHELD on a phone held sideways, or the horizontal full screen on a phone held
+   upright. The whole page then turns a quarter inside the screen, its width and height swapped. --vw / --vh are the page's own width and height,
+   MEASURED by js/main.js (Zac's iPhone 12-18, inside the Claude app: the browser's own svh unit came out a fraction of the real height there, and
+   the full screen shrank to a postage stamp); the units below are only the fallback. */
+body{--vw:100vw;--vh:100svh}
+body.turn{--vw:100svh;--vh:100vw;position:fixed;left:50%;top:50%;width:var(--vw);height:var(--vh);min-height:0;transform:translate(-50%,-50%) rotate(-90deg)}
+body.turn.turnR{transform:translate(-50%,-50%) rotate(90deg)}
+body.turn.turnU{--vw:100vw;--vh:100svh;transform:translate(-50%,-50%) rotate(180deg)}   /* the phone turned all the way round: the page turns a half back */
+body.turn:not(.full) .dev{--dw:min(var(--vw),calc((var(--vh) - 64px) * .7156));--up:max(0px,calc((var(--vh) - var(--dw) * 1.3975) / 2))}
+/* THE HORIZONTAL FULL SCREEN ON A PHONE (Build 65, Zac 12-18: "make the 4:3 screen take up as much of the iPhone screen as you can ... copy exactly how
+   these buttons kind of look and feel. Same kind of shape ... some on the left, some on the right" · "just draw in that vectored style ... Similar to how
+   you have LB, L, R, and RB, do the same thing for all the other ones"): the screen as tall as the phone, and the handheld's controls drawn in hairline
+   either side of it — left: LT · LB, the d-pad, SELECT; right: RB · RT, A B X Y, ● and START. A whole quarter of a pad is its arm or its button, so a
+   thumb never misses; whatever is pressed lights orange. Gone while a controller is connected (body.tpads, js/main.js). */
+.pads{display:none}
+body.full.tpads{--safe:max(env(safe-area-inset-left,0px),env(safe-area-inset-right,0px));--sw:min(calc(var(--vh) * 4 / 3),calc(var(--vw) - 2 * (150px + var(--safe))));--bh:clamp(40px,calc(var(--vh) * .15),64px)}
+body.full.tpads.turn:not(.turnU){--safe:max(env(safe-area-inset-top,0px),env(safe-area-inset-bottom,0px))}   /* the grips' outer edges are the phone's own: its sides on its side, its top and bottom when turned */
+body.full.tpads .dev{width:var(--sw);margin-top:0}
+body.tpads .pads{display:block;position:fixed;inset:0;pointer-events:none;-webkit-touch-callout:none;user-select:none;-webkit-user-select:none}
+.grip{position:absolute;top:0;bottom:0;width:calc((var(--vw) - var(--sw)) / 2);display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding-bottom:6px;pointer-events:auto;touch-action:none;
+  --d:min(calc((var(--vw) - var(--sw)) / 2 - var(--safe) - 24px),calc(var(--vh) - 2.2 * var(--bh) - 20px))}
+.grip.gl{left:0;padding-left:var(--safe)}.grip.gr{right:0;padding-right:var(--safe)}
+.tp{border:0;padding:0;margin:0;background:transparent;cursor:pointer;touch-action:none;outline:none;color:inherit;font:inherit}
+.tp:focus-visible{box-shadow:0 0 0 2px var(--ember)}
+/* the pills: the shoulders on top (the bumper outside), SELECT · ● · START underneath — a hairline outline, grey lettering, orange while held */
+.grip .sh{display:flex;width:100%;height:var(--bh);flex:none}
+.grip .sys{display:flex;align-items:center;justify-content:center;gap:2px;width:100%;height:var(--bh);flex:none}
+.sb{flex:1;display:flex;align-items:center;justify-content:center;height:100%}
+.pl{display:flex;align-items:center;justify-content:center;height:100%;padding:0 3px}
+.sb span,.pl span{pointer-events:none;min-width:52px;padding:9px 14px 8px;border:1px solid #3a3a3d;border-radius:99px;color:var(--mute);font:500 13px/1 ui-monospace,"SF Mono",Menlo,monospace;letter-spacing:.16em;text-align:center;transition:color .08s,border-color .08s,background-color .08s}
+.pl span{min-width:0;padding:9px 12px 8px;letter-spacing:.12em;font-size:12px}
+.pl.hm span{min-width:0;width:34px;height:34px;padding:0;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:11px;letter-spacing:0}
+.sb.down span,.pl.down span{color:var(--ember);border-color:var(--ember)}
+/* the pads, drawn: a cross in a ring (its arrows in its arms), and A B X Y in a diamond — A orange, as on the handheld */
+.disc{position:relative;flex:none;width:var(--d);height:var(--d)}
+.disc .w{position:absolute;inset:0}
+.wu{clip-path:polygon(0 0,100% 0,50% 50%)}.wr{clip-path:polygon(100% 0,100% 100%,50% 50%)}.wd{clip-path:polygon(0 100%,100% 100%,50% 50%)}.wl{clip-path:polygon(0 0,0 100%,50% 50%)}
+.disc svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible;fill:none;stroke:#3a3a3d;stroke-width:1;stroke-linejoin:round}
+.disc svg *{vector-effect:non-scaling-stroke;transition:stroke .08s,fill .08s}
+.disc svg .rim{stroke:#232325}
+.disc svg .tri{fill:var(--mute);stroke:none}
+.disc svg .arm{fill:rgba(251,87,1,0)}
+.disc svg text{fill:var(--mute);stroke:none;font:500 13px ui-monospace,"SF Mono",Menlo,monospace;text-anchor:middle}
+.disc svg .ka{stroke:var(--ember)}.disc svg .ka+text{fill:var(--ember)}
+.wu.down~svg .u,.wr.down~svg .r,.wd.down~svg .d,.wl.down~svg .l{stroke:var(--ember);fill:rgba(251,87,1,.14)}
+.wu.down~svg .tri.u,.wr.down~svg .tri.r,.wd.down~svg .tri.d,.wl.down~svg .tri.l{fill:var(--ember);stroke:none}
+.wu.down~svg .kx+text,.wr.down~svg .ka+text,.wd.down~svg .kb+text,.wl.down~svg .ky+text{fill:var(--ember)}
+.wr.down~svg .ka{fill:var(--ember)}.wr.down~svg .ka+text{fill:#000}
+@supports not (height:1svh){
+  body{--vh:100vh}
+  body.turn{--vw:100vh}
+}
+/* a finger on the bare background of a phone page never scrolls, zooms or pulls to refresh (the CONTROLS sheet still scrolls: it is its own scroller) */
+html{overscroll-behavior:none}
+/* NOTHING ZOOMS, NOTHING SELECTS (Build 65, Zac 12-18: "when I hold certain buttons like X, A, Y, or B ... it zooms in on them on my phone ... I don't
+   want it to zoom ever"): a held button is a held button, never a word to select under the phone's magnifier or a picture to save. Only the game
+   log's text can be selected (to copy it). The page itself stops the double-tap and pinch zoom (js/main.js). */
+.dev,.pads,.dev *,.pads *,canvas{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+body.phone,body.appmode{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-text-size-adjust:100%}
+#log-text{-webkit-user-select:text;user-select:text;-webkit-touch-callout:default}
+body.phone,body.appmode{touch-action:none}
+/* browsers without the small-viewport unit (iPhones before iOS 15.4): the same sizes from the plain viewport height, so the handheld is never 0 wide */
+@supports not (height:1svh){
+  .dev{width:min(600px,100%,max(440px,calc((100vh - 250px) * .7156)))}
+  body.phone{min-height:100vh;height:100vh}
+  body.appmode{min-height:100vh}
+  body.phone .dev,body.appmode .dev{--dw:min(100vw,calc((100vh - 64px) * .7156));--up:max(0px,calc((100vh - var(--dw) * 1.3975) / 2))}
+  @media (orientation:landscape){body.phone:not(.turn) .dev,body.appmode:not(.turn) .dev{width:calc(86vh * .7156);--up:7vh;margin-top:7vh}}
+  body.turn{width:100vh}
+  body.turn .dev{--dw:min(100vh,calc((100vw - 64px) * .7156));--up:max(0px,calc((100vw - var(--dw) * 1.3975) / 2))}
+}
+</style>
+</head>
+<body>
+<script>(function(){var q=location.search,b=document.body.classList;if(/[?&](nova|full)(&|=|$)/.test(q))b.add('full');if(/[?&]ios(&|=|$)/.test(q))b.add('appmode');else if(!b.contains('full')&&window.matchMedia&&matchMedia('(pointer:coarse)').matches&&Math.min(screen.width,screen.height)<820)b.add('phone')})()</script>
+<div class="testbar">AN ACTIVE TEST</div>
+<header><img class="mark" src="img/logo-mark.svg" alt="" width="44" height="44"><h1>ARPCADE</h1><p class="hook">AN ARCADE INSPIRED SYNTHESIZER</p></header>
+<div class="dev">
+  <div class="glass"><div class="stack"><canvas id="screen" width="320" height="240"></canvas><canvas id="world"></canvas><canvas id="hi"></canvas></div></div>
+    <button class="z r" data-k="up" aria-label="up" style="left:20.060%;top:60.739%;width:7.485%;height:5.838%"></button>
+    <button class="z r" data-k="down" aria-label="down" style="left:20.060%;top:71.934%;width:7.485%;height:5.838%"></button>
+    <button class="z r" data-k="left" aria-label="left" style="left:11.901%;top:66.577%;width:8.159%;height:5.356%"></button>
+    <button class="z r" data-k="right" aria-label="right" style="left:27.545%;top:66.577%;width:8.159%;height:5.356%"></button>
+    <button class="z c" data-k="home" aria-label="home" style="left:46.407%;top:60.096%;width:7.186%;height:5.142%"></button>
+    <button class="z c" data-k="x" aria-label="x" style="left:71.781%;top:59.614%;width:8.683%;height:6.106%"></button>
+    <button class="z c" data-k="y" aria-label="y" style="left:62.350%;top:66.310%;width:8.608%;height:6.106%"></button>
+    <button class="z c" data-k="a" aria-label="a" style="left:81.213%;top:66.310%;width:8.757%;height:6.106%"></button>
+    <button class="z c" data-k="b" aria-label="b" style="left:71.781%;top:73.058%;width:8.683%;height:6.106%"></button>
+    <button class="z p" data-k="select" aria-label="select" style="left:36.826%;top:83.235%;width:10.180%;height:4.821%"></button>
+    <button class="z p" data-k="start" aria-label="start" style="left:51.048%;top:83.235%;width:10.180%;height:4.821%"></button>
+    <button class="z s shlb" data-k="l2" aria-label="left trigger" style="left:1.5%;top:1.4%;width:14.2%;height:4%"></button><span class="lbl" style="left:1.5%;width:14.2%">LT</span>
+    <button class="z s shl" data-k="l" aria-label="left bumper" style="left:17.814%;top:0.107%;width:8.683%;height:2.785%"></button><span class="lbl" style="left:17.814%;width:8.683%">LB</span>
+    <button class="z s shr" data-k="r" aria-label="right bumper" style="left:73.503%;top:0.107%;width:8.533%;height:2.785%"></button><span class="lbl" style="left:73.503%;width:8.533%">RB</span>
+    <button class="z s shrb" data-k="r2" aria-label="right trigger" style="left:84.6%;top:1.4%;width:13.6%;height:4%"></button><span class="lbl" style="left:84.6%;width:13.6%">RT</span>
+    <div class="phfoot"><p>A BAZOOKA ZAC PRODUCTION</p><button class="ctlbtn" id="ctl-open" type="button">CONTROLS</button></div>
+</div>
+<!-- (Build 65) the horizontal FULL SCREEN on a phone: the handheld's controls drawn either side of the screen (see .pads in the style above) -->
+<div class="pads">
+  <div class="grip gl">
+    <div class="sh"><button class="tp sb" data-k="l2" aria-label="left trigger"><span>LT</span></button><button class="tp sb" data-k="l" aria-label="left bumper"><span>LB</span></button></div>
+    <div class="disc dp"><button class="tp w wu" data-k="up" aria-label="up"></button><button class="tp w wr" data-k="right" aria-label="right"></button><button class="tp w wd" data-k="down" aria-label="down"></button><button class="tp w wl" data-k="left" aria-label="left"></button><svg viewBox="0 0 100 100" aria-hidden="true"><circle class="rim" cx="50" cy="50" r="49"/><path class="arm u" d="M36 36V9a2 2 0 0 1 2-2h24a2 2 0 0 1 2 2v27"/><path class="arm r" d="M64 36h27a2 2 0 0 1 2 2v24a2 2 0 0 1-2 2H64"/><path class="arm d" d="M64 64v27a2 2 0 0 1-2 2H38a2 2 0 0 1-2-2V64"/><path class="arm l" d="M36 64H9a2 2 0 0 1-2-2V38a2 2 0 0 1 2-2h27"/><path class="tri u" d="M50 14l5.5 8h-11z"/><path class="tri r" d="M86 50l-8 5.5v-11z"/><path class="tri d" d="M50 86l-5.5-8h11z"/><path class="tri l" d="M14 50l8-5.5v11z"/><circle cx="50" cy="50" r="5"/></svg></div>
+    <div class="sys"><button class="tp pl" data-k="select" aria-label="select"><span>SELECT</span></button></div>
+  </div>
+  <div class="grip gr">
+    <div class="sh"><button class="tp sb" data-k="r" aria-label="right bumper"><span>RB</span></button><button class="tp sb" data-k="r2" aria-label="right trigger"><span>RT</span></button></div>
+    <div class="disc fb"><button class="tp w wu" data-k="x" aria-label="x"></button><button class="tp w wr" data-k="a" aria-label="a"></button><button class="tp w wd" data-k="b" aria-label="b"></button><button class="tp w wl" data-k="y" aria-label="y"></button><svg viewBox="0 0 100 100" aria-hidden="true"><circle class="kx" cx="50" cy="21" r="16"/><text x="50" y="25.5">X</text><circle class="ka" cx="79" cy="50" r="16"/><text x="79" y="54.5">A</text><circle class="kb" cx="50" cy="79" r="16"/><text x="50" y="83.5">B</text><circle class="ky" cx="21" cy="50" r="16"/><text x="21" y="54.5">Y</text></svg></div>
+    <div class="sys"><button class="tp pl hm" data-k="home" aria-label="home"><span>●</span></button><button class="tp pl" data-k="start" aria-label="start"><span>START</span></button></div>
+  </div>
+</div>
+<section class="help" id="help" aria-label="Controls" hidden>
+ <div class="sheet">
+  <div class="shead"><button class="title" id="ctl-title" type="button" aria-label="Close controls">CONTROLS</button><button class="close" id="ctl-close" type="button" aria-label="Close controls">✕</button></div>
+  <div class="grp"><h2>Play</h2>
+    <div class="row"><span class="keys"><kbd class="w">SELECT</kbd></span><span>Play / stop</span></div>
+    <div class="row"><span class="keys"><kbd class="w">START</kbd></span><span>Menu. The music keeps playing</span></div>
+    <div class="row"><span class="keys"><kbd class="dot">●</kbd></span><span>Randomize: one of the FACTORY presets, at its own tempo. Changed your mind? MENU › PRESETS › X takes it back</span></div>
+    <div class="row"><span class="keys"><kbd class="w">ENGINE</kbd></span><span>Change engine (BASS, BEDS, LEAD): tap its name at the top of the game screen, or MENU › ENGINE</span></div>
+  </div>
+  <div class="grp"><h2>Shape the pattern</h2>
+    <div class="row"><span class="keys"><kbd>▲</kbd><kbd>▼</kbd></span><span>Complexity, 1 to 8</span></div>
+    <div class="row"><span class="keys"><kbd>◀</kbd><kbd>▶</kbd></span><span>Direction</span></div>
+    <div class="row"><span class="keys"><kbd>LB</kbd><kbd>RB</kbd></span><span>Previous / next chord. One past the last is AUTO: the chords change by themselves</span></div>
+    <div class="row"><span class="keys"><kbd>LT</kbd><kbd>RT</kbd></span><span>Groove (the triggers; LB and RB, the bumpers, step the chords)</span></div>
+  </div>
+  <div class="grp"><h2>Effects</h2>
+    <div class="row"><span class="keys quad"><kbd class="o">A</kbd><kbd>B</kbd><kbd>X</kbd><kbd>Y</kbd></span><span>Hold one to open its rack: A DRIVE · B SPACE · X MOTION · Y FILTER</span></div>
+    <div class="row"><span class="keys"><kbd>▲</kbd><kbd>▼</kbd></span><span>While holding: the lit effect up / down. A press moves to the next 10%, holding glides slowly</span></div>
+    <div class="row"><span class="keys"><kbd>◀</kbd><kbd>▶</kbd></span><span>While holding: pick one of its three effects</span></div>
+    <div class="row"><span class="keys"><kbd class="w">TAP</kbd></span><span>A quick double tap clears that rack. Let go after a change and it stays on</span></div>
+  </div>
+  <div class="grp"><h2>Menu</h2>
+    <div class="row"><span class="keys"><kbd>▲</kbd><kbd>▼</kbd></span><span>Move: down the list, or from box to box on a page</span></div>
+    <div class="row"><span class="keys"><kbd>◀</kbd><kbd>▶</kbd></span><span>Move between boxes. A grabs the box (it lights orange); then every arrow changes it, A sets it, B puts it back</span></div>
+    <div class="row"><span class="keys"><kbd class="o">A</kbd></span><span>Open a page. On a page: its action (tap, export, save), or done</span></div>
+    <div class="row"><span class="keys"><kbd>B</kbd></span><span>Back</span></div>
+    <div class="row"><span class="keys"><kbd>Y</kbd></span><span>Hear it</span></div>
+    <div class="row"><span class="keys"><kbd class="w">START</kbd></span><span>Back to playing</span></div>
+  </div>
+  <div class="grp touch"><h2>Touch</h2>
+    <div class="row"><span class="keys"><kbd class="w">HOLD</kbd></span><span>Hold a button with one finger, press the d-pad with another</span></div>
+    <div class="row"><span class="keys"><kbd class="w">TOP</kbd></span><span>The top of the screen is the shoulders: LT · LB · RB · RT</span></div>
+    <div class="row"><span class="keys"><kbd class="w">TAP</kbd></span><span>Tap the middle of the game screen to play / stop. The words along its top and bottom edges are buttons too</span></div>
+  </div>
+  <div class="grp mouse"><h2>Mouse</h2>
+    <div class="row"><span class="keys"><kbd class="w">CLICK</kbd></span><span>Click any button on the handheld. In the menu: hover a row to see it, click to open, click the ◀ ▶ sides to change a choice</span></div>
+    <div class="row"><span class="keys quad"><kbd class="o">A</kbd><kbd>B</kbd><kbd>X</kbd><kbd>Y</kbd></span><span>Click once to hold a rack, again to let go. Drag its sliders on the screen</span></div>
+    <div class="row"><span class="keys"><kbd class="w">CLICK</kbd></span><span>Click the middle of the game screen to play / stop. The words along its top and bottom edges are buttons too</span></div>
+    <div class="row"><span class="keys"><kbd class="w">WHEEL</kbd></span><span>Scroll: through the menu, a value under the pointer, or the complexity while playing. Drag a dial up or down to turn it</span></div>
+  </div>
+  <div class="grp kbd"><h2>Keyboard</h2>
+    <div class="row"><span class="keys quad"><kbd>↑</kbd><kbd>↓</kbd><kbd>←</kbd><kbd>→</kbd></span><span>D-pad</span></div>
+    <div class="row"><span class="keys quad"><kbd class="o">D</kbd><kbd>X</kbd><kbd>S</kbd><kbd>Z</kbd></span><span>A · B · X · Y, the same diamond as the buttons: S top, Z left, D right, X bottom</span></div>
+    <div class="row"><span class="keys"><kbd>Q</kbd><kbd>W</kbd><kbd>E</kbd><kbd>R</kbd></span><span>LT · LB · RB · RT, the four shoulders in order</span></div>
+    <div class="row"><span class="keys"><kbd class="w">SPACE</kbd></span><span>Select: play / stop</span></div>
+    <div class="row"><span class="keys"><kbd class="w">ENTER</kbd></span><span>Start: the menu. In the menu, Enter opens and sets</span></div>
+    <div class="row"><span class="keys"><kbd class="w">ESC</kbd></span><span>In the menu, back. From the list, back to playing</span></div>
+    <div class="row"><span class="keys"><kbd>H</kbd></span><span>● the randomizer</span></div>
+    <div class="row"><span class="keys"><kbd>F</kbd></span><span>The handheld or full screen (VISUAL in the menu)</span></div>
+  </div>
+  <div class="grp kbd"><h2>Shortcuts</h2>
+    <div class="row"><span class="keys"><kbd class="w">1 - 8</kbd></span><span>Complexity, straight to that level</span></div>
+        <div class="row"><span class="keys"><kbd class="w">TAB</kbd></span><span>Next engine</span></div>
+    <div class="row"><span class="keys"><kbd>-</kbd><kbd>=</kbd></span><span>Tempo down / up. With SHIFT, by 5</span></div>
+    <div class="row"><span class="keys"><kbd>T</kbd></span><span>Tap the tempo</span></div>
+    <div class="row"><span class="keys"><kbd>M</kbd></span><span>Menu, and back</span></div>
+  </div>
+  <div class="grp"><h2>Controller</h2>
+    <div class="row"><span class="keys"><kbd class="w">PLUG</kbd></span><span>Plug one in and play. The handheld stays in view; VISUAL in the menu takes it full screen</span></div>
+    <div class="row"><span class="keys"><kbd class="w">A B X Y</kbd></span><span>Every controller uses its own printed letters. If one comes out swapped: MENU › BUTTONS, set it once, it remembers that controller</span></div>
+    <div class="row"><span class="keys"><kbd class="w">SHARE</kbd></span><span>● the randomizer, like the middle button. With no rack held, a stick click rolls too</span></div>
+    <div class="row"><span class="keys"><kbd class="w">STICK</kbd></span><span>While holding a rack: swirl its three effects together. Touch the d-pad to go back to buttons</span></div>
+  </div>
+  <p class="sfoot">TAP CONTROLS TO CLOSE</p>
+  <p class="sfoot2"><button class="ctlbtn" id="log-open" type="button">GAME LOG</button></p>
+ </div>
+</section>
+<section class="help logv" id="logv" aria-label="Game log" hidden>
+ <div class="sheet">
+  <div class="shead"><button class="title" id="log-title" type="button" aria-label="Close the log">GAME LOG</button><button class="close" id="log-close" type="button" aria-label="Close the log">✕</button></div>
+  <p class="lhint">Kept on this device only. If something goes wrong, COPY and send it to us.</p>
+  <p class="lbtns"><button class="ctlbtn" id="log-copy" type="button">COPY</button><button class="ctlbtn" id="log-clear" type="button">CLEAR</button></p>
+  <pre id="log-text"></pre>
+ </div>
+</section>
+<script src="js/sfx.js"></script>
+<script src="js/theory.js"></script>
+<script src="js/arp.js"></script>
+<script src="js/synth.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/gfx.js"></script>
+<script src="js/scenes.js"></script>
+<script src="js/retro.js"></script>
+<script src="js/lab.js"></script>
+<script src="js/main.js"></script>
+<script>
+(function(){
+  const q = new URLSearchParams(location.search);
+  if (q.has('ios')) document.body.classList.add('appmode');
+  // full screen or the handheld = VISUAL in the menu (Build 61, js/main.js: the Nova and a landscape app start full screen until one is picked)
+  if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) navigator.serviceWorker.register('sw.js').catch(() => {});
+  // (Build 61, Zac 12-17 "i always want to see the gameboy": a controller arriving no longer hides the handheld)
+  // the fine layer stays pixel-sharp when shown at its size or bigger; smaller than that it's smoothed so hairlines never drop out
+  const hiC = document.getElementById('hi'), fit = () => hiC.classList.toggle('soft', hiC.clientWidth < 600);
+  addEventListener('resize', fit); new MutationObserver(fit).observe(document.body, {attributes: true}); setTimeout(fit, 0);
+  addEventListener('keydown', e => { if ((e.key === 'f' || e.key === 'F') && !e.metaKey && !e.ctrlKey && !e.altKey && !e.repeat) { if (window.ARP && ARP.game && ARP.game.toggleView) ARP.game.toggleView() } });   // (not Cmd / Ctrl + F: that is the browser's own Find)
+})();
+</script>
+
+<script>
+/* CONTROLS opens one sheet over the page; ✕, a click outside it or Esc closes it. While it's open the keys belong to the sheet, not the game. */
+(function(){
+  const h = document.getElementById('help'), open = () => { h.hidden = false; h.scrollTop = 0 }, close = () => { h.hidden = true };
+  for (const id of ['ctl-open']) { const b = document.getElementById(id); if (b) b.addEventListener('click', open) }
+  for (const id of ['ctl-close', 'ctl-title']) document.getElementById(id).addEventListener('click', close);
+  /* the game log: opens over the controls; ?log in the address opens it straight away */
+  const lv = document.getElementById('logv'), lt = document.getElementById('log-text');
+  const lopen = () => { lt.textContent = (window.ARP && ARP.logText ? ARP.logText() : '') || '(nothing logged yet)'; lv.hidden = false; lv.scrollTop = 1e9 }, lclose = () => { lv.hidden = true };
+  document.getElementById('log-open').addEventListener('click', lopen);
+  for (const id of ['log-close', 'log-title']) document.getElementById(id).addEventListener('click', lclose);
+  document.getElementById('log-clear').addEventListener('click', () => { if (ARP.logClear) ARP.logClear(); lt.textContent = '(nothing logged yet)' });
+  document.getElementById('log-copy').addEventListener('click', e => { const b = e.currentTarget, t = ARP.logText ? ARP.logText() : '', done = () => { b.querySelector('.sr') ? null : 0; b.style.color = '#fff'; setTimeout(() => { b.style.color = '' }, 900) };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(done, () => { const r = document.createRange(); r.selectNodeContents(lt); const sel = getSelection(); sel.removeAllRanges(); sel.addRange(r) });
+    else { const r = document.createRange(); r.selectNodeContents(lt); const sel = getSelection(); sel.removeAllRanges(); sel.addRange(r) } });
+  if (/[?&]log(&|=|$)/.test(location.search)) setTimeout(lopen, 600);
+  h.addEventListener('click', e => { if (e.target === h) close() });
+  addEventListener('keydown', e => { const lvv = document.getElementById('logv'); if (h.hidden && lvv.hidden) return; e.stopImmediatePropagation(); if (e.key === 'Escape') { if (!lvv.hidden) lvv.hidden = true; else close() } }, true);
+  addEventListener('keyup', e => { if (!h.hidden || !document.getElementById('logv').hidden) e.stopImmediatePropagation() }, true);
+})();
+</script>
+</body>
+</html>

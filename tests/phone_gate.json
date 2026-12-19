@@ -1,0 +1,171 @@
+[
+ {
+  "phone": true
+ },
+ {
+  "wait": 500
+ },
+ {
+  "eval": "(()=>{const b=document.body.classList.contains('phone'),bad=[...document.querySelectorAll('[data-k]')].filter(x=>x.getClientRects().length).filter(x=>{const r=x.getBoundingClientRect(),e=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);return !e||e.dataset.k!==x.dataset.k}).map(x=>x.dataset.k);const sh=[['l2',.08],['l',.33],['r',.67],['r2',.92]].filter(([k,f])=>{const e=document.elementFromPoint(innerWidth*f,8);return !e||e.dataset.k!==k}).map(x=>x[0]);const sc=document.documentElement.scrollHeight<=innerHeight+1;return (b&&!bad.length&&!sh.length&&sc?'ok':'FAIL')+' phone: every button lands on itself, the top edge is LB · L · R · RB, nothing scrolls'+(bad.length?' (wrong: '+bad+')':'')+(sh.length?' (shoulders: '+sh+')':'')})()"
+ },
+ {
+  "eval": "(()=>{const f=document.querySelector('.phfoot'),r=f.getBoundingClientRect(),d=document.querySelector('.dev').getBoundingClientRect(),c=document.getElementById('ctl-open');return (getComputedStyle(f).display!=='none'&&r.top>d.bottom&&r.bottom<=innerHeight&&/CONTROLS/.test(c.textContent)&&document.getElementById('help').hidden?'ok':'FAIL')+' phone: the byline + CONTROLS sit under the handheld; controls start closed'})()"
+ },
+ {
+  "touch": "#ctl-open"
+ },
+ {
+  "wait": 150
+ },
+ {
+  "eval": "(()=>{const h=document.getElementById('help');const pcs=[...h.querySelectorAll('.grp.kbd,.grp.mouse')],pc=pcs.length<3||pcs.some(g=>g.offsetParent),tc=[...h.querySelectorAll('.grp.touch')].some(g=>g.offsetParent);return (!h.hidden&&h.offsetParent!==null||getComputedStyle(h).display!=='none')&&!pc&&tc?'ok phone: CONTROLS opens the sheet, touch help shown, keyboard + mouse help hidden':'FAIL phone controls sheet'})()"
+ },
+ {
+  "swipe": "#help",
+  "dy": -320
+ },
+ {
+  "eval": "(()=>{const h=document.getElementById('help');return (!h.hidden&&h.scrollTop>60?'ok':'FAIL')+' phone: the CONTROLS sheet scrolls under a finger (moved '+Math.round(h.scrollTop)+')'})()"
+ },
+ {
+  "eval": "(()=>{document.getElementById('help').scrollTop=0;return 1})()"
+ },
+ {
+  "touch": "#ctl-title"
+ },
+ {
+  "wait": 150
+ },
+ {
+  "eval": "(()=>document.getElementById('help').hidden?'ok phone: tapping CONTROLS again closes it':'FAIL phone: sheet did not close')()"
+ },
+ {
+  "eval": "(async()=>{const G=ARP.game,ac=G.au.ac;await ac.suspend();const real=ac.resume.bind(ac);ac.resume=function(){return window.__lift?real():Promise.resolve()};addEventListener('touchend',()=>{window.__lift=true},{capture:true});return 'locked the sound like an iPhone, phase '+G.S.boot.phase})()"
+ },
+ {
+  "wait": 2500
+ },
+ {
+  "eval": "(()=>{const S=ARP.game.S;return (S.boot.phase==='wait'?'ok':'FAIL')+' the launch never starts by itself (still waiting after 2.5 s: '+S.boot.phase+')'})()"
+ },
+ {
+  "touch": "#hi",
+  "gx": 160,
+  "gy": 120,
+  "hold_ms": 120
+ },
+ {
+  "wait": 500
+ },
+ {
+  "eval": "(()=>{const G=ARP.game,S=G.S,au=G.au,d=Math.abs(G.bootT()-(au.heard()-S.boot.t0));return (S.boot.phase==='intro'&&!!S.boot.handles[0]&&au.ready()&&d<.02?'ok':'FAIL')+' one tap on a locked phone: sound unlocks on the lift, the LAUNCH SFX and the picture start together (off by '+Math.round(d*1000)+' ms)'})()"
+ },
+ {
+  "touch": "#hi",
+  "gx": 160,
+  "gy": 120
+ },
+ {
+  "touch": "[data-k=a]"
+ },
+ {
+  "wait": 300
+ },
+ {
+  "eval": "(()=>{const S=ARP.game.S;return (S.boot.phase==='intro'&&S.screen==='boot'?'ok':'FAIL')+' presses during the launch do nothing'})()"
+ },
+ {
+  "eval": "(async()=>{const G=ARP.game,S=G.S;const a=performance.now();while(S.boot.phase!=='title'&&performance.now()-a<8000)await new Promise(r=>setTimeout(r,50));return (S.boot.phase==='title'?'ok':'FAIL')+' the launch plays through to the title'})()"
+ },
+ {
+  "touch": "[data-k=a]"
+ },
+ {
+  "wait": 200
+ },
+ {
+  "eval": "(()=>ARP.game.S.screen==='play'?'ok A on the title starts the instrument':'FAIL title → play')()"
+ },
+ {
+  "eval": "(()=>{const G=ARP.game;G.S.menuIdx=G.menu.findIndex(m=>m.k==='ENGINE')-1;return 'menu starts one row above ENGINE (PRESETS sits under RESET since Build 57)'})()"
+ },
+ {
+  "touch": "[data-k=start]"
+ },
+ {
+  "touch": "[data-k=down]"
+ },
+ {
+  "touch": "[data-k=a]"
+ },
+ {
+  "wait": 100
+ },
+ {
+  "eval": "(()=>{const S=ARP.game.S;window.__c=S.engine;return (S.screen==='menu'&&S.mlv===1?'ok':'FAIL')+' phone menu: START, ▼, A opens the page'})()"
+ },
+ {
+  "touch": "[data-k=a]"
+ },
+ {
+  "touch": "[data-k=right]"
+ },
+ {
+  "wait": 80
+ },
+ {
+  "eval": "(()=>{const S=ARP.game.S,d=(S.engine-window.__c+3)%3;window.__c=S.engine;return (d===1?'ok':'FAIL')+' phone menu: A grabs the box, ▶ changes it ('+d+')'})()"
+ },
+ {
+  "touch": "[data-k=left]"
+ },
+ {
+  "wait": 80
+ },
+ {
+  "eval": "(()=>{const S=ARP.game.S,d=(S.engine-window.__c+3)%3;return (d===2?'ok':'FAIL')+' phone menu: ◀ changes it back ('+d+')'})()"
+ },
+ {
+  "touch": "[data-k=a]"
+ },
+ {
+  "touch": "[data-k=b]"
+ },
+ {
+  "touch": "[data-k=b]"
+ },
+ {
+  "wait": 20
+ },
+ {
+  "wait": 100
+ },
+ {
+  "eval": "(()=>ARP.game.S.screen==='play'?'ok phone menu: B back to the list, B again back to playing':'FAIL phone menu back ('+ARP.game.S.screen+')')()"
+ },
+ {
+  "eval": "(async()=>{const G=ARP.game,S=G.S,au=G.au;G.enterPlay();if(!S.playing){G.press('select');G.release('select')}au.setWet('verb',30);await new Promise(r=>setTimeout(r,1500));const old=au.ac,frozenAt=old.currentTime;Object.defineProperty(old,'currentTime',{get:()=>frozenAt,configurable:true});await new Promise(r=>setTimeout(r,3500));const fresh=au.ac!==old,run=au.ready(),st0=S.bpm;const n0=G.S;await new Promise(r=>setTimeout(r,1500));const moving=au.ac.currentTime>1;const log=ARP.logText();return (fresh&&run&&moving&&au.wets.verb===30&&/SOUND REBUILT/.test(log)?'ok':'FAIL fresh '+fresh+' run '+run+' moving '+moving+' verb '+au.wets.verb)+' a frozen audio clock is caught within ~3 s and a fresh sound engine takes over, same effects, music carries on'})()"
+ },
+ {
+  "eval": "(async()=>{const G=ARP.game,au=G.au,ac=au.ac;await ac.suspend();ac.resume=()=>Promise.resolve();window.__old=ac;return 'locked the sound so taps cannot wake it: '+ac.state})()"
+ },
+ {
+  "touch": "#hi",
+  "gx": 160,
+  "gy": 120
+ },
+ {
+  "wait": 700
+ },
+ {
+  "touch": "#hi",
+  "gx": 160,
+  "gy": 120
+ },
+ {
+  "wait": 900
+ },
+ {
+  "eval": "(()=>{const au=ARP.game.au;return (au.ac!==window.__old&&au.ready()?'ok':'FAIL state '+au.ac.state+' same '+(au.ac===window.__old))+' when a tap cannot wake the sound, the next tap builds a fresh engine and it starts'})()"
+ }
+]

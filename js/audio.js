@@ -1,0 +1,909 @@
+/* ARPCADE · sound: 3 engines × 9 sounds, 4 effect racks × 3 effects, one master.
+   Signal: voices → A DRIVE → Y FILTER → X MOTION → B SPACE → glue compressor → limiter → out (+ analyser for the visuals). */
+(function (A) {
+'use strict';
+
+/* THIRTEEN SOUNDS PER ENGINE (nine from 2.26, thirteen from Build 65 — Zac 12-18: "the 9 sounds there does seem like it's not a ton ... let's do
+   13 for every engine ... subtle, nuanced, heavy, badass, understated ... sophisticated, like Bonobo"). (2.26; Zac 12-15: "the most hip and cool ... serious subs, a bass guitar too" · "cool, hip, very useful ... a sound building
+   block" · names: basses = space, pads = nature, leads = geometric / psychedelic). The voices themselves live in js/synth.js. */
+const ENGINES = [
+  {id:'bass', name:'BASS', sounds:[
+    {name:'SUB ORBIT',  mono:true},
+    {name:'COMET',      mono:true},      // (2.29, replaces ACID RING) the boogie square bass
+    {name:'DARK MATTER',mono:true},
+    {name:'BLACK HOLE',mono:true},       // the 808 (2.26, rebuilt): a sine that falls into its note, a long round boom, warm enough for a phone
+    {name:'EVENT HORIZON',mono:true},    // the serious sub: a pure sine with just enough of its octave to be heard on a phone
+    {name:'COSMIC STRING',mono:true},    // (Zac 12-15 names: basses = space) a bass guitar: a plucked string, the thumb's thump, the pitch settling as the string does
+    {name:'PULSAR',mono:true},           // (2.26, from Zac's references) two square pulses a hair apart, so the pulse seems to breathe: the deep-house organ bass
+    {name:'NEBULA',mono:true},           // the wide, resonant pluck that rolls: a filter that closes over a second, not a blink — the desert-dawn house bass
+    {name:'QUASAR',mono:true},           // the soul bass: a warm saw through a steep filter that glides from note to note, like a Minimoog under a Rhodes
+    {name:'DARK FLOW',mono:true},        // (Build 65) the reese: two saws rolling slowly against each other over a pure sub
+    {name:'SOLAR WIND',mono:true},       // (Build 65) a resynthesised sub whose partials breathe, never the same twice
+    {name:'MAGNETAR',mono:true},         // (Build 65) an FM bass with weight: a growl that bites and settles
+    {name:'ECLIPSE',mono:true}]},        // (Build 65) an upright bass: a really plucked string, the fingertip's thump
+  {id:'beds', name:'BEDS', sounds:[
+    {name:'TIDAL PAD'},
+    {name:'SEA GLASS'},                  // (pads = nature) struck glass
+    {name:'CHOIR HAZE'},
+    {name:'NORTHERN LIGHTS'},            // (2.29) the string machine: in-tune saws made wide by the ensemble
+    {name:'RAIN KEYS'},                  // the electric piano: a tine that barks when struck hard, then sings
+    {name:'WIND ORGAN'},                 // the 90s house organ: drawbars and a percussive click
+    {name:'MORNING FOG'},                // (2.26) a slow, breathy pad: soft saws under a layer of air, very wide
+    {name:'FIREFLIES'},                  // the lo-fi pad: near-pure tones on old tape — wow, flutter, a faint crackle
+    {name:'DRIFTWOOD'},                  // a wooden kalimba / marimba: struck, a little sharp then settling, a soft knock in the body
+    {name:'MOSS'},                       // (Build 65) the Mellotron's tape strings and flute, wow and flutter
+    {name:'AMBER'},                      // (Build 65) a Wurlitzer: a reed that barks, the amp's tremolo
+    {name:'CANOPY'},                     // (Build 65) a resynthesised pad: pure partials breathing, light through leaves
+    {name:'UNDERTOW'}]},                 // (Build 65) every chord swells up backwards and cuts off
+  {id:'lead', name:'LEAD', sounds:[
+    {name:'WINGBEAT'},
+    {name:'SEPIA PIANO'},                // (Build 55, Zac 12-16: "delete star pluck and make like a retro vintage aged classical piano soft") a soft felt piano on old tape
+    {name:'PRISM',mono:true},                      // (2.29, replaces STARBURST) a voice made of vowels, with an octave harmony
+    {name:'SQUARE ROOT'},                // (leads = geometric, psychedelic, universal) the arcade's own voice: a pure square wave with a late vibrato
+    {name:'CRYSTAL BELL'},               // a struck bell: bright metal at the strike, a pure ring after
+    {name:'KALEIDOSCOPE'},               // the 90s house piano stab
+    {name:'CIRCLE'},                     // (2.26) a pure sine that eases in and sways: the whistle lead
+    {name:'SPIRAL',mono:true},                     // the breath lead: a soft, flute-like tone, its chiff, air, a slow vibrato, sliding between notes
+    {name:'MOBIUS',mono:true},                     // the soul lead: a round saw that always glides into the next note
+    {name:'HELIX'},                                // (Build 65) a nylon guitar, really plucked, its ghost swelling backwards under it, on a gritty sampler
+    {name:'VERTEX',mono:true},                     // (Build 65) a muted flugelhorn that blooms as the breath arrives
+    {name:'SPHERE'},                               // (Build 65) a vibraphone: soft yarn mallets, the motor turning
+    {name:'TORUS',mono:true}]},                    // (Build 65) a bowed string, a cello's solo voice
+];
+
+/* rack letter → its three effects, in the order the panel shows them: the MIDDLE one is the rack's main effect, the one the panel opens on
+   (Zac 12-15). Each effect: wet 0..100, 0 = bypassed. `wire` is the order the sound runs through them, which is not the order on the panel. */
+const RACKS = {
+  a: {name:'DRIVE',  fx:[{id:'crush', name:'BITCRUSH', short:'BIT'}, {id:'dist', name:'DISTORT', short:'DST'}, {id:'fold', name:'WAVEFOLD', short:'FLD'}], wire:['dist', 'crush', 'fold']},
+  b: {name:'SPACE',  fx:[{id:'ping',  name:'PING PONG',short:'PNG'}, {id:'delay',name:'DELAY',   short:'DLY'}, {id:'verb', name:'REVERB',   short:'VRB'}], wire:['delay', 'ping', 'verb']},
+  x: {name:'MOTION', fx:[{id:'phase',name:'PHASER',  short:'PHS'}, {id:'rpt',   name:'REPEAT',   short:'RPT'}, {id:'trem', name:'TREMOLO',  short:'TRM'}], wire:['phase', 'rpt', 'trem']},
+  // 2.22 (Zac 12-15): LOW PASS + HIGH PASS became ONE centre-zero FILTER in the middle (0 = off, down = low pass, up = high pass; its level runs
+  // -100..100, bi:true), and the freed left slot was TAPE — since 2.41.1 (Zac 12-16: "the tape effect isnt working, add another there instead that
+  // works well with the SWIRL on that rack") the FLANGER: a sweeping comb filter, so the whole rack is filters and any stick blend of it sings
+  y: {name:'FILTER', fx:[{id:'flang', name:'FLANGER', short:'FLG'}, {id:'djf',   name:'FILTER',   short:'FLT', bi:true}, {id:'wah',  name:'WAH',      short:'WAH'}], wire:['flang', 'djf', 'wah']},
+};
+const CHAIN = ['a', 'y', 'x', 'b'];
+
+function Audio() {
+  this.ac = null; this.bpm = 112; this.fx = {}; this.level = 0; this.wets = {}; this.dead = false; this.dfx = [0, 0, 0, 0, 0, 0, 0, 0];   // dfx: the drum knobs FILTER (-10..10), DRIVE, SMASH, REPEAT (0..10)
+  for (const r in RACKS) RACKS[r].fx.forEach(f => this.wets[f.id] = 0);
+}
+Audio.prototype.ready = function () { return !!this.ac && this.ac.state === 'running' };
+/* safe everywhere: a device with no sound support simply plays silently (the picture and the controls still work) */
+Audio.prototype.unlock = function () {
+  if (this.dead) return null;
+  try { if (!this.ac) this.build(); if (this.ac.state !== 'running') { const p = this.ac.resume(); if (p && p.catch) p.catch(() => {}) } }
+  catch (e) { this.ac = null; this.dead = true }
+  return this.ac;
+};
+/* the moment that's coming out of the speaker right now (scheduled time minus the output delay): what the visuals follow.
+   The audio clock itself only ticks once per sound buffer — every 20 ms or so on a handheld — which is far too coarse to move a picture
+   by: anything riding it would lurch. So it is tied to the screen's own fine clock: the gap between the two is tracked (it rides the top of
+   the audio clock's staircase and follows slow drift), and the picture reads the fine clock plus that gap. Smooth, and still in step. */
+Audio.prototype.heard = function () { const ac = this.ac; if (!ac) return this.now(); const lat = (ac.outputLatency || ac.baseLatency || 0) + this.pathDelay();
+  if (ac.state !== 'running') { this.gap = undefined; return ac.currentTime - lat }
+  const wall = performance.now() / 1000, gap = ac.currentTime - wall;
+  if (this.gap === undefined || Math.abs(gap - this.gap) > .08) this.gap = gap; else if (gap > this.gap) this.gap = gap; else this.gap += (gap - this.gap) * .002;
+  return wall + this.gap - lat };
+/* how long the sound takes through our own chain, voice to output: the look-ahead limiter's 2 ms; where the browser's own compressors are still in the
+   path (a device without worklets) they hold 6 ms each. EXPORT cuts its loop this much later, so the file starts exactly on its first note. */
+/* (Build 66) ARCADE's miss: the instrument's voices drop to a whisper (15 ms) and come back (10 ms); echoes, reverb and the drums are not touched */
+Audio.prototype.arcDuck = function (on) { const ac = this.ac, b = this.voiceBus; if (!ac || !b) return; const t = ac.currentTime, p = b.gain; p.cancelScheduledValues(t); p.setValueAtTime(p.value, t); p.linearRampToValueAtTime(on ? .1 : 1, t + (on ? .015 : .01)) };
+Audio.prototype.pathDelay = function () { const sr = this.ac ? this.ac.sampleRate : 48000; return (this.glueNode ? 0 : .006) + (this.limOn ? Math.max(16, Math.round(sr * .002)) / sr : .006) };
+Audio.prototype.now = function () { return this.ac ? this.ac.currentTime : performance.now() / 1000 };
+
+function curve(fn, n) { const c = new Float32Array(n || 2048); for (let i = 0; i < c.length; i++) { const x = i / (c.length - 1) * 2 - 1; c[i] = fn(x) } return c }
+
+/* ── wave shapes: five frames per family, dark → bright. A sound's TONE dial picks the frame, so turning it
+   re-shapes the wave itself (the wavetable idea), not just a filter. The browser band-limits them per pitch. ── */
+function makeWaves(ac) {
+  const mk = (N, amp) => { const re = new Float32Array(N + 1), im = new Float32Array(N + 1); for (let n = 1; n <= N; n++) im[n] = amp(n); return ac.createPeriodicWave(re, im) };
+  const five = fn => [0, 1, 2, 3, 4].map(fn);
+  return {
+    saw: five(k => mk(10 + k * 9, n => Math.pow(n, -(1.9 - k * .22)))),                       // a soft, round saw → a full bright one
+    sq:  five(k => mk(11 + k * 9, n => n % 2 ? Math.pow(n, -(1.8 - k * .2)) : 0)),            // hollow → buzzy square
+    pulse: five(k => { const d = [.5, .38, .25, .18, .125][k]; return mk(40, n => Math.sin(n * Math.PI * d) / n) }),   // the arcade's own wave: a square narrowing to a thin, nasal pulse
+    /* struck glass: the exact spectrum of one tone bending another (FM, 1 : 2), worked out once and kept as a wave, so every note
+       gets that bell-like ring from a plain oscillator instead of paying for the bending sample by sample */
+    glass: five(k => { const I = .8 + k * .55, N = 256, re = new Float32Array(25), im = new Float32Array(25);
+      for (let h = 1; h < 25; h++) { let a = 0, b = 0; for (let i = 0; i < N; i++) { const th = i / N * Math.PI * 2, v = Math.sin(th + I * Math.sin(2 * th)); a += v * Math.cos(h * th); b += v * Math.sin(h * th) } re[h] = a * 2 / N; im[h] = b * 2 / N }
+      return ac.createPeriodicWave(re, im) }),
+  };
+}
+
+/* build() either finishes or leaves no trace: a browser missing one piece (say, stereo panners) gets a silent game, not half a sound engine */
+Audio.prototype.build = function (offline) { this.rptRoll = null; try { this.wire(offline); if (!offline) { this.enableLimiter(); this.enableSynth() } else { const go = offline.startRendering.bind(offline); offline.startRendering = () => { this.flushSynth(); return go() } } } catch (e) { try { if (!offline && this.ac && this.ac.close) this.ac.close() } catch (x) {} this.ac = null; this.voiceBus = null; this.dead = true; throw e } };
+/* A FRESH SOUND ENGINE (2.20, Zac 12-15: on his iPhone the sound stopped and the steps froze — "stuck ... even reset kept glitching"). Phones can
+   hand back a sound system that says it is running while its clock stands still, and no tap wakes it. The cure is a new one: the old
+   context is closed and everything is built again — the same effects at the same levels, the same tempo, the same decoded sounds. */
+Audio.prototype.rebuild = function () { const wets = Object.assign({}, this.wets), bpm = this.bpm, sfx = this.sfx, sfxL = this.sfxLoading, intro = this.introBuf, old = this.ac;
+  try { if (old && old.close) old.close().catch(() => {}) } catch (e) {}
+  this.ac = null; this.limOn = false; this.synthOn = false; this.synthNodes = {}; this.synthPend = {}; this.plan = null; this.gap = undefined; this.dead = false;
+  for (const id in this.wets) this.wets[id] = 0;
+  this.build(); this.sfx = sfx; this.sfxLoading = sfxL; this.introBuf = intro; this.setTempo(bpm); for (const id in wets) if (wets[id]) this.setWet(id, wets[id]);   // (every level that is not zero: the FILTER's low-pass half is below zero, and used to be dropped here)
+  return this.ac };
+Audio.prototype.wire = function (offline) {   // offline: an OfflineAudioContext, for measuring in tests
+  try { if (navigator.audioSession) navigator.audioSession.type = 'playback' } catch (e) {}   // iPhone: play even with the silent switch on
+  // 'balanced': measured on the Nova — 'interactive' = a 4 ms buffer (crackles), 'playback' = 232 ms delay (laggy), 'balanced' = 20 ms buffer, 48 ms total
+  const ac = this.ac = offline || new (window.AudioContext || window.webkitAudioContext)({latencyHint: 'balanced'});
+  this.voices = []; this.fx = {}; this.last = [null, null, null];
+  const g = v => { const n = ac.createGain(); n.gain.value = v; return n };
+  this.W = makeWaves(ac);
+  { const n = ac.sampleRate, b = ac.createBuffer(1, n, n), d = b.getChannelData(0); let seed = 22222;   // one second of noise, shared by every pluck
+    for (let i = 0; i < n; i++) { seed = (seed * 16807) % 2147483647; d[i] = seed / 1073741823.5 - 1 } this.noise = b }
+  { const n = ac.sampleRate * 2, b = ac.createBuffer(1, n, ac.sampleRate), d = b.getChannelData(0); let seed = 777; const r = () => (seed = (seed * 16807) % 2147483647) / 2147483647;   // two seconds of vinyl dust (FIREFLIES): a few soft clicks a second
+    for (let i = 0; i < n; i++) if (r() < 9 / ac.sampleRate) { const a = (r() * .8 + .2) * (r() < .5 ? -1 : 1); for (let k = 0; k < 24 && i + k < n; k++) d[i + k] += a * Math.exp(-k / 4) * (k % 2 ? -1 : 1) } this.dust = b }
+  this.voiceBus = g(1);
+  /* the pads' own width: two short, slowly drifting echoes far left and right. One fixed, tiny cost for the whole engine
+     instead of a stack of extra oscillators on every note. */
+  /* WIDTH (2.26, from the study of Zac's Serum + OP-XY references: those patches sit 0–12 dB of SIDE under their middle — ours sat dead
+     centre). Each engine has an ensemble: two short echoes that drift slowly, far left and far right, like a classic chorus unit. How much
+     of it each sound gets is set per sound (WIDTH). The bass's ensemble only hears above 240 Hz, so its low end stays solid in the middle. */
+  const ensemble = (bus, hp, rate) => { const wide = g(0), lfo = ac.createOscillator(); lfo.frequency.value = rate; lfo.start(); let src = bus;
+    if (hp) { const f = ac.createBiquadFilter(); f.type = 'highpass'; f.frequency.value = hp; f.Q.value = .6; bus.connect(f); src = f }
+    const olds = []; [[.011, -.85, .0016], [.017, .85, -.0016]].forEach(([t, pan, dep]) => { const d = ac.createDelay(.05), p = ac.createStereoPanner(), m = g(dep);
+      d.delayTime.value = t; p.pan.value = pan; lfo.connect(m); m.connect(d.delayTime); src.connect(d); d.connect(p); p.connect(wide); olds.push(p) });
+    wide.src = src; wide.olds = olds; return wide };
+  this.bassBus = g(1); this.bedsBus = g(1); this.leadBus = g(1);
+  this.wide = [ensemble(this.bassBus, 240, .23), ensemble(this.bedsBus, 180, .31), ensemble(this.leadBus, 180, .43)]; this.wide[1].gain.value = .26;
+  /* (Build 66) THE SOUND PAGE'S WIDTH: each engine's notes and its ensemble meet, then pass a mid/side stage — L' = a·L + b·R, R' = b·L + a·R with
+     a = (1 + w) / 2, b = (1 − w) / 2: w = 0 folds the engine to the middle (true mono), 1 leaves it as designed, 2 doubles its sides */
+  this.ms = [this.bassBus, this.bedsBus, this.leadBus].map((b, e) => { const sum = g(1), sp = ac.createChannelSplitter(2), mg = ac.createChannelMerger(2), k = [g(1), g(0), g(0), g(1)]; sum.channelCount = 2; sum.channelCountMode = 'explicit'; sum.channelInterpretation = 'speakers';   // (a mono source is spread to both sides, never lost on the right)
+   
+    b.connect(sum); this.wide[e].connect(sum); sum.connect(sp); sp.connect(k[0], 0); sp.connect(k[1], 1); sp.connect(k[2], 0); sp.connect(k[3], 1);
+    k[0].connect(mg, 0, 0); k[1].connect(mg, 0, 0); k[2].connect(mg, 0, 1); k[3].connect(mg, 0, 1); mg.connect(this.voiceBus); return {k, w: 1} });
+  /* five fixed seats from left to right for each of the two stereo engines: a note just plugs into its seat, so placing it costs nothing */
+  const seats = dest => [-.6, -.3, 0, .3, .6].map(p => { const n = ac.createStereoPanner(); n.pan.value = p; n.connect(dest); return n });
+  this.seats = [null, seats(this.bedsBus), seats(this.leadBus)];
+  // ── an effect slot = dry + wet paths summed; wet path built per effect ──
+  const slot = (wetIn, wetOut, opts) => {
+    const inp = g(1), out = g(1), dry = g(1), wet = g(0);
+    inp.connect(dry); dry.connect(out); wetOut.connect(wet); wet.connect(out);   // the wet branch is only fed while the effect is on (see route)
+    return Object.assign({inp, out, dry, wet, wetIn, wetOut, on: false, off: 0}, opts || {});
+  };
+  const fx = this.fx;
+  // DRIVE
+  { const ws = ac.createWaveShaper(); ws.curve = curve(x => Math.tanh(x * 6) * .8); ws.oversample = '2x';
+    const pre = g(1), post = g(.7); pre.connect(ws); ws.connect(post); fx.dist = slot(pre, post, {pre}); }
+  { const ws = ac.createWaveShaper(); ws.curve = curve(x => Math.round(x * 6) / 6, 4096);
+    const lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 7000; ws.connect(lp); fx.crush = slot(ws, lp, {ws, lp, bits: 0}); }
+  { const ws = ac.createWaveShaper(); ws.curve = curve(x => Math.sin(x * Math.PI * 2.4) * .75); ws.oversample = '2x';
+    const pre = g(1); pre.connect(ws); fx.fold = slot(pre, ws, {pre}); }
+  // FILTER: one centre-zero DJ filter — a low pass and a high pass in series, only one of them ever closing (wet < 0 = low pass, > 0 = high pass)
+  { const lp = ac.createBiquadFilter(), hp = ac.createBiquadFilter(); lp.type = 'lowpass'; hp.type = 'highpass'; lp.Q.value = 3; hp.Q.value = 3; lp.frequency.value = 20000; hp.frequency.value = 20;
+    lp.connect(hp); fx.djf = slot(lp, hp, {lp, hp}); }
+  /* FLANGER (2.41.1): the sound plus a copy of itself a few milliseconds late, the delay sweeping up and back once a bar (in time, a triangle) — the
+     two combine into a comb of notches that glide through the sound, the classic jet. Turned up: a deeper sweep and more of the copy fed back
+     into itself, so the notches sharpen and the jet sings. It sits beside the FILTER and the WAH, so a SWIRL can blend all three. */
+  { const inp = g(1), dl = ac.createDelay(.03), fb = g(0), lfo = ac.createOscillator(), dep = g(0);
+    lfo.type = 'triangle'; lfo.frequency.value = this.bpm / 240; dl.delayTime.value = .0042; lfo.connect(dep); dep.connect(dl.delayTime); lfo.start();
+    inp.connect(dl); dl.connect(fb); fx.flang = slot(inp, dl, {dl, fb, dep, lfo, loop: fb, loopTo: dl}); fx.flang.tail = () => .12 }   // (its feedback loop is closed only while it is on, see route)
+  { const f = ac.createBiquadFilter(); f.type = 'bandpass'; f.Q.value = 7; f.frequency.value = 900;
+    const lfo = ac.createOscillator(), dep = g(700); lfo.frequency.value = this.bpm / 60 / 2; lfo.connect(dep); dep.connect(f.frequency); lfo.start();
+    const up = g(2.2); f.connect(up); fx.wah = slot(f, up, {f, lfo}); }
+  // MOTION
+  { const inp = g(1); let prev = inp; const lfo = ac.createOscillator(), dep = g(900); lfo.frequency.value = this.bpm / 60 / 8; lfo.connect(dep); lfo.start();
+    for (let i = 0; i < 8; i++) { const ap = ac.createBiquadFilter(); ap.type = 'allpass'; ap.frequency.value = 500 + i * 220; ap.Q.value = .7; dep.connect(ap.frequency); prev.connect(ap); prev = ap }
+    // the feedback loop goes through a one-block delay: every browser requires a delay inside a loop (without it some play the phaser silent)
+    const fb = g(.35), loop = ac.createDelay(.05); loop.delayTime.value = 128 / ac.sampleRate; prev.connect(fb); fb.connect(loop); fx.phase = slot(inp, prev, {lfo, loop, loopTo: inp}); }   // the loop is closed only while the phaser is on (see route): a loop left closed keeps the processor busy for ever
+  /* REPEAT (beat repeat): a delay line that always holds the last moments of what you hear. At the end of each bar the door in front of it shuts
+     and its feedback opens, so that last slice goes round and round in time — a stutter — until the bar line, when everything opens again.
+     The windows are planned bar by bar by repeat() below. The loop is only closed while the effect is on (see route). */
+  { const gate = g(1), dl = ac.createDelay(2), fbk = g(0); gate.connect(dl); dl.connect(fbk); fx.rpt = slot(gate, dl, {gate, dl, fbk, loop: fbk, loopTo: dl}); }
+  { const vca = g(1); fx.trem = slot(vca, vca, {vca}); }   // the chop is drawn on the gain bar by bar (trem below), always on the beat
+  // SPACE
+  /* THE ECHOES, rebuilt (Build 53, Zac 12-16: "PNG is better than DLY but we gotta make them better - start from scratch ... quarter and half note
+     repeats"): PING PONG = QUARTER NOTES bouncing hard left and right · DELAY = HALF NOTES in the middle, a little wide. Whole beats land in time on
+     every groove — straight, swung, triplet, odd. Each repeat goes round a warm loop: the lows thin (250 Hz), the highs darken, a soft saturation
+     rounds the peaks — so the echoes sit behind the arp and fade like a real machine, with no wobble in their timing. And they DUCK: while you play
+     they step back (up to 6 dB) and they bloom in the gaps, so a busy arp never turns to mush. (Built from the browser's own nodes: sample-exact,
+     and the same in an EXPORT.) */
+  const SOFT = new Float32Array(2049).map((_, i) => Math.tanh(1.4 * (i / 1024 - 1)) / 1.4), ABS = new Float32Array([1, 0, 1]), DUCK = new Float32Array(1025).map((_, i) => -.5 * Math.tanh(8 * Math.max(0, i / 512 - 1))),
+    DUCK_MONO = new Float32Array(1025).map((_, i) => -.96 * Math.tanh(14 * Math.max(0, i / 512 - 1)));   // (Build 64, Zac 12-18 on LOW TIDE DUB: "it says mono, but ... when I hear multiple octaves hit at the same time, it is mud") a mono bass: the echoes all but vanish while a note sounds and bloom in the gaps — one note at a time, the echo answering between
+  const warm = hz => { const hp = ac.createBiquadFilter(), lp = ac.createBiquadFilter(), sh = ac.createWaveShaper(); hp.type = 'highpass'; hp.frequency.value = 250; hp.Q.value = .5; lp.type = 'lowpass'; lp.frequency.value = hz; lp.Q.value = .5; sh.curve = SOFT; hp.connect(lp); lp.connect(sh); return {i: hp, o: sh, lp} };
+  const duck = () => { const ab = ac.createWaveShaper(), env = ac.createBiquadFilter(), dk = ac.createWaveShaper(), gn = g(1); ab.curve = ABS; env.type = 'lowpass'; env.frequency.value = 6; env.Q.value = .5; dk.curve = DUCK; ab.connect(env); env.connect(dk); dk.connect(gn.gain); return {key: ab, gn, dk} };   // the dry sound's level, smoothed, pulls the echoes' gain down
+  { const inp = g(1), d = ac.createDelay(4), w = warm(3400), fb = g(.45), du = duck(), wide = ac.createDelay(.05), pl = ac.createStereoPanner(), pr = ac.createStereoPanner(), out = g(1);
+    d.delayTime.value = this.step() * 8; inp.connect(d); d.connect(w.i); w.o.connect(fb); fb.connect(d);
+    w.o.connect(du.gn); du.gn.connect(pl); du.gn.connect(wide); wide.delayTime.value = .011; wide.connect(pr); pl.pan.value = -.35; pr.pan.value = .35; pl.connect(out); pr.connect(out);
+    fx.delay = slot(inp, out, {d, fb, du}); fx.delay.inp.connect(du.key) }
+  { const inp = g(1), out = g(1), dl = ac.createDelay(4), dr = ac.createDelay(4), wl = warm(4200), wr = warm(4200), fl = g(.55), fr = g(.55), du = duck(), pl = ac.createStereoPanner(), pr = ac.createStereoPanner();
+    pl.pan.value = -1; pr.pan.value = 1; dl.delayTime.value = this.step() * 4; dr.delayTime.value = this.step() * 4;
+    inp.connect(dl); dl.connect(wl.i); wl.o.connect(fl); fl.connect(dr); dr.connect(wr.i); wr.o.connect(fr); fr.connect(dl);   // left on the beat after, right on the next, left again…
+    wl.o.connect(pl); wr.o.connect(pr); pl.connect(du.gn); pr.connect(du.gn); du.gn.connect(out);
+    fx.ping = slot(inp, out, {dl, dr, fl, fr, du}); fx.ping.inp.connect(du.key); fx.duckCurves = [DUCK, DUCK_MONO] }
+  /* the reverb: a hall drawn by hand — a few early reflections, then a tail that grows darker as it fades (highs die first,
+     as they do in a real room), different in each ear so it sits wide */
+  { const conv = ac.createConvolver(), sr = ac.sampleRate, len = Math.floor(sr * 2.4), ir = ac.createBuffer(2, len, sr);
+    for (let c = 0; c < 2; c++) { const dd = ir.getChannelData(c); let seed = 7919 + c * 104729, lp = 0;
+      const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 1073741823.5 - 1 };
+      for (let i = 0; i < len; i++) { const t = i / len, k = .08 + .82 * Math.pow(1 - t, 2.2);   // the one-pole lowpass closes as the tail decays
+        lp += (rnd() - lp) * k; dd[i] = lp * Math.pow(1 - t, 3.2) * (i < sr * .012 ? i / (sr * .012) : 1) * (1.6 - .6 * k) }
+      for (const [ms, a] of c ? [[19, .5], [31, -.38], [47, .3], [71, -.2]] : [[17, .5], [29, -.4], [43, .3], [67, -.22]]) dd[Math.floor(sr * ms / 1000)] += a }
+    conv.buffer = ir; const out = g(1.4); conv.connect(out); fx.verb = slot(conv, out); }
+  // a clean low end: delay, ping-pong and reverb hear nothing below ~150 Hz, so the bass never turns to mud
+  for (const id of ['delay', 'ping', 'verb']) { const sl = fx[id], hp = ac.createBiquadFilter(), send = g(0); hp.type = 'highpass'; hp.frequency.value = 150; hp.Q.value = .6; hp.connect(sl.wetIn); send.connect(hp); sl.wetIn = send; sl.send = send; sl.hp = hp }
+  /* THE TAILS (Zac 12-16 "sound effects tail could be better"): switching an echo or the reverb off shuts only the door INTO it; what is already
+     in it rings out at the level it had, then the return closes. How long each one rings (to about -60 dB): */
+  fx.delay.tail = () => Math.min(8, fx.delay.d.delayTime.value * 10);
+  fx.ping.tail = () => Math.min(8, fx.ping.dl.delayTime.value * 12);
+  fx.verb.tail = () => fx.verb.node ? Math.min(8, fx.verb.node.parameters.get('size').value * 1.1) : 2.5;   // (2.30) the hall rings as long as its size (RT60)
+  // chain the racks in order; inside a rack its three effects run in series
+  let node = this.voiceBus;
+  CHAIN.forEach(r => RACKS[r].wire.forEach(id => { node.connect(fx[id].inp); node = fx[id].out }));
+  const glue = ac.createDynamicsCompressor(); glue.threshold.value = -18; glue.ratio.value = 2.5; glue.attack.value = .01; glue.release.value = .18;
+  // a true limiter (no soft knee): it holds the peaks itself, so the clipper after it is only a safety net that normal playing never reaches
+  const lim = ac.createDynamicsCompressor(); lim.threshold.value = -3; lim.knee.value = 0; lim.ratio.value = 20; lim.attack.value = .001; lim.release.value = .08;
+  const clip = ac.createWaveShaper(); clip.curve = curve(x => Math.abs(x) < .7 ? x : Math.sign(x) * (.7 + .28 * Math.tanh((Math.abs(x) - .7) / .28)), 4096);   // no oversampling: with the limiter in front it almost never bends anything, and oversampling would cost on every sample
+  const post = g(Math.pow(10, -1.71 / 20));   // the browser's limiter adds 1.71 dB of make-up gain at these settings: taken back out, so every level sits exactly where it was tuned.
+  /* LOUDNESS: the +4 dB lift comes from the look-ahead limiter (enableLimiter, 2.6); this browser limiter is the stage it replaces, kept for devices without worklets. */
+  this.dest = ac.createGain(); this.dest.connect(ac.destination);   // (Build 59) THE LAST VOLUME: every sound leaves through it, so a hidden or closed page fades out instead of being cut
+  this.master = g(MASTER * Math.pow(10, (this.levelDb || 0) / 20)); this.glue = glue; node.connect(glue); glue.connect(this.master); this.master.connect(lim); lim.connect(post); post.connect(clip); clip.connect(this.dest);   // (Build 60) master × LEVEL: the preset's own volume
+  this.analyser = ac.createAnalyser(); this.analyser.fftSize = 1024; clip.connect(this.analyser);
+  this.tail = {lim};   // (enableLimiter swaps this stage for the look-ahead limiter)
+  /* THE DRUM BUS (2.23, Zac 12-15: "4 knobs underneath to twist ... FILTER. DISTORTION ... the master compression I hear in the OP-XY for drums
+     ... a beat repeater ... stutters, glitches"). The drums skip the instrument's racks and get their own short chain:
+     FILTER (centre-zero: − low pass, + high pass) → DRIVE (saturation, level-matched) → SMASH (parallel compression: a copy of the drums slammed
+     hard — slow enough to keep the stick's front edge, quick to let go so it pumps — and blended under the clean drums) → REPEAT (stutters,
+     fills and glitches on the drums' own sixteenths, planned bar by bar) → the glue compressor. */
+  { const D = this.dk = {}; this.drumBus = g(1);
+    D.lp = ac.createBiquadFilter(); D.hp = ac.createBiquadFilter(); D.lp.type = 'lowpass'; D.hp.type = 'highpass'; D.lp.frequency.value = 20000; D.hp.frequency.value = 20; D.lp.Q.value = 1.6; D.hp.Q.value = 1.6;
+    D.dry = g(1); D.pre = g(1); D.ws = ac.createWaveShaper(); D.ws.curve = curve(v => Math.tanh(v * 1.6) / Math.tanh(1.6)); D.ws.oversample = '4x'; D.wTone = ac.createBiquadFilter(); D.wTone.type = 'lowpass'; D.wTone.frequency.value = 7000; D.wTone.Q.value = .5; D.wet = g(0); D.sum = g(1);
+    D.sub = ac.createBiquadFilter(); D.sub.type = 'highpass'; D.sub.frequency.value = 38; D.sub.Q.value = .6; D.deep = ac.createBiquadFilter(); D.deep.type = 'lowshelf'; D.deep.frequency.value = 85; D.deep.gain.value = 2; D.silk = ac.createBiquadFilter(); D.silk.type = 'highshelf'; D.silk.frequency.value = 9000; D.silk.gain.value = -2.5;   // every kit: deep and smooth (Zac 12-15)   // (2.25.1) the rumble under the kick goes; the kick's body (50–60 Hz) stays
+    D.cDry = g(1); D.comp = ac.createDynamicsCompressor(); D.comp.threshold.value = -42; D.comp.knee.value = 4; D.comp.ratio.value = 20; D.comp.attack.value = .012; D.comp.release.value = .07;
+    D.cMake = g(Math.pow(10, 12 / 20)); D.cWet = g(0); D.cSum = g(1);
+    D.gate = g(1); D.dl = ac.createDelay(2); D.fbk = g(0); D.rWet = g(0); D.rDry = g(1); D.out = g(1);
+    this.drumBus.connect(D.sub); D.sub.connect(D.deep); D.deep.connect(D.silk); D.silk.connect(D.lp); D.lp.connect(D.hp); D.hp.connect(D.dry); D.hp.connect(D.pre); D.pre.connect(D.ws); D.ws.connect(D.wTone); D.wTone.connect(D.wet); D.dry.connect(D.sum); D.wet.connect(D.sum);
+    D.sum.connect(D.cDry); D.sum.connect(D.comp); D.comp.connect(D.cMake); D.cMake.connect(D.cWet); D.cDry.connect(D.cSum); D.cWet.connect(D.cSum);
+    D.cSum.connect(D.rDry); D.cSum.connect(D.gate); D.gate.connect(D.dl); D.dl.connect(D.fbk); D.fbk.connect(D.dl); D.dl.connect(D.rWet); D.rDry.connect(D.out); D.rWet.connect(D.out);
+    /* THE DRUMS' LOW CUT (Zac 12-16: "make sure drums have like a 50hz lop off AFTER the effects racks, i dont want sub tones building up on them
+       with FX"): the very last thing on the drums, after FILTER, DRIVE, SMASH and the REPEAT echoes, a steep 50 Hz high-pass (48 dB / octave,
+       Butterworth: the kick's own 36 Hz tail goes too, ~25 dB down) — whatever the effects stir up below 50 Hz never reaches the mix; the kick's body (50–105 Hz) stays */
+    D.cut = [.5098, .6013, .9, 2.5629].map(q => { const f = ac.createBiquadFilter(); f.type = 'highpass'; f.frequency.value = 50; f.Q.value = 20 * Math.log10(q); return f });   // (Web Audio reads a high-pass's Q in dB: 2.45.1 — the plain numbers made it ring, +8 dB at 64 Hz)
+    D.out.connect(D.cut[0]); for (let k = 1; k < D.cut.length; k++) D.cut[k - 1].connect(D.cut[k]);
+    /* (Build 66, Zac 12-18: "room for 4 more effects on the drum page. reverb. delay. volume") after the low cut: VOLUME (±12 dB, centre = as it was);
+       then two sends — REVERB into its own hall (the game's reverb processor, a smaller room; it costs nothing while nothing reaches it) and DELAY, a
+       dotted-eighth echo in time with the tempo, each repeat darker and thinner — summed back in with the dry drums. TUNE pitches the whole kit. */
+    D.vol = g(1); D.mix = g(1); D.cut[D.cut.length - 1].connect(D.vol); D.vol.connect(D.mix);
+    D.vSend = g(0); D.vRet = g(1); D.vol.connect(D.vSend); D.vRet.connect(D.mix);
+    D.eSend = g(0); D.eDl = ac.createDelay(2); D.eFb = g(.36); D.eHp = ac.createBiquadFilter(); D.eHp.type = 'highpass'; D.eHp.frequency.value = 320; D.eLp = ac.createBiquadFilter(); D.eLp.type = 'lowpass'; D.eLp.frequency.value = 4200; D.eRet = g(.8);
+    D.eDl.delayTime.value = .75 * 60 / this.bpm; D.vol.connect(D.eSend); D.eSend.connect(D.eDl); D.eDl.connect(D.eHp); D.eHp.connect(D.eLp); D.eLp.connect(D.eFb); D.eFb.connect(D.eDl); D.eLp.connect(D.eRet); D.eRet.connect(D.mix);
+    D.end = D.mix; D.end.connect(glue); this.dTune = 1;
+    for (let i = 4; i < 8; i++) if (this.dfx[i]) this.setDrumFx(i, this.dfx[i]) }
+  /* Zac's sound effects get Cosmic Creatures' own chain, not the synth's: the -3 dB master trim, then a hard limiter at -0.5 dB
+     (Godot's AudioEffectHardLimiter, release 0.12 s). A knee-less, instant compressor with the browser's look-ahead is the
+     closest match — it catches the +13.7 dB sub boom cleanly instead of letting it slam the synth's soft-clipper. */
+  this.sfxBus = g(Math.pow(10, -3 / 20));
+  const hard = ac.createDynamicsCompressor(); hard.threshold.value = -0.5; hard.knee.value = 0; hard.ratio.value = 20; hard.attack.value = 0; hard.release.value = .12;
+  this.sfxBus.connect(hard); hard.connect(this.dest); hard.connect(this.analyser); this.sfxLimiter = hard;
+  this.abuf = new Float32Array(this.analyser.fftSize); this.fbuf = new Uint8Array(this.analyser.frequencyBinCount);
+  for (const id in this.wets) this.setWet(id, this.wets[id]);
+  this.dfx.forEach((v, i) => this.setDrumFx(i, v));
+};
+Audio.prototype.step = function () { return 60 / this.bpm / 4 };
+/* REPEAT's plan for one bar. For every 10 % of the dial: how many sixteenths at the end of the bar the stutter takes over, and how long the slice
+   it repeats is (in sixteenths). Low = a quick flick before the bar line; high = half the bar and more, chopped fine. */
+const RPT = [[1, 1], [2, 1], [2, 1], [4, 1], [4, 2], [8, 2], [8, 1], [8, 1], [12, 1], [16, 1]];   // (2.25.1: no half-step slices — they cut notes mid-sound and popped)
+/* THE BAR PLAN (2.19, Zac 12-15: "the beat repeater is always in sync with the BPM" · "tremolo sounds bad"). At every bar line the scheduler
+   hands over the bar exactly: where it starts, how long it is, its grid step and its pulse. REPEAT and TREMOLO are both planned from it, so
+   both always sit on the beat — and when the tempo changes, both stop at once and start again on the next bar line at the new tempo. */
+Audio.prototype.bar = function (t0, len, unit, pulse, swing, tick) { this.plan = {t0, len, unit, pulse, swing, tick: tick || unit}; if (!(this.rptRoll && this.ac && this.ac.currentTime < this.rptRoll.until)) this.repeat(this.wets.rpt); this.trem(t0); this.drumRepeat() };   // (a REPEAT played by hand rolls on across the bar line)
+/* (2.37, measured) A delay line inside a feedback loop runs one render block (128 samples) LONGER than it is set, in Chromium and WebKit: a
+   stutter set to a sixteenth came round 2.7 ms later on every pass and had drifted 19 ms by the bar's end. LOOP_EXTRA is that surplus, measured once
+   on this very browser (so one that loops exactly gets 0), and every repeat is set that much short. The delay time is set 8 ms BEFORE the door
+   shuts (a jump inside the crossfade recorded a splice into the loop), a window never starts on the bar line itself (it would collide with the last
+   bar's close: each bar hears its first slice fresh, then repeats it), and the door's own 4 ms crossfade is the loop's seam. */
+let LOOP_EXTRA = 128;
+(function probeLoop() { try { const OC = (typeof window !== 'undefined') && (window.OfflineAudioContext || window.webkitOfflineAudioContext); if (!OC) return; const sr = 48000, oc = new OC(1, 4096, sr), b = oc.createBuffer(1, 8, sr); b.getChannelData(0)[0] = 1;
+    const src = oc.createBufferSource(), d = oc.createDelay(.1), fb = oc.createGain(); src.buffer = b; d.delayTime.value = 512 / sr; fb.gain.value = 1; src.connect(d); d.connect(fb); fb.connect(d); d.connect(oc.destination); src.start(0);
+    const done = buf => { const x = buf.getChannelData(0), pk = []; for (let i = 0; i < x.length && pk.length < 2; i++) if (Math.abs(x[i]) > .5) pk.push(i); if (pk.length === 2 && pk[1] - pk[0] >= 512 && pk[1] - pk[0] <= 1024) LOOP_EXTRA = pk[1] - pk[0] - 512 };
+    const p = oc.startRendering(); if (p && p.then) p.then(done, () => {}); else oc.oncomplete = e => done(e.renderedBuffer) } catch (e) {} })();
+Audio.prototype.repeat = function (w) { const s = this.fx.rpt, P = this.plan; if (!this.ac || !s || !P || !(w > 0)) return;
+  const W = RPT[Math.max(0, Math.min(9, Math.round(w / 10) - 1))][0], u = P.tick || P.unit, b = P.t0 + P.len, r = .004, Q = LOOP_EXTRA / this.ac.sampleRate;
+  const slice = this.rptSlice(w, P), grid = P.swing ? 2 * u : u;   // the slice: whole steps of the groove (with swing on, whole swung pairs)
+  let a = Math.max(P.t0 + slice, b - W * u); a = P.t0 + Math.ceil((a - P.t0) / grid - 1e-6) * grid; const now = this.ac.currentTime + .02;
+  if (a < now) a = P.t0 + Math.ceil((now - P.t0) / grid - 1e-6) * grid;   // planned late (the dial moved mid-bar): start on the next grid step, never between steps
+  if (b - a < slice * .99) return;
+  s.dl.delayTime.setValueAtTime(Math.max(.003, slice - Q), Math.max(0, a - r - .008));
+  for (const [p, on, off] of [[s.gate.gain, 0, 1], [s.fbk.gain, 1, 0], [s.wet.gain, 1, 0], [s.dry.gain, 0, 1]]) { p.setValueAtTime(off, Math.max(0, a - r)); p.linearRampToValueAtTime(on, a); p.setValueAtTime(on, b - r); p.linearRampToValueAtTime(off, b) }
+};
+Audio.prototype.rptSlice = function (w, P) { const Sl = RPT[Math.max(0, Math.min(9, Math.round(w / 10) - 1))][1], u = P.tick || P.unit, pair = 2 * u;
+  return Math.min(1.9, P.swing ? Math.ceil(Sl * u / pair - 1e-6) * pair : Sl * u) };
+/* REPEAT PLAYED BY HAND (2.45.1, Zac 12-16: "if I hold X and up, boom … it should hit that effect super rhythmically … the repeater feels a little
+   bit late … performance minded" · "make sure those stutters snap to the grid"). While REPEAT's rack is held the bar plan steps aside, and the
+   stutter SNAPS to the nearest step of the grid as you HEAR it (the speaker's delay counted): hit just after a step and it is in at once — the slice
+   it loops is a whole number of steps long, so what you hear lines up exactly as if it had started on that step; hit just before one and it comes
+   in on it. The loop's seam is always on the grid, and it rolls on across bar lines until the level is back to 0 or the rack is let go (a level
+   left on after that is the bar plan again: a stutter at the end of each bar). */
+Audio.prototype.rptLive = function (on) { on = !!on; if (on === !!this.rptHeld) return; this.rptHeld = on; this.rptLast = 0;   // (holding the rack alone changes nothing: only a hand on REPEAT's level punches)
+  if (!on && this.rptRoll && this.ac && this.ac.currentTime < this.rptRoll.until) { this.repeatOff(); if (this.wets.rpt > 0) this.repeat(this.wets.rpt) } };
+Audio.prototype.punch = function (w, hit) { const s = this.fx.rpt, P = this.plan; if (!this.ac || !s || !P || !(w > 0)) return; const fresh = hit || !(this.rptLast > 0); this.rptLast = w;   // (Zac: "maybe only sticking with swirl") one push = one stutter: a stick moving on through the levels re-cuts only when the slice changes
+  const slice = this.rptSlice(w, P), u0 = P.tick || P.unit, W = RPT[Math.max(0, Math.min(9, Math.round(w / 10) - 1))][0] * u0;   // (Build 49, Zac: "way too intense, totally sticks") a punch lasts its level's window — 10% one 16th … 100% a whole bar — then the music comes back
+  if (!fresh && this.rptRoll && Math.abs(this.rptRoll.slice - slice) < 1e-6) return;   // the same gesture on the same slice: nothing to re-cut
+  const t = this.ac.currentTime, r = .004, Q = LOOP_EXTRA / this.ac.sampleRate, u = P.tick || P.unit, grid = P.swing ? 2 * u : u;
+  const rolling = (this.rptRoll && t < this.rptRoll.until) || s.wet.gain.value > .5;   // a stutter is going round right now (by hand, or the bar plan's)
+  /* (Build 65, Zac 12-18: "the repeater, when I turn it on, is often triggered at a weird time, like it needs to catch the next beat ... reactive as an
+     expressive tool in real time ... calculate the beat well and do a cool stutter") it never cuts in between steps any more (that replayed the tail of
+     the step before, mid-note). It CATCHES THE NEXT BEAT of its own slice — a sixteenth slice the next sixteenth, an eighth the next eighth — and from
+     there repeats the slice just heard, from its attack: the music plays on into that point untouched, then the slice goes round. Pushed again while it
+     rolls, the new slice is cut from the loop that is going round, on the next beat of the new slice — shorter and shorter = the stutter speeds up. */
+  const sg = Math.max(grid, slice), a = P.t0 + Math.ceil((t + .008 - P.t0) / sg - 1e-6) * sg, w0 = a;   // the loop's seam, and where it is heard: on the slice's own grid
+  for (const p of [s.gate.gain, s.fbk.gain, s.wet.gain, s.dry.gain, s.dl.delayTime]) holdAt(p, t);
+  if (rolling) { s.gate.gain.setValueAtTime(0, t); s.fbk.gain.setValueAtTime(1, t); s.dry.gain.setValueAtTime(0, t);   // the loop goes on round until the seam ...
+    s.wet.gain.setValueAtTime(1, a - r); s.wet.gain.linearRampToValueAtTime(0, a - r / 2); s.dl.delayTime.setValueAtTime(Math.max(.003, slice - Q), a - r / 2); s.wet.gain.linearRampToValueAtTime(1, a + r / 2) }   // ... where the new slice is cut, inside a 4 ms dip
+  else { s.dl.delayTime.setValueAtTime(Math.max(.003, slice - Q), t); s.gate.gain.setValueAtTime(1, t); s.fbk.gain.setValueAtTime(0, t);   // the line records the music (and repeats it a slice late)
+    s.wet.gain.setValueAtTime(0, w0 - r); s.wet.gain.linearRampToValueAtTime(1, w0); s.dry.gain.setValueAtTime(1, w0 - r); s.dry.gain.linearRampToValueAtTime(0, w0);
+    s.gate.gain.setValueAtTime(1, a - r); s.gate.gain.linearRampToValueAtTime(0, a); s.fbk.gain.setValueAtTime(0, a - r); s.fbk.gain.linearRampToValueAtTime(1, a) }
+  const e = P.t0 + Math.ceil((Math.max(a + slice, w0 + W) - P.t0) / grid - 1e-6) * grid;   // the end, on the grid
+  for (const [p, on, off] of [[s.gate.gain, 0, 1], [s.fbk.gain, 1, 0], [s.wet.gain, 1, 0], [s.dry.gain, 0, 1]]) { p.setValueAtTime(on, e - r); p.linearRampToValueAtTime(off, e) }
+  this.rptRoll = {slice, at: w0, seam: a, until: e} };
+/* TREMOLO, on the beat: full on each eighth note, dipping in its second half, with soft edges (no clicks). The depth follows the dial:
+   10% = a gentle pulse, 100% = a hard chop. Planned bar by bar like REPEAT, so it can never drift off the beat. */
+Audio.prototype.trem = function (from) { const s = this.fx.trem; if (!this.ac || !s) return; const P0 = this.plan;
+  if (s.node) { const pr = s.node.parameters, t0 = this.ac.currentTime; pr.get('depth').setValueAtTime((this.wets.trem || 0) / 100, t0); if (P0) { const at = Math.max(t0, P0.t0); pr.get('anchor').setValueAtTime(P0.t0, at); pr.get('rate').setValueAtTime(1 / P0.pulse, at) } return }   // (2.32) the audio thread draws it, from the bar line
+  const g = s.vca.gain, now = this.ac.currentTime + .01, P = this.plan, w = this.wets.trem;
+  const t = Math.max(now, from || now); g.cancelScheduledValues(t); g.setTargetAtTime(1, t, .01);
+  if (!P || !(w > 0)) return; const lo = 1 - Math.min(.95, w / 100), end = P.t0 + P.len;
+  for (let p = P.t0 + Math.max(0, Math.floor((t - P.t0) / P.pulse + 1e-6)) * P.pulse; p < end - .001; p += P.pulse) { if (p >= t) g.setTargetAtTime(1, p, .004); if (p + P.pulse * .5 >= t) g.setTargetAtTime(lo, p + P.pulse * .5, .01) } };   // a plan that arrives mid-pulse still dips that pulse
+/* the drum knobs. i: 0 FILTER (-10..10) · 1 DRIVE · 2 SMASH · 3 REPEAT (0..10) */
+/* TAPE STOP (2.25.1, Zac 12-15: "just make it wobbly? I want it like an analog manual stop kinda vibe, an expressive effect"). Up to 35% the TAPE
+   dial is wobble — wow, flutter, warmth. Past it the tape slows: the tempo and every new note's pitch drop together, down to about a seventh of
+   speed at 100%, the way a hand dragging the reel would; bring it back and it speeds up again. This is the speed everything is played at. */
+Audio.prototype.tapeSpeed = function () { return 1 };   // (TAPE and its tape stop left in 2.41.1 — everything plays at full speed; the calls stay, harmless)
+Audio.prototype.setDrumFx = function (i, v) { this.dfx[i] = v; const D = this.dk; if (!this.ac || !D) return; const t = this.ac.currentTime, x = Math.abs(v) / 10;
+  if (i === 0) { D.lp.frequency.setTargetAtTime(v < 0 ? 20000 * Math.pow(420 / 20000, x) : 20000, t, .03); D.hp.frequency.setTargetAtTime(v > 0 ? 20 * Math.pow(2200 / 20, x) : 20, t, .03) }
+  /* (2.25.1, Zac 12-15: "turned them up a bit and it's clipping like crazy"): both are LEVEL-MATCHED — turning them changes the character, not
+     the loudness, so the master limiter never gets slammed. DRIVE = warm tape-ish saturation with its fizz rolled off; SMASH = gentler parallel squash */
+  else if (i === 1) { D.pre.gain.setTargetAtTime(1 + 2.6 * x, t, .02); D.wet.gain.setTargetAtTime(x * .62 / (1 + 1.4 * x), t, .02); D.dry.gain.setTargetAtTime(1 - .62 * x, t, .02); D.wTone.frequency.setTargetAtTime(9000 - 3500 * x, t, .02) }
+  else if (i === 2) { D.cWet.gain.setTargetAtTime(x * .32, t, .02); D.cDry.gain.setTargetAtTime(1 - .45 * x, t, .02) }
+  else if (i === 3) { this.drumRepeatOff(); if (v > 0) this.drumRepeat() }
+  else if (i === 4) D.vSend.gain.setTargetAtTime(x * .9, t, .03)   // REVERB: how much of the drums go into the room
+  else if (i === 5) { D.eSend.gain.setTargetAtTime(x * .7, t, .03); D.eFb.gain.setTargetAtTime(.22 + .3 * x, t, .05) }   // DELAY: more of it, and more repeats
+  else if (i === 6) { const p = D.vol.gain; p.cancelScheduledValues(t); p.setValueAtTime(p.value, t); p.linearRampToValueAtTime(v <= -10 ? 0 : Math.pow(10, v * 1.2 / 20), t + .03) }   // VOLUME: ±12 dB, all the way down = silent
+  else if (i === 7) this.dTune = Math.pow(2, v / 2 / 12) };   // TUNE: ±5 semitones, the next hit on
+/* DRUM RANDOM (2.25.1, was REPEAT — Zac 12-15: "too frequent and predictable ... 1 = 10% chance of variation at random. musical and within the beat.
+   a stutter. a beat repeat. a drop out."). Each bar rolls the dice: the dial is the chance that this bar gets a variation (1 = 10%, 5 = 50%,
+   10 = every bar). A variation always lands on the beat, mostly at the end of the phrase where a drummer would put a fill:
+     STUTTER   the last beat's first sixteenth repeated (or an eighth at the low end)
+     REPEAT    the third beat played again over the fourth
+     ROLL      the last half bar rolls in thirty-seconds → sixteenths (dial 6 and up)
+     DROPOUT   the drums fall away for the last beat (or two), then crash back in on the one
+     HALF      the last half bar replays its first eighth twice, a lazy half-time feel
+   Every splice has a 6 ms fade and every loop seam a short soft dip, so nothing ever clicks. */
+Audio.prototype.drumRepeat = function () { const D = this.dk, P = this.plan, v = this.dfx[3]; if (!this.ac || !D || !P || !(v > 0)) return;
+  if (Math.random() >= v / 10) return;
+  const u = P.tick || 60 / this.bpm / 4, n = Math.max(4, Math.round(P.len / u)), now = this.ac.currentTime + .02, r = .006, beat = Math.round(60 / this.bpm / u), sw = P.swing ? 2 : 1;   // (2.45.1: the groove's ticks — triplets on TRIPLET — and whole swung pairs)
+  const kinds = ['stutter', 'stutter', 'repeat', 'dropout', 'half'].concat(v >= 6 ? ['roll', 'repeat', 'dropout'] : []), kind = kinds[Math.floor(Math.random() * kinds.length)];
+  const at = s0 => P.t0 + s0 * u;
+  const Q = LOOP_EXTRA / this.ac.sampleRate;
+  const loop = (s0, len, slice) => { const a = at(s0), e = Math.min(P.t0 + P.len, a + len * u); if (s0 <= 0 || a < now || e - a < slice * .99) return;
+    D.dl.delayTime.setValueAtTime(Math.max(.003, slice - Q), a - r - .008);
+    for (const [p, on, off] of [[D.gate.gain, 0, 1], [D.fbk.gain, 1, 0], [D.rWet.gain, 1, 0], [D.rDry.gain, 0, 1]]) { p.setValueAtTime(off, a - r); p.linearRampToValueAtTime(on, a); p.setValueAtTime(on, e - r); p.linearRampToValueAtTime(off, e) }
+    for (let q = a + slice - Q; q < e - .012; q += slice) { D.rWet.gain.setValueAtTime(1, q - .005); D.rWet.gain.linearRampToValueAtTime(.3, q); D.rWet.gain.linearRampToValueAtTime(1, q + .005) } };   // (the seam comes round Q early: the first pass through the line is that much short)
+  const drop = (s0, len) => { const a = at(s0), e = Math.min(P.t0 + P.len, a + len * u); if (a < now) return;
+    D.rDry.gain.setValueAtTime(1, a - .012); D.rDry.gain.linearRampToValueAtTime(0, a); D.rDry.gain.setValueAtTime(0, e - r); D.rDry.gain.linearRampToValueAtTime(1, e) };
+  if (kind === 'stutter') loop(n - beat, beat, Math.max(sw, v <= 3 ? 2 : 1) * u);
+  else if (kind === 'repeat') loop(n - beat, beat, beat * u);
+  else if (kind === 'roll') { loop(n - 2 * beat, beat, u); loop(n - beat, beat, u / 2) }
+  else if (kind === 'dropout') drop(n - (v >= 6 && Math.random() < .4 ? 2 * beat : beat), v >= 6 ? 2 * beat : beat);
+  else loop(n - 2 * beat, 2 * beat, 2 * u);
+  this.lastDrumVar = kind };
+const holdAt = (p, t) => { if (p.cancelAndHoldAtTime) p.cancelAndHoldAtTime(t); else p.cancelScheduledValues(t) };   // stop a gain's plan where it stands (not back at the start of a ramp)
+Audio.prototype.drumRepeatOff = function () { const D = this.dk; if (!this.ac || !D) return; const t = this.ac.currentTime;
+  for (const [p, v] of [[D.gate.gain, 1], [D.fbk.gain, 0], [D.rWet.gain, 0], [D.rDry.gain, 1]]) { holdAt(p, t); p.setTargetAtTime(v, t, .004) } };
+Audio.prototype.repeatOff = function () { this.rptRoll = null; const s = this.fx.rpt; if (!this.ac || !s) return; const t = this.ac.currentTime;
+  for (const [p, v] of [[s.gate.gain, 1], [s.fbk.gain, 0], [s.wet.gain, 0], [s.dry.gain, 1]]) { holdAt(p, t); p.setTargetAtTime(v, t, .004) } };
+/* DRUMS (2.39, Zac 12-16: "as good as an OP-XY kit"). Zac recorded hits from his OP-XY as the REFERENCE: each voice here was measured
+   against one of them (pitch, its fall, and the level of twelve frequency bands every 4 ms as it dies away) and rebuilt from the engine's own
+   pieces — swept sines, filtered noise and the six-square METAL — until the two shapes matched. No sound from the recordings is in the game:
+   only these numbers, and every hit is synthesized from them as it plays.
+   kind: 0 kick · 1 snare (quiet = ghost) · 2 closed hat · 3 open hat · 4 ride · 5 TICK (a rim click) · 6 SWELL · 7 FELT KICK (the soft kit's kick)
+   · 8 9 10 low, mid, high TOM · 11 REVERSE.
+   soft = the SOFT KIT (ABSTRACT, CINEMATIC, DRIFT): the snare is a brush (Zac 12-16: "that tambo hit could be the brushed snare"), the hats
+   are a shaker, the kick is the felt kick, and the toms are the one tom Zac picked a semitone apart (Zac 12-16: "the last one for a potential
+   TOM ... pitch it up or down a semi-tone"). */
+const DRUM_LEVEL = .5;
+const METAL = [205.3, 304.4, 369.6, 522.7, 540, 800];   // the classic six: no two of them agree, so together they shimmer
+/* a layer: ['s', start Hz, rest Hz, glide (s), level, attack, decay] — a sine that falls from start to rest
+            ['n', l/h/b (low-, high-, band-pass), Hz, Q, level, attack, decay, delay?] — filtered noise
+            ['m', pitch ×, band-pass Hz, high-pass Hz, Q, level, attack, decay] — the METAL squares
+   level rises in a straight line over the attack, then dies away with the decay as its time constant */
+/* THE CLAP (Build 56): hands, the way a 909 makes them — three quick bursts of filtered noise about ten milliseconds apart (the hands not quite
+   together), then the room: a short band of noise that rings off; a touch of air on top */
+const CLAP = [['n','b',1150,1.4,0.5,0.0008,0.007],['n','b',1150,1.4,0.5,0.0008,0.007,0.011],['n','b',1100,1.3,0.55,0.0008,0.008,0.021],['n','b',1050,1.0,0.2,0.0015,0.075,0.031],['n','h',2600,0.7,0.06,0.001,0.05,0.031]];
+const KIT = {clap: CLAP, kick: [['s',105.0,35.6,0.05,0.232,0.00227,0.216],['s',105.0,35.6,0.05,0.394,0.0114,0.0908],['n','l',700.0,0.0,0.375,0.00356,0.00251]],snare: [['s',167.0,150.0,0.006,0.129,0.00775,0.0441],['s',330.0,300.0,0.006,0.0472,0.00325,0.00643],['n','b',1800.0,0.7,0.00117,0.00197,0.43],['n','b',4500.0,0.7,0.171,0.00218,0.0385],['n','b',400.0,0.8,0.445,0.00324,0.00204]],chat: [['m',1.0,10200.0,7400.0,1.1,0.737,0.00339,0.0125],['n','h',9000.0,0.0,0.0715,0.00651,0.011]],ohat: [['m',1.0,9600.0,6800.0,0.9,0.133,0.00204,0.171],['n','h',9000.0,0.0,0.0315,0.00897,0.145]],ride: [['m',1.7,7600.0,5200.0,0.6,0.0674,0.0015,0.235],['n','h',10000.0,0.0,0.0225,0.00385,0.205],['n','b',7500.0,1.2,0.00505,0.00303,0.356],['n','b',800.0,1.0,0.001,0.00277,0.0587]],tick: [['n','b',7000.0,1.2,0.168,0.0075,0.00811]],felt: [['s',185.0,142.0,0.006,0.401,0.00729,0.0187],['s',60.0,50.0,0.02,0.0146,0.0367,0.0386],['n','l',900.0,0.0,0.287,0.00282,0.0199],['n','b',3000.0,0.7,0.0674,0.00282,0.0174]],tom: [['s',100.0,77.0,0.035,0.0109,0.00191,0.688],['s',150.0,116.0,0.035,0.00719,0.04,0.466],['s',200.0,154.0,0.03,0.000701,0.00198,0.5],['s',250.0,192.0,0.03,0.0132,0.00565,0.00861],['n','h',6000.0,0.0,0.0133,0.00194,0.0457],['n','b',2500.0,0.8,0.0149,0.00388,0.0374],['n','b',600.0,0.8,0.00232,0.00151,0.2]],brush: [['n','h',10000.0,0.0,0.0361,0.0036,0.0469],['n','b',7500.0,1.5,0.0611,0.00487,0.0455],['n','h',7000.0,0.0,0.0332,0.00219,0.0163,0.028],['n','h',7000.0,0.0,0.0105,0.00154,0.0123,0.088],['n','b',600.0,0.8,0.0128,0.0307,0.0286]],shaker: [['n','h',10000.0,0.0,0.0348,0.027,0.0407],['n','b',7000.0,1.2,0.0276,0.0215,0.0538]]};
+/* each voice's level against the others (set so every kind plays as loud as it did before 2.39: the mix Zac signed off) */
+const KIT_GAIN = {clap: 8.9, kick: 1.84, snare: 5.21, chat: 4.68, ohat: 10.1, ride: 15.8, tick: 1.81, felt: 4.07, tom: 30.3, brush: 17.3, shaker: 9.77};
+const KIT_OF = (kind, soft) => soft ? [null, 'brush', 'shaker', 'shaker', 'ride', null, null, 'felt', 'tom', 'tom', 'tom', null, 'brush'][kind]
+  : ['kick', 'snare', 'chat', 'ohat', 'ride', 'tick', null, 'felt', 'tom', 'tom', 'tom', null, 'clap'][kind];   // 12 = the clap (Build 56)
+/* (Build 63, Zac 12-17: "drum page should also have Y to MUTE") the drums can be muted: no new hit is struck and the bus fades out in a few ms; the beat
+   keeps its place, so unmuting brings it straight back in time */
+Audio.prototype.muteDrums = function (on) { this.drumsMuted = !!on; if (this.drumBus && this.ac) { const g = this.drumBus.gain, t = this.ac.currentTime; g.cancelScheduledValues(t); g.setTargetAtTime(on ? 0 : 1, t, .012) } };
+/* (Build 66 audit) THE DRUMS CAN BE TAKEN BACK: every hit's levels are noted with their start; cutDrums silences the ones still to come (a stop with
+   ARCADE's long plan pending, SETTINGS) — the hits already sounding ring out */
+Audio.prototype.dReg = function (p, t) { const L = this.dLive || (this.dLive = []); L.push([t, p]); if (L.length > 256) { const now = this.ac ? this.ac.currentTime : 0; this.dLive = L.filter(x => x[0] > now - 1) } };
+Audio.prototype.cutDrums = function () { if (!this.ac || !this.dLive) return; const now = this.ac.currentTime; for (const [t, p] of this.dLive) if (t > now) { try { p.cancelScheduledValues(now); p.setValueAtTime(0, now) } catch (e) {} } this.dLive = [] };
+Audio.prototype.drum = function (time, kind, vel, len, soft) { const ac = this.ac; if (!ac || !this.drumBus || this.drumsMuted) return; let v = (vel == null ? 1 : vel) * DRUM_LEVEL; const noise = this.noise;
+  /* ORGANIC (2.25, Zac 12-15: "way cooler more organic sounds on all the drums ... DNTEL and THE KOUNT inspired"): no two hits are the same — each
+     one is a little louder or softer, a hair higher or lower, a few thousandths early or late (the kick stays on the grid) */
+  const hz = k => { const q = Math.sin((time * 1000 + kind * 17.3 + k * 91.7) * 12.9898) * 43758.5453; return q - Math.floor(q) };
+  const dT = this.dTune || 1, pf = (1 + (hz(2) - .5) * .035) * this.tapeSpeed() * dT; /* (Build 66) dT: the drums' TUNE */ v *= .88 + .24 * hz(1); if (kind !== 0 && kind !== 7) time = Math.max(ac.currentTime, time + (hz(3) - .5) * .005);
+  const name = KIT_OF(kind, soft);
+  if (name) {   // the measured kit
+    const lv0 = v * KIT_GAIN[name], air = .94 + .12 * hz(4), long = soft && kind === 3 ? 2.6 : 1;   // the soft open hat: the shaker held longer
+    const semi = kind >= 8 && kind <= 10 ? Math.pow(2, (kind - 9) / 12) : 1;   // the toms: one drum, a semitone apart
+    const gs = [];   // (Build 55) this hit's layers — an open hat keeps them, so the next closed hat can choke it
+    for (const L of KIT[name]) { const g = ac.createGain(), t = time + ((L[0] === 'n' ? L[7] : 0) || 0), [lv, att, dec] = L[0] === 's' ? L.slice(4, 7) : L.slice(-3 - (L[0] === 'n' && L[7] ? 1 : 0)).slice(0, 3),
+        end = t + att + dec * long * 7 + .03, p = g.gain;
+      gs.push(p); this.dReg(p, t); p.value = 0; p.setValueAtTime(0, t); p.linearRampToValueAtTime(lv * lv0, t + att); p.setTargetAtTime(0, t + att, dec * long); g.connect(this.drumBus);
+      if (L[0] === 's') { const o = ac.createOscillator(), k = pf * semi; o.type = 'sine'; o.frequency.setValueAtTime(L[1] * k, t); o.frequency.setTargetAtTime(L[2] * k, t, L[3]); o.connect(g); o.start(t); o.stop(end) }
+      else if (L[0] === 'n') { const nz = ac.createBufferSource(), f = ac.createBiquadFilter(); nz.buffer = noise; nz.loop = true; f.type = {l: 'lowpass', h: 'highpass', b: 'bandpass'}[L[1]]; f.frequency.value = L[2] * air * semi * dT; f.Q.value = L[3];
+        nz.connect(f); f.connect(g); nz.start(t, (t * 7.3) % .7); nz.stop(end) }
+      else { const sum = ac.createGain(), b = ac.createBiquadFilter(), h = ac.createBiquadFilter(); sum.gain.value = 1 / 6;
+        METAL.forEach(f => { const o = ac.createOscillator(); o.type = 'square'; o.frequency.value = f * L[1] * pf; o.connect(sum); o.start(t); o.stop(end) });
+        b.type = 'bandpass'; b.frequency.value = L[2] * air * dT; b.Q.value = L[4]; h.type = 'highpass'; h.frequency.value = L[3] * dT; sum.connect(b); b.connect(h); h.connect(g) } }
+    /* THE CHOKE: a closed hat cuts the open hat still ringing, in about 12 ms (the hard kit; the soft kit's long shaker is meant to ring) */
+    if (kind === 3 && !soft) this.ohat = {t: time, gs};
+    else if (kind === 2 && !soft && this.ohat && time > this.ohat.t + .001) { for (const q of this.ohat.gs) { if (q.cancelAndHoldAtTime) q.cancelAndHoldAtTime(time); else q.cancelScheduledValues(time); q.setTargetAtTime(0, time, .012) } this.ohat = null }
+    return }
+  /* what is left is made by hand: the soft kick, the soft kit's knock, SWELL and REVERSE */
+  let out = this.drumBus; if (soft) { const lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 4200; lp.Q.value = .4; lp.connect(this.drumBus); out = lp }
+  const A0 = soft ? .004 : .0015;
+  /* (2.25.1) every envelope starts silent: a new gain is 1 until its first scheduled value (that click was the harshness, Zac 12-15) */
+  const env = (node, lv, a, dec, t) => { const p = node.gain; t = t == null ? time : t; this.dReg(p, t); p.value = 0; p.setValueAtTime(0, t); p.linearRampToValueAtTime(lv, t + Math.max(a, A0)); p.setTargetAtTime(0, t + Math.max(a, A0), dec) };
+  const tone = (type, f0, f1, dur, lv, dec) => { const o = ac.createOscillator(), og = ac.createGain(); o.type = type; o.frequency.setValueAtTime(f0 * dT, time); o.frequency.exponentialRampToValueAtTime(f1 * dT, time + dur);
+    env(og, lv, .002, dec, time + .001); o.connect(og); og.connect(out); o.start(time); o.stop(time + .004 + dur + dec * 7) };
+  const hiss = (type, hz, q, lv, dec, at) => { const nz = ac.createBufferSource(), f = ac.createBiquadFilter(), ng = ac.createGain(), t = time + (at || 0); nz.buffer = noise; f.type = type; f.frequency.value = hz * dT; f.Q.value = q;
+    env(ng, lv, .001, dec, t); nz.connect(f); f.connect(ng); ng.connect(out); nz.start(t, (t * 7.3) % .7); nz.stop(t + .002 + dec * 7 + .03) };
+  if (kind === 0) { tone('sine', 150 * pf, 46 * pf, .09, v * 1.15, .17); tone('sine', 62 * pf, 52 * pf, .22, v * .5, .25); hiss('lowpass', 900, .7, v * .3, .012) }   // the soft kit's own kick (no soft beat plays it today)
+  else if (kind === 5) { const f = 620 + hz(5) * 380; tone('sine', f * 1.4, f, .012, v * .26, .03); tone('triangle', f * 2.2, f * 2, .01, v * .05, .012) }   // knock: a small piece of wood, a little different every time
+  else if (kind === 11) { const L = len || .25, nz = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(), o = ac.createOscillator(), og = ac.createGain();   // REVERSE: the hit backwards — rising out of nothing, opening up, cut on the beat
+    nz.buffer = noise; nz.loop = true; f.type = 'bandpass'; f.Q.value = .8; f.frequency.setValueAtTime(700, time); f.frequency.exponentialRampToValueAtTime(3800, time + L);
+    g.gain.setValueAtTime(.0001, time); g.gain.exponentialRampToValueAtTime(v * .45, time + L * .96); g.gain.linearRampToValueAtTime(0, time + L);
+    o.type = 'sine'; o.frequency.setValueAtTime(150, time); o.frequency.exponentialRampToValueAtTime(210, time + L); og.gain.setValueAtTime(.0001, time); og.gain.exponentialRampToValueAtTime(v * .35, time + L * .96); og.gain.linearRampToValueAtTime(0, time + L);
+    nz.connect(f); f.connect(g); g.connect(out); o.connect(og); og.connect(out); nz.start(time); nz.stop(time + L + .02); o.start(time); o.stop(time + L + .02) }
+  else if (kind === 6) { const L = len || .5, nz = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(); nz.buffer = noise; nz.loop = true; f.type = 'bandpass'; f.Q.value = .7;   // SWELL: a wash that rises and opens, then is cut — like a cymbal played backwards
+    f.frequency.setValueAtTime(400, time); f.frequency.exponentialRampToValueAtTime(7000, time + L); g.gain.setValueAtTime(0, time); g.gain.linearRampToValueAtTime(v * .35, time + L * .97); g.gain.linearRampToValueAtTime(0, time + L);
+    nz.connect(f); f.connect(g); g.connect(out); nz.start(time); nz.stop(time + L + .02) }
+};
+/* THE LOOK-AHEAD LIMITER (2.6.0): the clean way to more level. It reads the sound two thousandths of a second before it plays it, so it has
+   already turned a peak down, smoothly, by the time the peak arrives: no overshoot for a clipper to flatten. With it in place the whole
+   instrument is lifted LOUD_DB and held under −1 dBFS. It runs as an audio worklet; where a device cannot load one, nothing changes and
+   the limiter and level of before stay exactly as they were. */
+const LOUD_DB = 4, LIMITER_SRC = `class ArpLimiter extends AudioWorkletProcessor {
+  constructor() { super(); this.L = Math.max(16, Math.round(sampleRate * .002)); this.bl = new Float32Array(this.L); this.br = new Float32Array(this.L); this.i = 0; this.g = 1; this.m = 1; this.hold = 0;
+    this.att = 1 - Math.exp(-4.5 / this.L); this.rel = 1 - Math.exp(-1 / (sampleRate * .12)); this.C = .891 }
+  process(ins, outs) { const a = ins[0], o = outs[0]; if (!a || !a.length) return true; const l = a[0], r = a[1] || a[0], ol = o[0], or = o[1], L = this.L, C = this.C;
+    for (let n = 0; n < l.length; n++) { const p = Math.max(Math.abs(l[n]), Math.abs(r[n])), t = p > C ? C / p : 1;
+      if (t <= this.m) { this.m = t; this.hold = L } else if (this.hold > 0) this.hold--; else this.m += (1 - this.m) * this.rel;
+      this.g += (this.m - this.g) * (this.m < this.g ? this.att : this.rel);
+      const x = this.bl[this.i] * this.g, y = this.br[this.i] * this.g; this.bl[this.i] = l[n]; this.br[this.i] = r[n]; this.i = (this.i + 1) % L;
+      ol[n] = x > C ? C : x < -C ? -C : x; if (or) or[n] = y > C ? C : y < -C ? -C : y }
+    return true } }
+registerProcessor('arp-limiter', ArpLimiter);`;
+Audio.prototype.enableLimiter = async function () { const ac = this.ac; if (!ac || !this.tail || this.limOn) return !!this.limOn; if (!ac.audioWorklet || typeof AudioWorkletNode === 'undefined') return false;
+  try { /* the worklet's code travels inside the page (as a data address first: that also loads where the game runs from local files, as it does inside
+       the apps; a blob address is the second try) */
+    try { await ac.audioWorklet.addModule('data:application/javascript;charset=utf-8,' + encodeURIComponent(LIMITER_SRC)) }
+    catch (e1) { const url = URL.createObjectURL(new Blob([LIMITER_SRC], {type: 'application/javascript'})); try { await ac.audioWorklet.addModule(url) } finally { URL.revokeObjectURL(url) } }
+    if (ac !== this.ac) return false;   // the sound system was rebuilt while this was loading: that one loads its own
+    const node = new AudioWorkletNode(ac, 'arp-limiter', {numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [2]}), boost = ac.createGain(); boost.gain.value = Math.pow(10, LOUD_DB / 20);
+    this.master.disconnect(this.tail.lim); this.master.connect(boost); boost.connect(node); node.connect(this.dest); node.connect(this.analyser); this.limOn = true }
+  catch (e) { if (ac !== this.ac) return false; this.limOn = false; this.limError = String(e && e.message || e) }
+  return this.limOn };
+/* THE SYNTH ENGINE (2.27, js/synth.js): loaded into the audio thread like the limiter. Until it is ready (or on a browser without worklets)
+   the engine plays the 2.26 voices, so there is never silence. Live, every note is handed to it ahead of time with its exact start; in an offline
+   render (EXPORT, the tests) the notes are collected and handed over in one go as the render starts, so nothing can arrive late. */
+const SYNTH_ENGINES = [0, 1, 2];   // all three engines (LEAD 2.27, BASS 2.28, BEDS 2.29)
+Audio.prototype.enableSynth = async function () { const ac = this.ac; if (!ac || this.synthOn) return !!this.synthOn; if (!ac.audioWorklet || typeof AudioWorkletNode === 'undefined' || !A.SYNTH_SRC) return false;
+  try { try { await ac.audioWorklet.addModule('data:application/javascript;charset=utf-8,' + encodeURIComponent(A.SYNTH_SRC)) }
+    catch (e1) { const url = URL.createObjectURL(new Blob([A.SYNTH_SRC], {type: 'application/javascript'})); try { await ac.audioWorklet.addModule(url) } finally { URL.revokeObjectURL(url) } }
+    if (ac !== this.ac) return false;
+    try { this.upgradeFx(ac) } catch (e) { this.fxError = String(e && e.message || e) }
+    this.synthPend = {}; this.synthNodes = {}; if (!(ac instanceof (window.OfflineAudioContext || window.webkitOfflineAudioContext || Object))) SYNTH_ENGINES.forEach(e => { this.synthNodes[e] = this.synthNodeFor(ac, [], false, e) })
+    this.synthOn = true } catch (e) { if (ac !== this.ac) return false; this.synthOn = false; this.synthError = String(e && e.message || e) }
+  return this.synthOn };
+/* THE EFFECTS, upgraded (2.30, js/synth.js): once the audio thread is ready, REVERB, DELAY and PING PONG swap their inner workings for the new
+   processors (the hall network, the tape echoes); the dials, the tails and the tempo lock work exactly as before. */
+const VERB_OUT = 1.4, ECHO_OUT = 1.0, CHORUS_OUT = 1.4, WAH_OUT = .5, PHASE_OUT = 1.0, GLUE = [-18, 2.5, 2.8], DIST_OUT = .75, FOLD_OUT = .75;   // the hall's return, matched to the old one's tail at the same dial
+Audio.prototype.upgradeFx = function (ac) { const OAC = window.OfflineAudioContext || window.webkitOfflineAudioContext, endFrame = OAC && ac instanceof OAC ? ac.length : 0;
+  const swap = (id, node, gain) => { const sl = this.fx[id]; if (!sl || !sl.hp) return; const og = ac.createGain(); og.gain.value = gain; sl.hp.disconnect(); sl.hp.connect(node); node.connect(og);
+    try { sl.wetOut.disconnect(sl.wet) } catch (e) {} og.connect(sl.wet); sl.node = node };
+  const mk = (name, po) => new AudioWorkletNode(ac, name, {numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [2], processorOptions: Object.assign({endFrame}, po)});
+  // WAH: the resonant pedal sweep, in time (once every two beats)
+  { const sl = this.fx.wah, node = mk('arp-wah', {}), og = ac.createGain(); og.gain.value = WAH_OUT; try { sl.lfo.disconnect() } catch (x) {} sl.f.type = 'lowpass'; sl.f.Q.value = .5; sl.f.frequency.value = 20000;   // the old band-pass, now wide open and still
+    sl.f.disconnect(); sl.f.connect(node); node.connect(og); og.connect(sl.wet); sl.wahNode = node }
+  // the ensembles: the analog chorus in place of the two drifting echoes (each engine its own speed)
+  this.wide.forEach((w, e) => { const node = mk('arp-chorus', {rate: [.4, .5, .7][e], phase: e / 3}), og = ac.createGain(); og.gain.value = CHORUS_OUT; w.olds.forEach(p => { try { p.disconnect() } catch (x) {} }); w.src.connect(node); node.connect(og); og.connect(w) });
+  // TREMOLO → AUTO-PAN and the PHASER on the audio thread
+  { const sl = this.fx.trem, node = mk('arp-trem', {}); sl.vca.gain.cancelScheduledValues(0); sl.vca.gain.value = 1; sl.vca.disconnect(); sl.vca.connect(node); node.connect(sl.wet); sl.node = node }
+  { const sl = this.fx.phase, node = mk('arp-phaser', {}), og = ac.createGain(); og.gain.value = PHASE_OUT; sl.wetIn.disconnect(); sl.wetIn.connect(node); node.connect(og); og.connect(sl.wet); try { sl.wetOut.disconnect(sl.wet) } catch (x) {} sl.loop = null; sl.node = node }   // (loop = null: the old eight-stage chain is no longer pulled along while PHASER is on)
+  /* GLUE: the bus compressor takes over from the browser's, which leaves the path altogether — even set to do nothing it held the whole instrument
+     back 6 ms (its look-ahead). The racks' output and the drums now run straight into the new one. */
+  { const comp = mk('arp-glue', {threshold: GLUE[0], ratio: GLUE[1], makeup: GLUE[2]}), last = this.fx[RACKS[CHAIN[CHAIN.length - 1]].wire[2]].out;
+    last.disconnect(this.glue); this.dk.end.disconnect(this.glue); this.glue.disconnect(); last.connect(comp); this.dk.end.connect(comp); comp.connect(this.master); this.glueNode = comp }
+  this.trem();
+  // DISTORT and WAVEFOLD, alias-free
+  for (const [id, fold] of [['dist', false], ['fold', true]]) { const sl = this.fx[id], node = mk('arp-drive', {fold}), og = ac.createGain(); og.gain.value = fold ? FOLD_OUT : DIST_OUT;
+    sl.pre.disconnect(); sl.pre.gain.cancelScheduledValues(0); sl.pre.gain.value = 1; sl.pre.connect(node); node.connect(og); try { sl.wetOut.disconnect(sl.wet) } catch (x) {} og.connect(sl.wet); sl.node = node;
+    if (this.wets[id]) this.setWet(id, this.wets[id]) }
+  swap('verb', mk('arp-verb', {}), VERB_OUT);
+  if (this.dk && this.dk.vSend && !this.dk.room) { const room = mk('arp-verb', {}), og = ac.createGain(); og.gain.value = VERB_OUT * .8; room.parameters.get('size').value = 1.3; room.parameters.get('damp').value = 6500; this.dk.vSend.connect(room); room.connect(og); og.connect(this.dk.vRet); this.dk.room = room }   // (Build 66) the drums' REVERB
+  /* DELAY and PING PONG stay the ORIGINAL echoes (Zac 12-16: "PNG and DLY were better before our latest rework, i loved the very original versions.
+     thats the pattern/vibe i liked"): clean digital repeats — DELAY a dotted eighth, each repeat a little darker; PING PONG a straight eighth, hard left
+     and right. The tape-echo processor (arp-delay, 2.30) is no longer swapped in; it stays in js/synth.js, unused. */
+  this.setTempo(this.bpm); if (this.wets.verb) this.setWet('verb', this.wets.verb) };
+Audio.prototype.synthNodeFor = function (ac, events, offline, eng) { const n = new AudioWorkletNode(ac, 'arp-synth', {numberOfInputs: 0, numberOfOutputs: 1, outputChannelCount: [2], processorOptions: {events, offline: !!offline, cap: this.capN || 24}}); n.connect([this.bassBus, this.bedsBus, this.leadBus][eng]); return n };   // (Build 66) born with the keep-up guard's current cap
+/* let go of the notes that were started with o.hold = id (Y TO HEAR, held): they end now, as a key lifted would end them */
+Audio.prototype.releaseHeld = function (eng, id) { const sn = this.synthNodes && this.synthNodes[eng]; if (sn) sn.port.postMessage({cmd: 'release', hold: id});
+  const pend = this.synthPend && this.synthPend[eng]; if (pend) for (const q of pend) if (q.hold === id) q.off = Math.min(q.off, q.t + .25) };
+/* A NEW SOUND AT ONCE (Build 49): the old sound's notes fade in ~12 ms, the ones not yet begun are dropped; a new sound never glides in from the old one's last note */
+/* HUSH (Build 59): the last volume to silence in 20 ms (on = true) or back up in 30 ms — so leaving the page never ends on a cut, a click or a buzz */
+/* LEVEL (Build 60): the preset's volume in dB, -12 … +6, glided so a change never clicks */
+Audio.prototype.setLevel = function (db) { this.levelDb = db || 0; const m = this.master; if (!m || !this.ac) return; m.gain.setTargetAtTime(MASTER * Math.pow(10, this.levelDb / 20), this.ac.currentTime, .03) };
+Audio.prototype.hush = function (on, fast) { const ac = this.ac, d = this.dest; if (!ac || !d) return; const t = ac.currentTime, p = d.gain; if (p.cancelAndHoldAtTime) p.cancelAndHoldAtTime(t); else { p.cancelScheduledValues(t); p.setValueAtTime(p.value, t) } p.linearRampToValueAtTime(on ? 0 : 1, t + (on ? (fast ? .004 : .02) : .03)) };   // (Build 65) fast: 4 ms, for leaving the app — silent before the phone can freeze the sound mid-note
+/* THE PAGE IS GOING (Build 61): no time for a fade — the output goes silent on the very next block, leaves the speakers, and the sound system is
+   closed, so the last sliver of sound can never be left repeating as a buzz (Zac 12-17, closing the ARPCADE artifact: "a loud high buzz") */
+Audio.prototype.silence = function () { const ac = this.ac, d = this.dest; if (!ac) return; if (d) { const p = d.gain; p.cancelScheduledValues(0); p.setValueAtTime(0, ac.currentTime); p.value = 0; try { d.disconnect() } catch (e) {} }
+  try { const c = ac.close(); if (c && c.catch) c.catch(() => {}) } catch (e) {} };
+Audio.prototype.cutSynth = function () { if (!this.ac) return; const t = this.ac.currentTime; this.last = [null, null, null];
+  if (this.synthOn) { for (const e in this.synthNodes) { const sn = this.synthNodes[e]; if (sn) sn.port.postMessage({cmd: 'cut'}) } for (const e in this.synthPend) this.synthPend[e] = [] }
+  for (const v of this.voices || []) { const p = v.amp.gain; holdAt(p, t); p.setTargetAtTime(0, t, .004); v.oscs.forEach(o => { try { o.stop(t + .06) } catch (e) {} }) } this.voices = [] };
+Audio.prototype.voiceCap = function (n) { this.capN = n; if (!this.synthOn) return; for (const e in this.synthNodes) { const sn = this.synthNodes[e]; if (sn) sn.port.postMessage({cmd: 'cap', n}) } };   // (Build 66) THE KEEP-UP GUARD
+Audio.prototype.flushSynth = function () { if (!this.synthOn) return; for (const e in this.synthPend) if (!this.synthNodes[e] && this.synthPend[e].length) { this.synthNodes[e] = this.synthNodeFor(this.ac, this.synthPend[e], true, +e) } this.synthPend = {} };
+/* THE ECHOES KEEP THE GROOVE'S TIME (Zac 12-16: "delay and pingpong are out of sync with the BPM/rhythm"). They were always counted in straight
+   sixteenths — three for DELAY, two for PING PONG — which is right on a straight groove and wrong on the others: on TRIPLET the echoes fell between
+   the notes, and on a swung groove (SWING, BROKEN, or the SWING dial) DELAY's echo landed just ahead of every late off-beat, a flam on each one.
+   Now they are counted in the groove's OWN steps: PING PONG two steps a bounce; DELAY three steps, or four on a swung groove (swing repeats every
+   two steps, so only an even count puts each echo back on a note's own place). The game tells the engine the groove (groove()) as it plays.
+   ⭐ 2.41.1 (Zac 12-16, the very original pattern and vibe): back to straight sixteenths on every groove — the groove is still reported, the echoes no longer follow it. */
+Audio.prototype.groove = function (div, swung) { div = div === 3 ? 3 : 4; swung = !!swung; if (div === this.eDiv && swung === this.eSw) return; this.eDiv = div; this.eSw = swung; this.setTempo(this.bpm) };
+Audio.prototype.echoTimes = function () { const b = 60 / this.bpm; return [b * 2, b] };   // (Build 53, Zac 12-16) DELAY = a half note, PING PONG = a quarter note — whole beats, in time on every groove
+Audio.prototype.setTempo = function (bpm) {
+  this.bpm = bpm; if (!this.ac || !this.fx.delay) return; const t = this.ac.currentTime, fx = this.fx, [dT, pT] = this.echoTimes();
+  // (a new time is glided to, like a tape echo changing speed — except at the very start of a render, where it is simply set)
+  const to = (p, v) => { if (t < .05) { p.cancelScheduledValues(0); p.value = v } else p.setTargetAtTime(v, t, .05) };
+  to(fx.delay.d.delayTime, dT); if (fx.delay.node) to(fx.delay.node.parameters.get('time'), dT); if (fx.ping.node) to(fx.ping.node.parameters.get('time'), pT);
+  to(fx.ping.dl.delayTime, pT); to(fx.ping.dr.delayTime, pT); if (this.dk && this.dk.eDl) to(this.dk.eDl.delayTime, Math.min(1.9, .75 * 60 / bpm));   // (Build 66) the drums' DELAY: a dotted eighth
+  fx.wah.lfo.frequency.setTargetAtTime(bpm / 60 / 2, t, .05); fx.flang.lfo.frequency.setTargetAtTime(bpm / 240, t, .05); if (fx.wah.wahNode) fx.wah.wahNode.parameters.get('rate').setTargetAtTime(bpm / 60 / 2, t, .05); fx.phase.lfo.frequency.setTargetAtTime(bpm / 60 / 8, t, .05); if (fx.phase.node) fx.phase.node.parameters.get('rate').setTargetAtTime(bpm / 60 / 8, t, .05);
+  this.plan = null; this.repeatOff(); this.drumRepeatOff(); this.trem();   // a new tempo: REPEAT and TREMOLO stop at once and come back on the next bar line, in time
+};
+/* wet 0..100. For distortion-type effects the amount also pushes the drive; filters move their cutoff. */
+/* true bypass: an effect at 0 is cut off from the signal, so it costs nothing. */
+function route(s, on, t) {
+  if (on) { clearTimeout(s.off); if (!s.on) { s.inp.connect(s.wetIn); if (s.loop) s.loop.connect(s.loopTo); s.on = true }
+    if (s.send) { s.send.gain.cancelScheduledValues(t); s.send.gain.setTargetAtTime(1, t, .01) } }
+  else if (s.on) { clearTimeout(s.off); const ring = s.tail ? s.tail() : 0;
+    if (s.send) { s.send.gain.cancelScheduledValues(t); s.send.gain.setTargetAtTime(0, t, .01) }   // the door in closes; the echoes inside keep going
+    s.off = setTimeout(() => { if (s.on) { try { s.inp.disconnect(s.wetIn); if (s.loop) s.loop.disconnect(s.loopTo) } catch (e) {} s.on = false } }, 150 + ring * 1000) }   // after the fade (and the tail)
+}
+Audio.prototype.setWet = function (id, w, hit) {   // (hit: a d-pad press on REPEAT — always a fresh punch)
+  this.wets[id] = w; if (!this.ac || !this.fx[id]) return; const s = this.fx[id], t = this.ac.currentTime, x = w / 100;
+  const ringing = !w && s.on && s.tail, was = s.on;   // an echo or the reverb going off: its tail rings out
+  route(s, !!w, t);
+  const mix = (wet, dry) => { s.wet.gain.cancelScheduledValues(t); s.dry.gain.cancelScheduledValues(t);
+    if (ringing) { const ring = s.tail(); s.wet.gain.setValueAtTime(s.wet.gain.value, t); s.wet.gain.setTargetAtTime(0, t + ring * .7, ring * .08) }   // the return stays open while the tail dies away, then closes softly
+    else s.wet.gain.setTargetAtTime(wet, t, .02);
+    s.dry.gain.setTargetAtTime(dry, t, .02) };
+  switch (id) {
+    case 'dist': if (s.node) { s.node.parameters.get('drive').setTargetAtTime(x, t, .02); mix(x * .4 * (1 - .3 * x), 1 - x * .85) } else { s.pre.gain.setTargetAtTime(1 + x * 5, t, .02); mix(x * .3 * (1 - .55 * x), 1 - x * .85) } break;   // level-matched to the dry sound across the dial (measured per engine, 2.37): it adds grit, not level — and no longer sinks as it climbs
+    case 'crush': {   /* BITCRUSH, eased in (Zac 12-15: "like 10% is already super intense ... ease that in more"). The dial no longer blends in a fixed
+         6-step crush: it sets HOW crushed — about 12 bits at 10% (a faint grain), 9 at 30%, 7 at 50%, 3 at 100% — and the crushed sound replaces
+         the clean one. Its tone filter opens wide at the bottom of the dial and closes as it climbs. */
+      const bits = Math.round((16 - 13 * Math.pow(x, .55)) * 2) / 2;
+      /* (2.27) quantized on a μ-law curve, the way classic samplers companded: the grit is the same, but a quiet or steady sound (a pure square)
+         keeps its levels instead of rounding away to silence at the bottom of the dial — and silence stays silence (no offset) */
+      if (w > 0 && bits !== s.bits) { const q = Math.pow(2, bits - 1), MU = 255, L = Math.log(1 + MU); s.ws.curve = curve(v => { const c = Math.sign(v) * Math.log(1 + MU * Math.min(1, Math.abs(v))) / L, r = Math.round(c * q) / q; return Math.sign(r) * (Math.pow(1 + MU, Math.abs(r)) - 1) / MU }, 16384); s.bits = bits }
+      s.lp.frequency.setTargetAtTime(Math.max(2600, 18000 - 15400 * Math.pow(x, .8)), t, .02); mix(w ? 1 : 0, w ? 0 : 1); break }
+    case 'fold': if (s.node) { s.node.parameters.get('drive').setTargetAtTime(x, t, .02); mix(x * .3 * (1 - .4 * x), 1 - x * .8) } else { s.pre.gain.setTargetAtTime(.6 + x * 2.4, t, .02); mix(x * .28 * (1 - .55 * x), 1 - x * .8) } break;   // (the same level-matching as DISTORT)
+    case 'djf': {   // centre-zero: below 0 the low pass closes toward 340 Hz, above 0 the high pass opens toward 1.8 kHz
+      const lo = Math.max(0, -x), hi = Math.max(0, x);
+      s.lp.frequency.setTargetAtTime(20000 * Math.pow(340 / 20000, lo), t, .03); s.hp.frequency.setTargetAtTime(20 * Math.pow(1800 / 20, hi), t, .03); mix(w ? 1 : 0, w ? 0 : 1); break }
+    case 'flang': {   // deeper sweep and more feedback as it climbs; the copy and the dry sound kept near equal (that is what carves the notches), level held
+      s.dep.gain.setTargetAtTime(.0012 + .0026 * x, t, .05); s.fb.gain.setTargetAtTime(w ? .2 + .55 * x : 0, t, .05); mix(w ? .55 + .3 * x : 0, w ? .8 - .1 * x : 1); break }
+    case 'wah': mix(x, 1 - x * .7); break;
+    case 'phase': mix(x, 1 - x * .35); break;
+    case 'rpt': if (this.rptHeld && w > 0) this.punch(w, hit); else { this.rptLast = 0; this.repeatOff(); if (w > 0) this.repeat(w) } break;   // held: a punch, right on the beat (bounded by the level); otherwise the bar plan   // held: played by hand (a new level only re-cuts the slice if its length changes)   // re-planned for the bar that is playing (from the next grid step), so the dial answers at once
+    case 'trem': mix(w ? 1 : 0, w ? 0 : 1); this.trem(); break;   // 10% = a gentle pulse, 100% = a full chop, never louder than dry
+    case 'delay': mix(x * .8, 1); if (s.fb) s.fb.gain.setTargetAtTime(.3 + .3 * x, t, .05); break;   // more dial = louder AND longer: 3 to 7 audible repeats
+    case 'ping': mix(x * .8, 1); if (s.fl) { s.fl.gain.setTargetAtTime(.4 + .25 * x, t, .05); s.fr.gain.setTargetAtTime(.4 + .25 * x, t, .05) } break;
+    case 'verb': mix(x * .9, 1 - x * .25); if (s.node) s.node.parameters.get('size').setTargetAtTime(2.4 + 2 * x, t, .1); break;   // (2.30) more reverb = a bigger room, 2.4 s → 4.4 s
+  }
+};
+
+/* ── voices ──
+   Every sound has four shaping dials, 0..10, 5 = the sound as designed:
+     TONE   the wave's shape and brightness          PUNCH  how hard the note starts (soft swell ↔ snap)
+     MOVE   the life in it (width, drift, glide)     TAIL   how long it rings after the note ends                         */
+const MAX_VOICES = 24, MASTER = 1.2,  DEF_SHAPE = [5, 5, 5, 5];
+/* attack, decay, sustain, release of each sound at its designed setting (the SOUND page draws these) */
+const ENV = [[[.004, .18, .55, .12], [.003, .25, .35, .09], [.005, .2, .8, .09], [.002, 1.3, .32, .5], [.008, .3, .9, .14], [.003, .32, .35, .1], [.012, .5, .85, .12], [.004, .9, .45, .3], [.006, .4, .8, .1], [.006, .4, .85, .15], [.01, .6, .8, .2], [.004, .35, .7, .12], [.002, 2, .9, .18]],
+             [[.16, .5, .8, 1.4], [.006, .5, .35, 1.8], [.22, .6, .85, 1.5], [.25, .8, .85, 1.5], [.003, 1.1, .3, .6], [.006, .25, .92, .09], [.45, .8, .85, 2.2], [.18, .9, .8, 1.4], [.003, .85, 0, .7], [.07, .6, .85, 1.0], [.003, 1.2, .25, .5], [.5, 1, .85, 2.2], [.02, .5, .95, .35]],
+             [[.003, .15, .45, .16], [.003, 1.4, 0, .45], [.03, .3, .8, .3], [.003, .12, .7, .1], [.002, 1.3, .0, 1.1], [.002, .4, .22, .3], [.09, .5, .75, .5], [.11, .5, .8, .35], [.005, .4, .85, .2], [.002, 2.5, .95, .5], [.035, .4, .85, .18], [.002, 1.6, 0, 1.1], [.08, .4, .9, .3]]];
+const PEAK = [[.42, .34, .38, .5, .5, .4, .45, .4, .42, .4, .45, .4, .45], [.32, .36, .5, .3, .4, .26, .3, .34, .4, .32, .36, .34, .32], [.3, .32, .3, .2, .34, .3, .3, .3, .3, .3, .3, .32, .3]];
+/* WIDTH (2.26): how much of its engine's ensemble each sound gets (see wire) */
+/* EVEN ACROSS THE KEYBOARD (2.34): each sound was measured (K-weighted loudness, ITU BS.1770) at five notes across its engine's whole range, and
+   this curve (dB, per sound, at LNOTES) evens it out — every note sits as loud as the middle of the range. Capped at ±6 dB; the deepest bass notes
+   take 70% of their lift (no pushing a phone speaker with what it cannot play). Re-measure with tests when a sound changes. */
+const LNOTES = [[24, 36, 48, 60, 72], [36, 48, 60, 72, 84], [48, 60, 72, 84, 96]];
+const LCURVE = [[[3.3, 1.6, 0.0, -0.5, -1.3], [3.6, 2.0, 0.0, -0.1, -0.8], [4.3, 2.2, 0.0, 1.4, 0.9], [3.7, 2.3, 0.0, 0.7, -0.7], [4.1, 1.6, 0.0, 1.2, 4.6], [4.1, 1.7, 0.0, -0.4, -0.3], [3.0, 1.5, 0.0, -0.2, -0.9], [1.8, 0.1, 0.0, 0.6, -0.1], [2.8, 1.4, 0.0, -0.2, -0.6], [3.6, 2.5, 0.0, 0.2, -0.3], [3.3, 1.8, 0.0, 1.2, 0.2], [3.9, 2.2, 0.0, 0.7, -0.4], [0.9, 0.4, 0.0, 2.6, 3.0]],
+  [[2.4, -0.6, 0.0, -0.2, -0.6], [1.7, -0.7, 0.0, 0.3, 0.5], [0, 0, 0, 0, 0], [2.4, 0.0, 0.0, 0.2, 0.4], [2.2, 0.0, 0.0, -0.1, -0.5], [1.4, 0.1, 0.0, -0.5, -1.0], [5.6, 3.0, 0.0, 1.4, 1.9], [2.8, -0.1, 0.0, 0.1, 0.2], [2.4, -0.2, 0.0, -0.2, -0.9], [2.1, -1.5, 0.0, -0.1, -0.1], [2.1, 0.0, 0.0, -0.1, -0.5], [-0.2, -0.5, 0.0, -0.7, 0.0], [3.2, 0.6, 0.0, -0.3, -0.1]],
+  [[1.4, 0.9, 0.0, -0.7, -1.4], [3.1, 0.7, 0.0, -1.5, -5.6], [0, 0, 0, 0, 0], [0.9, 0.3, 0.0, -0.6, -2.1], [1.6, 1.4, 0.0, -0.3, -0.4], [2.0, 1.7, 0.0, -0.9, -2.9], [0.0, 1.1, 0.0, -1.4, -3.6], [-1.2, 0.3, 0.0, -0.9, -2.5], [1.5, 0.5, 0.0, -0.4, -3.4], [-3.3, -1.4, 0.0, 2.4, 5.8], [1.2, 0.8, 0.0, -1.5, -1.9], [1.0, 2.3, 0.0, -0.7, -2.7], [-0.6, 3.0, 0.0, 2.4, 3.2]]];
+const lcurve = (eng, snd, m) => { const N = LNOTES[eng], C = LCURVE[eng][snd]; if (m <= N[0]) return Math.pow(10, C[0] / 20); if (m >= N[4]) return Math.pow(10, C[4] / 20); let i = 0; while (m > N[i + 1]) i++; const u = (m - N[i]) / (N[i + 1] - N[i]); return Math.pow(10, (C[i] + (C[i + 1] - C[i]) * u) / 20) };
+/* the synth engine: GLIDE [within s, max s] per sound (null = none) and a level trim per sound (dB → gain), measured to match the 2.26 voices */
+const GLIDE = [[null, null, null, [.3, .07], null, null, null, null, [.5, .06], [.3, .05], null, null, [.25, .04]], [], [null, null, [.3, .06], null, null, null, null, [.35, .045], [.6, .08], null, [.3, .05], null, [.35, .06]]];
+/* (Build 65) the four new sounds in each engine measured the same way (K-weighted, at the engine's middle note) and set level with its nine */
+/* (Build 66) DARK FLOW −0.8 and ECLIPSE +2.2 dB: re-measured once the added bass tones were gone (ECLIPSE had leaned on them most) */
+const SYN_TRIM = [[14.5, 4.7, 5.6, 3.3, 3.0, 7.3, -.3, 4.7, 10.6, 2.2, -1.5, 2.1, 7.3].map(db => Math.pow(10, db / 20)), [-.9, -.8, -1.0, 1.3, 2.5, 1.3, .4, .9, -1.6, 2.8, -2.5, -.7, 9.4].map(db => Math.pow(10, db / 20)), [-8.5, 5.6, 2.8, -8.4, -1.1, 4.8, 2.4, 5.0, 3.5, 18.9, 9.4, 2.9, 8.7].map(db => Math.pow(10, db / 20))];   // (2.37) re-measured: every sound within 2 dB of its engine's others — the quality gate holds it there
+/* PHONE BASS (2.41, Zac 12-16 "do whatever is an amazing idea for this type of tech"): a phone's or the Nova's speaker plays almost nothing below
+   ~300 Hz, so a deep bass (a pure sine most of all) vanishes on it. Each bass voice carries four quiet overtones of its own note, the first four a small speaker
+   plays (Build 65: the note's own octaves from ~260 Hz up — 4×, 8×, 16× for an A2; 8×, 16×, 32× for an E1 — never other notes) — so the ear hears the low note from them (the "missing fundamental") and
+   the bass line comes back on a phone; on headphones it reads as a little warmth. (Build 65: they are the note's own octaves now — see js/synth.js ot().) They are made in the voice itself (js/synth.js): locked to the
+   note's exact pitch through glides and the 808's fall, shaped by its envelope and velocity, never touching the sub, and fading away as the note
+   climbs (full up to A2, half at A3, none from E4 up, where a bass already speaks on a small speaker). The amount per bass sound (0 = none), tuned by measurement — the PHONE
+   quality gate holds it. */
+/* (Build 66, Zac 12-18: "I'm hearing like a simple square tone, like a mid-octave, like pretty generic on every single one. It's layered in every single
+   one ... Does every single bass have like the same like square tone sound like in the middle of it?") — it did: these tones were as loud as the bass
+   itself, the same on every bass (measured through a small speaker: −2 dB of the whole sound), and on the Nova's speaker they were most of what was
+   heard. Now a bass that makes its own overtones (saws, squares, the reese, FM, the plucked strings) carries none — it speaks on a small speaker in its
+   own voice — and only the three pure sines keep a quiet touch, octaves of their own note only, so it reads as the same note, never a second tone. */
+const PHONE_BASS = [0, 0, 0, .5, .5, 0, 0, 0, 0, 0, .35, 0, 0];   // BLACK HOLE, EVENT HORIZON, SOLAR WIND
+/* (2.42.2, Zac 12-16: his METAL — COSMIC STRING through BITCRUSH 100 + WAVEFOLD 100 — "popping like crazy"; measured: 62 clicks in two bars
+   without the overtones, 356 with them) the DRIVE rack makes overtones of its own: as BITCRUSH, DISTORT or WAVEFOLD turn up, these step back, and at
+   100 they are gone — a driven bass speaks on a phone by itself, and the crush never shreds them into crackle */
+/* SOUND LAB helpers (2.45): a tempo-locked wobble (wob = [beats per sweep, depth in octaves] → the filter's life in Hz at this tempo), and each
+   patch's own level curve (lc = dB at the bottom and the top of its engine's range, measured so it sits even everywhere) */
+const labP = (L, bpm, since) => { if (!L.wob) return L.p; const p = Object.assign({}, L.p); p.fl = [bpm / 60 / L.wob[0], L.wob[1]]; p.flT = since == null ? 0 : since; return p };   // (flT: seconds since the bar line — the sweep starts closed on it)
+const LAB_REF = [[33, 45, 57], [48, 60, 72], [60, 72, 84]];
+const labLevel = (L, eng, m) => { if (!L.lc) return 1; const [a, b, c] = LAB_REF[eng], db = m <= b ? L.lc[0] * Math.min(1, (b - m) / (b - a)) : L.lc[1] * Math.min(1, (m - b) / (c - b)); return Math.pow(10, db / 20) };
+const phoneBassAt = (eng, snd, f, wets) => eng === 0 ? PHONE_BASS[snd] * Math.max(0, Math.min(1, (330 - f) / 220)) * (1 - Math.max(wets.crush || 0, wets.dist || 0, wets.fold || 0) / 100) : 0;
+const WIDTH = [[0, .25, .22, 0, 0, 0, .12, .3, 0, .18, .12, .1, 0], [.26, .26, .26, .55, .22, .18, .45, .34, .3, .4, .2, .5, .45], [0, .12, .3, 0, .2, .18, .32, .26, 0, .22, .12, .2, .14]];   // (2.29: COMET's chorus, the string machine's ensemble, PRISM's width)
+/* what the four dials do to an envelope: shared by the voices and by the drawing of them */
+/* THE FOUR DIALS (2.25.1, Zac 12-15): TONE · PUNCH · ATTACK · TAIL. PUNCH = how hard the note bites (velocity on the pads, the pick or slap grit on
+   COSMIC STRING) · ATTACK (in MOVE's old place) = 0 an instant start, 5 as designed, 10 a slow fade-in. MOVE is no longer a dial: each sound keeps
+   the movement it was designed with. */
+function shaped(eng, snd, sh, e0) { sh = sh || DEF_SHAPE; const e = e0 || ENV[eng][snd], att = (sh[2] - 5) / 5, tail = (sh[3] - 5) / 5;
+  /* TAIL (Zac 12-15: "tail barely changed from 0-10 on Glass Bed, should be a SUPER TIGHT cutoff on 0"): below 5 the release shrinks
+     exponentially to a hard 15 ms stop at 0 on every sound (it used to bottom out at 30% of the designed tail); 5 = as designed; 10 = long */
+  const r = tail < 0 ? e[3] * Math.pow(.015 / e[3], -tail) : e[3] * Math.pow(2, tail * 1.8);
+  /* (Build 66) DECAY: 5 = as designed, down to a quarter, up to four times · SUSTAIN: 5 = as designed, 0 = none (a pluck), 10 = full */
+  const dk = Number.isFinite(sh[4]) ? (sh[4] - 5) / 5 : 0, su = Number.isFinite(sh[5]) ? (sh[5] - 5) / 5 : 0, s0 = e[2], s = su < 0 ? s0 * (1 + su) : s0 + (1 - s0) * su;
+  return {a: Math.max(.002, att < 0 ? e[0] * Math.pow(.002 / Math.max(.002, e[0]), -att) : e[0] + att * att * (.9 - e[0]) + att * .25), d: e[1] * (1 + Math.max(0, tail) * .8) * Math.pow(4, dk), s, r} }
+/* HOW LONG A NOTE IS HELD (Zac 12-16: "tail at 0 isnt cutting my clips short enough either, each note should be TINY right?"). TAIL below 5 shortens
+   the NOTE ITSELF, not only the fade behind it: at 5 a note lasts as long as the pattern asks (GATE); turning down it shrinks, evenly, to a tiny blip
+   at 0 — about 30 ms, a little longer on the lowest notes so that they still speak — with the 15 ms hard stop behind it. A slow ATTACK no longer
+   stretches a note either (see the voice in synth.js): notes keep their place and their length whatever the dials say. */
+function holdFor(dur, sh, f) { const tail = ((sh || DEF_SHAPE)[3] - 5) / 5; if (tail >= 0) return dur; const tiny = Math.max(.03, Math.min(.055, 2.5 / Math.max(20, f || 440))); return dur <= tiny ? dur : dur * Math.pow(tiny / dur, -tail) }
+/* per-sound loudness trim (dB), measured so every sound sits at the same level */
+const TRIM = [[-4.72, -0.67, -5.4, -9.3, -7.4, -2.4, 0, -0.8, -4.1, 0, 0, 0, 0], [5.0, -0.76, 2.66, 3.0, -3.6, 1.4, .8, -2.6, .8, 0, 0, 0, 0], [14, 3.35, 6.9, 16.0, -0.1, 7.8, .8, 3.8, 2.9, 0, 0, 0, 0]].map(r => r.map(db => Math.pow(10, db / 20)));   // 2.21 + 2.26: each new sound measured (offline render, RMS of the middle) to sit level with the engine's originals; the two subs 2 dB over, as low sine reads quieter than it measures
+const VOWEL = [[300, 870], [460, 850], [620, 1000], [730, 1250], [560, 1800]];   // CHOIR HAZE: oo → oh → ah → eh as TONE turns up
+Audio.prototype.note = function (time, midi, vel, dur, eng, snd, o) {
+  const ac = this.ac; if (!ac || !this.voiceBus || !Number.isFinite(midi) || !Number.isFinite(time)) return;   // (Build 66 audit) never a NaN note
+  o = o || {}; const sh = o.shape || DEF_SHAPE, W = this.W;
+  /* (Build 65, Zac 12-18: "maybe echoes need to EQ out the lows or something. This could get sloppy") the BASS engine's echoes keep the bite of a
+     note, not its body: DELAY and PING PONG hear nothing below 260 Hz while a bass plays (150 Hz for BEDS and LEAD), so a repeat never thickens the
+     line under it. Glided, so a change of engine never clicks. */
+  { const hz = eng === 0 ? 260 : 150, fx = this.fx; if (fx && this.echoHp !== hz && this.ac) { this.echoHp = hz; for (const id of ['delay', 'ping']) if (fx[id] && fx[id].hp) fx[id].hp.frequency.setTargetAtTime(hz, this.ac.currentTime, .04) } }
+  { const dm = o.mono && eng === 0 ? 1 : 0, fx = this.fx; if (fx && fx.duckCurves && this.duckMode !== dm) { this.duckMode = dm; for (const id of ['delay', 'ping']) if (fx[id] && fx[id].du) fx[id].du.dk.curve = fx.duckCurves[dm] } }   // (Build 64) a MONO bass ducks its echoes all the way
+  const tone = (sh[0] - 5) / 5, punch = (sh[1] - 5) / 5, move = 1, tail = (sh[3] - 5) / 5;   // -1..1, -1..1, (movement as designed), -1..1
+  const bright = Math.pow(2, tone * 1.5), envAmt = 1 + punch * .5, fr = Math.max(0, Math.min(4, Math.round(sh[0] / 10 * 4)));
+  const LB = this.synthOn && o.lab ? o.lab : null, since = LB && o.t0 !== undefined ? (o.bar ? (((time - o.t0) % o.bar) + o.bar) % o.bar : time - o.t0) : null;   // a SOUND LAB patch (2.45): its own envelope, level, width, glide
+  const E = shaped(eng, snd, sh, LB && LB.env), lv = vel * (LB ? Math.pow(10, (LB.trim || 0) / 20) : TRIM[eng][snd]), f = 440 * Math.pow(2, (midi - 69) / 12) * (o.speed || this.tapeSpeed());
+  const hold = o.hold ? dur : holdFor(dur, sh, f);   // (a key that is being held down sounds for as long as it is held)
+  if (this.synthOn && SYNTH_ENGINES.includes(eng)) {   // ── the synth engine plays it ──
+    { const wd = this.wide && this.wide[eng], wv = LB ? LB.width || 0 : WIDTH[eng][snd]; if (wd && wd.at !== wv) { wd.at = wv; wd.gain.setTargetAtTime(wd.at, ac.currentTime, .08) } }
+    const pv = this.last[eng], gap = pv ? time - pv.t : 0, G = LB ? LB.glide : GLIDE[eng][snd]; let gf = 0, gs = 0; if (G && pv && gap > .02 && gap < G[0] && pv.f !== f) { gf = pv.f; gs = Math.min(G[1], gap * .35) }
+    this.last[eng] = {t: time, f};
+    const wid = Number.isFinite(sh[6]) ? Math.max(0, Math.min(2, sh[6] / 5)) : 1;   // (Build 66) WIDTH: 0 = all in the middle, 5 = as designed, 10 = twice as wide
+    { const M = this.ms && this.ms[eng]; if (M && M.w !== wid) { M.w = wid; const ta = Math.max(ac.currentTime, time - .02), A1 = (1 + wid) / 2, B1 = (1 - wid) / 2; [A1, B1, B1, A1].forEach((v, q) => { const p = M.k[q].gain; p.cancelScheduledValues(ta); p.setValueAtTime(p.value, ta); p.linearRampToValueAtTime(v, ta + .02) }) } }
+    const ev = {t: time, off: time + hold, f, vel, midi, lid: LB ? LB.id : -1, lv: LB ? .34 * lv * labLevel(LB, eng, midi) : PEAK[eng][snd] * lv * SYN_TRIM[eng][snd] * lcurve(eng, snd, midi), eng, snd, sh: sh.slice(), E: {a: E.a, d: E.d, s: E.s, r: E.r}, pan: (eng ? [-.6, -.3, 0, .3, .6][Math.max(0, Math.min(4, Math.round((o.pan || 0) / .3) + 2))] : wid > 1 ? (midi % 2 ? .28 : -.28) * (wid - 1) : 0), gf, gs, rnd: Math.random(), hold: o.hold, mono: !!o.mono, strike: !!o.strike, mf: .008 + .072 * Math.max(0, tail), pb: LB ? 0 : phoneBassAt(eng, snd, f, this.wets),   /* (Build 66) a LAB patch is heard exactly as it is made: the LAB is our test bench */ lab: LB ? labP(LB, this.bpm, since) : undefined, ch: LB && LB.chop ? (() => { const tg = this.eDiv === 3 ? .75 : 1, hz = this.bpm / 60 * (Array.isArray(LB.chop) ? LB.chop[0] : LB.chop) * tg; return Array.isArray(LB.chop) ? [hz, .82, LB.chop[1], 0] : [hz, .6, null, 0] })() : undefined};   // (Build 49, Zac: "off tempo off beat") the chop starts open with each note, on its own step, and stutters in the tempo's 16ths (32nds) from there
+    const sn = this.synthNodes[eng]; if (sn) sn.port.postMessage(ev); else (this.synthPend[eng] = this.synthPend[eng] || []).push(ev);
+    return }
+  const cut = hz => Math.min(17000, Math.max(40, hz));
+  const amp = ac.createGain(), flt = ac.createBiquadFilter(); amp.gain.value = 0; flt.connect(amp);
+  amp.connect(eng ? this.seats[eng][Math.max(0, Math.min(4, Math.round((o.pan || 0) / .3) + 2))] : this.bassBus);
+  { const wd = this.wide && this.wide[eng]; if (wd && wd.at !== WIDTH[eng][snd]) { wd.at = WIDTH[eng][snd]; wd.gain.setTargetAtTime(wd.at, ac.currentTime, .08) } }   // pads and leads take one of five seats across the stereo field; the bass stays dead centre
+  const oscs = []; let into = flt;
+  const osc = (wave, det, level, freq) => { const x = ac.createOscillator(), og = ac.createGain(); if (typeof wave === 'string') x.type = wave; else x.setPeriodicWave(wave);
+    x.frequency.value = freq || f; x.detune.value = (det || 0) + (eng ? Math.random() * 6 - 3 : 0);   // pads and leads drift a few cents per note: alive, never out of tune
+    og.gain.value = level; x.connect(og); og.connect(into); oscs.push(x); x.og = og; return x };
+  const off = time + hold, ea = Math.min(E.a, hold);   // the note ends when the pattern says; a slow attack is fitted inside it (as in the synth engine)
+  const env = () => { const pk = PEAK[eng][snd] * lv; amp.gain.setValueAtTime(0, time); amp.gain.linearRampToValueAtTime(pk, time + ea);
+    amp.gain.setTargetAtTime(pk * E.s, time + ea, E.d); amp.gain.setTargetAtTime(0, off, E.r / 3) };
+  const vibrato = (hz, cents, after) => { if (cents <= 0) return; const v = ac.createOscillator(), vd = ac.createGain(); v.frequency.value = hz; vd.gain.value = 0;
+    vd.gain.setValueAtTime(0, time + after); vd.gain.linearRampToValueAtTime(cents, time + after + .25); v.connect(vd); oscs.forEach(x => vd.connect(x.detune)); v.start(time); v.stop(off + E.r * 2.5 + .05) };
+  /* FM: a modulator that sweeps a carrier's frequency — the bark of an electric piano, the strike of a bell. idx = how far it sweeps
+     (in multiples of the note), falling from i0 to i1 over fall seconds. */
+  const fm = (ratio, i0, i1, fall, level, carrierWave) => { const c = osc(carrierWave || 'sine', 0, level), m = ac.createOscillator(), mg = ac.createGain();
+    m.frequency.value = f * ratio; mg.gain.setValueAtTime(f * i0, time); mg.gain.setTargetAtTime(f * i1, time + .003, fall); m.connect(mg); mg.connect(c.frequency); oscs.push(m); return c };
+  if (snd >= 6) { // ── 2.26: the three new sounds of each engine, built from the study of Zac's Serum + OP-XY references ──
+    const breath = (type, hz, q, lv, a, d, dest) => { const nz = ac.createBufferSource(), nf = ac.createBiquadFilter(), ng = ac.createGain(); nz.buffer = this.noise; nz.loop = true;
+      nf.type = type; nf.frequency.value = cut(hz); nf.Q.value = q; ng.gain.value = 0; ng.gain.setValueAtTime(0, time); ng.gain.linearRampToValueAtTime(lv, time + a); if (d) ng.gain.setTargetAtTime(0, time + a, d);
+      nz.connect(nf); nf.connect(ng); ng.connect(dest || flt); nz.start(time, Math.random() * .8); nz.stop(off + E.r * 2.5 + .05) };
+    const glideFrom = (xs, within, secs) => { const pv = this.last[eng], gap = pv ? time - pv.t : 0; secs = Math.min(secs, gap * .35); if (pv && gap > .02 && gap < within && pv.f !== f) xs.forEach(x => { x.frequency.setValueAtTime(pv.f * (x.frequency.value / f), time); x.frequency.exponentialRampToValueAtTime(x.frequency.value, time + secs) }) };
+    if (eng === 0 && snd === 6) {   // PULSAR: two square pulses 0.6 Hz apart — the pulse seems to breathe (the sound of pulse-width movement, with no extra cost)
+      osc(W.pulse[1], 0, .3); const b2 = osc(W.pulse[1], 0, .26, f + .6); osc('sine', 0, .16);
+      flt.type = 'lowpass'; flt.Q.value = 1.4; const c = cut(f * 6 * bright + 180); flt.frequency.setValueAtTime(cut(c * 1.8 * envAmt), time); flt.frequency.setTargetAtTime(c, time + .004, .12) }
+    else if (eng === 0 && snd === 7) {   // NEBULA: an FM pluck — the bark of the 90s deep-house bass, its brightness falling away over a third of a second (the references' slow pluck), wide
+      fm(1, 3.2 * envAmt * (1 + Math.max(0, tone)), .35, .3 + .2 * Math.max(0, tail), .34); const c2 = fm(1, 1.2 * envAmt, .1, .5, .14); c2.detune.value += 12; osc('sine', 0, .26);
+      flt.type = 'lowpass'; flt.Q.value = .7; flt.frequency.value = cut(f * 14 * bright + 800) }
+    else if (eng === 0) {   // QUASAR: a steep (24 dB) filter over a saw and a square, gliding from note to note
+      const f2 = ac.createBiquadFilter(); f2.type = 'lowpass'; f2.Q.value = .6; f2.connect(flt); into = f2;
+      const x1 = osc(W.saw[Math.min(4, fr + 1)], 0, .42), x2 = osc(W.sq[1], 3, .22);
+      flt.type = 'lowpass'; flt.Q.value = 1.1; const c = cut(f * 3.4 * bright + 90); flt.frequency.setValueAtTime(cut(c * 2.2 * envAmt), time); flt.frequency.setTargetAtTime(c, time + .004, .16); f2.frequency.value = cut(c * 1.6);
+      glideFrom([x1, x2], .5, .06) }
+    else if (eng === 1 && snd === 6) {   // MORNING FOG: a hushed pad with no saws — soft triangles, a whispered tone at the note's own pitch, and air over the top (the air skips the filter, so it stays airy)
+      osc('triangle', -6, .2); osc('triangle', 6, .2); osc('sine', 0, .1);
+      flt.type = 'lowpass'; flt.Q.value = .5; const c = cut(1800 * bright); flt.frequency.setValueAtTime(cut(c * .5), time); flt.frequency.linearRampToValueAtTime(c, time + .6 + E.a * 2);
+      breath('bandpass', f, 3, .05, .4, 0); breath('bandpass', 5200, .6, .09 * (1 + Math.max(0, tone)), .5, 0, amp) }
+    else if (eng === 1 && snd === 7) {   // FIREFLIES: near-pure tones on old tape — slow wow, quick flutter, a wavering level, a faint crackle
+      osc('sine', 0, .34); osc('sine', 0, .012 + .02 * Math.max(0, tone), f * 2); osc('triangle', 0, .05);
+      flt.type = 'lowpass'; flt.Q.value = .5; flt.frequency.value = cut(2800 * bright); vibrato(.6, 7, 0); vibrato(6.5, 2.5, 0);
+      const tr = ac.createOscillator(), td = ac.createGain(), tg = ac.createGain(); tr.frequency.value = 8.5 + Math.random(); td.gain.value = .06; tg.gain.value = 1; flt.disconnect(); flt.connect(tg); tg.connect(amp); tr.connect(td); td.connect(tg.gain); oscs.push(tr);
+      if (this.dust) { const dz = ac.createBufferSource(), dh = ac.createBiquadFilter(), dg = ac.createGain(); dz.buffer = this.dust; dz.loop = true; dh.type = 'highpass'; dh.frequency.value = 1500; dg.gain.value = .045; dz.connect(dh); dh.connect(dg); dg.connect(amp); dz.start(time, Math.random() * 1.8); dz.stop(off + E.r * 2.5 + .05) } }
+    else if (eng === 1) {   // DRIFTWOOD: a struck bar of wood — a little sharp at the strike, settling into tune, a soft knock in the body, a mallet's tick
+      const xs = [osc('sine', 0, .4), osc('sine', 0, .07, f * 2), osc('sine', 0, .02, f * 3.01)];
+      xs.forEach(x => { const d0 = x.detune.value; x.detune.setValueAtTime(d0 + 70 * envAmt, time); x.detune.setTargetAtTime(d0, time + .002, .018) });
+      const tk = osc('sine', 0, 0, f * 4.2); tk.og.gain.setValueAtTime(.09 * envAmt, time); tk.og.gain.exponentialRampToValueAtTime(.0005, time + .06); tk.early = time + .08;
+      breath('bandpass', 260, 1.1, .5 * envAmt, .002, .018, amp); flt.type = 'lowpass'; flt.Q.value = .5; flt.frequency.value = cut(5200 * bright) }
+    else if (snd === 6) {   // CIRCLE: a pure sine that eases in, with a whisper of its octave, and a slow sway after it settles
+      osc('sine', 0, .42); osc('sine', 1200, .025 * (1 + 3 * Math.max(0, tone))); flt.type = 'lowpass'; flt.frequency.value = cut(12000); vibrato(5.2, 6, .3) }
+    else if (snd === 7) {   // SPIRAL: a soft flute-like tone, its chiff at the start, the air through it, a slow vibrato, sliding between close notes
+      const t1 = osc('triangle', 0, .3), s1 = osc(W.saw[1], 0, .1);
+      flt.type = 'lowpass'; flt.Q.value = .7; flt.frequency.value = cut(f * 2.6 * bright + 400);
+      breath('bandpass', f * 2.1, 1.6, .05 * (1 + Math.max(0, tone)), .08, 0, amp); breath('bandpass', f * 3, 2, .25 * envAmt, .003, .025, amp);
+      vibrato(5.4, 7, .22); glideFrom([t1, s1], .35, .045) }
+    else {   // MOBIUS: a round saw and a square through a warm filter, always gliding into the next note — the soul lead
+      const x1 = osc(W.saw[Math.min(4, fr + 1)], 0, .26), x2 = osc(W.sq[2], 5, .16);
+      flt.type = 'lowpass'; flt.Q.value = 2.2; const c = cut(f * 5 * bright + 300); flt.frequency.setValueAtTime(cut(c * 1.7 * envAmt), time); flt.frequency.setTargetAtTime(c, time + .004, .2);
+      vibrato(5, 5, .4); glideFrom([x1, x2], .6, .08) }
+    this.last[eng] = {t: time, f};
+  } else if (eng === 0 && snd >= 3) { // ── BASS, the new three ──
+    if (snd === 3) {   // BLACK HOLE (2.26, replaces GRAVITY 808 — Zac 12-15 "gravity 808 is bad"): the 808 rebuilt. A pure sine that falls an octave
+      // into its note in a breath (the punch — PUNCH makes the fall bigger), warmed by a soft, slightly lopsided saturation so a phone hears it (TONE
+      // pushes it), a gentle knock of the beater on the front instead of a beep, a long round boom, and a slide when one note runs into the next.
+      const sat = ac.createWaveShaper(), k = 1.2 + 2.2 * Math.max(0, tone + .4), off0 = Math.tanh(k * .12); sat.curve = curve(v => (Math.tanh(k * (v + .12)) - off0) / Math.tanh(k), 1024); sat.oversample = '2x';
+      into = sat; sat.connect(flt); const x = osc('sine', 0, .78), drop = 1.55 + .45 * Math.max(0, punch + .5);
+      const pv = this.last[0], gap = pv ? time - pv.t : 0; if (pv && gap > .02 && gap < .3 && pv.f !== f) { x.frequency.setValueAtTime(pv.f, time); x.frequency.exponentialRampToValueAtTime(f, time + Math.min(.07, gap * .35)) }   // 808 slide (never between notes struck together)
+      else { x.frequency.setValueAtTime(f * drop, time); x.frequency.exponentialRampToValueAtTime(f, time + .055) }
+      into = flt; const kn = ac.createBufferSource(), kb = ac.createBiquadFilter(), kg = ac.createGain(); kn.buffer = this.noise; kb.type = 'bandpass'; kb.frequency.value = 1100; kb.Q.value = .8;
+      kg.gain.value = 0; kg.gain.setValueAtTime(0, time); kg.gain.linearRampToValueAtTime(.12 * envAmt, time + .002); kg.gain.setTargetAtTime(0, time + .002, .006); kn.connect(kb); kb.connect(kg); kg.connect(flt); kn.start(time, Math.random() * .8); kn.stop(time + .06);
+      flt.type = 'lowpass'; flt.Q.value = .5; flt.frequency.value = cut(900 * bright + 200) }
+    else if (snd === 4) { osc('sine', 0, .85); osc('sine', 1200, .12 + .1 * Math.max(0, tone)); if (move > .2) osc('triangle', 3 * move, .06 * move);   // EVENT HORIZON: the pure sub (its octave lets a phone speaker hear it)
+      flt.type = 'lowpass'; flt.Q.value = .5; flt.frequency.value = cut(520 * bright) }
+    else { const t1 = osc('triangle', 0, .5), s1 = osc(W.saw[Math.max(0, fr - 1)], 4 * move, .22);   // FINGER BASS: a plucked string, settling into tune
+      [t1, s1].forEach(x => { x.detune.setValueAtTime(18, time); x.detune.setTargetAtTime(x.detune.value, time + .004, .025) });
+      flt.type = 'lowpass'; flt.Q.value = 2.2; flt.frequency.setValueAtTime(cut(2600 * bright * envAmt * (1 + .9 * Math.max(0, punch))), time); flt.frequency.setTargetAtTime(cut(520 * bright), time + .004, .09);
+      /* the thumb on the string (2.26, Zac 12-15: "like a snare layered on cosmic string"): a soft, low thud under the note — no bright noise. PUNCH
+         now bites with the string itself: its filter opens further at the strike */
+      const nz = ac.createBufferSource(), nb = ac.createBiquadFilter(), ng = ac.createGain(); nz.buffer = this.noise; nb.type = 'lowpass'; nb.frequency.value = 320; nb.Q.value = .7;
+      ng.gain.value = 0; ng.gain.setValueAtTime(0, time); ng.gain.linearRampToValueAtTime(.14 * envAmt, time + .002); ng.gain.setTargetAtTime(0, time + .002, .008); nz.connect(nb); nb.connect(ng); ng.connect(flt); nz.start(time, Math.random() * .8); nz.stop(time + .06) }
+    this.last[0] = {t: time, f};
+  } else if (eng === 1 && snd >= 3) { // ── BEDS, the new three ──
+    if (snd === 3) { [-30, -14, 0, 14, 30].forEach((d, k) => osc(W.saw[fr], d * (.4 + .6 * move), k === 2 ? .12 : .09)); flt.type = 'lowpass'; flt.Q.value = .7;   // NORTHERN LIGHTS: five saws fanned wide, opening slowly
+      const c = cut(3400 * bright); flt.frequency.setValueAtTime(cut(c * .35), time); flt.frequency.linearRampToValueAtTime(c, time + .35 + E.a * 2) }
+    else if (snd === 4) { fm(1, 1.6 * envAmt * (1 + Math.max(0, tone)), .15, .25, .38); fm(14, 1.2 * envAmt, .0, .02, .05);   // VELVET KEYS: the tine (bark when struck hard) and its metallic tick
+      flt.type = 'lowpass'; flt.Q.value = .6; flt.frequency.value = cut(4200 * bright);
+      if (move > .2) { const tr = ac.createOscillator(), td = ac.createGain(), tg = ac.createGain(); tr.frequency.value = 4.5; td.gain.value = .25 * Math.min(1, move / 2); tg.gain.value = 1; flt.disconnect(); flt.connect(tg); tg.connect(amp); tr.connect(td); td.connect(tg.gain); oscs.push(tr) } }   // MOVE: the electric piano's own tremolo (it scales the note, never adds to it)
+    else { [[1, .22], [2, .16], [3, .08], [4, .07], [8, .03]].forEach(([h, l]) => osc('sine', 0, l, f * h)); flt.type = 'lowpass'; flt.Q.value = .5; flt.frequency.value = cut(5200 * bright);   // HOUSE ORGAN: drawbars
+      const perc = osc('sine', 0, 0, f * 3); perc.og.gain.setValueAtTime(.16 * envAmt, time); perc.og.gain.exponentialRampToValueAtTime(.002, time + .18); perc.early = time + .25;   // the percussion click
+      if (move > .2) vibrato(6.2, 8 * move, 0) }
+  } else if (eng === 2 && snd >= 3) { // ── LEAD, the new three ──
+    if (snd === 3) { osc(W.pulse[Math.max(0, Math.min(4, Math.round((tone + 1) * 1.2)))], 0, .3); flt.type = 'lowpass'; flt.Q.value = .5; flt.frequency.value = cut(12000);   // COIN OP: the square wave (TONE narrows it toward a nasal pulse)
+      vibrato(5.8, 12 * move, .18) }
+    else if (snd === 4) { fm(3.5, 2.4 * envAmt * (1 + Math.max(0, tone)), .2, .35, .4); osc('sine', 1200, .06 * (1 + move));   // CRYSTAL BELL: an inharmonic strike that settles to a pure ring
+      flt.type = 'lowpass'; flt.Q.value = .5; flt.frequency.value = cut(9000 * bright) }
+    else { [-7, 7].forEach(d => osc(W.saw[fr], d * (.5 + move), .16)); osc(W.pulse[1], 1200, .08); fm(4, .9 * envAmt, 0, .06, .1);   // HOUSE PIANO: bright detuned strings with a hammer's ping
+      flt.type = 'lowpass'; flt.Q.value = 1; flt.frequency.setValueAtTime(cut(9000 * bright * envAmt), time); flt.frequency.setTargetAtTime(cut(1600 * bright), time + .005, .12) }
+  } else if (eng === 0) { // ── BASS ──
+    if (snd === 0) { osc(W.saw[fr], 0, .45); osc('sine', 0, .45);   /* (2.26: the sub now sits ON the note, not an octave under it — every bass starts at the same depth, Zac 12-15) */ if (move > 1) osc(W.saw[fr], 9, .16 * (move - 1));   // SUB ORBIT: a round saw over a pure sub
+      flt.type = 'lowpass'; flt.Q.value = 4;
+      flt.frequency.setValueAtTime(cut(180 * bright), time); flt.frequency.linearRampToValueAtTime(cut((960 * vel + 300) * bright * envAmt), time + .008); flt.frequency.setTargetAtTime(cut(260 * bright), time + .01, .09) }
+    else if (snd === 1) { const x = osc(W.saw[Math.min(4, fr + 1)], 0, .55); flt.type = 'lowpass'; flt.Q.value = 17 + punch * 3;   // ACID RING: one saw, a squelching filter, and a slide between notes
+      flt.frequency.setValueAtTime(cut(200 * bright), time); flt.frequency.linearRampToValueAtTime(cut((3950 * vel + 400) * bright * envAmt), time + .006); flt.frequency.setTargetAtTime(cut(220 * bright), time + .008, .07);
+      const pv = this.last[0], gap = pv ? time - pv.t : 0; if (move > 0 && pv && gap > .02 && gap < .4 && pv.f !== f) { x.frequency.setValueAtTime(pv.f, time); x.frequency.exponentialRampToValueAtTime(f, time + Math.min(.012 + .03 * move, gap * .35)) } }
+    else { [-1, 1].forEach(k => osc(W.saw[fr], k * (7 + 11 * move), .3)); osc('sine', 0, .4); flt.type = 'lowpass'; flt.Q.value = 3 + Math.max(0, punch) * 3;   // DARK MATTER (2.5.1, replaces SQUARE MOON): two saws pulled apart so they grind against each other, over a pure sub — the dark, moving bass of jungle and drum and bass. MOVE pulls them further apart.
+      const c = cut((420 + 520 * vel) * bright); flt.frequency.setValueAtTime(cut(c * (1.9 + 1.2 * Math.max(0, punch))), time); flt.frequency.exponentialRampToValueAtTime(c, time + .14) }
+    this.last[0] = {t: time, f};
+  } else if (eng === 1) { // ── BEDS ──
+    if (snd === 0) { [-11, -4, 3, 10].forEach(d => osc(W.saw[fr], d * move, .13)); flt.type = 'lowpass'; flt.Q.value = .8;   // TIDAL PAD: four saws that open like a tide coming in
+      const c = cut(1900 * bright); flt.frequency.setValueAtTime(cut(c * .6), time); flt.frequency.linearRampToValueAtTime(c, time + .2 + E.a * 1.5) }   // a ramp that ends: once open, the filter rests (a filter that never stops moving costs the processor on every sample)
+    else if (snd === 1) { flt.type = 'lowpass'; flt.frequency.value = cut(6000 * bright);   // GLASS BED: struck glass — bright and bell-like at the strike, a pure tone as it rings
+      const ring = osc(W.glass[fr], 3 * move, 0); osc('sine', 0, .36); ring.og.gain.setValueAtTime(.3 * envAmt, time); ring.og.gain.exponentialRampToValueAtTime(.035, time + .9);
+      const tick = osc('sine', 0, 0, f * 4.07); tick.og.gain.setValueAtTime(.07 * envAmt, time); tick.og.gain.exponentialRampToValueAtTime(.0005, time + .3); tick.early = time + .35 }
+    else { const mix = ac.createGain(), f2 = ac.createBiquadFilter(), g2 = ac.createGain(), vq = Math.max(0, Math.min(3.999, (sh[0] / 10) * 4)), vi = vq | 0, vu = vq - vi;   // CHOIR HAZE: three saws sung through two vowel formants
+      const F1 = VOWEL[vi][0] + (VOWEL[vi + 1][0] - VOWEL[vi][0]) * vu, F2 = VOWEL[vi][1] + (VOWEL[vi + 1][1] - VOWEL[vi][1]) * vu;
+      into = mix; [-9, 0, 9].forEach(d => osc(W.saw[2], d * move, .14)); mix.connect(flt); mix.connect(f2); f2.connect(g2); g2.connect(amp);
+      flt.type = 'bandpass'; flt.Q.value = 3.2; flt.frequency.value = F1 + (midi % 12) * 12; f2.type = 'bandpass'; f2.Q.value = 5; f2.frequency.value = F2 + (midi % 12) * 18; g2.gain.value = .7;
+      { const fz = ac.createOscillator(), fg = ac.createGain(); fz.frequency.value = f; fg.gain.value = .09; fz.connect(fg); fg.connect(amp); oscs.push(fz) }   // (2.26) the voice's own note under the vowels, so the choir sits at the same depth as the other beds
+      }
+  } else { // ── LEAD ──
+    if (snd === 0) { osc(W.pulse[fr], 0, .24); osc(W.pulse[Math.max(0, fr - 1)], 9 * move, .16); flt.type = 'lowpass'; flt.Q.value = 1.5;   // WINGBEAT: the arcade lead — two pulse waves of different widths beating against each other like wings
+      flt.frequency.setValueAtTime(cut(9000 * bright * envAmt), time); flt.frequency.exponentialRampToValueAtTime(cut(4200 * bright), time + .12) }
+    else if (snd === 1) { osc('triangle', -2.4, .26); osc('triangle', 2.7, .2); osc('sine', 0, .24); osc(W.saw[1], 1, .07); flt.type = 'lowpass'; flt.Q.value = .8;   // SEPIA PIANO (Build 55): the felt piano for devices without the synth engine — two strings a hair apart, the hammer's brightness fading first
+      flt.frequency.setValueAtTime(cut(4600 * bright * envAmt), time); flt.frequency.setTargetAtTime(cut(1000 * bright), time + .004, .32) }
+    else { [-27, -12, 0, 12, 27].forEach((d, k) => osc(W.saw[fr], d * (.45 + .55 * move), k === 2 ? .2 : .13)); flt.type = 'lowpass'; flt.Q.value = 1.2;   // STARBURST (2.5.1, replaces COMET): five saws fanned apart — the wide, bright stab of rave and big breakdowns. MOVE fans them wider.
+      flt.frequency.setValueAtTime(cut(11000 * bright * envAmt), time); flt.frequency.exponentialRampToValueAtTime(cut(3800 * bright), time + .18) }
+  }
+  env();
+  const end = off + E.r * 2.5;
+  oscs.forEach(x => { x.start(time); x.stop(x.early || end) });
+  oscs[0].onended = () => { try { amp.disconnect() } catch (e) {} };
+  // voice limit: long pad tails can pile up at high complexity; past the limit the oldest note fades out in ~30 ms
+  const now = ac.currentTime; this.voices = this.voices.filter(v => v.end > now);
+  if (o.mono) this.voices.forEach(v => { if (v.eng !== eng || v.choked || Math.abs(v.start - time) < .003) return; v.choked = true; const at = Math.max(now, time), p = v.amp.gain, mf = .008 + .072 * Math.max(0, tail);   // MONO: the note before it stops as this one starts
+    if (p.cancelAndHoldAtTime) p.cancelAndHoldAtTime(at); else p.cancelScheduledValues(at); p.setTargetAtTime(0, at, mf / 3); v.oscs.forEach(x => { try { x.stop(at + mf * 2 + .05) } catch (e) {} }) });
+  this.voices.push({amp, oscs, end, start: time, eng});
+  while (this.voices.length > MAX_VOICES) { const v = this.voices.shift(), at = Math.max(now, v.start);
+    const p = v.amp.gain; if (p.cancelAndHoldAtTime) p.cancelAndHoldAtTime(at); else p.cancelScheduledValues(at);   // hold the level it has reached (cancelling alone would snap a note still fading in to silence: a click)
+    p.setTargetAtTime(0, at, .01); v.oscs.forEach(x => { try { x.stop(at + .08) } catch (e) {} }) }
+};
+
+/* ── Zac's sound effects (intro + start), decoded once from js/sfx.js. Levels = his Cosmic Creatures dials exactly
+   (dial → dB: -30 + v·0.42, plus his master 81 = +4.2 dB): they go through the same final limiter + soft clip. ── */
+const SFX_DB = {erupt: -6.9, impact: -1.44, impact_boom: 13.68, click: -14.88, ko_chime: -14.88, prism_twinkle: -19.5, energy_loop: -14.5};   // the title's energy bed + shimmer: 8 dB under Cosmic Creatures' dials (Zac 12-15 "a bit too loud ... could come down quite a bit")   // Cosmic Creatures' own mixer dials (dial → dB as its sfx_mixer does, + the same 4.2 dB house offset as the rest)
+Audio.prototype.loadSfx = function () {
+  if (this.sfxLoading || !this.ac || !window.ARP_SFX) return this.sfxLoading;
+  const ac = this.ac; this.sfx = {};
+  const dec = b64 => { const bin = atob(b64), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+    return new Promise((ok, no) => ac.decodeAudioData(u.buffer, ok, no)) };
+  this.sfxLoading = Promise.all(Object.keys(window.ARP_SFX).map(k => dec(window.ARP_SFX[k]).then(b => { this.sfx[k] = b }).catch(() => {})));
+  return this.sfxLoading;
+};
+/* play one at an exact audio time; returns a handle that can be faded out */
+Audio.prototype.playSfx = function (name, when) {
+  const ac = this.ac, buf = this.sfx && this.sfx[name]; if (!ac || !buf) return null;
+  const src = ac.createBufferSource(), g = ac.createGain(); src.buffer = buf; g.gain.value = Math.pow(10, (SFX_DB[name] || 0) / 20);
+  src.connect(g); g.connect(this.sfxBus || this.master); src.start(Math.max(ac.currentTime, when || 0));
+  return {src, g};
+};
+/* THE INTRO, PRE-MIXED: the 81/81 sounds at their exact times and dials, through Cosmic Creatures' own chain — the -3 dB master
+   trim, then a true look-ahead hard limiter (ceiling -0.5 dB, release 0.12 s, like Godot's AudioEffectHardLimiter) done sample
+   by sample here. Nothing reaches a clipper, so the +13.7 dB sub boom stays whole. Played back as one finished buffer. */
+Audio.prototype.renderIntro = function (cues, secs) {
+  if (this.introBuf) return Promise.resolve(this.introBuf);
+  const sr = this.ac.sampleRate, len = Math.ceil(sr * secs), oc = new OfflineAudioContext(2, len, sr), trim = Math.pow(10, -3 / 20);
+  for (const [name, at] of cues) { const buf = this.sfx[name]; if (!buf) continue; const s = oc.createBufferSource(), g = oc.createGain();
+    const v = Math.pow(10, (SFX_DB[name] || 0) / 20) * trim, end = at + buf.duration;
+    s.buffer = buf; g.gain.value = v; s.connect(g); g.connect(oc.destination); s.start(at);
+    g.gain.setValueAtTime(v, Math.max(at, end - .5)); g.gain.linearRampToValueAtTime(0, end - .01) }   // the suction and the impact end while still sounding: their last half second now fades instead of stopping dead
+  return oc.startRendering().then(b => { hardLimit(b, -0.5, .005, .12); this.introBuf = b; return b });
+};
+function hardLimit(b, ceilDb, look, rel) {
+  const sr = b.sampleRate, n = b.length, L = b.getChannelData(0), R = b.numberOfChannels > 1 ? b.getChannelData(1) : L, ceil = Math.pow(10, ceilDb / 20);
+  const need = new Float32Array(n); for (let i = 0; i < n; i++) { const p = Math.max(Math.abs(L[i]), Math.abs(R[i])); need[i] = p > ceil ? ceil / p : 1 }
+  const LA = Math.max(1, Math.round(look * sr)), tgt = new Float32Array(n), dq = new Int32Array(n); let h = 0, tl = 0;   // sliding minimum over the look-ahead
+  for (let i = n - 1; i >= 0; i--) { while (tl > h && need[dq[tl - 1]] >= need[i]) tl--; dq[tl++] = i; while (dq[h] > i + LA) h++; tgt[i] = need[dq[h]] }
+  const aA = 1 - Math.exp(-1 / (LA / 4)), aR = 1 - Math.exp(-1 / (rel * sr)); let gn = 1;
+  for (let i = 0; i < n; i++) { const t = tgt[i]; gn += (t - gn) * (t < gn ? aA : aR); const k = Math.min(gn, need[i]); L[i] *= k; if (R !== L) R[i] *= k }
+}
+Audio.prototype.playBuffer = function (buf, when) { const ac = this.ac; if (!ac || !buf) return null; const src = ac.createBufferSource(), g = ac.createGain();
+  src.buffer = buf; src.connect(g); g.connect(this.dest || ac.destination); g.connect(this.analyser); src.start(Math.max(ac.currentTime, when || 0)); return {src, g} };
+/* THE TITLE'S OWN SOUND (Zac 12-16: "the same sounds as in the Cosmic Creatures 81 absorbed — prismatic shimmer and ambience"): its 81/81
+   energy bed and its prismatic twinkle, at that game's own mixer dials. The bed plays its opening once and then loops from 4.0 s (the seam
+   was built into the file); lingering twinkles sit 6 dB under the first, as there ("the lingering shimmers and energy can be mellow"). */
+Audio.prototype.titleBed = function (when) { const ac = this.ac, buf = this.sfx && this.sfx.energy_loop; if (!ac || !buf) return null;
+  const src = ac.createBufferSource(), g = ac.createGain(); src.buffer = buf; src.loop = true; src.loopStart = Math.min(4, buf.duration - .5); src.loopEnd = buf.duration;
+  g.gain.value = Math.pow(10, SFX_DB.energy_loop / 20); src.connect(g); g.connect(this.dest || ac.destination); if (this.analyser) g.connect(this.analyser); src.start(Math.max(ac.currentTime, when || 0)); return {src, g} };
+/* how long the shimmer takes to swell in: the first moment it reaches half its strength. The title starts the sound that much early, so the swell
+   lands exactly as the orange sweep crosses the word (Zac 12-15: "the shimmering sound effects aren't quite matching up with the orange shimmer") */
+Audio.prototype.twinkleOnset = function () { if (this._tOn != null) return this._tOn; const b = this.sfx && this.sfx.prism_twinkle; if (!b) return 0;
+  const d = b.getChannelData(0), sr = b.sampleRate, win = Math.round(sr * .02), n = Math.min(d.length, sr * 2), env = [];
+  for (let i = 0; i + win <= n; i += win) { let q = 0; for (let k = i; k < i + win; k++) q += d[k] * d[k]; env.push(Math.sqrt(q / win)) }
+  const pk = Math.max(...env); let at = 0; for (let i = 0; i < env.length; i++) if (env[i] >= pk * .5) { at = i * .02; break }
+  return this._tOn = at };
+Audio.prototype.twinkle = function (when, linger) { const ac = this.ac, buf = this.sfx && this.sfx.prism_twinkle; if (!ac || !buf) return;
+  const src = ac.createBufferSource(), g = ac.createGain(); src.buffer = buf; g.gain.value = Math.pow(10, (SFX_DB.prism_twinkle + (linger ? -6 : 0)) / 20);
+  src.connect(g); g.connect(this.dest || ac.destination); if (this.analyser) g.connect(this.analyser); src.start(Math.max(ac.currentTime, when)) };
+Audio.prototype.fadeSfx = function (h, secs) { if (!h || !this.ac) return; const t = this.ac.currentTime;
+  h.g.gain.cancelScheduledValues(t); h.g.gain.setValueAtTime(h.g.gain.value, t); h.g.gain.linearRampToValueAtTime(0, t + (secs || .15)); try { h.src.stop(t + (secs || .15) + .05) } catch (e) {} };
+
+/* loudness + spectrum for the visuals: rms 0..1, low / mid / high band energies 0..1 */
+Audio.prototype.meter = function () {
+  if (!this.analyser) return {rms: 0, low: 0, mid: 0, high: 0};
+  this.analyser.getFloatTimeDomainData(this.abuf); let s = 0; for (const v of this.abuf) s += v * v;
+  this.analyser.getByteFrequencyData(this.fbuf); const fb = this.fbuf, band = (a, b) => { let t = 0; for (let i = a; i < b; i++) t += fb[i]; return t / ((b - a) * 255) };
+  return {rms: Math.min(1, Math.sqrt(s / this.abuf.length) * 3.2), low: band(1, 8), mid: band(8, 60), high: band(60, 260), wave: this.abuf};
+};
+
+A.audio = { ENGINES, RACKS, CHAIN, Audio, ENV, shaped, holdFor, DEF_SHAPE, TRIM, PHONE_BASS, loopExtra: () => LOOP_EXTRA };
+})(typeof window !== 'undefined' ? (window.ARP = window.ARP || {}) : (globalThis.ARP = globalThis.ARP || {}));

@@ -1,0 +1,56 @@
+// Headless, muted Chrome driver: loads the game, runs a script of key presses, screenshots, reports console errors.
+import { spawn } from 'node:child_process'; import fs from 'node:fs'; import path from 'node:path'; import net from 'node:net';
+const CH = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
+const [,, url, outDir, w = '600', h = '1000', planFile] = process.argv;
+fs.mkdirSync(outDir, {recursive: true});
+const prof = path.join(outDir, '.prof'); const port = await new Promise((ok, no) => { const sv = net.createServer(); sv.on('error', no); sv.listen(0, '127.0.0.1', () => { const q = sv.address().port; sv.close(() => ok(q)) }) });   // a port the system says is free (a random one once landed on a stray Chrome's: LOCK IN 51)
+fs.rmSync(prof, {recursive: true, force: true});   // every run is a first visit: nothing saved, cached or installed by an earlier run can help it pass
+const ch = spawn(CH, ['--headless=new', '--mute-audio', '--autoplay-policy=no-user-gesture-required', `--remote-debugging-port=${port}`, `--user-data-dir=${prof}`, `--window-size=${w},${h}`, '--hide-scrollbars', 'about:blank'], {stdio: 'ignore'});
+const kill = () => { try { ch.kill('SIGKILL') } catch {} }; process.on('exit', kill); setTimeout(() => { console.log('TIMEOUT'); process.exit(2) }, +(process.env.DRIVE_TIMEOUT || 120000));
+// the hidden browser never outlives its driver: a driver that is stopped (Ctrl-C, a timeout in whatever ran it, a closed terminal) takes it along
+for (const sig of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(sig, () => { kill(); process.exit(130) });
+process.on('uncaughtException', e => { console.log('EXC driver ' + (e && e.stack || e)); kill(); process.exit(3) }); process.on('unhandledRejection', e => { console.log('EXC driver ' + (e && e.stack || e)); kill(); process.exit(3) });
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+let tabs; for (let i = 0; i < 150; i++) { try { tabs = await (await fetch(`http://127.0.0.1:${port}/json`)).json(); if (tabs && tabs.some(t => t.type === 'page')) break } catch {} await sleep(200) }   // (up to 30 s: a busy Mac can take more than 10 to start the hidden browser)
+if (!tabs || !tabs.some(t => t.type === 'page')) { console.log('EXC driver: the hidden browser did not start'); kill(); process.exit(3) }
+const ws = new WebSocket(tabs.find(t => t.type === 'page').webSocketDebuggerUrl); await new Promise(r => ws.onopen = r);
+let id = 0; const pend = new Map(), errs = [];
+ws.onmessage = e => { const m = JSON.parse(e.data); if (m.id && pend.has(m.id)) { pend.get(m.id)(m); pend.delete(m.id) }
+  if (m.method === 'Runtime.exceptionThrown') errs.push('EXC ' + (m.params.exceptionDetails.exception?.description || m.params.exceptionDetails.text));
+  if (m.method === 'Runtime.consoleAPICalled' && ['error', 'warning'].includes(m.params.type)) errs.push(m.params.type + ' ' + m.params.args.map(a => a.value ?? a.description).join(' '));
+  // what the browser itself reports — a script or picture that failed to load, a blocked request — is an error too (it never reaches the page's console)
+  // (one exception: a page opened from a file may not read its own web-app manifest — the browser's rule for local files, nothing the site ever sees)
+  if (m.method === 'Log.entryAdded' && m.params.entry.level === 'error' && !(url.startsWith('file:') && /manifest\.webmanifest/.test(m.params.entry.text + (m.params.entry.url || '')))) errs.push('error ' + m.params.entry.text + ' ' + (m.params.entry.url || '')) };
+const cmd = (method, params = {}) => new Promise(r => { const i = ++id; pend.set(i, r); ws.send(JSON.stringify({id: i, method, params})) });
+await cmd('Runtime.enable'); await cmd('Page.enable'); await cmd('Log.enable');
+// real controllers paired to this Mac must never reach a test (and tests never fight the person holding them): hide them
+await cmd('Page.addScriptToEvaluateOnNewDocument', {source: 'Object.defineProperty(navigator, "getGamepads", {configurable: true, writable: true, value: () => []});'});
+await cmd('Emulation.setDeviceMetricsOverride', {width: +w, height: +h, deviceScaleFactor: 1, mobile: false});
+await cmd('Page.navigate', {url}); await sleep(800);
+const KEY = {up: 'ArrowUp', down: 'ArrowDown', left: 'ArrowLeft', right: 'ArrowRight', select: ' ', start: 'Enter', l: 'w', r: 'e', l2: 'q', r2: 'r', home: 'h', a: 'd', b: 'x', x: 's', y: 'z', f: 'f'};   // (2.25.1 keyboard: the S Z D X diamond, Q W E R shoulders)
+const key = async (type, k) => { const key = KEY[k] || k; await cmd('Input.dispatchKeyEvent', {type, key, code: key.length === 1 ? 'Key' + key.toUpperCase() : key, text: type === 'keyDown' && key.length === 1 ? key : undefined}) };
+const plan = JSON.parse(fs.readFileSync(planFile, 'utf8'));
+/* a plan that starts with {"phone": true} runs as a phone: touch screen, phone size and pixel density (body.phone layout) */
+if (plan[0] && plan[0].phone) { await cmd('Emulation.setDeviceMetricsOverride', {width: +w, height: +h, deviceScaleFactor: 2, mobile: true}); await cmd('Emulation.setTouchEmulationEnabled', {enabled: true, maxTouchPoints: 5}); await cmd('Page.reload', {}); await sleep(1200) }
+for (const st of plan) {
+  if (st.offline !== undefined) { await cmd('Network.enable'); await cmd('Network.emulateNetworkConditions', {offline: st.offline, latency: 0, downloadThroughput: -1, uploadThroughput: -1}) }
+  if (st.reload) { await cmd('Page.reload', {ignoreCache: false}); await sleep(1500) }
+  if (st.click) { const r = await cmd('Runtime.evaluate', {expression: `(()=>{const b=document.querySelector(${JSON.stringify(st.click)}).getBoundingClientRect();return [b.left+b.width/2,b.top+b.height/2]})()`, returnByValue: true});
+    const [x, y] = r.result.result.value; await cmd('Input.dispatchMouseEvent', {type: 'mousePressed', x, y, button: 'left', clickCount: 1}); await sleep(st.hold_ms || 80); await cmd('Input.dispatchMouseEvent', {type: 'mouseReleased', x, y, button: 'left', clickCount: 1}) }
+  /* a real finger: {touch: "<selector>"} taps the middle of an element; {touch: "#hi", gx, gy} taps that point of the 320x240 game screen */
+  if (st.touch) { const r = await cmd('Runtime.evaluate', {expression: `(()=>{const b=document.querySelector(${JSON.stringify(st.touch)}).getBoundingClientRect();const gx=${st.gx ?? 'null'},gy=${st.gy ?? 'null'};return gx==null?[b.left+b.width/2,b.top+b.height/2]:[b.left+gx/320*b.width,b.top+gy/240*b.height]})()`, returnByValue: true});
+    const [x, y] = r.result.result.value, pt = [{x, y, id: 1}]; await cmd('Input.dispatchTouchEvent', {type: 'touchStart', touchPoints: pt}); await sleep(st.hold_ms || 70); await cmd('Input.dispatchTouchEvent', {type: 'touchEnd', touchPoints: []}) }
+  /* a finger dragged over an element: {swipe: "<selector>", dy: -300} (negative = the finger moves up, the content scrolls down) */
+  if (st.swipe) { const r = await cmd('Runtime.evaluate', {expression: `(()=>{const b=document.querySelector(${JSON.stringify(st.swipe)}).getBoundingClientRect();return [b.left+b.width/2,b.top+b.height*.6]})()`, returnByValue: true});
+    const [x, y0] = r.result.result.value, n = 12; await cmd('Input.dispatchTouchEvent', {type: 'touchStart', touchPoints: [{x, y: y0, id: 1}]});
+    for (let i = 1; i <= n; i++) { await cmd('Input.dispatchTouchEvent', {type: 'touchMove', touchPoints: [{x, y: y0 + (st.dy || -200) * i / n, id: 1}]}); await sleep(16) }
+    await cmd('Input.dispatchTouchEvent', {type: 'touchEnd', touchPoints: []}); await sleep(300) }
+  if (st.cpu) await cmd('Emulation.setCPUThrottlingRate', {rate: st.cpu});
+  if (st.wait) await sleep(st.wait);
+  if (st.tap) { await key('keyDown', st.tap); await sleep(60); await key('keyUp', st.tap) }
+  if (st.hold) await key('keyDown', st.hold);
+  if (st.release) await key('keyUp', st.release);
+  if (st.eval) { const r = await cmd('Runtime.evaluate', {expression: st.eval, returnByValue: true, awaitPromise: true}); console.log('eval', st.eval.slice(0, 50), '→', JSON.stringify(r.result?.result?.value ?? r.result?.exceptionDetails?.text)) }
+  if (st.shot) { const r = await cmd('Page.captureScreenshot', {format: 'png'}); fs.writeFileSync(path.join(outDir, st.shot + '.png'), Buffer.from(r.result.data, 'base64')); console.log('shot', st.shot) }
+}
+console.log(errs.length ? errs.join('\n') : 'no console errors'); process.exit(0);

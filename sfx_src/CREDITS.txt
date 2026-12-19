@@ -1,0 +1,21 @@
+ARPCADE sound effects — provenance
+==================================
+Every file here comes from Cosmic Creatures (assets/sfx), produced by Bazooka Zac in Ableton Live from samples licensed
+through a Splice subscription (see CosmicCreatures/game/assets/sfx/CREDITS.txt). Splice permits use inside derivative works
+such as game/app audio; it forbids redistributing the samples AS samples — so these ship baked into the app, never as a pack.
+
+intro (the Cosmic Creatures 81/81 roster-complete celebration, same files + timing):
+  ignite_1..8, ignite_heart  ← roster_complete/rc_81_ignite_1..8, rc_81_ignite_heart   (trimmed 2.5 s, fade from 1.6 s)
+  erupt                      ← roster_complete/rc_81_erupt        (the suction swell; trimmed 6 s, fade from 3.5 s)
+  impact                     ← roster_complete/rc_81_impact       (trimmed 6.5 s, fade from 3 s)
+  impact_boom                ← roster_complete/rc_81_impact_boom  (the sub boom, whole)
+  title (2.13+): energy_loop ← roster_complete/rc_81_energy_loop (the bed under the title) · prism_twinkle ← the prismatic shimmer
+  (2.0.1+ the ignite_1..8 + ignite_heart files are no longer used)
+press start:
+  click    ← ui/click.wav
+  ko_chime ← ui/new_continue.wav (the KO / scene sting; trimmed 6 s, fade from 2.5 s)
+
+
+Everything else that sounds in ARPCADE — all 27 instrument sounds, the drum voices, all 12 effects — is synthesized in code
+(js/synth.js, js/audio.js): no samples, nothing third-party. The TR-808-style metal for the hats + ride is a well-known synthesis technique
+(six square waves at unrelated pitches), written from scratch here.

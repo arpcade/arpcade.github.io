@@ -1,0 +1,10 @@
+.DS_Store
+img/device-src.jpg
+# the raw sound-effect files stay off the public site: they ship only baked into the app (js/sfx.js)
+sfx_src/*.mp3
+sfx_src/*.wav
+AUDIT_BRIEF.md
+# this machine's own release settings (device ids, signing team, folders): never public
+scripts/local.env
+# a bare run of scripts/artifact_stage.py stages here
+.artifact/
