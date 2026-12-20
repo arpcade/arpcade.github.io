@@ -584,11 +584,12 @@ function sigil(x, c, st, cx, cy, r) { const bars = c.bars || 0, b = Math.floor(b
    The flock is the music. Every note runs through the birds as a wave of wingbeats (low notes at one end of the flock, high
    notes at the other); the way the arp travels turns the flock; a new chord, direction or level scatters them, and they
    settle into a new figure. Light tells the rest: complexity is the time of day. ───────── */
+const TIDE_SKY = [22, 38];   // (Build 68) the band of sky above the flock: the only place the PADS world's stars, and the sky's shooting stars over it, are drawn
 const NB = 96, FLOCK_BARS = 4, BIRD_S = [2.3, 3.7, 5.3];   // BIRD_S: a bird's span by its size (far, middle, near) · FLOCK_BARS: how many bars the quickest voice takes to circle the sun once (Zac 12-15: one bar was too fast). Whole numbers keep the bar-line symmetry; fours keep it on the phrase.
 function Ocean() {
   this.x = new Float32Array(NB); this.y = new Float32Array(NB); this.vx = new Float32Array(NB); this.vy = new Float32Array(NB);
   this.ph = new Float32Array(NB); this.lit = new Float32Array(NB); this.j1 = new Float32Array(NB); this.j2 = new Float32Array(NB); this.sz = new Uint8Array(NB);
-  this.stars = []; for (let k = 0; k < 16; k++) { const x = 6 + hash(k, 91) * 88, y = 46 + hash(k, 92) * 56; this.stars.push([x, y], [W - x, y]) }   // mirrored pairs in the open sky either side of the sun, clear of the corner readings
+  this.stars = []; for (let k = 0; k < 5; k++) { const x = 40 + hash(k, 91) * 88, y = TIDE_SKY[0] + 5 + hash(k, 92) * 8; this.stars.push([x, y], [W - x, y]) }   // (Build 68) five mirrored pairs, high in the sky above the flock (they used to sit among the birds), inboard of the corner readings
   for (let i = 0; i < NB; i++) { this.j1[i] = hash(i, 61) * 2 - 1; this.j2[i] = hash(i, 62) * 2 - 1; this.ph[i] = hash(i >> 1, 63) * TAU; const q = hash(i, 64); this.sz[i] = q < .5 ? 0 : q < .86 ? 1 : 2;
     this.x[i] = hash(i, 65) < .5 ? -30 - hash(i, 66) * 80 : 670 + hash(i, 66) * 80; this.y[i] = 60 + hash(i, 67) * 160 }
   this.order = [...Array(NB).keys()].sort((a, b) => this.sz[a >> 1] - this.sz[b >> 1]);   // far birds first, near birds on top
@@ -597,6 +598,7 @@ function Ocean() {
 Ocean.prototype.draw = function (g, c) {
   const v = c.vx; if (!v) return; const x = v.ctx, t = c.t, I = c.I, PI = Math.PI, hz = 150, sx = W / 2, sR = 40, dawn = Math.max(0, Math.min(1, I * 1.1)), sy = hz + 28 - dawn * 80, st = c.steps || 1, sn = G.fsin;
   const X = sx * 2, Y = sy * 2, R = sR * 2, HZ = hz * 2, R2 = R * R, hit0 = c.hits[0], pulse = hit0.h || 0;
+  c.skyBand = TIDE_SKY;   // (Build 68) the sky keeps its shooting stars to the band above the flock (see Sky.front)
   glitter(v, c, this, this.stars);   // (Build 62) the stars ping on the notes
   // ── the horizon is a ruler, measured out from under the sun to both sides (drawn first: the sun's instrument stands in front of it) ──
   { const p = v.pen(C.g2); p.beginPath(); for (let d = 4; d <= 160; d += 4) { const l = d % 40 === 0 ? 5 : d % 20 === 0 ? 3 : 1.5; p.moveTo(sx + d, hz); p.lineTo(sx + d, hz - l); p.moveTo(sx - d, hz); p.lineTo(sx - d, hz - l) } p.stroke();
@@ -651,15 +653,16 @@ Ocean.prototype.draw = function (g, c) {
   x.save(); x.beginPath(); x.rect(0, 0, W, 209.5); x.clip();   // the sea ends where the bottom strip begins (the layout law)
   for (let li = this.lines.length - 1; li >= 0; li--) { const ln = this.lines[li], a = (t - ln.born) / sd, z = a / ROWS, y0 = hz + 2 + .9 * a + .165 * a * a; if (y0 > 236) continue;
     const ease = smooth01((ROWS + 5 - a) / 9), gap = 1 + .4 * a, half = Math.min(glint, sR * .9 + glint * KX * KX) * (1 - z) + glint * z, B = ln.bumps, wide = .3 + .7 * z, sig = 5 + 12 * z, tex = (.2 + 1.7 * z) * swell * (.6 + 1.6 * KX), big = .6 + 2.4 * Math.pow(KX, 1.5), sd1 = ln.seed, hot = B.length && a < 1.2, col = hot ? C.ink : a < 4 ? C.g3 : a < 10 ? C.g2 : C.g1;
+    const gone = smooth01((ROWS + 1 - a) / 5); if (gone < .01) continue; let top = 1e9;   // (Build 68) a ridge that has dissolved is skipped before its shape is worked out
     for (let q = 0; q <= 160; q++) { const px = q * 2; let up = tex * .5 * (Math.max(0, sn(px * .09 + sd1) * sn(px * .023 + sd1 * 1.7)) + Math.max(0, sn((W - px) * .09 + sd1) * sn((W - px) * .023 + sd1 * 1.7)));   // a little living water on every ridge — (Build 67 audit) each swell and its mirror image, so the sea is the same on both sides of the sun
-      for (let k = 0; k < B.length; k++) { const d = (10 + B[k].u * 104) * wide, h = ease * Math.min(gap * (2.2 + 6 * KX * KX), B[k].v * (2 + 9 * z) * big), e1 = (px - sx - d) / sig, e2 = (px - sx + d) / sig; up += h * (Math.exp(-e1 * e1) + Math.exp(-e2 * e2)) } ys[q] = y0 - up }
+      for (let k = 0; k < B.length; k++) { const d = (10 + B[k].u * 104) * wide, h = ease * Math.min(gap * (2.2 + 6 * KX * KX), B[k].v * (2 + 9 * z) * big), e1 = (px - sx - d) / sig, e2 = (px - sx + d) / sig; up += h * (Math.exp(-e1 * e1) + Math.exp(-e2 * e2)) } ys[q] = y0 - up; if (ys[q] < top) top = ys[q] }
     const trace = () => { x.beginPath(); x.moveTo(0, ys[0]); for (let q = 1; q <= 160; q++) x.lineTo(q * 2, ys[q]) };
-    const gone = smooth01((ROWS + 1 - a) / 5); if (gone < .01) continue; x.globalAlpha = gone;   // (Build 63, Zac 12-17: "when they hit the very end of the screen, the exit is way too abrupt") the last rows dissolve
+    if (top > 210.5) continue; x.globalAlpha = gone;   // (Build 68) a ridge wholly below the sea's edge would be clipped away entirely: not drawn · (Build 63, Zac 12-17: "when they hit the very end of the screen, the exit is way too abrupt") the last rows dissolve
     trace(); x.lineTo(W, y0 + gap * 5 + 8); x.lineTo(0, y0 + gap * 5 + 8); x.closePath(); x.fillStyle = '#000'; x.fill();
     v.pen(col); trace(); x.stroke();
-    if (half > 1.5) { x.save(); x.beginPath(); x.rect(sx - half, hz, half * 2, H - hz); x.clip(); v.pen(C.or, 1.3); trace(); x.stroke(); x.restore() } x.globalAlpha = 1 }   // where a ridge passes under the sun it carries the sun's light
+    if (half > 1.5) { const q0 = Math.max(0, Math.floor((sx - half) / 2) - 2), q1 = Math.min(160, Math.ceil((sx + half) / 2) + 2); x.save(); x.beginPath(); x.rect(sx - half, hz, half * 2, H - hz); x.clip(); v.pen(C.or, 1.3); x.beginPath(); x.moveTo(q0 * 2, ys[q0]); for (let q = q0 + 1; q <= q1; q++) x.lineTo(q * 2, ys[q]); x.stroke(); x.restore() } x.globalAlpha = 1 }   // where a ridge passes under the sun it carries the sun's light — (Build 68) traced only where the light can show it (two points past each edge), so the picture is the same and the work smaller
   x.restore();
-  x.save(); x.beginPath(); x.rect(0, hz + .5, W, 209 - hz); x.clip(); { const p = v.pen(C.g3); p.setLineDash([1.6, 2.4]); p.beginPath(); p.arc(sx, sy, sR, 0, TAU); p.stroke(); p.setLineDash([]) } x.restore();   // the part of the sun still under the sea, dashed as a drawing shows what is hidden
+  /* (Build 68) the part of the sun under the sea is no longer outlined: below the horizon there is only water */
   /* THE FLOCK IS THE SOUND WAVE (Build 62, Zac 12-17: "I really want the sound waves and the birds to become one, to become liquid ribbons of flocking
      birds ... but I want you to first think these are birds"). The birds fly in ribbons out from the sun to either side, every bird with its mirror twin.
      A ribbon is the arp drawn in birds: its height is the melody — the birds near the sun on the note playing now, those further out on the notes before —
@@ -673,20 +676,24 @@ Ocean.prototype.draw = function (g, c) {
      sways them less and its wings beat every other beat; a pluck keeps the full flight */
   const en = this.en = (this.en == null ? 1 : this.en) + ((c.energy == null ? 1 : c.energy) - (this.en == null ? 1 : this.en)) * Math.min(1, .05 * st);
   const pitchAt = td => { for (let k = mel.length - 1; k >= 0; k--) if (mel[k].t <= td) return mel[k].u; return .5 }, flapPh = c.stepNow >= 0 ? TAU * bars * (en < .6 ? 2 : 4) : t * (en < .6 ? 3 : 6);
-  /* (Build 68) the flock moves as much as the sound does: lv is how loud the pad is right now. A quiet pad leaves the birds gliding almost still, a note
-     sends a small lift through them; the melody's swing, the slow roll and every flutter are smaller than before and scale with it */
-  const lv = this.lv = (this.lv || 0) + (Math.min(1, ((c.m && c.m.rms) || 0) * 2) - (this.lv || 0)) * Math.min(1, .05 * st), mo = .45 + .55 * lv;
+  /* (Build 68) CALM BUT FLUID: the ribbons keep their line, so they read as flocks, with uneven gaps along it; the melody is followed as a contour (smoothed
+     over 0.4 s) rather than note by note, the lift is wider and gentler, the slow roll over two bars carries most of the movement, and every bird glides to its
+     place on a spring — about half the movement of before, and none of the lurch on each note */
+  const mel5 = td => (pitchAt(td - .2) + pitchAt(td - .1) + pitchAt(td) + pitchAt(td + .1) + pitchAt(td + .2)) / 5;
   for (let i = 0; i < NB; i++) { let tx, ty, u = 0;
-    if (i < n) { const p = i >> 1, side = i & 1 ? -1 : 1, row = p % rowsN, k = (p / rowsN) | 0; u = Math.max(0, Math.min(1, (k + (k ? .42 * (hash(p, 68) * 2 - 1) : 0)) / (perRow - 1)));   // (Build 68) uneven gaps along the ribbon: each bird is nudged up to four tenths of a place either way (its mirror twin the same)
-      const td = t - u * 1.4, mv = (pitchAt(td) + pitchAt(td - .07) + pitchAt(td + .07)) / 3;
-      let lift = 0; for (const q of bm.notes) { const a = t - q.t0, d = (u - a * .7) / .07; lift += 12 * en * q.vel * Math.exp(-d * d) * Math.exp(-a / .9) }
-      const off = 56 + u * 274 + row * 14 + this.disorder * 40 * (this.j1[p] * .5 + .5);   // (Build 68) spread a little wider, and each bird a little further from its even place
-      tx = X + side * (off + this.j1[p] * 11 + sn(t * 1.3 + p * 2.1) * 2.5 * lv);
-      ty = HZ - 95 - 78 * Math.sin(PI * u * .9) - (mv - .5) * 78 * (.4 + .6 * en) * mo + 11 * (.5 + .5 * en) * mo * sn(TAU * (u * 1.6 - bars / 2)) + row * 26 - lift + this.j2[p] * (15 + 2 * row) + sn(t * 1.7 + p * 1.3) * 1.6 * lv + this.disorder * this.j2[p] * 24 }
+    if (i < n) { const p = i >> 1, side = i & 1 ? -1 : 1, row = p % rowsN, k = (p / rowsN) | 0; u = Math.max(0, Math.min(1, (k + (k ? .25 * (hash(p, 68) * 2 - 1) : 0)) / (perRow - 1)));   // (Build 68) uneven gaps: each bird up to a quarter of a place off its even spot along the ribbon (its mirror twin the same)
+      const td = t - u * 1.4, mv = mel5(td);
+      let lift = 0; for (const q of bm.notes) { const a = t - q.t0, d = (u - a * .7) / .11; lift += 14 * en * q.vel * Math.exp(-d * d) * Math.exp(-a / .9) }   // (Build 68) a wider, gentler lift
+      const off = 58 + u * 266 + row * 13 + this.disorder * 40 * (this.j1[p] * .5 + .5);
+      tx = X + side * (off + this.j1[p] * 8 + sn(t * .7 + p * 2.1) * 6);   // (Build 68) each bird drifts and bobs slowly on its own, all the time: a flock is never frozen
+      ty = HZ - 95 - 72 * Math.sin(PI * u * .9) - (mv - .5) * 90 * (.4 + .6 * en) + 24 * (.5 + .5 * en) * sn(TAU * (u * 1.6 - bars / 2)) + row * 18 - lift + this.j2[p] * (5 + row) + sn(t * 1 + p * 1.3) * 5 + this.disorder * this.j2[p] * 24 }
     else { tx = this.j1[i] < 0 ? -90 : 730; ty = 90 + this.j2[i] * 60 }   // not needed at this level: off beyond the edge of the sky
-    if (ty > HZ - 12) ty = HZ - 12; if (ty < 48) ty = 48;
-    const f = Math.min(1, .16 * st), bx = this.x[i] + (tx - this.x[i]) * f, by = this.y[i] + (ty - this.y[i]) * f;   // a bird follows its place with a little lag: that lag is what makes it look alive — (Build 68) a longer one, so it glides
-    this.vx[i] = bx - this.x[i]; this.vy[i] = by - this.y[i]; this.x[i] = bx; this.y[i] = by;
+    if (ty > HZ - 12) ty = HZ - 12; if (ty < 112) ty = 84 + 28 * Math.exp((ty - 112) / 28);   // (Build 68) a soft ceiling: no bird flies above y 42 (the high sky is the stars'), and none is pressed flat against a line
+    /* (Build 68) each bird glides to its place on a spring, easing into every move and out of it (a note or a new chord never jerks it), each pair at its
+       own pace, so the flock trails and settles like a flock. Worked in steps of at most a sixtieth of a second, whatever the screen's rate */
+    const w0 = .15 + .06 * hash(i >> 1, 69), ns = Math.ceil(st), dt = st / ns; let bx = this.x[i], by = this.y[i], ux = this.vx[i], uy = this.vy[i];
+    for (let q = 0; q < ns; q++) { ux += (w0 * w0 * (tx - bx) - 1.7 * w0 * ux) * dt; uy += (w0 * w0 * (ty - by) - 1.7 * w0 * uy) * dt; bx += ux * dt; by += uy * dt }
+    this.vx[i] = ux; this.vy[i] = uy; this.x[i] = bx; this.y[i] = by;
     let lit = this.lit[i] * (1 - .13 * st); if (i < n) for (const q of bm.notes) { const a = t - q.t0; if (a > .5) continue; const d = (u - a * .7) / .08, w = Math.exp(-d * d) * Math.exp(-a / .35) * q.vel; if (w > lit) lit = w }
     this.lit[i] = lit; this.ph[i] = flapPh - u * 6 - ((i >> 1) % rowsN); this.zz[i] = 1;   // the wingbeat: on the beat, rippling outward along the ribbon
     if (i & 1) this.ph[i] = this.ph[i - 1] }   // mirror twins beat their wings together: the flock is symmetric in every frame, not only in its places
@@ -694,7 +701,7 @@ Ocean.prototype.draw = function (g, c) {
   const batch = this.batch || (this.batch = {ink: [], g1: [], or: [], blk: []}); for (const k in batch) batch[k].length = 0;
   for (const i of this.order) { const bx = this.x[i], by = this.y[i]; if (bx < -10 || bx > 650 || by < 44 || by > HZ - 4) continue;
     const sz = this.sz[i >> 1], fx = bx - X, fy = by - Y, d2 = fx * fx + fy * fy, back = this.zz[i] < -.15; if (back && d2 < R2) continue;   // gone behind the sun
-    const lit = this.lit[i], s = BIRD_S[this.sz[i >> 1]], glide = lit < .2 && this.vy[i] > 1.2, f = glide ? -s * .1 : Math.sin(this.ph[i]) * s * .6 * (.45 + .55 * (this.en == null ? 1 : this.en)) * Math.min(1, .2 + .5 * lv + 1.3 * lit), bank = Math.max(-.5, Math.min(.5, this.vx[i] * .14)), over = d2 < R2;   // (Build 68) the wings beat as hard as the sound: a soft flutter on a quiet pad, a full beat where a note's lift is passing
+    const lit = this.lit[i], s = BIRD_S[this.sz[i >> 1]], glide = lit < .2 && this.vy[i] > 1.2, f = glide ? -s * .1 : Math.sin(this.ph[i]) * s * .55 * (.5 + .5 * (this.en == null ? 1 : this.en)), bank = Math.max(-.5, Math.min(.5, this.vx[i] * .14)), over = d2 < R2;   // (Build 68) the wings always beat, a little more gently than before
     batch[over ? (lit > .3 ? 'ink' : 'blk') : lit > .3 ? 'or' : (back || sz === 0) ? 'g1' : 'ink'].push(bx / 2, by / 2, s, f, bank) }
   for (const k in batch) { const b = batch[k]; if (!b.length) continue; const p = v.pen(C[k], k === 'blk' ? 1.7 : 1.15); p.beginPath();
     for (let q = 0; q < b.length; q += 5) { const ax = b[q], ay = b[q + 1], s = b[q + 2], f = b[q + 3], tl = b[q + 4] * s * .5; p.moveTo(ax - s, ay - f + tl); p.quadraticCurveTo(ax - s * .45, ay - f * .25 - s * .3, ax, ay); p.quadraticCurveTo(ax + s * .45, ay - f * .25 - s * .3, ax + s, ay - f - tl) } p.stroke() }
@@ -858,7 +865,7 @@ Sky.prototype.back = function (v, c) { const x = v.ctx, f = c.fx || {}, t = c.t 
   /* (Build 68) a star no longer twinkles on its own clock: each note that sounds rings one of them (and its mirror twin), and it dies away as long as the
      reverb's tail does; between notes they rest, faint */
   const rt = this.rt || (this.rt = new Float64Array(this.stars.length).fill(-99)), h0 = c.hits && c.hits[0];
-  if (st > .02) { const n = Math.max(2, Math.round(this.stars.length * Math.min(1, st * 1.25))), tg = c.grid || 16, gate = f.trem > .02 ? ((c.stepNow >= 0 ? (bars * (tg === 12 ? 12 : tg / 2)) % 1 : (t * beat * 2) % 1) < .5 ? 1 : 1 - .85 * f.trem) : 1, tail = .25 + 1.6 * (f.verb || 0);   // (Build 67 audit) while the music plays the blink is counted from the bar line, as the sound's own gate is
+  if (st > .02 && !this.band) { const n = Math.max(2, Math.round(this.stars.length * Math.min(1, st * 1.25))), tg = c.grid || 16, gate = f.trem > .02 ? ((c.stepNow >= 0 ? (bars * (tg === 12 ? 12 : tg / 2)) % 1 : (t * beat * 2) % 1) < .5 ? 1 : 1 - .85 * f.trem) : 1, tail = .25 + 1.6 * (f.verb || 0);   // (Build 67 audit) while the music plays the blink is counted from the bar line, as the sound's own gate is
     if (h0 && h0.fresh && c.playing) { this.rn = (this.rn || 0) + 1; rt[Math.floor(hash(this.rn, 306) * n)] = t }
     for (let i = 0; i < n; i++) { const s = this.stars[i], ag = t - rt[i], tw = ag >= 0 && ag < 8 * tail ? Math.exp(-ag / tail) : 0, a = Math.min(1, st * 2.2) * (.3 + .7 * tw) * gate, arm = 1 + 1.9 * tw, col = s.c < .62 ? SKY.cream : s.c < .86 ? SKY.amber : SKY.or;
       x.globalAlpha = a; for (let sd = 0; sd < 2; sd++) { const X = sd ? W - s.x : s.x, p = v.pen(col, .9); p.beginPath(); p.moveTo(X - arm, s.y); p.lineTo(X + arm, s.y); p.moveTo(X, s.y - arm); p.lineTo(X, s.y + arm); p.stroke(); v.disc(X, s.y, .7 + .5 * tw, col) } }
@@ -867,17 +874,20 @@ Sky.prototype.back = function (v, c) { const x = v.ctx, f = c.fx || {}, t = c.t 
 /* in front of the world: the shooting stars and the comets */
 Sky.prototype.front = function (v, c) { const x = v.ctx, f = c.fx || {}, t = c.t || 0, beat = c.beat || 2, bl = 1 / beat, [dT, pT] = c.echo || [2 * bl, bl], h0 = c.hits && c.hits[0], own = !!c.ownShots;   // (Build 68) own: the world draws its own shooting stars (BASS)
   if (own) { this.star = null; this.shots.length = 0 }
+  /* (Build 68) band: a world that keeps a band of sky for its stars (PADS: the sky above the flock). There every shooting star and comet flies inside it,
+     nearly level, so none crosses the birds; the next frame's back() leaves REVERB's scattered stars out */
+  const band = this.band = c.skyBand || null;
   /* THE PHRASE STAR (Build 62, Zac 12-17: "graceful shooting stars, but they're rare ... I love the timing on these"): on the first beat of every four-bar
      phrase one star streaks across the top of the sky in 1.3 s, its long tail growing and fading, from the left or from the right */
   { const ph = Math.floor((c.bars || 0) / 4 + 1e-6); if (this.phr === undefined) this.phr = ph;
     if (ph !== this.phr) { if (!own && c.playing && c.stepNow >= 0 && ph > this.phr && hash(ph, 343) < .55) this.star = {t0: t, dir: hash(ph, 344) < .5 ? -1 : 1, r1: hash(ph, 341), r2: hash(ph, 342)}; this.phr = ph }   // (Build 63, Zac 12-17: "a lone random event once in a while, but to the music ... out in the black")
-    const sr = this.star; if (sr) { const p = (t - sr.t0) / 1.3; if (p >= 1) this.star = null; else { const pe = p * p * (3 - 2 * p), x0 = sr.dir > 0 ? 14 + 22 * sr.r1 : W - 14 - 22 * sr.r1, y0 = 28 + 10 * sr.r2, L = 78, sl = .32, hx = x0 + sr.dir * L * pe, hy = y0 + L * sl * pe, tl = 34 * Math.sin(Math.PI * p), lum = Math.sqrt(Math.sin(Math.PI * p));
+    const sr = this.star; if (sr) { const p = (t - sr.t0) / 1.3; if (p >= 1) this.star = null; else { const pe = p * p * (3 - 2 * p), x0 = sr.dir > 0 ? 14 + 22 * sr.r1 : W - 14 - 22 * sr.r1, y0 = band ? band[0] + 2 + 4 * sr.r2 : 28 + 10 * sr.r2, L = 78, sl = band ? .05 : .32, hx = x0 + sr.dir * L * pe, hy = y0 + L * sl * pe, tl = 34 * Math.sin(Math.PI * p), lum = Math.sqrt(Math.sin(Math.PI * p));
         for (let k = 0; k < 6; k++) { const u0 = k / 6 * tl, u1 = (k + 1) / 6 * tl; x.globalAlpha = (1 - k / 6) * .95 * lum; v.line(hx - sr.dir * u0, hy - u0 * sl, hx - sr.dir * u1, hy - u1 * sl, k ? SKY.cream : SKY.hot, 1.6 - k * .2) }
         x.globalAlpha = lum; v.disc(hx, hy, 1.1, SKY.hot); x.globalAlpha = 1 } } }
   if (!own && h0 && h0.fresh && c.playing) { this.n++;
-    if (f.delay > .02 && t - this.last.delay > dT * .95 && hash(this.n, 321) < .45 + .55 * f.delay) { this.last.delay = t; const s = {x0: 34 + hash(this.n, 322) * 52, y0: 22 + hash(this.n, 323) * 30, a: .42 + .3 * hash(this.n, 324), L: 30 + 22 * hash(this.n, 325)}, fb = .3 + .3 * f.delay, E = 2 + Math.round(4 * f.delay);
+    if (f.delay > .02 && t - this.last.delay > dT * .95 && hash(this.n, 321) < .45 + .55 * f.delay) { this.last.delay = t; const s = band ? {x0: 34 + hash(this.n, 322) * 52, y0: band[0] + 3 + hash(this.n, 323) * 9, a: .03 + .05 * hash(this.n, 324), L: 22 + 14 * hash(this.n, 325)} : {x0: 34 + hash(this.n, 322) * 52, y0: 22 + hash(this.n, 323) * 30, a: .42 + .3 * hash(this.n, 324), L: 30 + 22 * hash(this.n, 325)}, fb = .3 + .3 * f.delay, E = 2 + Math.round(4 * f.delay);
       for (let k = 0; k <= E; k++) this.shots.push(Object.assign({t0: t + k * dT, dur: .6, al: Math.pow(fb, k) * (.55 + .45 * f.delay), pair: true, side: 1}, s)) }   // the star, then its echoes on the same path every half note
-    if (f.ping > .02 && t - this.last.ping > pT * .95 && hash(this.n, 331) < .45 + .55 * f.ping) { this.last.ping = t; const s = {x0: 30 + hash(this.n, 332) * 56, y0: 24 + hash(this.n, 333) * 34, a: .38 + .3 * hash(this.n, 334), L: 26 + 20 * hash(this.n, 335)}, fb = .4 + .25 * f.ping, E = 3 + Math.round(4 * f.ping), s0 = hash(this.n, 336) < .5 ? -1 : 1;
+    if (f.ping > .02 && t - this.last.ping > pT * .95 && hash(this.n, 331) < .45 + .55 * f.ping) { this.last.ping = t; const s = band ? {x0: 30 + hash(this.n, 332) * 56, y0: band[0] + 3 + hash(this.n, 333) * 9, a: .03 + .05 * hash(this.n, 334), L: 22 + 14 * hash(this.n, 335)} : {x0: 30 + hash(this.n, 332) * 56, y0: 24 + hash(this.n, 333) * 34, a: .38 + .3 * hash(this.n, 334), L: 26 + 20 * hash(this.n, 335)}, fb = .4 + .25 * f.ping, E = 3 + Math.round(4 * f.ping), s0 = hash(this.n, 336) < .5 ? -1 : 1;
       for (let k = 0; k <= E; k++) this.shots.push(Object.assign({t0: t + k * pT, dur: .45, al: Math.pow(fb, k) * (.55 + .45 * f.ping), pair: false, side: k % 2 ? -s0 : s0}, s)) } }   // left, right, left… every quarter note
   if (this.shots.length > 80) this.shots.splice(0, this.shots.length - 80);
   { const a = this.shots; let w = 0; for (let i = 0; i < a.length; i++) if (t < a[i].t0 + a[i].dur) a[w++] = a[i]; a.length = w }
@@ -889,8 +899,8 @@ Sky.prototype.front = function (v, c) { const x = v.ctx, f = c.fx || {}, t = c.t
   /* RINGS (REPEAT): while it stutters, a ring leaves the middle on every sixteenth and fades as it grows */
   if (c.stutter) { const ph = c.stepNow >= 0 ? ((c.bars || 0) * (c.grid || 16)) % 1 : (t * beat * 4) % 1;   // (Build 67 audit) counted from the bar line while the music plays
     for (let k = 0; k < 3; k++) { const u = (ph + k) / 3, r = 14 + u * 118; x.globalAlpha = (1 - u) * .55; v.ell(W / 2, 114, r, r * .78, SKY.amber, 1) } x.globalAlpha = 1 }
-  if (f.flang > .02 && !own) { const ph = ((c.bars || 0) % 1), tri = ph < .5 ? ph * 2 : 2 - ph * 2, hx = 20 + 118 * smooth01(ph), hy = 56 + 26 * Math.sin(ph * Math.PI);   // the jet you can see: two comets meet in the middle and part again, once a bar
-    for (const side of [-1, 1]) streak(side < 0 ? hx : W - hx, hy, side < 0 ? 1 : -1, .18, 20 + 26 * f.flang, f.flang * (.45 + .55 * tri), SKY.amber) ; x.globalAlpha = 1 }
+  if (f.flang > .02 && !own) { const ph = ((c.bars || 0) % 1), tri = ph < .5 ? ph * 2 : 2 - ph * 2, hx = 20 + 118 * smooth01(ph), hy = band ? (band[0] + band[1]) / 2 + 3 * Math.sin(ph * Math.PI) : 56 + 26 * Math.sin(ph * Math.PI);   // the jet you can see: two comets meet in the middle and part again, once a bar
+    for (const side of [-1, 1]) streak(side < 0 ? hx : W - hx, hy, side < 0 ? 1 : -1, band ? .04 : .18, 20 + 26 * f.flang, f.flang * (.45 + .55 * tri), SKY.amber) ; x.globalAlpha = 1 }
   /* (Build 68) in BASS the two comets ride the top two corner stars' paths instead: in from the crop marks to the outer ring's edge and back, once a bar,
      their tails kept on the path, so nothing streaks into the rings */
   if (f.flang > .02 && own) { const ph = ((c.bars || 0) % 1), tri = ph < .5 ? ph * 2 : 2 - ph * 2, u = smooth01(tri), a = f.flang * (.45 + .55 * tri);
