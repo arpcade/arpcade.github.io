@@ -318,6 +318,7 @@ function dsp() {
         if (ev.cmd === 'shape') { for (const x of this.v) if (!x.done && x.ev.eng === ev.eng && x.ev.snd === ev.snd && x.ev.lid === ev.lid) x.reshape(ev.sh, ev.E);   // (Build 68) a SOUND-page dial: every voice of this sound now, and every note already waiting
           for (const q of this.q) if (q.eng === ev.eng && q.snd === ev.snd && q.lid === ev.lid) { q.sh = ev.sh.slice(); q.E = Object.assign({}, ev.E) } return }
         if (ev.cmd === 'cap') { this.cap = Math.max(4, Math.min(24, ev.n | 0)); this.trim(); return }   // (Build 66) THE KEEP-UP GUARD (js/main.js): how many notes may ring at once — trimmed to it at once
+        if (ev.cmd === 'drop') { for (let j = this.q.length - 1; j >= 0; j--) if (this.q[j].t >= ev.from) this.q.splice(j, 1); return }   // (Build 70) notes not yet begun, from a time on, taken back (OCTAVE JUMP plans them again)
         if (ev.cmd === 'cut') { const k = 1 / (sampleRate * .012); for (const x of this.v) if (!x.done && !(x.fading >= k)) { x.fading = k; x.fw = 0 } this.q.length = 0; return }
         if (ev.cmd === 'release') { const min = Math.round(.25 * sampleRate); for (const x of this.v) if (x.hold === ev.hold && x.stage !== 3 && x.off > Math.max(x.n, min)) x.off = Math.max(x.n, min);
           for (const q of this.q) if (q.hold === ev.hold) q.off = Math.min(q.off, q.t + .25); return }
