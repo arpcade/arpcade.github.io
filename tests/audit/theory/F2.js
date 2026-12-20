@@ -13,7 +13,7 @@
     /* NOTES mode: your own notes are not spelled by the CHANGES key (B major here) */
     S.dir = 0; S.cx = 2; S.key = 11; S.src = 1; S.notes = [63, 66, 70]; tx = (await frames()).filter(s => /^[A-G][♯♭×]*-?\d$/.test(s)); if (!tx.some(s => /^E♭/.test(s)) || tx.some(s => /^D♯|^A♯/.test(s))) bad.push('NOTES mode on DIRECTION reads ' + [...new Set(tx)].join(' '));
     /* the NOTES page, notes lit by hand */
-    S.notes = [64, 68, 71]; S.menuIdx = G.menu.findIndex(m => m.k === 'NOTES'); tx = await frames(); if (!tx.some(s => /E4\s+G♯4\s+B4/.test(s)) || tx.some(s => /A♭4/.test(s))) bad.push('NOTES page reads ' + tx.filter(s => /\d\s+[A-G]/.test(s)).join(' | '));
+    S.notes = [64, 68, 71]; S.menuIdx = G.menu.findIndex(m => m.k === 'CHORDS');   /* (Build 69) NOTES is the NOTES · CHANGES page with NOTES chosen (S.src 1) */ tx = await frames(); if (!tx.some(s => /E4\s+G♯4\s+B4/.test(s)) || tx.some(s => /A♭4/.test(s))) bad.push('NOTES page reads ' + tx.filter(s => /\d\s+[A-G]/.test(s)).join(' | '));
     /* the play screen's NOTE: the G♯ of E, and no blank between two notes more than 0.6 s apart */
     S.src = 0; S.key = 4; S.dir = 0; S.cx = 1; S.bpm = 96; au.setTempo(96); S.screen = 'play'; seen = []; G.press('select'); await wait(3400); G.press('select');
     const notes = seen.filter(s => /^NOTE /.test(s)), first = notes.findIndex(s => s !== 'NOTE --'), after = first < 0 ? [] : notes.slice(first);

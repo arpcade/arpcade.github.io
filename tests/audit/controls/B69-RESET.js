@@ -1,0 +1,15 @@
+(async()=>{const G=ARP.game,S=G.S,M=G.menu,bad=[],P=ARP.gfx.Hi.prototype,ot=P.text,fr=n=>new Promise(r=>{let i=0;const f=()=>++i>=(n||2)?r():requestAnimationFrame(f);requestAnimationFrame(f)}),tap=k=>{G.press(k);G.release(k)},idx=k=>M.findIndex(m=>m.k===k),PX=104,PY=30,PW=200,PH=180;if(S.screen==="boot")G.enterPlay();if(S.playing){S.screen="play";tap("select")}
+/* (Build 69) RESET is the map alone: inside the page only numbers and the one word RESET (the button) are drawn, the map stands centred, and A resets */
+const keep=G.capture(),oc=P.clear,ou=P.uline,C2=CanvasRenderingContext2D.prototype,oe=C2.ellipse;let seen=[],ul=[],el=[];P.clear=function(){seen=[];ul=[];el=[];return oc.apply(this,arguments)};P.uline=function(x0,y0,x1,y1){ul.push([x0,y0,x1,y1]);return ou.apply(this,arguments)};C2.ellipse=function(x,y,rx,ry){el.push([x,y,rx,ry]);return oe.apply(this,arguments)};P.text=function(s,x,y,o){seen.push({s:String(s),x,y,a:o&&o.align});return ot.call(this,s,x,y,o)};   /* one frame's words: the list starts again on every clear */
+try{S.toastUntil=0;S.cx=5;S.drums=2;S.poly=1;S.chance=3;G.au.setWet('delay',40);
+ for(const mlv of [0,1]){S.screen='menu';S.menuIdx=idx('RESET');S.mlv=mlv;S.ctl=0;S.editing=false;seen=[];await fr(3);
+  const inP=seen.filter(t=>t.x>=PX-4&&t.x<=PX+PW+4&&t.y>=PY-4&&t.y<=PY+PH+4),words=inP.filter(t=>!/^[\d.]+$/.test(t.s));
+  if(!inP.some(t=>/^\d{3}$/.test(t.s)))bad.push('the corner numbers are gone');
+  if(words.some(t=>t.s!=='RESET'))bad.push('the page draws words: '+[...new Set(words.filter(t=>t.s!=='RESET').map(t=>t.s))].join(' · '));
+  const rs=words.filter(t=>t.s==='RESET');if(rs.length!==1)bad.push('RESET is drawn '+rs.length+' times on the page');else if(Math.abs(rs[0].x-(PX+PW/2))>.5||rs[0].a!=='c')bad.push('the button is not centred ('+rs[0].x+')');
+  const orb=el.filter(e=>Math.abs(e[0]-(PX+PW/2+.25))<.5&&e[2]>30&&e[3]>25&&e[3]<e[2]),big=Math.max(0,...orb.map(e=>e[2]));if(orb.length<5||big<80)bad.push('the orbits are not five centred ellipses reaching across the page ('+orb.length+', widest '+big.toFixed(0)+')');const nl=ul.filter(l=>Math.min(l[0],l[2])>=PX-2&&Math.max(l[0],l[2])<=PX+PW+2&&Math.min(l[1],l[3])>=PY-2&&Math.max(l[1],l[3])<=PY+PH+2).length;if(nl>4)bad.push(nl+' hairline marks on the map (want a handful at most: no notches)')}
+ S.mlv=1;S.ctl=0;const h=ARP.hints().map(q=>q.s).pop()||'';if(h!=='A RESET · B BACK')bad.push('the line reads "'+h+'"');
+ tap('a');if(S.cx!==1||S.drums!==0||S.poly||S.chance||G.au.wets.delay!==0)bad.push('A did not reset (cx '+S.cx+', drums '+S.drums+', delay '+G.au.wets.delay+')');if(S.mlv!==1||S.screen!=='menu')bad.push('A on RESET left the page')}
+catch(e){bad.push('threw '+(e&&e.message||e))}
+finally{P.text=ot;P.clear=oc;P.uline=ou;C2.ellipse=oe;G.loadPatch(keep);S.mlv=0;S.screen='play'}
+return (bad.length?'FAIL '+bad.join('; '):'ok')+' RESET (Build 69): the map alone, centred and large, five smooth orbits and no notches — inside the page only its numbers and the one word RESET; the line says A RESET · B BACK; A resets'})()
