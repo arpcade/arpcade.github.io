@@ -1230,7 +1230,7 @@ const LEAK = {seed: -1, leak: []}, leakOf = () => { if (LEAK.seed !== S.machSeed
 const GHOSTS = ['OFF', 'ECHO', 'CANON', 'HALO', 'SHADOW', 'MIRROR', 'ROUND', 'RIPPLE', 'SPARKLE', 'CHOIR'], GHOST_PLAN = [[], [[2, 'oct', .42]], [[3, 'up2', .44]], [[2, 'oct', .3], [3, 'up2', .34], [5, 'up1', .26]],
   [[0, 'dn', .4]], [[1, 'mir', .38]], [[4, 'same', .36], [8, 'same', .26]], [[1, 'dn1', .34], [2, 'dn2', .27], [3, 'dn3', .21]], [[4, 'oct2', .28]], [[0, 'up1', .26], [0, 'up2', .22]]];
 const ghostNote = (m, P, how) => { if (how === 'oct') return fold(m + 12); if (how === 'oct2') return fold(m + 24); if (how === 'dn') return fold(m - 12); if (how === 'same') return m;
-  const i = P.indexOf(m); if (i < 0) return fold(m + 12); if (how === 'mir') return P[P.length - 1 - i];
+  const i = P.indexOf(m); if (i < 0) { for (const d of [12, -12, 24, -24, 36, -36]) if (P.includes(m - d)) return fold(ghostNote(m - d, P, how) + d); return fold(m + 12) }   /* (Build 69) a note an octave or two from the pool (a lifted or hopped note, a leap): its ghost is found from the pool note and moved by the same octaves */ if (how === 'mir') return P[P.length - 1 - i];
   /* (Build 66 audit) any number of steps round the pool, an octave each time round — a one- or two-note pool never reads past its end (that was NaN) */
   const n = P.length, j = how[0] === 'd' ? i - +how.slice(2) : i + (how === 'up2' ? 2 : 1), jj = ((j % n) + n) % n; return fold(P[jj] + 12 * Math.floor(j / n)) };   // dn1 · dn2 · dn3 below · up · up2 above
 /* (Build 67 audit) CHANCE's rests for a lane, as one rule for the sound and the pictures: a steady yes or no per step, and the first step never rests.
