@@ -1218,7 +1218,7 @@ function dryPass(from, s0, Ln) { const L = R.lanesFor(S.pattern, S.cx, S.poly), 
 function heardPass() { const L = R.lanesFor(S.pattern, S.cx, S.poly), Ln = L.lanes[0].n, ph = phraseSteps(L), a = S.playing ? Math.max(0, live().step) : 0, s0 = a - (ph ? a % ph : a) % Ln; return dryPass(ph ? a - a % ph : s0, s0, Ln) }
 /* (Build 69) a machine's pass with LENGTH's answers and EVOLUTION's touches laid on (a LOCKED machine on a phrase is played dry instead) */
 function evoPass(v) { const L = R.lanesFor(S.pattern, S.cx, S.poly), P = pool(), pb = barSteps(L), ph = phraseSteps(L), hits = v.hits.slice(), notes = v.notes.slice();
-  for (let k = 0; k < v.len; k++) { const n = v.n0 + k; if (ph && hits[k] && P.length) notes[k] = phraseXf([notes[k]], Math.floor(n % ph / pb), n % pb, pb, P, () => remHits(n, L))[0]; const e = evoAt(n, L), tc = e && e.t; if (!tc) continue;
+  for (let k = 0; k < v.len; k++) { const n = v.n0 + k; if (ph && hits[k] && P.length) notes[k] = phraseXf([notes[k]], Math.floor(n % ph / pb), n % pb, pb, P, () => remHits(n, L), bassLow(n, L, P))[0]; const e = evoAt(n, L), tc = e && e.t; if (!tc) continue;
     if (hits[k]) { if (tc.rest) { hits[k] = false; notes[k] = null } else if (tc.hop) notes[k] = hopOf([notes[k]], tc.hop, P)[0] } else if (tc.add && P.length) { hits[k] = true; notes[k] = evoNote(tc, v.n0 + k, P) } }
   return Object.assign({}, v, {hits, notes}) }
 /* DRIFT on a plain direction: the figure slowly morphs, one step a chord tone up or down, now and then */
@@ -1249,9 +1249,11 @@ const PHRASE = {2: ['', 'AT'], 4: ['', 'A', 'L', 'AT'], 8: ['', 'A', '', 'AL', '
 const toneStep = (m, s, P) => { const pc = new Set(P.map(pcOf)); let x = m, k = Math.abs(s); for (let g = 0; k > 0 && g < 96; g++) { x += Math.sign(s); if (pc.has(pcOf(x))) k-- }
   while (x > P[P.length - 1] + 24) x -= 12; while (x < P[0] - 12) x += 12; x = fold(x); return S.engine === 0 ? bassFloor(x) : x };   // (Build 69) s chord tones up (or down) from m
 const runNote = (k, P) => { const id = R.DIRECTIONS[S.dir].id, n = P.length, t = /^(random|shuffle|once|walk|chord)$/.test(id) ? lowOf(P, 4) : MM[id] || id === 'order' ? 0 : R.cycle(id, n)[0], m = t < n / 2 ? ladder(P, t + 1 + k) : ladder(P, t - 1 - k); return S.engine === 0 ? bassFloor(m) : m };   // (Build 69) a run of chord tones k notes from its end, which lands beside the note the figure starts on
-const remHits = (n, L) => { const ln = L.lanes[0], pb = barSteps(L), ph = phraseSteps(L), did = R.DIRECTIONS[S.dir].id, own = !!MM[did] && machOwn(did, ln.n), mh = own && MM[did].steps ? MM[did].steps(machState(did, ln.n).r, ln.n) : null, rest = chanceRests(ln, own, did); let c = 0; for (let k = n + 1; k < n - n % pb + pb; k++) { const p = (ph ? k % ph : k) % ln.n; if ((mh ? mh[p] : ln.hits[p] || own) && !rest(p)) c++ } return c };   // (Build 69) the hits still to come in step n's bar
+const bassLow = (n, L, P) => ns => (S.engine === 0 || ((labPage() ? labTweak(labPage()).mono : monoNow()) && ns.every(m => m < P[0] + 12))) && remHits(n, L, true) === 0;   // (Build 69) the bar's first hit on a bass, or on a MONO line in its lowest octave
+const remHits = (n, L, before) => { const ln = L.lanes[0], pb = barSteps(L), ph = phraseSteps(L), did = R.DIRECTIONS[S.dir].id, own = !!MM[did] && machOwn(did, ln.n), mh = own && MM[did].steps ? MM[did].steps(machState(did, ln.n).r, ln.n) : null, rest = chanceRests(ln, own, did); let c = 0; for (let k = before ? n - n % pb : n + 1; k < (before ? n : n - n % pb + pb); k++) { const p = (ph ? k % ph : k) % ln.n; if ((mh ? mh[p] : ln.hits[p] || own) && !rest(p)) c++ } return c };   // (Build 69) the hits still to come in step n's bar
 const idxNear = (m, P) => { let b = 0; for (let i = 1; i < P.length; i++) if (Math.abs(P[i] - m) < Math.abs(P[b] - m)) b = i; return b };
-function phraseXf(ns, b, q, pb, P, rem) { const w = (PHRASE[S.plen] || [])[b]; if (!w || !P.length) return ns; const span = Math.max(2, Math.round(pb / 4)), ns0 = ns;
+function phraseXf(ns, b, q, pb, P, rem, low) { const w = (PHRASE[S.plen] || [])[b]; if (!w || !P.length || (low && low(ns))) return ns;   // (Build 69) low: a bass line's downbeat keeps the pitch the figure gave it (an answer must not sound like a new chord)
+  const span = Math.max(2, Math.round(pb / 4)), ns0 = ns;
   if (/[AB]/.test(w)) { const up = w.includes('A'); ns = ns.map(m => { if (up) return toneStep(m, 1, P); const i = P.indexOf(m); return i >= 0 ? P[P.length - 1 - i] : toneStep(m, -1, P) }) }
   if (w.includes('L') && q >= pb / 2) ns = ns.map(m => m + 12 <= Math.min(108, P[P.length - 1] + 12) ? m + 12 : m);
   if (w.includes('T') && q > 0 && rem() < span) ns = ns.length === 1 ? [runNote(rem(), P)] : ns0.map(m => toneStep(m, -1, P));
@@ -1301,7 +1303,7 @@ function emitStep(n, t0, step, L, P, order, shape, pk, note, event, tAt) { const
         const lk = st.leak[pos % 64]; if (lk) { idx = clamp(idx + lk, 0, P.length - 1); notes = [ln.leap && pos % 6 === 2 ? fold(P[idx] + 12) : P[idx]] } } }   // (Build 67 audit) a morphed step keeps its octave leap
     else { idx = li === 1 ? P.length - 1 : 0; notes = [fold(P[idx] + (li === 2 ? 12 : 0))] }
     let orn = false;   // (Build 69) orn: a step EVOLUTION filled (no GHOSTS on it)
-    if (li === 0 && notes.length) { const pb = barSteps(L); if (ph) { const xf = phraseXf(notes, Math.floor(nl / pb), n % pb, pb, P, () => remHits(n, L)); if (xf !== notes) { notes = xf; idx = idxNear(notes[0], P) } }   // (Build 69) LENGTH: this bar's answer to the phrase's first
+    if (li === 0 && notes.length) { const pb = barSteps(L); if (ph) { const xf = phraseXf(notes, Math.floor(nl / pb), n % pb, pb, P, () => remHits(n, L), bassLow(n, L, P)); if (xf !== notes) { notes = xf; idx = idxNear(notes[0], P) } }   // (Build 69) LENGTH: this bar's answer to the phrase's first
       if (tc && tc.rest) return; if (tc && tc.hop) notes = hopOf(notes, tc.hop, P) }   // (Build 69) EVOLUTION: a rest where a hit was, an octave hop
     else if (li === 0 && add && P.length) { notes = [evoNote(tc, n, P)]; idx = idxNear(notes[0], P); pi = -1; orn = true }   // (Build 69) EVOLUTION: a quiet chord tone on an empty step, or a fill's run
     if (!notes.length && !heard) return;
