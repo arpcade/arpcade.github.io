@@ -19,6 +19,10 @@ const WHITE = [242, 242, 242], LIGHT = [154, 154, 154], MID = [122, 122, 122], D
 
 const hiCv = document.getElementById('hi');
 const hi = new G.Hi(hiCv), vec = new G.Vec(document.getElementById('world')), au = new AU.Audio();
+// (Build 68) the output buffer: 'balanced' until the sound has broken up on this device (the runaway watch), then a longer one, remembered for every later launch — more delay, the same sound
+const LAT_KEY = 'arpcade.latency', LAT_STEPS = ['balanced', .04, .06, .1];
+let latStep = (() => { try { const k = LAT_STEPS.indexOf(JSON.parse(localStorage.getItem(LAT_KEY) || '"balanced"')); return k > 0 ? k : 0 } catch (e) { return 0 } })();
+au.latency = LAT_STEPS[latStep];
 /* every effect's level as the picture sees it (0..1): present() bends the worlds with these, and the worlds read them too */
 const fxPost = {crush: 0, fold: 0, drive: 0, lp: 0, hp: 0, wah: 0, flang: 0, phase: 0, chor: 0, trem: 0, delay: 0, ping: 0, verb: 0, t: 0, beat: 0};
 addEventListener('resize', () => { vec.fit(); hi.fit() });
@@ -1313,7 +1317,7 @@ function drumTick(a, B, q, t, no, ds, sk, kv) { if (B.k.includes(q)) a.drum(t, 0
 function schedule() {
   // the echoes are counted in the groove's own steps (a note you try with Y while stopped echoes in time too)
   { const G = R.lanesFor(S.pattern, S.cx, S.poly); au.groove(G.grid === 12 ? 3 : 4, swingNow(G, G.grid) > .5) }
-  if (!S.playing) return;
+  if (!S.playing) { diag.lastCall = 0; return }   // (Build 68) the time the music stands stopped is not a gap in the clock: the next call measures afresh
   const L = R.lanesFor(S.pattern, S.cx, S.poly), grid = L.grid, step = stepSeconds(grid), swing = swingNow(L, grid), tick = tickSec(grid), mul = R.RATES[S.rate].mul, perBar = Math.round(grid / mul);   // perBar: the arp's steps in one bar of the groove (HALF half as many, DOUBLE twice)
   const now = au.now(), horizon = now + (arc.on && S.screen === 'arcade' && !arc.settings ? (arc.lead = Math.min(AR.LEAD, (arc.lead || .2) + .1)) : (arFar(), arc.lead = .2));   // 200 ms ahead: handheld timers can stall ~100 ms · (Build 66) ARCADE: 1.85 s, so every note is on the road before it sounds
   diag.calls++; const gap = performance.now() - diag.lastCall; if (diag.lastCall) diag.maxGap = Math.max(diag.maxGap, gap); diag.lastCall = performance.now();
@@ -1364,10 +1368,21 @@ setInterval(() => { const ac = au.ac; if (!ac || ac.state !== 'running' || docum
   { const sn = S.engine + ':' + S.sound[S.engine] + ':' + S.lab; if (sn !== guard.snd) { guard.snd = sn; guard.bad = 99 } }   // (another sound: what it can carry is found out anew)
   const ts = ac.getOutputTimestamp ? ac.getOutputTimestamp() : null, c = ts && ts.contextTime ? ts.contextTime : ac.currentTime, p = ts && ts.performanceTime ? ts.performanceTime / 1000 : performance.now() / 1000;
   if (guard.c) { const lag = (p - guard.p) - (c - guard.c);   // how far the sound fell behind the clock on the wall in this second
-    if (lag > .05) { guard.ok = 0; guard.trips++; guard.bad = Math.min(guard.bad, guard.cap); const n = Math.max(6, guard.cap - 4); if (n !== guard.cap) { guard.cap = n; au.voiceCap(n); A.log('keep-up', {cap: n, lag: Math.round(lag * 1000)}) } }
+    if (lag > .05 + 2.5 * Math.max(0, (ac.baseLatency || 0) - .025) && ((ac.baseLatency || 0) <= .025 || rw.rate < .985)) { guard.ok = 0; guard.trips++;   // (Build 68) with a longer buffer than the usual the output clock moves in long steps: more is allowed, and the sound clock itself must be running slow
+      guard.bad = Math.min(guard.bad, guard.cap); const n = Math.max(6, guard.cap - 4); if (n !== guard.cap) { guard.cap = n; au.voiceCap(n); A.log('keep-up', {cap: n, lag: Math.round(lag * 1000)}) } }
     else if (guard.cap < Math.min(24, guard.bad - 2) && ++guard.ok >= 12) { guard.ok = 0; guard.cap = Math.min(24, guard.cap + 2); au.voiceCap(guard.cap) } }
   guard.c = c; guard.p = p }, 1000);
 A.guard = () => Object.assign({}, guard);
+// (Build 68) the runaway watch: once its audio thread falls behind, the browser makes up to 70 % more sound than plays and never catches up, so a sound clock 10 % off over four seconds, twice running, rebuilds with the next longer buffer
+const rw = {hist: [], bad: 0, trips: 0, last: -99, rate: 1, ac: null};
+setInterval(() => { const ac = au.ac, w = performance.now() / 1000; if (!ac || ac.state !== 'running' || document.hidden) { rw.hist.length = 0; rw.bad = 0; return }
+  if (rw.ac !== ac) { rw.ac = ac; rw.hist.length = 0; rw.bad = 0 }
+  rw.hist.push([w, ac.currentTime]); if (rw.hist.length > 5) rw.hist.shift(); if (rw.hist.length < 5) return;
+  const rate = (ac.currentTime - rw.hist[0][1]) / (w - rw.hist[0][0]); rw.rate = rate; rw.bad = rate > 1.1 || rate < .9 ? rw.bad + 1 : 0;
+  if (rw.bad >= 2 && S.playing && w - rw.last > 15) { rw.bad = 0; rw.last = w; rw.trips++; const was = au.latency;
+    if (latStep < LAT_STEPS.length - 1) { latStep++; try { localStorage.setItem(LAT_KEY, JSON.stringify(LAT_STEPS[latStep])) } catch (e) {} }
+    au.latency = LAT_STEPS[latStep]; A.log('runaway', {rate: +rate.toFixed(2), from: was, to: au.latency}); console.log('ARPCADE runaway: sound clock at ' + rate.toFixed(2) + ' of real time, rebuilt with buffer ' + au.latency); rebuildAudio('the sound clock ran away from real time', 1) } }, 1000);   // (the music rejoins a second later: the new sound system starts up in silence, not under a full arp)
+A.runaway = () => ({trips: rw.trips, rate: rw.rate, latency: au.latency, step: latStep});
 /* (Build 67 audit) a step that throws: the clock still moves past it (the same step used to be handed over again every 25 ms), the machine's memory is built afresh (a damaged one would throw on every step), and each distinct error goes to the console once, where a test can see it */
 let schedErr = '', inStep = 0; const schedSeen = {}; setInterval(() => { try { schedule() } catch (e) { const m = String(e && e.stack || e).slice(0, 300); if (inStep) { nextT += inStep; stepNo++; inStep = 0 } mst.key = ''; if (m !== schedErr) { schedErr = m; A.log('ERROR schedule', m); logFlush() } if (!schedSeen[m]) { schedSeen[m] = 1; console.error('ARPCADE schedule: ' + m) } } }, 25);
 /* diagnostics: in the Android app, every 5 s the device logs how the clock, sound and drawing are keeping up (read with adb logcat) */
@@ -1381,11 +1396,13 @@ setInterval(() => { const ac = au.ac; if (!ac) return; const w = performance.now
   hw.wall = w; hw.ct = ct; hw.skip += diag.skipped; hw.gap = Math.max(hw.gap, diag.maxGap); hw.s5 += diag.skipped; hw.g5 = Math.max(hw.g5, diag.maxGap); diag.skipped = 0; diag.maxGap = 0;   // (Build 67 audit) s5 · g5: the same two counts kept for the device's five-second line, which read them just after they were zeroed here and always said 0
   if (S.playing && ++hw.n % 6 === 0) { const p = A.perf || {n: 0, sum: 0, max: 0};
     A.log('health', {state: ac.state, sr: ac.sampleRate, out: Math.round((ac.outputLatency || ac.baseLatency || 0) * 1000), bpm: S.bpm, eng: S.engine, snd: S.sound[S.engine], cx: S.cx, skipped: hw.skip, timerGap: Math.round(hw.gap), frameMs: p.n ? +(p.sum / p.n).toFixed(1) : 0, voices: au.voices ? au.voices.length : 0, fx: Object.keys(au.wets).filter(k => au.wets[k] !== 0).map(k => k + ' ' + au.wets[k]), slowClock: hw.slow}); hw.skip = 0; hw.gap = 0; hw.slow = 0 } }, 5000);
+const dg = {w: 0, ct: 0, ac: null};   // (Build 68) the sound clock against the wall clock over each five seconds, for the device's line
 if (/[?&]native/.test(location.search)) setInterval(() => {
-  const ac = au.ac, p = A.perf || {n: 0, sum: 0, max: 0};
+  const ac = au.ac, p = A.perf || {n: 0, sum: 0, max: 0}, w = performance.now() / 1000, ct = ac ? ac.currentTime : 0, clock = ac && dg.ac === ac && dg.w && ac.state === 'running' ? +((ct - dg.ct) / (w - dg.w)).toFixed(3) : null; dg.w = w; dg.ct = ct; dg.ac = ac;
+  // (Build 68) clock: the sound clock against the wall (1.000 keeps time; 1.004 or more, a dropout) · lat: the buffer asked for · cap, keepUp: the keep-up guard · runaways: its rebuilds · voices: notes ringing on the audio thread
   console.log('ARPDIAG ' + JSON.stringify({playing: S.playing, engine: S.engine, sound: S.sound[S.engine], cx: S.cx, fxOn: Object.keys(au.wets).filter(k => au.wets[k] !== 0),
     audio: ac ? ac.state : 'none', sr: ac && ac.sampleRate, baseMs: ac && Math.round((ac.baseLatency || 0) * 1000), outMs: ac && Math.round((ac.outputLatency || 0) * 1000),
-    voices: au.voices ? au.voices.length : 0, skippedSteps: diag.skipped + hw.s5, timerMaxGapMs: Math.round(Math.max(diag.maxGap, hw.g5)), frameAvgMs: p.n ? +(p.sum / p.n).toFixed(1) : 0, artMs: +artMs.toFixed(1), artHalf, frameMaxMs: Math.round(p.max), frames: p.n}));
+    clock, lat: au.latency, cap: guard.cap, keepUp: guard.trips, runaways: rw.trips, voices: (au.voices ? au.voices.length : 0) + au.synthVoices(), skippedSteps: diag.skipped + hw.s5, timerMaxGapMs: Math.round(Math.max(diag.maxGap, hw.g5)), frameAvgMs: p.n ? +(p.sum / p.n).toFixed(1) : 0, artMs: +artMs.toFixed(1), artHalf, frameMaxMs: Math.round(p.max), frames: p.n}));
   hw.skip += diag.skipped; hw.gap = Math.max(hw.gap, diag.maxGap); diag.maxGap = 0; diag.skipped = 0; hw.s5 = 0; hw.g5 = 0; if (A.perf) { A.perf.n = 0; A.perf.sum = 0; A.perf.max = 0 }
 }, 5000);
 /* RANGE: three keyboards, each set to any octave (-3 … +3) or OFF. The arp plays the chord in every octave that's on. */
@@ -1408,7 +1425,7 @@ function octStep(d) { const i = S.octSel, cur = S.octs[i]; let nx;
 /* ───────── THE MENU'S CONTROLS (the two-level menu law, 2.36 — see press()) ─────────
    Every page is a list of controls, in reading order. pick: a choice (n options) · value: something that turns · act: a button · saves: the slots.
    box = where it sits on the page [x, y, w, h], from the page's corner — the white frame, and what a finger or the mouse hits. */
-const macro = (n, k) => ({n, get: () => shv(shapeNow(), k), step: d => { const sh = shapeNow(), v0 = shv(sh, k), v = clamp(v0 + d, 0, 10); if (v === v0) return; while (sh.length <= k) sh.push(SHAPE_DEF[sh.length]); sh[k] = v }, repeat: true});
+const macro = (n, k) => ({n, get: () => shv(shapeNow(), k), step: d => { const sh = shapeNow(), v0 = shv(sh, k), v = clamp(v0 + d, 0, 10); if (v === v0) return; while (sh.length <= k) sh.push(SHAPE_DEF[sh.length]); sh[k] = v; au.liveShape(S.engine, sndB(), sh, soundOpt({})) }, repeat: true});   // (Build 68) every step of a dial reaches the notes that ring now, not only the next ones
 const OCTS = [-3, -2, -1, 0, 1, 2, 3, null];
 /* ENGINE page (Build 62, Zac 12-17: "line up the engines screen left. then a list of all 9 engine sounds top to bottom. MONO/POLY on the bottom"):
    the three worlds stacked down the left, the nine sounds in one column beside them, MONO | POLY across the bottom */
@@ -1495,7 +1512,7 @@ const CTL = {
            box: () => S.bank && !S.recipe ? [4.5, 73, PW - 9, 84] : [4.5, 73, PW - 9, 94], tapBox: () => S.bank && !S.recipe ? [4.5, 73, PW - 9, 97] : null, hit: (x, y) => { const r = Math.floor((y - SAVE_Y + 2.5) / SAVE_ROW);   // (Build 65: on FACTORY eight rows, and a finger also reaches the RATE bar under them)
  return r < 0 || r >= (S.bank && !S.recipe ? FAC_ROWS : SAVE_ROWS) ? -1 : (S.bank ? S.facTop : S.saveTop) + r }},
           pickOf('BANK', () => 2, () => 1 - S.bank, i => { S.bank = 1 - i; S.replaceUntil = 0 }, () => [2, -2, PW - 4, 15])],   // ◀ FACTORY ▶ / ◀ USER ▶ (S.bank 1 = FACTORY)
-  EXPORT: [{n: 'EXPORT', k: 'act', act: () => exportNow(), box: () => [82.2, 24.4, 35.6, 36]}, pickOf('BARS', () => EXPORT_BARS.length, () => S.exportBars, i => { S.exportBars = i }, () => [45.3, 86.8, 109.4, 19.7])],   // in reading order: ▼ goes down the page
+  EXPORT: [{n: 'EXPORT', k: 'act', act: () => exportNow(), box: () => [82.2, 24.4, 35.6, 36], noFrame: true}, pickOf('BARS', () => EXPORT_BARS.length, () => S.exportBars, i => { S.exportBars = i }, () => [45.3, 86.8, 109.4, 19.7])],   // in reading order: ▼ goes down the page
   BUTTONS: [pickOf('LAYOUT', () => 2, () => layNow() === 'bottom' ? 1 : 0, i => setLay(i ? 'bottom' : 'right'), () => [48, 12, 104, 69], {keep: ['padLay', 'layout']})],   // (Build 62) for the controller in hand
   VISUAL: [pickOf('VIEW', () => 2, () => viewNow() === 'full' ? 1 : 0, i => setView(i ? 'full' : 'hand'), () => [35, 126, 130, 20], {keep: ['view']})],   // (Build 62) the selector under the picture   // (Build 61) ◀ THE HANDHELD ▶ / ◀ 4:3 FULL SCREEN ▶
   ARCADE: [{n: 'PLAY', k: 'act', act: () => arcOpen(), box: () => [20, 4, 160, 76], noFrame: true}],   // (Build 66) the picture and its lines are one big button
@@ -2290,9 +2307,9 @@ function drawMenu(t) {
     /* CHORDS and NOTES compete: the one the arp is playing wears the now-playing mark at the row's end (Zac 12-16) */
     if ((m.k === 'CHORDS' && !notesOn()) || (m.k === 'NOTES' && notesOn())) hi.text('▶', RAIL.x + RAIL.w - 4, cy - 1.7, {c: EMB, sc: .5, align: 'r'}) });
   /* THE PANEL: a 1-unit border and fine corner brackets; it never moves, only its inside changes */
-  { const x0 = PX - 4, y0 = PY - 4, x1 = PX + PW + 4, y1 = PY + PH + 4, k = 4.5;
-    hi.frame(x0, y0, x1 - x0, y1 - y0, HD);
-    for (const [x, y, dx, dy] of [[x0, y0, 1, 1], [x1 - .5, y0, -1, 1], [x0, y1 - .5, 1, -1], [x1 - .5, y1 - .5, -1, -1]]) { hi.uline(x, y, x + dx * k, y, BRK); hi.uline(x, y, x, y + dy * k, BRK) } }
+  { const x0 = PX - 4, y0 = PY - 4, x1 = PX + PW + 4, y1 = PY + PH + 4, k = 4.5, inP = S.mlv >= 1;   // (Build 68) the frame lights orange while you are inside the page (after ▶ or A from the list), so you always know whether the arrows move the list or the page
+    hi.frame(x0, y0, x1 - x0, y1 - y0, inP ? EMB : HD);
+    for (const [x, y, dx, dy] of [[x0, y0, 1, 1], [x1 - .5, y0, -1, 1], [x0, y1 - .5, 1, -1], [x1 - .5, y1 - .5, -1, -1]]) { hi.uline(x, y, x + dx * k, y, inP ? EMB : BRK); hi.uline(x, y, x, y + dy * k, inP ? EMB : BRK) } }
   S.field = inPage && cc ? S.ctl : -1; if (MENU[it].k === 'RANGE' && inPage) S.octSel = S.ctl;
   if (MENU[it].k === 'SAVES' && !inPage) { S.bank = 1; S.recipe = false }   // (Build 61, Zac 12-17: "when you hover over presets [it] should always show and lead with FACTORY, not USER")
   for (const q in chipHalf) delete chipHalf[q]; legends.length = 0;
@@ -2591,7 +2608,7 @@ function pgDrums(L) { const B = S.drums ? BEATS[S.drums].lv[S.drumLv] : null, sx
 /* EXPORT: what will be written, how long it is, and the one thing to choose — how many bars */
 function pgExport() {   // (Build 62, the menu law · 12-Export)
   const p = loopPlan(), now = nowS(), busy = S.exporting, said = busy || now < S.exportMsgUntil, c = said ? EMB : WHITE, g = hi.pen(c, 255, hi.lw * 1.15), x = PC, y = PY + 42.4, lift = busy ? (now * 2 % 1) * 3 : 0;
-  hi.frame(PX + 82.2, PY + 24.4, 35.6, 36, LIGHT);
+  hi.frame(PX + 82.2, PY + 24.4, 35.6, 36, S.field === 0 ? EMB : LIGHT);   // (Build 68) the EXPORT button lights orange while you are on it, as QUIT's does
   g.beginPath(); g.moveTo(x - 6.5, y + 1.5); g.lineTo(x - 6.5, y + 6.5); g.lineTo(x + 6.5, y + 6.5); g.lineTo(x + 6.5, y + 1.5); g.moveTo(x, y + 3 - lift); g.lineTo(x, y - 7 - lift); g.moveTo(x - 4, y - 3 - lift); g.lineTo(x, y - 7 - lift); g.lineTo(x + 4, y - 3 - lift); g.stroke();   // a tray, and an arrow rising out of it
   hi.text(said ? S.exportMsg : 'THE LOOP YOU HEAR', PC, PY + 68.3, TX(c, {align: 'c', track: 1.6}));
   { const v = EXPORT_BARS[S.exportBars] + (EXPORT_BARS[S.exportBars] > 1 ? ' BARS' : ' BAR'), on = S.field === 1; hi.frame(PX + 45.3, PY + 86.8, 109.4, 19.7, HD); hi.text(v, PC, PY + 93.3, TX(on && S.editing ? EMB : WHITE, {align: 'c', sc: .96, track: 1})); sideArrows(PX + 51, PX + 148.7, PY + 94, on) }
@@ -3021,7 +3038,7 @@ function pgAbout() {
 /* the ARPCADE mark: three white blocks climbing to an orange one (the logo), u = one block */
 function logoMark(cx, cy, u) { const x0 = cx - 2 * u, y0 = cy + u; hi.rect(x0, y0, u, u, WHITE); hi.rect(x0 + u, y0 - u, u, u, WHITE); hi.rect(x0 + 2 * u, y0 - 2 * u, u, u, WHITE); hi.rect(x0 + 3 * u, y0 - 3 * u, u, u, EMB) }
 function pgQuit() {   // (Build 62, the menu law · 17-Quit)
-  const cx = PC, cy = PY + 70.6; hi.frame(PX + 81.2, PY + 51.8, 37.6, 37.6, S.mlv === 1 ? WHITE : LIGHT); hi.ucirc(cx, cy + .8, 6.8, WHITE, 255, -Math.PI * .3, Math.PI * 1.3); hi.uline(cx, cy - 8, cx, cy, WHITE);   // the power mark
+  const cx = PC, cy = PY + 70.6; const lit = S.field === 0; hi.frame(PX + 81.2, PY + 51.8, 37.6, 37.6, lit ? EMB : LIGHT); hi.ucirc(cx, cy + .8, 6.8, lit ? EMB : WHITE, 255, -Math.PI * .3, Math.PI * 1.3); hi.uline(cx, cy - 8, cx, cy, lit ? EMB : WHITE);   // the power mark   // (Build 68) the button you are on lights orange, the colour of the A that presses it
   hi.text('STOP THE MUSIC', PC, PY + 100.9, {c: WHITE, sc: .96, track: 1.2, align: 'c'}); hi.text(window.ArpNative ? 'CLOSE ARPCADE' : 'BACK TO THE TITLE', PC, PY + 114, {c: LIGHT, sc: .61, track: .9, align: 'c'});   // (Build 67 audit) inside the Android app QUIT closes the app, so the line says so
 
 }
@@ -3475,14 +3492,14 @@ function watchAc(ac) { if (!ac) return; A.log('audio ' + ac.state, {sr: ac.sampl
 /* THE WATCHDOG: while playing, once a second, the audio clock must have moved. Frozen twice in a row while it claims to be running =
    a broken sound system: build a fresh one (the music carries on from the same place; a phone may need one tap to let it start). */
 let rebErr = '';
-function rebuildAudio(why) { const was = au.ac && au.ac.state; A.log('SOUND REBUILT', {why, was}); logFlush();
+function rebuildAudio(why, lead) { const was = au.ac && au.ac.state; A.log('SOUND REBUILT', {why, was}); logFlush();
   const bt = S.screen === 'boot' && (S.boot.phase === 'intro' || S.boot.phase === 'title') ? bootTime() : null;   // (Build 67 audit) the title's own time, carried over to the new clock (it fell back to zero: a black title, then the whole launch again)
   try { au.rebuild() } catch (e) { A.log('ERROR rebuild', String(e)); if (rebErr !== String(e)) { rebErr = String(e); console.error('ARPCADE rebuild: ' + rebErr) } if (!au.dead) toast('PRESS ANY BUTTON FOR SOUND'); return }
   if (bt !== null) { S.boot.handles = []; S.boot.bed = null; S.boot.t0 = au.ac ? au.heard() - bt : 0; S.boot.wall0 = nowS() - bt }
   arc.notes.length = 0; arc.bars.length = 0; arc.ghosts.length = 0; arc.lastT = arc.dryT = -9; arc.mp = -1; /* (Build 67 audit) and all it remembered on the old clock: the road stayed empty until the new clock caught the old one up */   // (Build 66 audit) ARCADE's chart belonged to the old clock
   /* the music comes back ON A BAR LINE: the arp jumps to the start of its next bar and the drums rejoin on that same line, so the two can never
      come back out of step with each other (Zac 12-15: "my clock just got OFF on the nova") */
-  const pb = Math.round(R.lanesFor(S.pattern, S.cx, S.poly).grid / R.RATES[S.rate].mul); stepNo = Math.ceil(stepNo / pb) * pb; nextT = au.now() + .1; drumT = nextT; drumNo = 0; au.rptLive(false);
+  const pb = Math.round(R.lanesFor(S.pattern, S.cx, S.poly).grid / R.RATES[S.rate].mul); stepNo = Math.ceil(stepNo / pb) * pb; nextT = au.now() + (lead || .1); drumT = nextT; drumNo = 0; au.rptLive(false);
   barTimes.length = 0; events.length = 0; stepLog.length = 0; watchAc(au.ac);
   if (!au.ready()) toast(au.dead ? 'COULD NOT START THE SOUND' : 'PRESS ANY BUTTON FOR SOUND') }
 au.retry = () => rebuildAudio('asked again after a refusal');   // (Build 67 audit) the sound engine calls this on a press after a rebuild was refused
