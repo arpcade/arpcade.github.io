@@ -1,0 +1,14 @@
+[
+ {
+  "wait": 800
+ },
+ {
+  "eval": "(()=>{const G=ARP.game,S=G.S;if(S.screen==='boot')G.enterPlay();if(S.playing){G.press('select');G.release('select')}S.evo=6;S.plen=8;return 'ok'+' EVO step 1: EVOLUTION 6 and LENGTH 8 set (Build 69)'})()"
+ },
+ {
+  "reload": true
+ },
+ {
+  "eval": "(()=>{const S=ARP.game.S;return (S.evo===6&&S.plen===8?'ok ':'FAIL ')+'EVO EVOLUTION and LENGTH come back after a restart (Build 69): '+S.evo+' · '+S.plen})()"
+ }
+]
