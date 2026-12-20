@@ -389,7 +389,7 @@ function dsp() {
      wash. Inside it: every line drifts slowly (a lush, never-metallic tail) and a damping filter per line lets the highs die first, as in a real
      room. 'size' is the decay time (RT60, seconds); 'damp' the frequency where the tail starts losing its top. */
   class ArpVerb extends AudioWorkletProcessor {
-    static get parameterDescriptors() { return [{name: 'size', defaultValue: 2.6, minValue: .3, maxValue: 8, automationRate: 'k-rate'}, {name: 'damp', defaultValue: 5200, minValue: 800, maxValue: 16000, automationRate: 'k-rate'}] }
+    static get parameterDescriptors() { return [{name: 'size', defaultValue: 2.6, minValue: .3, maxValue: 8, automationRate: 'k-rate'}, {name: 'damp', defaultValue: 5200, minValue: 800, maxValue: 16000, automationRate: 'k-rate'}, {name: 'pre', defaultValue: .021, minValue: 0, maxValue: .085, automationRate: 'k-rate'}] }   // (Build 69) pre: REVERB's PRE-DELAY, in seconds
     constructor(opt) { super(); const po = (opt && opt.processorOptions) || {}, k = sampleRate / 48000; this.end = po.endFrame || 0;
       this.len = [1531, 1847, 2087, 2341, 2633, 2903, 3209, 3541].map(v => Math.round(v * k)); this.line = this.len.map(n => ring(n + 64)); this.lp = new Float32Array(8);
       this.ph = this.len.map((_, i) => i * 1.7); this.rate = [.13, .21, .29, .37, .47, .61, .79, 1.03]; this.dep = 7 * k;
@@ -401,10 +401,10 @@ function dsp() {
       const rt = P.size[0], dc = 1 - Math.exp(-TAU * P.damp[0] / sampleRate), sr = sampleRate; if (rt !== this.rt0) { this.rt0 = rt; this.g = this.len.map(n => Math.pow(10, -3 * n / (rt * sampleRate))) } const g = this.g;
       // (Build 68) what does not change between samples (each line's drift step, the reflections' times and levels) is read once per block: the same numbers, less work
       if (!this.dph) { this.dph = this.rate.map(r => TAU * r / sr); this.erT = this.er.map(e => e[0]); this.erL = this.er.map(e => e[1]); this.erR = this.er.map(e => e[2]); this.v = new Float32Array(8) }
-      const pre = this.pre, preT = this.preT, ap = this.ap, na = ap.length, erT = this.erT, erL = this.erL, erR = this.erR, ne = erT.length, v = this.v, ph = this.ph, dph = this.dph, lp = this.lp, line = this.line, len = this.len, dep = this.dep;
+      const pre = this.pre, want = Math.round(P.pre[0] * sr), ap = this.ap, na = ap.length, erT = this.erT, erL = this.erL, erR = this.erR, ne = erT.length, v = this.v, ph = this.ph, dph = this.dph, lp = this.lp, line = this.line, len = this.len, dep = this.dep;
       for (let i = 0; i < N; i++) {
-        const x = iL ? (iL[i] + iR[i]) * .5 : 0; put(pre, x);
-        let d = tap(pre, preT);
+        const x = iL ? (iL[i] + iR[i]) * .5 : 0; put(pre, x); if (this.preT !== want) this.preT += Math.max(-.05, Math.min(.05, want - this.preT));   // (Build 69) a new PRE-DELAY glides there
+        let d = tap(pre, this.preT);
         for (let k = 0; k < na; k++) { const a = ap[k], b = tap(a.r, a.r.n - 2), y = b - a.g * d; put(a.r, d + a.g * y); d = y }   // the diffusers
         let el = 0, er = 0; for (let k = 0; k < ne; k++) { const w = tap(pre, erT[k]); el += w * erL[k]; er += w * erR[k] }   // early reflections
         let sum = 0;
@@ -536,7 +536,7 @@ function dsp() {
      WAVEFOLD: a smooth sine folder. 'drive' 0..1 glides, so turning the dial never clicks. */
   const lch = x => { const a = Math.abs(x); return a > 15 ? a - Math.LN2 : Math.log(Math.cosh(x)) };   // log cosh: the anti-derivative of tanh
   class ArpDrive extends AudioWorkletProcessor {
-    static get parameterDescriptors() { return [{name: 'drive', defaultValue: 0, minValue: 0, maxValue: 1, automationRate: 'k-rate'}] }
+    static get parameterDescriptors() { return [{name: 'drive', defaultValue: 0, minValue: 0, maxValue: 1, automationRate: 'k-rate'}, {name: 'tone', defaultValue: 1, minValue: .1, maxValue: 4, automationRate: 'k-rate'}] }   // (Build 69) tone: DRIVE's TONE, x the corner (1 = as designed)
     constructor(opt) { super(); const po = (opt && opt.processorOptions) || {}; this.end = po.endFrame || 0; this.fold = !!po.fold; this.d = 0;
       this.st = [{x: 0, h: 0, l: 0, dc: 0, dx: 0}, {x: 0, h: 0, l: 0, dc: 0, dx: 0}] }
     shape(c, x) {   // one sample through the curve (ADAA): (F(x) - F(previous x)) / step, or the curve itself when the step is tiny
@@ -546,7 +546,7 @@ function dsp() {
       return Math.abs(dx) < 1e-5 ? Math.tanh((x + p) * .5 + B) - TB : (lch(x + B) - lch(p + B)) / dx - TB }
     process(ins, outs, P) {
       const inp = ins[0], out = outs[0], N = out[0].length, sr = sampleRate, hc = 1 - Math.exp(-TAU * 90 / sr), dcc = 1 - Math.exp(-TAU * 12 / sr);
-      const lc = 1 - Math.exp(-TAU * (9000 - 4500 * this.d) / sr);   // the tone's corner follows the drive (which glides): once a block
+      const lc = 1 - Math.exp(-TAU * Math.min(.45 * sr, (9000 - 4500 * this.d) * P.tone[0]) / sr);   // the tone's corner follows the drive (which glides): once a block
       for (let ch = 0; ch < 2; ch++) { const o = out[ch] || out[0], x0 = inp && (inp[ch] || inp[0]), c = this.st[ch]; let d = this.d;
         for (let i = 0; i < N; i++) { d += (P.drive[0] - d) * .002 * (48000 / sr); const pre = this.fold ? .6 + d * 2.4 : 1 + d * 9;
           let x = x0 ? x0[i] : 0; if (!this.fold) { c.h += (x - c.h) * hc; x -= c.h }   // the rumble cut (DISTORT)
