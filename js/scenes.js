@@ -376,9 +376,12 @@ const BP = {ink: [242, 242, 242], g1: [154, 154, 154], g2: [102, 102, 102], g3: 
    own orbit and moon; the planet's phase grows from a thin crescent to full as the complexity rises. ───────── */
 const ORB = {cx: W / 2, cy: 114, R: 30, tilt: .46, rings: [76, 102, 128]};   // (Build 64, Zac 12-18: "not overlapping each other in a weird way") tipped open enough that no orbit crosses the planet's face
 const ORB_SC = 141, CROPS = [[8, 24, 1, 1], [W - 8, 24, -1, 1], [8, 206, 1, -1], [W - 8, 206, -1, -1]];   // the outer scale ring's radius · the four crop marks round the chart (their corner, then which way their arms point)
-/* (Build 68) the corner stars' four paths: from a crop mark's corner straight toward the planet's centre, ending just outside the tips of the outer
-   ring's ticks, so a star never crosses or touches any ring. Mirror images, left to right and (to within the chart's 2 units) top to bottom. */
-const CORNER = CROPS.map(([px, py]) => { const dx = px - ORB.cx, dy = py - ORB.cy, e = ORB_SC + 7, s = 1 / Math.hypot(dx / e, dy / (e * ORB.tilt)); return [px, py, ORB.cx + dx * s, ORB.cy + dy * s] });
+/* (Build 68) the corner stars' four paths: from a crop mark's corner straight toward a world's centre. (Build 70, Zac 12-20: "even those ones are getting a
+   little bit too close to the outer Saturn ring. I want it to have a little more space") each stops a quarter of the way short of the world's outer edge —
+   a clear gap, never touching a ring. Mirror images, left to right and (to within 2 units) top to bottom. edge(dx, dy): how far toward the centre the edge is */
+const cornerPaths = (ox, oy, edge) => CROPS.map(([px, py]) => { const dx = px - ox, dy = py - oy, s = 1 - .75 * (1 - edge(dx, dy)); return [px, py, ox + dx * s, oy + dy * s] });
+const CORNER = cornerPaths(ORB.cx, ORB.cy, (dx, dy) => 1 / Math.hypot(dx / (ORB_SC + 5), dy / ((ORB_SC + 5) * ORB.tilt)));   // BASS: the outer scale ring's tick tips
+const LEAD_CORNER = cornerPaths(W / 2, 115, (dx, dy) => 98 / Math.hypot(dx, dy));   // LEAD: the ends of its dashed spokes, its outermost line
 function Saturn() { this.stars = []; for (let k = 0; this.stars.length < 28 && k < 400; k++) { const x = 8 + hash(k, 71) * 148, y = 27 + hash(k, 72) * 176, ex = (x - ORB.cx) / 151, ey = (y - ORB.cy) / (141 * ORB.tilt + 8);   // (Build 64, Zac 12-18: "twinkling stars should be outside of the orbit") only beyond the outer scale, clear of the two waves
     if (ex * ex + ey * ey > 1 && !(x > 92 && (Math.abs(y - 34) < 11 || Math.abs(y - 194) < 11))) this.stars.push([x, y], [W - x, y]) }   // mirrored pairs (symmetry everywhere), clear of the centre line's labels and the corner readings
   this.rip = []; this.flash = 0 }
@@ -435,11 +438,28 @@ function plateLines(p, sg, cx, cy, R) { for (let q = 0; q < sg.length; q += 4) {
 const wahPulse = c => { const w = (c.fx && c.fx.wah) || 0; return w > .02 ? w * (.5 + .5 * Math.sin((c.t || 0) * Math.PI * (c.beat || 2))) : 0 };
 /* the smooth layer's colours (the same palette as everywhere else) */
 const C = {ink: '#f2f2f2', g1: '#9a9a9a', g2: '#666666', g3: '#3a3a3a', g4: '#242424', or: '#fb5701', blk: '#080808', fill: '#e8e8e8', emb: 'rgba(251,87,1,.42)', cream: '#f2f2f2', red: '#fb5701', hot: '#ffffff', edge: '#fb5701'};   // (Build 63, Zac 12-17: "It's all black, white, gray, and orange") one orange, fainter where it is further
+/* THE CORNER STARS (Build 68 · Build 70): rare, and only when the music is genuinely intense. Four stars leave the four corners at once and streak straight
+   in toward the world's centre, easing to a stop a clear gap short of its outer ring and fading there. (Build 70, Zac 12-20: "a little more rare ... once
+   every 4, 8, 16, 32 bars") they are only ever thought of on an eight-bar line, never within sixteen bars of the last, and then with odds set by the bar just
+   heard: none below level 7; at level 8 with nearly every step sounding loud, one line in two — about one every 24 bars. DELAY or PING PONG sends their
+   echoes down the same paths. BASS and LEAD use it, each with its own four paths. */
+function cornerStars(o, c, bm, v, paths) { const x = v.ctx, t = c.t, cs = o.cs || (o.cs = []), st = c.steps || 1; for (let li = 0; li < 3; li++) if (c.hits[li] && c.hits[li].fresh) o.nbC = (o.nbC || 0) + 1;
+  o.lvA = (o.lvA || 0) + ((c.m && c.m.rms) || 0) * st; o.lvW = (o.lvW || 0) + st;
+  if (bm.kT === t && ((bm.beat % 4) + 4) % 4 === 0) { const nb = o.nbC || 0, lv = o.lvA / Math.max(1e-6, o.lvW), bar = Math.floor(bm.beat / 4); o.nbC = 0; o.lvA = o.lvW = 0;
+    if (((bar % 8) + 8) % 8 === 0 && !(bar - (o.csBar == null ? -99 : o.csBar) < 16 && bar >= o.csBar)) { const cw = smooth01((c.cx - 6) / 2), busy = cw * cw * smooth01((nb - 8) / 7) * smooth01((lv - .3) / .25);
+      if (busy > 0 && hash(Math.floor(bar / 8), 347) < .5 * busy) { o.csBar = bar; const f = c.fx || {}, pg = (f.ping || 0) > (f.delay || 0), fe = Math.max(f.delay || 0, f.ping || 0), dT = (c.echo && c.echo[pg ? 1 : 0]) || .5, E = Math.round(3 * fe), fb = .3 + .3 * fe;
+        for (let k = 0; k <= E; k++) cs.push({t0: t + k * dT, al: Math.pow(fb, k)}) } } }
+  const DUR = .7; keep(cs, t, DUR);
+  for (const s of cs) { const p = (t - s.t0) / DUR; if (p < 0) continue; const e = 1 - Math.pow(1 - p, 3), tl = .42 * Math.sin(Math.PI * p), lum = s.al * Math.sqrt(Math.sin(Math.PI * p));   // eased into its stop; the tail grows and draws back into the head as it stops
+    for (let b = 0; b < 5; b++) { const u1 = e - tl * b / 5, u0 = Math.max(0, e - tl * (b + 1) / 5); if (u1 <= u0) break; x.globalAlpha = lum * (1 - b / 5) * .95; const pp = v.pen(b ? C.ink : C.hot, 1.15 - b * .1); pp.beginPath();
+      for (const q of paths) { pp.moveTo(q[0] + (q[2] - q[0]) * u0, q[1] + (q[3] - q[1]) * u0); pp.lineTo(q[0] + (q[2] - q[0]) * u1, q[1] + (q[3] - q[1]) * u1) } pp.stroke() }   // the tail in five fading lengths, all four stars in each stroke
+    x.globalAlpha = lum; for (const q of paths) v.disc(q[0] + (q[2] - q[0]) * e, q[1] + (q[3] - q[1]) * e, 1.1, C.hot) }
+  x.globalAlpha = 1 }
 Saturn.prototype.draw = function (g, c) {
   const v = c.vx; if (!v) return; const x = v.ctx, t = c.t, I = c.I, PI = Math.PI, {cx, cy, R, tilt, rings} = ORB, SC = ORB_SC;
   const lanes = c.lanes && c.lanes.length ? c.lanes : [{n: 16, hits: []}], h0 = c.hits[0];
   if (h0.fresh) this.flash = 1; this.flash *= Math.pow(.86, c.steps || 1);
-  c.ownShots = true;   // (Build 68) this world draws its own shooting stars, from the crop marks (see THE CORNER STARS): the sky leaves its own out
+  c.ownShots = CORNER;   // (Build 68) this world draws its own shooting stars, from the crop marks (see cornerStars): the sky leaves its own out
   /* (Build 68) CALM: 0 up to level 5, 1 at level 8. The things that are not the notes themselves (the stars' flashes, the beat's moon, the planet's
      turning) come in with it, so at the lower levels the arp's moon and the pulse on the one lead the eye, and only at the top does everything fire */
   const calm = smooth01((c.cx - 5) / 3);
@@ -543,22 +563,7 @@ Saturn.prototype.draw = function (g, c) {
   if (c.wave) { const src = c.wave, M = src.length, wv2 = this.wv && this.wv.length === M ? this.wv : (this.wv = new Float32Array(M)), kf = 1 - Math.pow(.7, c.steps || 1); for (let q = 0; q < M; q++) wv2[q] += (src[q] - wv2[q]) * kf;
     const p = v.pen(C.or, 1.1); x.globalAlpha = .95;   /* (Build 64, Zac 12-18: "a little more color") the sound itself, in the orange */ p.beginPath();
     for (let sg = -1; sg <= 1; sg += 2) { const yy = sg > 0 ? 194 : 34; for (let q = 0; q < M; q++) { const u = q / (M - 1), X = cx - 62 + u * 124, Y = yy - sg * Math.max(-1, Math.min(1, wv2[q] * 2.2)) * 7 * Math.sin(PI * u); if (q) p.lineTo(X, Y); else p.moveTo(X, Y) } } p.stroke(); x.globalAlpha = 1 }
-  /* THE CORNER STARS (Build 68): rare, and only when the music is genuinely intense. On the one of a four-bar phrase, at level 7 or 8, with a busy bar just
-     heard (many notes) played loud, four stars leave the four crop marks at once and streak straight in toward the planet, landing just outside the outer
-     ring's ticks and fading there — never into the rings. The odds are the music's: none below level 7, about one phrase in four at level 8 with nearly
-     every step sounding loud, a small fraction of that at level 7. DELAY or PING PONG sends their echoes down the same paths. */
-  { const cs = this.cs || (this.cs = []), st = c.steps || 1; for (let li = 0; li < 3; li++) if (c.hits[li] && c.hits[li].fresh) this.nbC = (this.nbC || 0) + 1;
-    this.lvA = (this.lvA || 0) + ((c.m && c.m.rms) || 0) * st; this.lvW = (this.lvW || 0) + st;
-    if (bm.kT === t && ((bm.beat % 4) + 4) % 4 === 0) { const nb = this.nbC || 0, lv = this.lvA / Math.max(1e-6, this.lvW); this.nbC = 0; this.lvA = this.lvW = 0;
-      if (((bm.beat % 16) + 16) % 16 === 0) { const cw = smooth01((c.cx - 6) / 2), busy = cw * cw * smooth01((nb - 8) / 7) * smooth01((lv - .3) / .25);
-        if (busy > 0 && hash(Math.floor(bm.beat / 16), 347) < .25 * busy) { const f = c.fx || {}, pg = (f.ping || 0) > (f.delay || 0), fe = Math.max(f.delay || 0, f.ping || 0), dT = (c.echo && c.echo[pg ? 1 : 0]) || .5, E = Math.round(3 * fe), fb = .3 + .3 * fe;
-          for (let k = 0; k <= E; k++) cs.push({t0: t + k * dT, al: Math.pow(fb, k)}) } } }
-    const DUR = .7; keep(cs, t, DUR);
-    for (const s of cs) { const p = (t - s.t0) / DUR; if (p < 0) continue; const e = 1 - Math.pow(1 - p, 3), tl = .42 * Math.sin(PI * p), lum = s.al * Math.sqrt(Math.sin(PI * p));   // eased into its landing; the tail grows and draws back into the head as it lands
-      for (let b = 0; b < 5; b++) { const u1 = e - tl * b / 5, u0 = Math.max(0, e - tl * (b + 1) / 5); if (u1 <= u0) break; x.globalAlpha = lum * (1 - b / 5) * .95; const pp = v.pen(b ? C.ink : C.hot, 1.15 - b * .1); pp.beginPath();
-        for (const q of CORNER) { pp.moveTo(q[0] + (q[2] - q[0]) * u0, q[1] + (q[3] - q[1]) * u0); pp.lineTo(q[0] + (q[2] - q[0]) * u1, q[1] + (q[3] - q[1]) * u1) } pp.stroke() }   // the tail in five fading lengths, all four stars in each stroke
-      x.globalAlpha = lum; for (const q of CORNER) v.disc(q[0] + (q[2] - q[0]) * e, q[1] + (q[3] - q[1]) * e, 1.1, C.hot) }
-    x.globalAlpha = 1 }
+  cornerStars(this, c, bm, v, CORNER);
 };
 
 /* the sign above the PADS sun (Build 66, Zac 12-18: "I want that shape on top of the sunset water image to be a 3-dimensional shape" · of LEAD's side
@@ -752,6 +757,7 @@ Sculpture.prototype.draw = function (g, c) {
   const v = c.vx; if (!v) return; const x = v.ctx, t = c.t, I = c.I, PI = Math.PI, cx = W / 2, cy = 115, RR = 86, pcs = c.pcs || [0, 4, 7], at = k => -PI / 2 + k / 12 * TAU;
   glitter(v, c, this, this.stars);   // (Build 62) the stars ping on the notes
   const bm = beatMem(this, c), kE = bm.kT > -9 ? Math.exp(-(t - bm.kT) / .2) : 0;
+  c.ownShots = LEAD_CORNER;   // (Build 70, Zac 12-20: LEAD's shooting stars "need to copy the format ... for the Saturn shooting stars") its own corner stars, drawn last; the sky leaves its streaks out
   // the ring: one cream circle inside a fine scale. Its twelve ticks are the twelve notes, the chord's root at twelve o'clock, so the chord you are
   // playing sits on the ring as a set of nodes — change the chord and the nodes move.
   { const p = v.pen(C.g4); p.setLineDash([1, 2.8]); p.beginPath(); for (let k = 0; k < 6; k++) { const a = k / 6 * PI + PI / 12; p.moveTo(cx + Math.cos(a) * 98, cy + Math.sin(a) * 98); p.lineTo(cx - Math.cos(a) * 98, cy - Math.sin(a) * 98) } p.stroke(); p.setLineDash([]) }
@@ -836,6 +842,7 @@ Sculpture.prototype.draw = function (g, c) {
         if (e < 1 && Math.abs(ang - ang0) > .01) { x.globalAlpha = .9 * (1 - e * .5); v.ell(cx, cy, R1, R1, C.or, 1.6, Math.min(ang, ang0), Math.max(ang, ang0)); x.globalAlpha = 1 }   // it zips along the ring, a stroke of orange behind it
         const hw = 2.1 + 1.5 * hit, ht = 4.2; x.beginPath(); x.moveTo(cx + ca * R1 - sa * hw, cy + sa * R1 + ca * hw); x.lineTo(cx + ca * (R1 + ht), cy + sa * (R1 + ht)); x.lineTo(cx + ca * R1 + sa * hw, cy + sa * R1 - ca * hw); x.closePath();   // its base on the ring, its point outward, its tip just touching the notched ring (Build 64, Zac 12-18): a hit widens it, never lengthens it
         x.globalAlpha = .35 + .6 * hit; x.fillStyle = C.or; x.fill(); x.globalAlpha = 1; v.pen(C.or, 1); x.stroke() } } }
+  cornerStars(this, c, bm, v, LEAD_CORNER);
 };
 
 /* ───────── THE INSTRUMENTS: the same four in every world, one small reading in each corner and nothing more:
@@ -872,7 +879,7 @@ Sky.prototype.back = function (v, c) { const x = v.ctx, f = c.fx || {}, t = c.t 
     x.globalAlpha = 1 }
 };
 /* in front of the world: the shooting stars and the comets */
-Sky.prototype.front = function (v, c) { const x = v.ctx, f = c.fx || {}, t = c.t || 0, beat = c.beat || 2, bl = 1 / beat, [dT, pT] = c.echo || [2 * bl, bl], h0 = c.hits && c.hits[0], own = !!c.ownShots;   // (Build 68) own: the world draws its own shooting stars (BASS)
+Sky.prototype.front = function (v, c) { const x = v.ctx, f = c.fx || {}, t = c.t || 0, beat = c.beat || 2, bl = 1 / beat, [dT, pT] = c.echo || [2 * bl, bl], h0 = c.hits && c.hits[0], own = c.ownShots || null;   // (Build 68) own: the world draws its own shooting stars (BASS, and LEAD from Build 70): its four corner paths
   if (own) { this.star = null; this.shots.length = 0 }
   /* (Build 68) band: a world that keeps a band of sky for its stars (PADS: the sky above the flock). There every shooting star and comet flies inside it,
      nearly level, so none crosses the birds; the next frame's back() leaves REVERB's scattered stars out */
@@ -901,10 +908,10 @@ Sky.prototype.front = function (v, c) { const x = v.ctx, f = c.fx || {}, t = c.t
     for (let k = 0; k < 3; k++) { const u = (ph + k) / 3, r = 14 + u * 118; x.globalAlpha = (1 - u) * .55; v.ell(W / 2, 114, r, r * .78, SKY.amber, 1) } x.globalAlpha = 1 }
   if (f.flang > .02 && !own) { const ph = ((c.bars || 0) % 1), tri = ph < .5 ? ph * 2 : 2 - ph * 2, hx = 20 + 118 * smooth01(ph), hy = band ? (band[0] + band[1]) / 2 + 3 * Math.sin(ph * Math.PI) : 56 + 26 * Math.sin(ph * Math.PI);   // the jet you can see: two comets meet in the middle and part again, once a bar
     for (const side of [-1, 1]) streak(side < 0 ? hx : W - hx, hy, side < 0 ? 1 : -1, band ? .04 : .18, 20 + 26 * f.flang, f.flang * (.45 + .55 * tri), SKY.amber) ; x.globalAlpha = 1 }
-  /* (Build 68) in BASS the two comets ride the top two corner stars' paths instead: in from the crop marks to the outer ring's edge and back, once a bar,
+  /* (Build 68) in BASS (and LEAD, Build 70) the two comets ride the top two corner stars' paths instead: in from the corners to where the stars stop and back, once a bar,
      their tails kept on the path, so nothing streaks into the rings */
   if (f.flang > .02 && own) { const ph = ((c.bars || 0) % 1), tri = ph < .5 ? ph * 2 : 2 - ph * 2, u = smooth01(tri), a = f.flang * (.45 + .55 * tri);
-    for (let k = 0; k < 2; k++) { const q = CORNER[k], L = Math.hypot(q[2] - q[0], q[3] - q[1]), ux = (q[2] - q[0]) / L, uy = (q[3] - q[1]) / L, inw = ph < .5, len = Math.min(20 + 26 * f.flang, (inw ? u : 1 - u) * L);
+    for (let k = 0; k < 2; k++) { const q = own[k], L = Math.hypot(q[2] - q[0], q[3] - q[1]), ux = (q[2] - q[0]) / L, uy = (q[3] - q[1]) / L, inw = ph < .5, len = Math.min(20 + 26 * f.flang, (inw ? u : 1 - u) * L);
       if (len > .5) streak(q[0] + ux * L * u, q[1] + uy * L * u, inw ? ux : -ux, inw ? uy : -uy, len, a, SKY.amber) } x.globalAlpha = 1 } };
 A.scenes = { Boot, Saturn, Ocean, Sculpture, Sky, SOLIDS, hudMini, blockSVG: HOME.blockSVG, HOME_T: HOME.T };
 })(typeof window !== 'undefined' ? (window.ARP = window.ARP || {}) : (globalThis.ARP = globalThis.ARP || {}));
