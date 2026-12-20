@@ -6,4 +6,4 @@
     const by = {}; for (const k in fig) (by[fig[k]] = by[fig[k]] || []).push('C' + k); for (const f in by) if (by[f].length > 1) bad.push(by[f].join(' and ') + ' draw one figure (' + f + ')');
     for (const [sym, exp] of [['', '4:5:6'], ['m', '10:12:15'], ['7', '4:5:6:7'], ['m7', '10:12:15:18'], ['maj7', '8:10:12:15'], ['9', '8:9:10:12:14'], ['m9', '10:11:12:15:18'], ['7♭9', '16:17:20:24:28'], ['13', '8:9:10:12:13:14'], ['7sus4', '8:11:12:14']]) if (fig[sym] !== exp) bad.push('C' + sym + ' draws ' + fig[sym] + ', not ' + exp) }
   finally { G.loadPatch(keep); [S.screen, S.menuIdx, S.mlv, S.ctl] = scr }
-  return (bad.length ? 'FAIL ' + bad.slice(0, 4).join('; ') : 'ok') + ' the LEAD world draws a different figure for each of the 42 chords (a minor ninth no longer draws the dominant ninth’s)' })()) } catch (e) { return 'FAIL threw: ' + (e && e.message || e) } })()
+  return (bad.length ? 'FAIL ' + bad.slice(0, 4).join('; ') : 'ok') + ' the LEAD world draws a different figure for each of the ' + T.QUALITIES.length + ' chords (a minor ninth no longer draws the dominant ninth’s)' })()) } catch (e) { return 'FAIL threw: ' + (e && e.message || e) } })()
