@@ -52,7 +52,7 @@ def main(out):
              # FACTORY presets, LAB patches — is written to this artifact's database, to be read back; and on opening, the ones kept
              # there come back to a browser that lacks them (a new phone, cleared storage). The game itself keeps them in the browser as always.
              ' const R = () => window.ARP && window.ARP.ratings ? window.ARP.ratings() : null; let tm = 0, ready = false;'
-             ' const push = () => { const r = R(); if (!r || !ready) return; db.doc("ratings/zac").set({sounds: r.sounds, factory: r.factory, lab: r.lab, at: new Date().toISOString()}).catch(() => {}) };'
+             ' const push = () => { const r = R(); if (!r || !ready) return; db.doc("ratings/zac").set({sounds: r.sounds, factory: r.factory, tests: r.tests || {}, lab: r.lab, at: new Date().toISOString()}).catch(() => {}) };'
              ' addEventListener("arp-rate", () => { clearTimeout(tm); tm = setTimeout(push, 1200) });'
              ' db.doc("ratings/zac").get().then(s => { if (s && s.exists && window.ARP && window.ARP.ratingsMerge) window.ARP.ratingsMerge(s.data()); ready = true }, () => { ready = true });'
              # FACTORY EDITS (Build 66, developer: so that every deal of the randomizer ends up fully dialled in): a FACTORY preset saved over
@@ -64,6 +64,8 @@ def main(out):
              ' const TE = () => window.ARP && window.ARP.testEdits ? window.ARP.testEdits() : null; let teReady = false;'
              ' addEventListener("arp-testsave", () => { const e = TE(); if (e && teReady) db.doc("tests/zac").set({edits: e, at: new Date().toISOString()}).catch(() => {}) });'
              ' db.doc("tests/zac").get().then(s => { if (s && s.exists && window.ARP && window.ARP.testEditsMerge) window.ARP.testEditsMerge((s.data() || {}).edits); teReady = true }, () => { teReady = true }) })()</script>\n')
+    # (Build 69) the staged preview is the owner's: his ratings and TEST are on there, and nowhere on the website (set before the game's scripts run)
+    body = '<script>window.ARP_OWNER = true;</script>\n' + body
     page = head.strip() + '\n' + body.strip() + '\n'
     assert page.lstrip().startswith('<meta name="viewport"') or '<title>' in page[:8000], 'the title must sit in the first 8 KB'
     # (Build 67 audit) only a folder this script staged before (it holds files.txt, index.html and js/) or an empty one is cleared: a mistyped OUT_DIR must never cost a real folder

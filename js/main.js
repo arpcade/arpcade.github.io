@@ -15,6 +15,8 @@ A.logText = () => logBuf.join('\n'); A.logClear = () => { logBuf = []; logDirty 
 setInterval(logFlush, 2000); addEventListener('pagehide', logFlush); addEventListener('visibilitychange', () => { A.log(document.hidden ? 'hidden' : 'shown'); logFlush() });
 addEventListener('error', e => { A.log('ERROR', (e.message || '') + ' @' + (e.filename || '').split('/').pop() + ':' + (e.lineno || '')); logFlush() });
 addEventListener('unhandledrejection', e => { A.log('ERROR promise', String(e.reason && (e.reason.stack || e.reason)).slice(0, 300)); logFlush() });
+/* (Build 69) OWNER: the owner's tools (ratings, TEST, saving FACTORY and TEST edits) are on only where the app's shell or the staged preview says so, never by the page's address */
+const OWNER = (() => { try { return window.ARP_OWNER === true || !!(window.ArpNative && typeof window.ArpNative.owner === 'function' && window.ArpNative.owner() === true) } catch (e) { return false } })(); A.owner = OWNER;
 const WHITE = [242, 242, 242], LIGHT = [154, 154, 154], MID = [122, 122, 122], DIM = [74, 74, 74], INK = RAMP[0];   // (Build 62) THE MENU LAW (Claude Design 12-17): text · label · muted · mark
 
 const hiCv = document.getElementById('hi');
@@ -260,7 +262,7 @@ function machFits(m) { try { const [id, sd, L] = String(m.key).split(':'), M = M
 function loadPatch(p) { try { applySettings(p, true) } catch (e) {} { const m = p && p.mach, ok = !!m && machFits(m); for (const k in mst) delete mst[k]; mst.key = ok ? m.key : ''; if (ok) mst.r = JSON.parse(JSON.stringify(m.r)) } if (p && p.src === undefined) S.src = 0; S.lab = -1; S.field = 0; S.octSel = 0; while (S.octSel < 2 && S.octs[S.octSel] === null) S.octSel++; if (!S.playing) preview() }   // the loop exactly as it was when saved, not regrown from its pattern number
 /* (Build 67 audit) A on a kept slot loads it. A on an empty slot, or X on any slot, saves what is playing now; replacing a kept slot asks for
    X twice. Y plays or stops (on FACTORY: hears the preset). */
-const FAC_ROWS = 8;   // (Build 65, Zac 12-18: the rating bar "looks crammed. Put it under the synth box") FACTORY shows eight rows; its RATE bar takes the ninth's place, level with ENGINE's
+const FAC_ROWS = OWNER ? 8 : 9;   // (Build 69) nine rows when the owner's RATE bar is not there   // (Build 65, Zac 12-18: the rating bar "looks crammed. Put it under the synth box") FACTORY shows eight rows; its RATE bar takes the ninth's place, level with ENGINE's
 function facView() { S.facTop = clamp(clamp(S.facTop || 0, S.facSel - FAC_ROWS + 1, S.facSel), 0, Math.max(0, FACTORY.length - FAC_ROWS)) }
 function saveView() { S.saveTop = clamp(clamp(S.saveTop || 0, S.saveSel - SAVE_ROWS + 1, S.saveSel), 0, NSAVES - SAVE_ROWS) }   // the selected slot always in the nine rows shown
 /* HEAR IS A PREVIEW (Build 66, Zac 12-18: "Is hear effectively the same thing as load in the presets page? ... If you're hearing something and then
@@ -272,10 +274,10 @@ function saveAct(k) { const i = S.saveSel, has = !!saves[i], t = nowS(), say = t
   if (k === 'y') { if (S.bank && !S.recipe && !(lastRecipe === S.facSel && S.playing)) { if (!S.hear) S.hear = {p: capture(), name: S.presetName, playing: S.playing, last: lastRecipe, own: S.ownChords}; loadFactory(S.facSel); say('HEAR'); play(true); return } play(!S.playing); return }   // (Build 63, Zac 12-17: "X recipe and Y is play ... I like Y as mute or play") (Build 65, Zac 12-18: "Y to hear is not an option in my factory presets. I would like that") — on FACTORY, Y plays the preset you are on; Y again stops it
   if (S.bank && k === 'a' && facChanged()) { if (t > (S.facSaveUntil || 0)) { S.facSaveUntil = t + 2.5; say('A AGAIN TO SAVE'); return } S.facSaveUntil = 0; say(facSave(S.facSel) ? 'SAVED' : 'COULD NOT SAVE'); return }   // (Build 66, developer) A twice writes your changes over this FACTORY preset
   if (S.bank) { if (k === 'a') { S.undo = S.hear ? S.hear.p : capture(); S.hear = null; loadFactory(S.facSel); say('LOADED') } else if (k === 'x') { S.recipe = true; S.recSel = 0 } return }   // X: OPEN RECIPE   // FACTORY: A loads it; nothing here can be written over
-  if (k === 'a' && has) { S.undo = S.hear ? S.hear.p : capture(); S.hear = null; lastRecipe = -1; loadPatch(saves[i].patch); S.presetName = saves[i].name; S.replaceUntil = 0; say('LOADED'); return }
+  if (k === 'a' && has) { S.undo = S.hear ? S.hear.p : capture(); S.hear = null; lastRecipe = -1; loadPatch(saves[i].patch); S.presetName = saves[i].name; S.replaceUntil = 0; S.userLoaded = i; say('LOADED'); return }
   if (has && t > S.replaceUntil) { S.replaceUntil = t + 2.5; return }
   const was = saves[i]; saves[i] = slotOf({patch: capture(), name: was && was.name}); S.replaceUntil = 0; S.hear = null;   // saving what you hear keeps it
-  if (saves[i] && storeSaves()) { S.presetName = saves[i].name; say('SAVED'); startNaming(i) } else { saves[i] = was; say('COULD NOT SAVE') } }
+  if (saves[i] && storeSaves()) { S.presetName = saves[i].name; const same = S.userLoaded === i && !!was; S.userLoaded = i; say('SAVED'); if (!same) startNaming(i) } else { saves[i] = was; say('COULD NOT SAVE') } }
 /* NAMING A SAVE (Zac 12-15: "when you click a slot to save you should be able to name it"). Arcade high-score style, so it works on a handheld
    with no keyboard: ▲▼ the letter, ◀▶ the place, X deletes, A done, B keeps the name it had. A keyboard can simply type. The sound is already saved
    before the name is asked for, so nothing is ever lost by leaving it. */
@@ -511,7 +513,7 @@ const SHOWCASE = [
 
 /* a FACTORY preset, exactly, at its own tempo (Build 67 audit: a roll no longer keeps yours) */
 const lvTxt = v => (v > 0 ? '+' : '') + v + ' DB';
-function applyFactory(f) { S.src = 0; S.lab = -1; S.drums = 0; S.presetName = f.name;   // (Build 66, Zac 12-18: "I don't want drums on any of this stuff" — FACTORY, RANDOM and TEST play with the drums off)
+function applyFactory(f) { S.src = 0; S.lab = -1; S.drums = 0; S.presetName = f.name; S.userLoaded = -1;   // (Build 66, Zac 12-18: "I don't want drums on any of this stuff" — FACTORY, RANDOM and TEST play with the drums off)
   setBpm(f.bpm); S.level = f.lv || 0; au.setLevel(S.level);   // its own tempo (Build 58)
   const ps = T.progsFor(S.mode), nm = S.mode ? f.min : f.maj,   /* (your key and scale stay: the preset names a progression for each) */ pi = T.progIndex(S.mode, nm); stashOwn(); S.progIdx = pi >= 0 ? pi : 0; applyProg();
   S.engine = f.eng; S.sound[S.engine] = f.snd; S.shape[S.engine][S.sound[S.engine]] = (f.shape || [5, 5, 5, 5]).slice(); S.cx = f.cx; S.rate = f.rate; S.gate = f.gate; S.swing = f.swing || 0;
@@ -552,7 +554,7 @@ function presetOf(f) { const e = S.engine, s = S.sound[e], ps = T.progsFor(S.mod
     fx: Object.keys(au.wets).filter(id => au.wets[id] !== 0).sort().map(id => [id, au.wets[id]])} }   // (Build 66 audit: !== 0 — a low-pass FILTER is negative)
 function facNorm(f) { const o = {}; FAC_FIELDS.forEach(k => o[k] = f[k]); o.shape = SHAPE_DEF.map((d, k) => shv(o.shape || [5, 5, 5, 5], k)); /* (Build 66) four dials or nine, read the same */ o.mono = o.mono === undefined ? !!monoDef(o.eng, o.snd) : !!o.mono; ['drift', 'swing', 'poly', 'chance', 'ghost', 'evo', 'lv'].forEach(k => o[k] = o[k] || 0); o.plen = o.plen || 1; o.seed = o.seed || 1; o.fx = (o.fx || []).filter(x => x[1] !== 0).map(x => x.slice()).sort((a, b) => a[0] < b[0] ? -1 : 1); return JSON.stringify(o) }
 /* the preset on the cursor is the one you loaded, you are not just hearing it, and it has changed since */
-const facChanged = () => S.bank && !S.hear && lastRecipe === S.facSel && !!FACTORY[S.facSel] && facNorm(factoryOf(S.facSel)) !== facNorm(FACTORY[S.facSel]);
+const facChanged = () => OWNER && S.bank && !S.hear && lastRecipe === S.facSel && !!FACTORY[S.facSel] && facNorm(factoryOf(S.facSel)) !== facNorm(FACTORY[S.facSel]);
 function facSave(i) { const f = FACTORY[i]; if (!f) return false; const e = Object.assign(factoryOf(i), {at: new Date().toISOString(), sv: 2}); facEdits[f.name] = e;   // (sv 2: its sound is a place among the 33)
   facApplyEdits();
   try { localStorage.setItem(FAC_EDIT_KEY, JSON.stringify(facEdits)) } catch (er) { return false }
@@ -564,15 +566,20 @@ A.factoryEditsMerge = d => { if (!d || typeof d !== 'object') return; let ch = f
 A.factoryRevert = name => { delete facEdits[name]; facApplyEdits(); try { localStorage.setItem(FAC_EDIT_KEY, JSON.stringify(facEdits)) } catch (er) {} try { dispatchEvent(new CustomEvent('arp-facsave')) } catch (er) {} };   // (Build 66 audit: the artifact's copy follows)
 /* TEST (Build 66, Zac 12-18: "X to be test ... the absolute best in the universe example of this arpeggio in a badass or beautiful setting"): on
    ENGINE, X plays the sound you are on in its dream sequence (TESTS — SHOWCASE below is the older set, now only behind the unreached LAB page), drums off (Build 67 audit). While TEST is on, stepping to another sound or engine plays
-   that one's, drums off; X again, or leaving the ENGINE page, brings back exactly what you had, drums and all, playing or not. Rating works the same while testing. */
+   that one's, drums off; X again brings back exactly what you had, drums and all, playing or not. (Build 69) It stays on across pages to be sharpened, and the owner's ◀▶ rates the TEST. */
 function applyShowcase(f) { if (f.key != null) S.key = f.key; if (f.mode != null) S.mode = f.mode; applyFactory(f) }   // (Build 66, Zac 12-18: a TEST "sets its own key and scale. Absolutely, 100%" — and no drums)
 function testFollow() { const T = S.test; if (!T) return; const inLab = MENU[S.menuIdx] && MENU[S.menuIdx].k === 'LAB', L = inLab ? labPage() : null, lab = S.lab;
-  const key = L ? 'L' + lab : S.engine + ':' + S.sound[S.engine]; if (T.key === key) return; T.key = key;
-  const f = L ? SHOWCASE[L.eng][LAB_TWIN[lab] || 0] : TESTS[S.engine] && TESTS[S.engine][S.sound[S.engine]]; if (!f) return;
-  applyShowcase(L ? Object.assign({}, f, {snd: slotOfB(L.eng, f.snd)}) : f); S.drums = 0; if (L) { S.lab = lab; S.engine = L.eng } /* (Build 66 audit: the twin's own-sound number → its slot) */ lastRecipe = -1; if (!S.playing) play(true); toast('TEST · ' + (L ? L.name + ' · ' : '') + f.name) }   // (a LAB patch: the twin's sequence, the patch playing it)
+  const key = L ? 'L' + lab : S.engine + ':' + hovNow(); if (T.key === key) return; T.key = key;
+  const f = L ? SHOWCASE[L.eng][LAB_TWIN[lab] || 0] : TESTS[S.engine] && TESTS[S.engine][hovNow()]; if (!f) return;
+  applyShowcase(L ? Object.assign({}, f, {snd: slotOfB(L.eng, f.snd)}) : f); S.drums = 0; if (L) { S.lab = lab; S.engine = L.eng } /* (Build 66 audit: the twin's own-sound number → its slot) */ lastRecipe = -1; T.cur = f.name; T.e = f.eng; T.s = f.snd; if (!L) { S.auto = true; S.slot = 0 } testCut(); play(true); T.sig = testSig(); toast('TEST · ' + (L ? L.name + ' · ' : '') + f.name) }   // (a LAB patch: the twin's sequence, the patch playing it)
 function testOn() { if (S.test) return; S.test = {p: capture(), name: S.presetName, playing: S.playing, last: lastRecipe, lab: S.lab, key: '', own: S.ownChords}; testFollow() }
-function testOff() { const T = S.test; if (!T) return; S.test = null; S.tsSkip = null; loadPatch(T.p); S.presetName = T.name; lastRecipe = T.last; if (T.own !== undefined) S.ownChords = T.own; /* (Build 67 audit) as HEAR: the tucked-away chords come back */ if (MENU[S.menuIdx] && MENU[S.menuIdx].k === 'LAB' && S.screen === 'menu') S.lab = T.lab; if (!T.playing && S.playing) play(false) }
-function testWatch() { if (!S.test) return; const pg = MENU[S.menuIdx] && MENU[S.menuIdx].k; if (!(S.screen === 'menu' && (pg === 'ENGINE' || pg === 'LAB'))) { testOff(); return } testFollow() }
+function testOff() { const T = S.test; if (!T) return; S.test = null; S.tsSkip = null; S.tsUntil = 0; testCut(); loadPatch(T.p); S.presetName = T.name; lastRecipe = T.last; if (T.own !== undefined) S.ownChords = T.own; /* (Build 67 audit) as HEAR: the tucked-away chords come back */ if (MENU[S.menuIdx] && MENU[S.menuIdx].k === 'LAB' && S.screen === 'menu') S.lab = T.lab; if (S.playing) play(!!T.playing) }   // (Build 69) your own setup comes back clean from its first bar, playing or stopped as it was
+function testWatch() { if (!S.test) return; const pg = MENU[S.menuIdx] && MENU[S.menuIdx].k; if (S.screen === 'menu' && pg === 'LAB') testFollow() }   // (Build 69) a TEST stays on across the menu's pages and the play screen, so it can be sharpened anywhere
+/* (Build 69) a TEST switched on, changed or ended: the notes already planned are taken back, so what comes next starts clean */
+function testCut() { if (!au.ready()) return; const now = au.now(); au.cutSynth(); au.cutDrums(); nextT = 0; for (let i = events.length - 1; i >= 0; i--) if (events[i].t > now) events.splice(i, 1); for (let i = barTimes.length - 1; i >= 0; i--) if (barTimes[i] > now) barTimes.splice(i, 1); const k = stepLog.findIndex(x => x.t > now); if (k >= 0) stepLog.length = k }
+/* (Build 69) the TEST as written, and whether what you hear has changed since (on its own sound): then X on ENGINE saves it as that sound's TEST (X twice) */
+const testSig = () => { const T = S.test, t = T && TESTS[T.e] && TESTS[T.e][T.s]; return t ? facNorm(presetOf(t)) : '' };
+function testDirty() { const T = S.test; if (!T || S.engine !== T.e || S.sound[S.engine] !== T.s) return false; const g = testSig(); if (g === T.sig) return false; if (S.tsUntil && nowS() > S.tsUntil) { S.tsUntil = 0; T.skip = g } return g !== T.skip }   // (Build 69) an ask left unanswered lapses: X is TEST OFF again until the setup changes
 /* THE 99 TESTS (Build 66, Zac 12-18: "create that test situation. So those are going to be our 99 synths in the entire thing"): one per sound in
    the ENGINE's 33. An engine's own sound keeps its dream sequence; a LAB sound takes the one of its nearest own sound (measured) in its own register
    (and Zac's octave where he set one) — a first pass, to be tuned by his ratings. */
@@ -687,8 +694,8 @@ const TESTS = TESTS_DATA.map((row, e) => row.map((t, s) => Object.assign({}, t, 
 A.showcase = TESTS;
 A.slots = {list: SLOTS, oct: SLOT_OCT, name: slotName, lab: slotLab, args: (e, s) => { const L = slotLab(e, s), opt = {mono: monoDef(e, s) === 1}; if (L) opt.lab = L; return {snd: slotB(e, s), opt, rng: (L ? (L.rng || [0]).map(v => v + (SLOT_OCT[SLOTS[e][s]] || 0)) : REC_RANGE[e][slotB(e, s)] || [0]).slice(), shift: SHIFT[e]} }};   // (Build 67 audit) args: what the game hands the sound engine for a slot at its defaults (sound number, LAB patch, MONO / POLY) and its recommended keyboards, so the sound gates render all 33 as they are played   // (for the tests)
 /* MAKE A TEST YOUR OWN, AND SAVE IT (Build 66, developer: tinker with any of the 99 sounds, find the pattern that suits it and save that as
-   the sound's new TEST — everything a FACTORY preset holds). On ENGINE: X plays a sound's TEST · Y KEEP makes it your own setup, to change anywhere in the
-   menu · back on that sound, X SAVE TEST (X twice) writes what you hear as its new TEST. Kept in the browser; on the artifact also in its database,
+   the sound's new TEST — everything a FACTORY preset holds). On ENGINE: X plays a sound's TEST · (Build 69) change it on any page while it plays,
+   then X SAVE (X twice) writes what you hear as its new TEST; A KEEPS it as your own setup. Kept in the browser; on the artifact also in its database,
    on a handheld in its log (ARPCADE TEST SAVE) — they are read back and written into the game. */
 const TEST_KEY = 'arpcade.test.edits.v1', TEST_ORIG = JSON.parse(JSON.stringify(TESTS));
 let testEdits = (() => { try { const o = JSON.parse(localStorage.getItem(TEST_KEY) || '{}'); return o && typeof o === 'object' && !Array.isArray(o) ? o : {} } catch (e) { return {} } })();
@@ -697,7 +704,8 @@ function testApplyEdits() { TESTS.forEach((row, e) => row.forEach((t, s) => { FA
 testApplyEdits();
 function testKeep() { const T = S.test; if (!T) return; S.undo = T.p; S.test = null; S.tsSkip = null; S.testKept = {e: S.engine, s: S.sound[S.engine]}; toast('KEPT · ' + slotName(S.engine, S.sound[S.engine])) }
 const testChanged = () => { const K = S.testKept; if (!K || S.test || K.e !== S.engine || K.s !== S.sound[S.engine]) return false; const t = TESTS[K.e][K.s], sig = facNorm(presetOf(t)); if (sig === facNorm(t)) return false; if (S.tsUntil && nowS() > S.tsUntil) { S.tsUntil = 0; S.tsSkip = sig } return sig !== S.tsSkip };   // (Build 67 audit) an offer to SAVE TEST left unanswered lapses: X is TEST again (your setup is held while it plays) and the offer returns once the TEST has been heard or the setup changes — it used to shut TEST out of that sound for the rest of the session
-function testSave() { const e = S.engine, s = S.sound[e], t = TESTS[e][s]; const x = Object.assign(presetOf(t), {at: new Date().toISOString(), sv: 2}); testEdits[testKey(e, s)] = x; testApplyEdits();
+function testSave(e0, s0) { const e = e0 == null ? S.engine : e0, s = s0 == null ? S.sound[e] : s0, t = TESTS[e][s];   // (Build 69) the TEST of a given sound (the one playing)
+  const x = Object.assign(presetOf(t), {at: new Date().toISOString(), sv: 2}); testEdits[testKey(e, s)] = x; testApplyEdits();
   try { localStorage.setItem(TEST_KEY, JSON.stringify(testEdits)) } catch (er) { return false }
   try { console.log('ARPCADE TEST SAVE ' + JSON.stringify(Object.assign({sound: testKey(e, s)}, x))) } catch (er) {} A.log('test save', testKey(e, s)); try { dispatchEvent(new CustomEvent('arp-testsave')) } catch (er) {} return true }
 A.testEdits = () => JSON.parse(JSON.stringify(testEdits));
@@ -1514,7 +1522,7 @@ const macro = (n, k) => ({n, get: () => shv(shapeNow(), k), step: d => { const s
 const OCTS = [-3, -2, -1, 0, 1, 2, 3, null];
 /* ENGINE page (Build 62, Zac 12-17: "line up the engines screen left. then a list of all 9 engine sounds top to bottom. MONO/POLY on the bottom"):
    the three worlds stacked down the left, the nine sounds in one column beside them, MONO | POLY across the bottom */
-const ENG_X = 6.5, ENG_Y = 18.9, ENG_W = 56, ENG_H = 42.6, ENG_GAP = 4.6, SND_X = 69.75, SND_W = 123.5, SND_Y = 18.9, SND_ROW = 9.4, VOICE_Y = 144.6, VOICE_H = 11.3, ERATE_Y = 161, ERATE_P = (123.5 + 1.3) / 10;   // (ERATE_P: one rating box and its gap, ten across the sounds' column)   // (Build 62, the menu law · 03-Engine) (Build 65: thirteen sounds — the rows 9.4 apart, the three engine cards ending level with VOICE, the RATE bar under both)
+const ENG_X = 6.5, ENG_Y = 18.9, ENG_W = 56, ENG_H = OWNER ? 42.6 : 45.73, ENG_GAP = 4.6, SND_X = 69.75, SND_W = 123.5, SND_Y = 18.9, SND_ROW = 9.4, VOICE_Y = OWNER ? 144.6 : 154, VOICE_H = 11.3, ERATE_Y = 161, ERATE_P = (123.5 + 1.3) / 10;   // (ERATE_P: one rating box and its gap, ten across the sounds' column)   // (Build 62, the menu law · 03-Engine) (Build 65: thirteen sounds — the rows 9.4 apart, the three engine cards ending level with VOICE, the RATE bar under both)
 const pickOf = (n, count, get, put, box, more) => Object.assign({n, k: 'pick', count, get, put, box}, more || {});
 /* WHICH NOTE, ONE CHOOSER (Build 66, Zac 12-18: "please combine MACHINE and DIRECTION" · "so you open pattern. scroll over to GROOVE. select your
    groove. then down to MACHINE these are DIRECTION and MACHINE options"): all 40, the 16 directions then the 24 machines, (Build 69) on DIRECTION
@@ -1555,8 +1563,8 @@ const CTL = {
            /* VOICE (Zac 12-16): MONO or POLY for this engine, right under the engine cards (12-16: "bad use of space" — the sounds then fill
               the rest of the page) — ▼ from the engines, ◀▶ flips it, a click on a half picks it */
            pickOf('VOICE', () => 2, () => monoNow() ? 0 : 1, i => { S.mono[S.engine][S.sound[S.engine]] = 1 - i }, () => [SND_X, VOICE_Y, SND_W, VOICE_H], {row: {n: () => 2, at: () => monoNow() ? 0 : 1, go: i => { S.mono[S.engine][S.sound[S.engine]] = 1 - i }, rect: i => [SND_X + i * SND_W / 2, VOICE_Y, SND_W / 2, VOICE_H], hint: '◀▶ MONO · POLY · ▲▼ MOVE'}, stop: true, hit: (x, y) => y < VOICE_Y || y > VOICE_Y + VOICE_H || x < SND_X ? -1 : x < SND_X + SND_W / 2 ? 0 : 1}),
-           pickOf('SOUND', () => NSOUND.length, () => S.sound[S.engine], i => { S.sound[S.engine] = i }, () => [SND_X, SND_Y, SND_W, SND_VIS * SND_ROW], {grid: {rows: NSOUND.length}, cell: i => [SND_X, SND_Y + (i - sndTop()) * SND_ROW, SND_W, SND_ROW], rateOf: () => ['snd', sndNow()], hit: (x, y) => { if (x < SND_X) return -1; const r = Math.floor((y - SND_Y) / SND_ROW); return r < 0 || r >= SND_VIS ? -1 : sndTop() + r }}),
-           {n: 'RATE', k: 'rate', box: () => [SND_X, ERATE_Y - 2.5, SND_W, 11.5], hit: (x, y) => clamp(Math.ceil((x - SND_X) / ERATE_P), 0, 10), by: d => rateBy('snd', sndNow(), d), set: v => rateSet('snd', sndNow(), v), row: {n: () => 10, zero: true, at: () => { const r = rates.snd[sndNow()]; return r ? r - 1 : -1 }, go: i => rateSet('snd', sndNow(), i + 1), rect: i => [SND_X + i * ERATE_P, ERATE_Y, ERATE_P - 1.3, 6.8], hint: '◀▶ RATE · ▲▼ MOVE'}}],   // (Build 65) the sound's rating
+           pickOf('SOUND', () => NSOUND.length, () => hovNow(), i => { S.hov = S.hov || S.sound.slice(); S.hov[S.engine] = i; if (S.test) testFollow() }, () => [SND_X, SND_Y, SND_W, SND_VIS * SND_ROW], {grid: {rows: NSOUND.length}, cell: i => [SND_X, SND_Y + (i - sndTop()) * SND_ROW, SND_W, SND_ROW], again: () => engineA(), hit: (x, y) => { if (x < SND_X) return -1; const r = Math.floor((y - SND_Y) / SND_ROW); return r < 0 || r >= SND_VIS ? -1 : sndTop() + r }}),
+           ...(OWNER ? [{n: 'RATE', k: 'rate', box: () => [SND_X, ERATE_Y - 2.5, SND_W, 11.5], hit: (x, y) => clamp(Math.ceil((x - SND_X) / ERATE_P), 0, 10), by: d => rateBy(...rateTgt(), d), set: v => rateSet(...rateTgt(), v), row: {n: () => 10, zero: true, at: () => { const [kd, ky] = rateTgt(), r = rates[kd][ky]; return r ? r - 1 : -1 }, go: i => rateSet(...rateTgt(), i + 1), rect: i => [SND_X + i * ERATE_P, ERATE_Y, ERATE_P - 1.3, 6.8], hint: '◀▶ RATE · ▲▼ MOVE'}}] : [])],   // (Build 69) the RATE bar is the owner's: it rates the sound you are on, or its TEST while TEST is on   // (Build 65) the sound's rating
 
   SOUND: [pickOf('SOUND', () => NSOUND.length, () => S.sound[S.engine], i => { S.sound[S.engine] = i }, () => [6.5, 82.9, 186.75, 19.7], {word: () => slotName(S.engine, S.sound[S.engine])}),
           /* (Build 66, Zac 12-18: "just make level a knob too, so this whole page can be just uniform and linear") two rows of five dials, evenly spaced: the
@@ -1619,7 +1627,7 @@ const CTL = {
      joystick down it should go very fast"): nine rows on the page, the list scrolling under them; a held ▲▼ (or the stick) runs faster and faster,
      and stops at either end (a single press still wraps round) */
   SAVES: [{n: 'SLOT', k: 'saves', step: (d, rep) => { if (S.bank) { const N = FACTORY.length, m = S.facSel + d; S.facSel = rep ? clamp(m, 0, N - 1) : (m + N) % N; facView(); return } const n = S.saveSel + d; S.saveSel = rep ? clamp(n, 0, NSAVES - 1) : (n + NSAVES) % NSAVES; S.replaceUntil = 0; saveView() },
-           box: () => S.bank && !S.recipe ? [4.5, 73, PW - 9, 84] : [4.5, 73, PW - 9, 94], tapBox: () => S.bank && !S.recipe ? [4.5, 73, PW - 9, 97] : null, hit: (x, y) => { const r = Math.floor((y - SAVE_Y + 2.5) / SAVE_ROW);   // (Build 65: on FACTORY eight rows, and a finger also reaches the RATE bar under them)
+           box: () => OWNER && S.bank && !S.recipe ? [4.5, 73, PW - 9, 84] : [4.5, 73, PW - 9, 94], tapBox: () => OWNER && S.bank && !S.recipe ? [4.5, 73, PW - 9, 97] : null, hit: (x, y) => { const r = Math.floor((y - SAVE_Y + 2.5) / SAVE_ROW);   // (Build 65: on FACTORY eight rows, and a finger also reaches the RATE bar under them)
  return r < 0 || r >= (S.bank && !S.recipe ? FAC_ROWS : SAVE_ROWS) ? -1 : (S.bank ? S.facTop : S.saveTop) + r }},
           pickOf('BANK', () => 2, () => 1 - S.bank, i => { S.bank = 1 - i; S.replaceUntil = 0 }, () => [2, -2, PW - 4, 15])],   // ◀ FACTORY ▶ / ◀ USER ▶ (S.bank 1 = FACTORY)
   EXPORT: [{n: 'EXPORT', k: 'act', act: () => exportNow(), box: () => [82.2, 24.4, 35.6, 36], noFrame: true}, pickOf('BARS', () => EXPORT_BARS.length, () => S.exportBars, i => { S.exportBars = i }, () => [45.3, 86.8, 109.4, 19.7])],   // in reading order: ▼ goes down the page
@@ -1632,13 +1640,13 @@ Object.defineProperty(CTL, 'EFFECTS', {enumerable: true, get: () => fxCache[S.fx
 /* a change on the CHORDS page means you want to hear the chords: the source turns back to CHORDS (your notes are kept) */
 CTL.CHORDS.forEach(c => { for (const f of ['put', 'act']) if (c[f]) { const g = c[f]; c[f] = (...a) => { S.src = 0; return g(...a) } } });
 CTL.CHORDS.unshift(CTL.NOTES[0]);
-for (const pg of ['ENGINE', 'SOUND']) for (const c of CTL[pg]) if (c.n === 'ENGINE' || c.n === 'SOUND') { const g = c.put; c.put = i => { S.lab = -1; g(i); loadRange(); soundSwitch() } }   // (and it loads in its own RANGE)   // a sound or an engine chosen by hand ends a LAB sound   // ARP PLAYS — CHORDS | NOTES — on top of CHORDS too, the very same switch as on NOTES (Zac 12-16)
+for (const pg of ['ENGINE', 'SOUND']) for (const c of CTL[pg]) if (c.n === 'ENGINE' || (c.n === 'SOUND' && pg === 'SOUND')) { const g = c.put; c.put = i => { S.lab = -1; g(i); if (S.hov) S.hov[S.engine] = S.sound[S.engine]; if (S.test && pg === 'ENGINE') { testFollow(); return } loadRange(); soundSwitch() } }   // (Build 69) the ENGINE's sounds are a cursor (A loads); a new engine puts the cursor on its sound, and with TEST on plays its TEST   // (and it loads in its own RANGE)   // a sound or an engine chosen by hand ends a LAB sound   // ARP PLAYS — CHORDS | NOTES — on top of CHORDS too, the very same switch as on NOTES (Zac 12-16)
 const ctlsOf = it => (it.k === 'CHORDS' && S.src ? CTL.NOTES : CTL[it.k]) || [];   // (Build 69) NOTES · CHANGES: the window under the titles is the chosen one
 /* which control of the open page lies under a point of the screen (-1 = none) */
 const ctlAt = (x, y) => { const px = x - PX, py = y - PY; return ctlsOf(MENU[S.menuIdx]).findIndex(c => { const [bx, by, bw, bh] = (c.tapBox && c.tapBox()) || c.box(); return px >= bx && px <= bx + bw && py >= by && py <= by + bh }) };
 function enterPage() { if (MENU[S.menuIdx] && MENU[S.menuIdx].k === 'ARCADE') { arcOpen(); return }   // (Build 66, Zac 12-18) ARCADE has no page to open: A starts the game
-  const cs = ctlsOf(MENU[S.menuIdx]); if (!cs.length) { const it = MENU[S.menuIdx]; if (it.open) it.open(); return } S.ctl = 0; S.mlv = 1; S.editing = false; S.recipe = false; if (MENU[S.menuIdx].k === 'SAVES') S.bank = 1 }   // (Build 59, Zac 12-17: "make the factory preset the default page when you open presets")   // (2.36) a page opens with its first control in focus; nothing happens until you turn something or press A
-function menuBack() { S.editing = false; if (S.mlv > 0) { S.mlv = 0; if (S.test) testOff() } else resume() }   // (Build 67 audit) back on the list a TEST is over: what you had comes back
+  const cs = ctlsOf(MENU[S.menuIdx]); if (!cs.length) { const it = MENU[S.menuIdx]; if (it.open) it.open(); return } S.ctl = 0; S.mlv = 1; S.editing = false; S.recipe = false; if (MENU[S.menuIdx].k === 'SAVES') S.bank = 1; if (MENU[S.menuIdx].k === 'ENGINE') S.hov = S.sound.slice() }   // (Build 69) the ENGINE's cursor starts on the sounds you have   // (Build 59, Zac 12-17: "make the factory preset the default page when you open presets")   // (2.36) a page opens with its first control in focus; nothing happens until you turn something or press A
+function menuBack() { S.editing = false; if (S.mlv > 0) S.mlv = 0; else resume() }   // (Build 69) a TEST stays on when you go back to the list: X ends it
 /* L / R (Zac 12-16): one chord at a time, and one step past the last chord is AUTO — the chords then step on by themselves */
 /* BARS PER CHORD grabbed (Build 54): ◀▶ walk the chords, ▲▼ the one you are on — 1 to 8 bars; below 1 is OFF (the chords stay until L / R) */
 let cbShown = false;
@@ -1679,8 +1687,14 @@ let heldVoices = null, heldSynth = null, holdId = 0;
    you are on; on the sound pages (and their rows on the list) holding it lets you hear the sound */
 const Y_HEAR = ['ENGINE', 'SOUND', 'EFFECTS', 'CHORDS', 'LAB'];   // (Build 69) on EFFECTS, Y hears a note through them
 function drumMute() { S.drumMute = !S.drumMute; au.muteDrums(S.drumMute); toast(S.drumMute ? 'DRUMS MUTED' : 'DRUMS BACK') }
-function yPage(it) { if (it.k === 'RANGE') octToggle(S.ctl); else if (it.k === 'DRUMS') drumMute(); else if (Y_HEAR.includes(it.k)) previewHold() }   // (Build 67 audit) Y hears on the sound pages only — where the bottom line says so, and as on their rows of the list
-const yHint = it => it.k === 'DRUMS' ? ' · Y ' + (S.drumMute ? 'UNMUTE' : 'MUTE') : it.k === 'RANGE' ? (S.octs[S.ctl] === null ? ' · Y ON' : S.octs.some((o, q) => q !== S.ctl && o !== null) ? ' · Y OFF' : '') /* (Build 67 audit) the keyboard goes OFF and ON; the last one that is on cannot go, so nothing is offered */ : Y_HEAR.includes(it.k) ? ' · Y HEAR' : '';
+/* (Build 69) A on an ENGINE sound: LOAD it on whatever is playing; with the owner's TEST on, KEEP the TEST as your own setup (TEST off) */
+function engineA() { const T = S.test, h = hovNow();
+  if (T) { testKeep(); return }
+  if (h === S.sound[S.engine]) return; S.lab = -1; S.sound[S.engine] = h; loadRange(); soundSwitch() }
+/* (Build 69) Y on ENGINE: one tone of the sound you are on, in its own register — only while the music is stopped */
+function hoverHold() { const e = S.engine, s0 = S.sound[e], o0 = S.octs, h = hovNow(); if (h !== s0) { S.sound[e] = h; S.octs = recRange() } try { previewHold() } finally { S.sound[e] = s0; S.octs = o0 } }
+function yPage(it) { if (it.k === 'ENGINE') { if (!S.playing) hoverHold() } else if (it.k === 'RANGE') octToggle(S.ctl); else if (it.k === 'DRUMS') drumMute(); else if (Y_HEAR.includes(it.k)) previewHold() }   // (Build 67 audit) Y hears on the sound pages only — where the bottom line says so, and as on their rows of the list
+const yHint = it => it.k === 'DRUMS' ? ' · Y ' + (S.drumMute ? 'UNMUTE' : 'MUTE') : it.k === 'RANGE' ? (S.octs[S.ctl] === null ? ' · Y ON' : S.octs.some((o, q) => q !== S.ctl && o !== null) ? ' · Y OFF' : '') /* (Build 67 audit) the keyboard goes OFF and ON; the last one that is on cannot go, so nothing is offered */ : it.k === 'ENGINE' ? (S.playing ? '' : ' · Y HEAR') : Y_HEAR.includes(it.k) ? ' · Y HEAR' : '';
 function octToggle(r) { if (r < 0 || r > 2) return; S.octMem = S.octMem || [0, 1, 2];
   if (S.octs[r] !== null) { if (!S.octs.some((o, k) => k !== r && o !== null)) return toast('ONE KEYBOARD STAYS ON'); S.octMem[r] = S.octs[r]; S.octs[r] = null }
   else S.octs[r] = 0; S.octSel = r; if (!S.playing) preview() }   // (Build 53, Zac 12-16: "when you first activate to turn on another RANGE synth, bring it in at 0")
@@ -1694,18 +1708,20 @@ const labStore = () => { try { localStorage.setItem(LAB_KEY, JSON.stringify(labR
    preset takes a rating 0–10 the way a LAB patch does — ◀▶ on it — kept by NAME (so it survives a sound being moved or cut). On the artifact the
    ratings are also written to its own small database, to be read back; on any device they stay in the browser too. */
 const RATE_KEY = 'arpcade.ratings';
-let rates = (() => { try { const o = JSON.parse(localStorage.getItem(RATE_KEY) || '{}'); const ok = v => { const r = {}; if (v && typeof v === 'object' && !Array.isArray(v)) for (const k in v) if (typeof v[k] === 'number' && Number.isFinite(v[k])) r[k] = Math.max(0, Math.min(10, v[k])); return r }; return {snd: ok(o && o.snd), fac: ok(o && o.fac)} } catch (e) { return {snd: {}, fac: {}} } })();   // (Build 67 audit) only a list of names with ratings 0–10 is taken: anything else kept there stopped the game at start
+let rates = (() => { try { const o = JSON.parse(localStorage.getItem(RATE_KEY) || '{}'); const ok = v => { const r = {}; if (v && typeof v === 'object' && !Array.isArray(v)) for (const k in v) if (typeof v[k] === 'number' && Number.isFinite(v[k])) r[k] = Math.max(0, Math.min(10, v[k])); return r }; return {snd: ok(o && o.snd), fac: ok(o && o.fac), tst: ok(o && o.tst)} } catch (e) { return {snd: {}, fac: {}, tst: {}} } })();   // (Build 69) tst: the owner's ratings of the TEST patterns, by the TEST's name   // (Build 67 audit) only a list of names with ratings 0–10 is taken: anything else kept there stopped the game at start
+const rateTgt = () => { const h = hovNow(), t = TESTS[S.engine] && TESTS[S.engine][h]; return S.test && t ? ['tst', t.name] : ['snd', sndKey(S.engine, h)] };   // (Build 69) what the owner's rating rates: the TEST of the sound you are on while TEST is on, else that sound
 const rateStore = () => { try { localStorage.setItem(RATE_KEY, JSON.stringify(rates)) } catch (e) {} try { dispatchEvent(new CustomEvent('arp-rate')) } catch (e) {} };
-/* (Build 66) the ENGINE shows 13 of its 33 at a time: the window follows the chosen sound */
-const SND_VIS = 13, sndTopA = [0, 0, 0], sndTop = () => { const e = S.engine, s = S.sound[e]; sndTopA[e] = clamp(clamp(sndTopA[e], s - SND_VIS + 1, s), 0, Math.max(0, NSOUND.length - SND_VIS)); return sndTopA[e] };
+/* (Build 66) the ENGINE shows 13 of its 33 at a time: the window follows the chosen sound (Build 69: 14 without the owner's RATE bar; it follows the cursor) */
+const hovNow = () => S.hov && S.mlv >= 1 && MENU[S.menuIdx] && MENU[S.menuIdx].k === 'ENGINE' ? clamp(S.hov[S.engine], 0, NSOUND.length - 1) : S.sound[S.engine];   // (Build 69) the sound the ENGINE's cursor is on (A loads it)
+const SND_VIS = OWNER ? 13 : 14, sndTopA = [0, 0, 0], sndTop = () => { const e = S.engine, s = hovNow(); sndTopA[e] = clamp(clamp(sndTopA[e], s - SND_VIS + 1, s), 0, Math.max(0, NSOUND.length - SND_VIS)); return sndTopA[e] };
 const sndKey = (e, s) => AU.ENGINES[e].name + ' · ' + slotName(e, s), sndNow = () => sndKey(S.engine, S.sound[S.engine]), facNow = () => (FACTORY[S.facSel] || {}).name || '';
 /* (Build 66) a LAB sound now in the ENGINE keeps the rating Zac gave it in the LAB */
 (() => { let ch = false; SLOTS.forEach((row, e) => row.forEach((r, s) => { if (typeof r !== 'string') return; const k = sndKey(e, s), v = labRate[+r.slice(1)]; if (rates.snd[k] == null && typeof v === 'number') { rates.snd[k] = v; ch = true } })); if (ch) try { localStorage.setItem(RATE_KEY, JSON.stringify(rates)) } catch (e) {} })();
 function rateBy(kind, key, d) { if (!key) return; const r = rates[kind][key]; rates[kind][key] = clamp((r == null ? (d > 0 ? 0 : 1) : r) + d, 0, 10); rateStore() }
 function rateSet(kind, key, v) { if (!key) return; rates[kind][key] = clamp(v, 0, 10); rateStore() }
-A.ratings = () => { const lab = {}; for (const id in labRate) { const L = (A.LAB || [])[id]; lab[L ? AU.ENGINES[L.eng].name + ' · ' + L.name : id] = labRate[id] } return {sounds: Object.assign({}, rates.snd), factory: Object.assign({}, rates.fac), lab} };
+A.ratings = () => { const lab = {}; for (const id in labRate) { const L = (A.LAB || [])[id]; lab[L ? AU.ENGINES[L.eng].name + ' · ' + L.name : id] = labRate[id] } return {sounds: Object.assign({}, rates.snd), factory: Object.assign({}, rates.fac), tests: Object.assign({}, rates.tst), lab} };
 /* (the artifact) ratings kept in its database come back to a browser that does not have them (a new phone, cleared storage) — the browser's own win */
-A.ratingsMerge = d => { if (!d) return; let ch = false; for (const [kind, from] of [['snd', d.sounds], ['fac', d.factory]]) for (const k in from || {}) if (rates[kind][k] == null && typeof from[k] === 'number') { rates[kind][k] = from[k]; ch = true }
+A.ratingsMerge = d => { if (!d) return; let ch = false; for (const [kind, from] of [['snd', d.sounds], ['fac', d.factory], ['tst', d.tests]]) for (const k in from || {}) if (rates[kind][k] == null && typeof from[k] === 'number') { rates[kind][k] = from[k]; ch = true }
   const byName = {}; (A.LAB || []).forEach((L, id) => { if (L) byName[AU.ENGINES[L.eng].name + ' · ' + L.name] = id }); for (const k in d.lab || {}) { const id = byName[k]; if (id !== undefined && labRate[id] == null && typeof d.lab[k] === 'number') { labRate[id] = d.lab[k]; ch = true } }
   if (ch) { try { localStorage.setItem(RATE_KEY, JSON.stringify(rates)); localStorage.setItem(LAB_KEY, JSON.stringify(labRate)) } catch (e) {} } };
 const labList = e => (A.LAB || []).filter(x => x.eng === e);
@@ -1772,17 +1788,18 @@ const hintOf = it => { const cs = ctlsOf(it), c = cs[S.ctl];
   const yP = ' · Y ' + (S.playing ? 'STOP' : 'PLAY');   // (Build 63) Y plays on PRESETS
   if (c.k === 'saves' && S.bank && S.recipe) return '▲▼ LINE · A OPEN' + yP + ' · B CLOSE';
   if (c.n === 'BANK' && it.k === 'SAVES' && !S.editing) return '◀▶ TO ' + (S.bank ? 'USER' : 'FACTORY') + ' · ▼ THE LIST';
-  if (c.k === 'saves' && S.bank) return '▲▼ PRESET · Y ' + (lastRecipe === S.facSel && S.playing ? 'STOP' : 'HEAR') + ' · ◀▶ RATE · ' + (S.hear && lastRecipe === S.facSel ? 'A KEEP' : facChanged() ? 'A SAVE' : 'A LOAD') + ' · X RECIPE';   // (Build 67 audit) Y and A say what they will do on THIS preset, and X is told (a sixth word does not fit: the bumpers still go to USER, as the header does)
+  if (c.k === 'saves' && S.bank) return '▲▼ PRESET · Y ' + (lastRecipe === S.facSel && S.playing ? 'STOP' : 'HEAR') + (OWNER ? ' · ◀▶ RATE · ' : ' · ') + (S.hear && lastRecipe === S.facSel ? 'A KEEP' : facChanged() ? 'A SAVE' : 'A LOAD') + ' · X RECIPE';   // (Build 67 audit) Y and A say what they will do on THIS preset, and X is told (a sixth word does not fit: the bumpers still go to USER, as the header does)
   if (c.k === 'saves') return '▲▼ SLOT · A ' + (saves[S.saveSel] ? 'LOAD · X SAVE' : 'SAVE') + yP + ' · LB FACTORY';
   /* (2.43) moving: the arrows go from box to box and change nothing · A grabs the box (orange) · then the arrows change it · A sets it · B puts it back */
   const hear = yHint(it);
   if (S.editing && c.k === 'cbars') return '◀▶ CHORD · ▲▼ BARS · A SET · B CANCEL';
   if (S.editing) { if (c.k === 'keys') return '◀▶ KEY · ▲▼ OCTAVE · A ON/OFF · Y HEAR · B DONE'; if (c.k === 'lab') return '▲▼ PATCH · ◀▶ RATE · X ' + (S.test ? 'END TEST' : 'TEST') + ' · A DONE'; if (c.k === 'rate') return '◀▶ RATE · A DONE'; if (c.rateOf) return '▲▼ SOUND · ◀▶ RATE · X ' + (S.test ? 'END TEST' : 'TEST') + ' · A DONE'; return '▲▼◀▶ CHANGE · A SET · B CANCEL' + hear }
   const mv = cs.length > 1 ? '▲▼◀▶ MOVE · ' : '';
-  if (c.row && !S.editing && c.row.hint) return c.row.hint + (it.k === 'ENGINE' ? ' · Y ' + (S.test ? 'KEEP' : 'HEAR') : c.k === 'cbars' || it.k === 'EFFECTS' ? ' · Y HEAR' : '');   // (Build 66) a row of pieces (Build 67 audit: asked first, so the chord cards' own line shows)
+  if (c.row && !S.editing && c.row.hint) return c.row.hint + (it.k === 'ENGINE' ? (S.playing ? '' : ' · Y HEAR') : c.k === 'cbars' || it.k === 'EFFECTS' ? ' · Y HEAR' : '');   // (Build 66) a row of pieces (Build 67 audit: asked first, so the chord cards' own line shows)
   if (c.k === 'act') return mv + 'A ' + c.n + hear + ' · B BACK';
-  if (it.k === 'ENGINE' && c.n === 'SOUND') return '▲▼ SOUND · A RATE · X ' + (S.test ? 'END TEST' : testChanged() ? 'SAVE TEST' : 'TEST') + ' · Y ' + (S.test ? 'KEEP' : 'HEAR');   // (Build 66) the sounds: step through them, A to rate, X to hear its dream sequence
-  if (it.k === 'ENGINE' && c.n === 'ENGINE') return '▲▼ ENGINE · ▶ SOUNDS · X ' + (S.test ? 'END TEST' : testChanged() ? 'SAVE TEST' : 'TEST') + ' · Y ' + (S.test ? 'KEEP' : 'HEAR');   // (Build 67 audit) X and Y read here as they do on the sounds: they do the same from the whole page
+  if (it.k === 'ENGINE' && (c.n === 'SOUND' || c.n === 'ENGINE')) { const y = S.playing ? '' : ' · Y HEAR', x = OWNER ? ' · X ' + (S.test ? (testDirty() ? 'SAVE' : 'TEST OFF') : 'TEST') : '';   // (Build 69) the ENGINE's words, as its buttons work: A LOAD, Y HEAR while stopped; the owner's ◀▶ RATE, X TEST (X SAVE when changed), A KEEP while TEST is on
+    if (c.n === 'ENGINE') return '▲▼ ENGINE · ▶ SOUNDS' + x + y;
+    return OWNER ? '▲▼ ' + (S.test ? 'TEST' : 'SOUND') + ' · ◀▶ RATE · A ' + (S.test ? 'KEEP' : 'LOAD') + x + y : '▲▼ SOUND · A LOAD' + y }
   if (it.k === 'ENGINE') return mv + 'A EDIT · LB ENGINE · RB MONO · RT POLY';   // (Build 66) LT · LB step the engine, RB MONO, RT POLY
   if (it.k === 'CHORDS' && !S.src) return 'A EDIT · Y HEAR · LB KEY · RB MAJOR · RT MINOR';   // (Build 67 audit) Y HEAR is told here too; the arrows' own word makes room for it   // (Build 66) LT · LB step the key, RB MAJOR, RT MINOR
   if (it.k === 'DIRECTION' && !S.editing) return mv + (c.dead && c.dead() ? '' : 'A EDIT · ') + 'X LIST · B BACK';   // (Build 66) X opens the whole list
@@ -1848,15 +1865,14 @@ function press(k, rep) {
       else if (k === 'a' && !rep) enterPage();
       else if (k === 'y' && !rep) { const ik = MENU[S.menuIdx].k; if (ik === 'DRUMS') drumMute(); else if (Y_HEAR.includes(ik)) previewHold() } }   // (Build 63) Y on the list too
     else if (c && c.k === 'saves') {   // SAVES: the slots are the rows
-      if ((k === 'left' || k === 'right') && !rep) { if (S.bank) rateBy('fac', facNow(), k === 'right' ? 1 : -1); else { S.bank = 1 - S.bank; S.replaceUntil = 0 } }   // ◀▶ on FACTORY: its rating (Build 65) · on USER: over to FACTORY
+      if ((k === 'left' || k === 'right') && !rep) { if (S.bank && OWNER) rateBy('fac', facNow(), k === 'right' ? 1 : -1); else { S.bank = 1 - S.bank; S.replaceUntil = 0 } }   // ◀▶ on FACTORY: its rating (Build 65; Build 69: the owner's only, else over to USER) · on USER: over to FACTORY
       else if (k === 'up' && !rep && !S.recipe && (S.bank ? S.facSel : S.saveSel) === 0) S.ctl = cs.findIndex(q => q.n === 'BANK')   // (Build 66, Zac 12-18: "I can't go up and switch it to user") ▲ from the first row goes UP to FACTORY | USER
       else if (k === 'up' || k === 'down') c.step(d, rep); else if (k === 'a' && !rep) saveAct('a'); else if ((k === 'y' || k === 'x') && !rep) saveAct(k) }
     else if (c && c.n === 'BANK' && it.k === 'SAVES' && !S.editing && (k === 'left' || k === 'right' || k === 'down')) {   // (Build 66) the FACTORY | USER header: ◀▶ switch at once, ▼ back down to the list
       if (k === 'down') S.ctl = cs.findIndex(q => q.k === 'saves'); else if (!rep) { S.bank = 1 - S.bank; S.replaceUntil = 0 } }
     else if (k === 'x' && !rep && it.k === 'DIRECTION' && S.mlv === 1 && !S.editing) plOpen()   // (Build 66) X: the whole list
-    else if (k === 'x' && !rep && it.k === 'ENGINE' && S.mlv === 1 && testChanged()) { const t = nowS(); if (t > (S.tsUntil || 0)) { S.tsUntil = t + 2.5; toast('X AGAIN TO SAVE TEST') } else { S.tsUntil = 0; toast(testSave() ? 'TEST SAVED' : 'COULD NOT SAVE') } }   // (Build 66, developer) your changes become this sound's TEST
-    else if (k === 'x' && !rep && (it.k === 'ENGINE' || it.k === 'LAB') && S.mlv === 1) { if (S.test) testOff(); else testOn(); if (S.editing && c) editStart(c) /* (Build 67 audit) a box held meanwhile starts over from here: B never puts your chords under a TEST */ }   // (Build 66) X: TEST, and back — rating as you go
-    else if (k === 'y' && !rep && S.test && it.k === 'ENGINE' && S.mlv === 1) testKeep()   // (Build 66) Y while testing: KEEP it as your own setup
+    else if (k === 'x' && !rep && OWNER && it.k === 'ENGINE' && S.mlv === 1 && testDirty()) { const t = nowS(); if (t > (S.tsUntil || 0)) { S.tsUntil = t + 2.5; toast('X AGAIN TO SAVE') } else { S.tsUntil = 0; const T = S.test, ok = testSave(T.e, T.s); if (ok) T.sig = testSig(); toast(ok ? 'TEST SAVED' : 'COULD NOT SAVE') } }   // (Build 69) your changes become the playing TEST, which plays on
+    else if (k === 'x' && !rep && OWNER && (it.k === 'ENGINE' || it.k === 'LAB') && S.mlv === 1) { if (S.test) testOff(); else testOn(); if (S.editing && c) editStart(c) /* (Build 67 audit) a box held meanwhile starts over from here: B never puts your chords under a TEST */ }   // (Build 66) X: TEST, and back — rating as you go
     else if (c) {   // a page
       /* MOVE, THEN EDIT (2.43, Zac 12-16: "you can press up/down/left/right everywhere within a submenu with no changes. then you press A and the box
          HIGHLIGHTS ORANGE - now you can change parameters. LOCK the change in and return to navigation with A"). Moving: every arrow goes to the
@@ -1865,8 +1881,9 @@ function press(k, rep) {
          rows and columns; the NOTES keyboard: ◀▶ a key, ▲▼ an octave, A lights or darkens it, B is done. */
       const dir = k === 'up' || k === 'down' || k === 'left' || k === 'right', dd = k === 'up' || k === 'right' ? 1 : -1;
       if (!S.editing) {
-        if (dir) navMove(cs, c, k, rep)   // (Build 66) RELATIVE POSITIONS
-        else if (k === 'a' && !rep) { if (c.k === 'act') c.act(); else if (c.dead && c.dead()) toast(c.dead()); else { if (c.k === 'cbars') S.cbSel = Math.max(0, Math.min(S.slot, S.slots.length - 1)); editStart(c) } }
+        if (dir && OWNER && it.k === 'ENGINE' && c.n === 'SOUND' && (k === 'left' || k === 'right')) { if (!rep) rateBy(...rateTgt(), k === 'right' ? 1 : -1) }   // (Build 69) the owner's: ◀▶ on a sound rates it, or its TEST while TEST is on
+        else if (dir) navMove(cs, c, k, rep)   // (Build 66) RELATIVE POSITIONS
+        else if (k === 'a' && !rep) { if (it.k === 'ENGINE' && c.n === 'SOUND') engineA(); else if (c.k === 'act') c.act(); else if (c.dead && c.dead()) toast(c.dead()); else { if (c.k === 'cbars') S.cbSel = Math.max(0, Math.min(S.slot, S.slots.length - 1)); editStart(c) } }
         else if (k === 'y' && !rep) yPage(it) }
       else {
         if (c.k === 'lab' && dir) { if (k === 'up' || k === 'down') labPick(S.labSel[S.labEng] + (k === 'down' ? 1 : -1)); else if (!rep) labRateBy(k === 'right' ? 1 : -1) }   // LAB: ▲▼ the patches (each plays), ◀▶ its rating
@@ -2034,7 +2051,8 @@ function screenClick(e) { const [x, y] = screenPoint(e), s = S.screen, now = now
       return c.act() }
     if (c.k === 'cbars') { const h = c.hit(px, py); if (h >= 0) c.put(h); return }
     if (c.k === 'keys') { const h = c.hit(px, py); if (h >= 0) c.toggle(h); return }
-    if (c.k === 'pick') { const h = c.hit ? c.hit(px, py) : -1; if (h >= 0 && h < c.count()) { if (c.ok && !c.ok(h)) { toast('ONE KEYBOARD STAYS ON'); return } const old = c.get(); c.put(h); if (c.done) c.done(old); return }
+    if (c.k === 'pick') { const h = c.hit ? c.hit(px, py) : -1; if (h >= 0 && h < c.count()) { if (c.again && h === c.get()) { c.again(); return }   // (Build 69) a touch on the sound you are on is A
+      if (c.ok && !c.ok(h)) { toast('ONE KEYBOARD STAYS ON'); return } const old = c.get(); c.put(h); if (c.done) c.done(old); return }
       if (c.word) { const cx0 = bx + bw / 2, hw0 = hi.textW(c.word()) / 2; if (px < cx0 - hw0 - 2) return applyStep(c, -1); if (px > cx0 + hw0 + 2) return applyStep(c, 1); return }   // a word in its own box (DIRECTION beside DRIFT)
       const hw = c.hit ? undefined : c.box()[1] < 0 ? chipHalf.hdr : chipHalf[Math.round(c.box()[1] + 4)];   // (Build 62) a header's box sits at y -2
       if (hw !== undefined) { if (px < PW / 2 - hw - 2) return applyStep(c, -1); if (px > PW / 2 + hw + 2) return applyStep(c, 1); return }
@@ -2042,7 +2060,7 @@ function screenClick(e) { const [x, y] = screenPoint(e), s = S.screen, now = now
     if (c.k === 'lab') { const r = c.hit(px, py); if (r >= 0 && r < labList(S.labEng).length) labPick(r); return }
     if (c.k === 'rate') { if (c.set) { c.set(c.hit(px, py)); return } const x = labList(S.labEng)[S.labSel[S.labEng]]; if (x) { labRate[x.id] = c.hit(px, py); labStore(); labKeep(x.id) } return }
     if (c.k === 'saves' && S.recipe) { const n = recipeLines(S.facSel).length, q = Math.floor((py - SAVE_Y + 2.5) / SAVE_ROW), r = q < 0 || q >= SAVE_ROWS ? -1 : recTop(n) + q; if (r >= 0 && r < n) { if (r === S.recSel) recipeGo(); else S.recSel = r } return }
-    if (c.k === 'saves' && S.bank && !S.recipe && py >= ERATE_Y - 2.5 && px >= 20) { rateSet('fac', facNow(), clamp(Math.ceil((px - 28.9) / 16.4), 0, 10)); return }   // (Build 65) a finger on the RATE bar
+    if (OWNER && c.k === 'saves' && S.bank && !S.recipe && py >= ERATE_Y - 2.5 && px >= 20) { rateSet('fac', facNow(), clamp(Math.ceil((px - 28.9) / 16.4), 0, 10)); return }   // (Build 65) a finger on the RATE bar
     if (c.k === 'saves') { const r = c.hit(px, py), sk = S.bank ? 'facSel' : 'saveSel'; if (r >= 0 && r < (S.bank ? FACTORY.length : NSAVES)) { if (r === S[sk]) saveAct('a'); else { S[sk] = r; S.replaceUntil = 0 } } return }
     if (c.k === 'value') { dragCtl = {c, y, acc: 0, moved: false, side: u < .5 ? -1 : 1}; return } }   // a dial or the tempo: let go where you pressed = one step that way; drag up or down = turn it
   if (s === 'lib') { const r = Math.floor((y - 36) / 14.5), F = T.FAMILIES, fi = Math.max(0, F.findIndex(f => f.q.includes(S.libQ))); if (y > 216 || r < 0) return;
@@ -2376,7 +2394,7 @@ function drawMenu(t) {
   { const x0 = PX - 4, y0 = PY - 4, x1 = PX + PW + 4, y1 = PY + PH + 4, k = 4.5, inP = S.mlv >= 1;   // (Build 68) the frame lights orange while you are inside the page (after ▶ or A from the list), so you always know whether the arrows move the list or the page
     hi.frame(x0, y0, x1 - x0, y1 - y0, inP ? EMB : HD);
     for (const [x, y, dx, dy] of [[x0, y0, 1, 1], [x1 - .5, y0, -1, 1], [x0, y1 - .5, 1, -1], [x1 - .5, y1 - .5, -1, -1]]) { hi.uline(x, y, x + dx * k, y, inP ? EMB : BRK); hi.uline(x, y, x, y + dy * k, inP ? EMB : BRK) } }
-  S.field = inPage && cc ? S.ctl : -1; if (MENU[it].k === 'RANGE' && inPage) S.octSel = S.ctl;
+  S.field = inPage && cc ? S.ctl : -1; if (MENU[it].k === 'RANGE' && inPage) S.octSel = S.ctl; if (!(inPage && MENU[it].k === 'ENGINE')) S.hov = null;   // (Build 69) away from the ENGINE page its cursor is let go: back on it, it starts on your sounds
   if (MENU[it].k === 'SAVES' && !inPage) { S.bank = 1; S.recipe = false }   // (Build 61, Zac 12-17: "when you hover over presets [it] should always show and lead with FACTORY, not USER")
   for (const q in chipHalf) delete chipHalf[q]; legends.length = 0;
   if (S.pickList) pgPickList(); else ({RESET: pgReset, ENGINE: pgEngine, CHORDS: pgNotesChanges, SOUND: pgSound, EFFECTS: pgEffects, PATTERN: pgPattern, DIRECTION: pgDirection, RANGE: pgRange, TEMPO: pgTempo, DRUMS: pgDrums, SAVES: pgSaves, EXPORT: pgExport, BUTTONS: pgButtons, VISUAL: pgVisual, ARCADE: pgArcade, LAB: pgLab, ABOUT: pgAbout, QUIT: pgQuit})[MENU[it].k](L, t);
@@ -2609,23 +2627,28 @@ function pgReset() {
 }
 /* ENGINE: three worlds on top, the chosen one's nine sounds below. Choosing: the engine you are on wears a white frame. A locks it in — the
    frame turns orange — and the white frame drops to the sounds; A again locks the sound in and both show orange for a moment. */
+/* (Build 69) the owner's race for FACTORY: a TEST rated FACTORY_CAND or more is a candidate; the count of candidates against the FACTORY's presets */
+const FACTORY_CAND = 8;
+function candLine() { let n = 0; TESTS.forEach(row => row.forEach(t => { const r = rates.tst[t.name]; if (r != null && r >= FACTORY_CAND) n++ }));
+  const y = PY + ERATE_Y + 11, xr = PX + SND_X + SND_W, w1 = hi.text(' / ' + FACTORY.length, xr, y, {c: MID, sc: .5, track: .4, align: 'r'}), w2 = hi.text(String(n), xr - w1, y, {c: n ? EMB : MID, sc: .5, track: .4, align: 'r'}); hi.text('FACTORY CANDIDATES ', xr - w1 - w2, y, {c: MID, sc: .5, track: .4, align: 'r'}) }
 function pgEngine(L, t) {
   /* (Build 62, the menu law · 03-Engine) the engine you are on: an orange outline and a warm ground; the others asleep */
   for (let e = 0; e < 3; e++) { const x = PX + ENG_X, y = PY + ENG_Y + e * (ENG_H + ENG_GAP), sel = e === S.engine;
     if (sel) hi.rect(x, y, ENG_W, ENG_H, GLOW); hi.frame(x, y, ENG_W, ENG_H, sel ? EMB : HD);
-    { const g = hi.ctx, cx = x + ENG_W / 2, cy = y + 15.5, k = .5 * ICON_BULK[e], lw = hi.lw; g.save(); g.translate(cx, cy); g.scale(k, k); g.translate(-cx, -cy); hi.lw = lw / k; iconWorld(e, cx, cy, t, L, sel); hi.lw = lw; g.restore() }   /* the world's icon, small (the design) */ hi.text(AU.ENGINES[e].name, x + ENG_W / 2, y + 30.5, TX(sel ? WHITE : LIGHT, {align: 'c', track: .9})) }
+    { const g = hi.ctx, cx = x + ENG_W / 2, cy = y + 15.5 + (ENG_H - 42.6) / 2, k = .5 * ICON_BULK[e], lw = hi.lw; g.save(); g.translate(cx, cy); g.scale(k, k); g.translate(-cx, -cy); hi.lw = lw / k; iconWorld(e, cx, cy, t, L, sel); hi.lw = lw; g.restore() }   /* the world's icon, small (the design) */ hi.text(AU.ENGINES[e].name, x + ENG_W / 2, y + 30.5 + (ENG_H - 42.6) / 2, TX(sel ? WHITE : LIGHT, {align: 'c', track: .9})) }
   /* the sounds, a ruled list (Build 66: 13 of the 33 at a time, a thin mark at the right showing where): the chosen one lit with an orange edge and dot;
      a sound you have shaped wears a white dot */
   { const top = sndTop(); NSOUND.slice(top, top + SND_VIS).forEach((i, q) => { const sd = {name: slotName(S.engine, i)}, y = PY + SND_Y + q * SND_ROW, x = PX + SND_X, sel = i === S.sound[S.engine], shaped = S.shape[S.engine][i].some((v, k) => v !== SHAPE_DEF[k])   /* (Build 67 audit) each dial against its own rest: VIBRATO and DRIVE rest at 0, not 5 */;
     if (sel) { hi.rect(x, y, SND_W, SND_ROW, SELF); hi.rect(x, y, 1, SND_ROW, EMB) }
     hi.uline(x, y + SND_ROW, x + SND_W, y + SND_ROW, HAIR);
     hi.udisc(x + 6, y + SND_ROW / 2, .9, sel ? EMB : shaped ? WHITE : MID);
-    const tw = hi.textW(sd.name, .714) + (sd.name.length - 1) * .45, avail = SND_W - 26, k = tw > avail ? .714 * avail / tw : .714; hi.text(sd.name, x + 12, y + SND_ROW / 2 - 2.5 * k / .714, TX(sel ? WHITE : LIGHT, {sc: k, track: .45}));
-    const r = rates.snd[sndKey(S.engine, i)]; hi.text(r == null ? '-' : String(r), x + SND_W - 3, y + SND_ROW / 2 - 2.5, TX(r == null ? DIM : r >= 7 ? EMB : sel ? WHITE : MID, {align: 'r'})) });   // (Build 65) its rating, as in the LAB
+    const tw = hi.textW(sd.name, .714) + (sd.name.length - 1) * .45, avail = SND_W - (OWNER ? 26 : 16), k = tw > avail ? .714 * avail / tw : .714; hi.text(sd.name, x + 12, y + SND_ROW / 2 - 2.5 * k / .714, TX(sel ? WHITE : LIGHT, {sc: k, track: .45}));
+    if (OWNER) { const t = TESTS[S.engine] && TESTS[S.engine][i], r = S.test ? (t ? rates.tst[t.name] : null) : rates.snd[sndKey(S.engine, i)], hot = r != null && r >= (S.test ? FACTORY_CAND : 7); hi.text(r == null ? '-' : String(r), x + SND_W - 3, y + SND_ROW / 2 - 2.5, TX(r == null ? DIM : hot ? EMB : sel ? WHITE : MID, {align: 'r'})) } });   // (Build 69) the owner's ratings: the sounds', or with TEST on the TESTS' (orange: a FACTORY candidate)   // (Build 65) its rating, as in the LAB
     const H = SND_VIS * SND_ROW; hi.rect(PX + SND_X + SND_W + 1.6, PY + SND_Y + H * top / NSOUND.length, .8, H * SND_VIS / NSOUND.length, HG) }
-  { const r = rates.snd[sndNow()], on = S.mlv === 1 && S.ctl === 3;   // (Build 65) RATE: the chosen sound's rating, ten boxes, as in the LAB
-    hi.text('RATE', PX + ENG_X + ENG_W, PY + ERATE_Y + 1.3, {c: on ? WHITE : LIGHT, sc: .61, track: .65, align: 'r'});   // (under the sounds' column, so ▼ from the engines still reaches VOICE)
-    for (let k = 1; k <= 10; k++) { const xx = PX + SND_X + (k - 1) * ERATE_P; if (r != null && k <= r) hi.rect(xx, PY + ERATE_Y, ERATE_P - 1.3, 6.8, k === r ? EMB : LIGHT); else hi.frame(xx, PY + ERATE_Y, ERATE_P - 1.3, 6.8, HD) } }
+  if (OWNER) { const [kd, ky] = rateTgt(), r = rates[kd][ky], on = S.mlv === 1 && S.ctl === 3;   // (Build 65) RATE: the chosen sound's rating, ten boxes, as in the LAB
+    hi.text(S.test ? 'RATE TEST' : 'RATE', PX + ENG_X + ENG_W, PY + ERATE_Y + 1.3, {c: on ? WHITE : LIGHT, sc: .61, track: .65, align: 'r'});   // (under the sounds' column, so ▼ from the engines still reaches VOICE)
+    for (let k = 1; k <= 10; k++) { const xx = PX + SND_X + (k - 1) * ERATE_P; if (r != null && k <= r) hi.rect(xx, PY + ERATE_Y, ERATE_P - 1.3, 6.8, k === r ? EMB : LIGHT); else hi.frame(xx, PY + ERATE_Y, ERATE_P - 1.3, 6.8, HD) }
+    if (S.test) candLine() }
   /* VOICE: MONO | POLY for this sound — the one in use lit orange */
   const mo = monoNow(), y = PY + VOICE_Y, h = VOICE_H, x = PX + SND_X, w = SND_W / 2;
   [['MONO', mo], ['POLY', !mo]].forEach(([nm, on], k) => { const xx = x + k * (w - .5); if (on) hi.rect(xx, y, w + .5, h, TINT); hi.frame(xx, y, w + .5, h, on ? EMB : HD); hi.text(nm, xx + w / 2, y + h / 2 - 2.5, TX(on ? EMB : LIGHT, {align: 'c'})) });
@@ -2958,7 +2981,7 @@ function pgNotes(L) { const fd = S.field, lit = new Set(S.notes), playing = L.ev
 /* SAVES: the chosen slot's card on top (its world, sound, chords, feel, effects), nine of the 99 slots as a ledger below */
 function pgSaves(L, t) {
   const i = S.saveSel, sv = saves[i], now = nowS(), tx = PX + 56, tw = PW - 62;
-  const msg = now < S.saveMsgUntil ? S.saveMsg : now < S.replaceUntil ? 'X AGAIN TO REPLACE' : '';   // a message takes the header's place for a moment, so the two never collide
+  const msg = now < S.saveMsgUntil ? S.saveMsg : now < S.replaceUntil ? (S.userLoaded === S.saveSel ? 'X AGAIN TO SAVE' : 'X AGAIN TO REPLACE') : '';   // a message takes the header's place for a moment, so the two never collide
   if (S.naming) { const N = S.naming, bw = 15, x0 = PC - NAME_LEN * bw / 2;   // the name, letter by letter, the place being set in orange
     hi.text('NAME THIS PRESET', PC, PY + 2.5, TX(EMB, {align: 'c', track: 1.1})); hi.uline(PX + 6.5, PY + 14, PX + PW - 6.5, PY + 14, HAIR);
     for (let q = 0; q < NAME_LEN; q++) { const x = x0 + q * bw, on = q === N.pos; hi.frame(x + 1, PY + 30, bw - 2, 20, on ? EMB : HD); if (N.ch[q] !== ' ') hi.text(N.ch[q], x + bw / 2, PY + 34, {c: on ? WHITE : LIGHT, sc: 1.6, align: 'c'});
@@ -3021,9 +3044,9 @@ function facRows() { facView(); const N = FACTORY.length, i = S.facSel; scrollBa
   for (let q = 0; q < FAC_ROWS && S.facTop + q < N; q++) { const r = S.facTop + q, y = PY + SAVE_Y + q * SAVE_ROW, f = FACTORY[r], sel = r === i, cur = r === lastRecipe;
     rowSel(y, sel); if (cur) hi.text('▶', PX + 11, y + .9, {c: EMB, sc: .5});   // ▶ = the one the randomizer dealt last, or you loaded
     rowNum(y, String(r + 1), cur || sel ? EMB : DIM);
-    const rw = rowBpm(y, f.bpm, sel, '', hi.scOf(.5) > .5 ? 8 : 0) /* (Build 67 audit) where the letters are drawn larger the tempo steps left, clear of the rating */; hi.text(fitW(f.name, 140 - rw), PX + 28, y, TX(sel || cur ? WHITE : LIGHT, {track: .45}));
-    const rt = rates.fac[f.name]; hi.text(rt == null ? '-' : String(rt), PX + 190.5, y + .6, {c: rt == null ? DIM : rt >= 7 ? EMB : sel ? WHITE : MID, sc: .61, track: .3, align: 'r'}) }   // (Build 65) its rating
-  { const rt = rates.fac[facNow()]; hi.text('RATE', PX + 6.5, PY + ERATE_Y + 1.3, {c: LIGHT, sc: .61, track: .65});   // (Build 65) the chosen preset's rating: ten boxes at the foot of the page, as on ENGINE (a finger sets it)
+    const rw = rowBpm(y, f.bpm, sel, '', OWNER && hi.scOf(.5) > .5 ? 8 : 0) /* (Build 67 audit) where the letters are drawn larger the tempo steps left, clear of the rating */; hi.text(fitW(f.name, 140 - rw), PX + 28, y, TX(sel || cur ? WHITE : LIGHT, {track: .45}));
+    if (OWNER) { const rt = rates.fac[f.name]; hi.text(rt == null ? '-' : String(rt), PX + 190.5, y + .6, {c: rt == null ? DIM : rt >= 7 ? EMB : sel ? WHITE : MID, sc: .61, track: .3, align: 'r'}) } }   // (Build 69) the owner's only   // (Build 65) its rating
+  if (OWNER) { const rt = rates.fac[facNow()]; hi.text('RATE', PX + 6.5, PY + ERATE_Y + 1.3, {c: LIGHT, sc: .61, track: .65});   // (Build 65) the chosen preset's rating: ten boxes at the foot of the page, as on ENGINE (a finger sets it)
     for (let k = 1; k <= 10; k++) { const xx = PX + 28.9 + (k - 1) * 16.4; if (rt != null && k <= rt) hi.rect(xx, PY + ERATE_Y, 14.8, 6.8, k === rt ? EMB : LIGHT); else hi.frame(xx, PY + ERATE_Y, 14.8, 6.8, HD) } } }
 function pgButtons() {   // (Build 62, the menu law · 13-Buttons)
   const cx = PC, cy = PY + 41.1, d = 17.9, bottom = layNow() === 'bottom';

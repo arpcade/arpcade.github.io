@@ -59,13 +59,14 @@ else for H in ${=NOVA}; do
   elif $ADB -s $H shell dumpsys activity activities 2>/dev/null | grep -E "ResumedActivity" | grep -q io.github.arpcade; then echo "  --  handheld $H: ARPCADE is open on it — not installing (it would close the game)"
   elif $ADB -s $H install -r "$R/ARPCADE-$V.apk" >/dev/null 2>&1; then echo "  ok  handheld $H: $V installed"
   else echo "  !!  handheld $H: the install did not go through — the APK is in the snapshot"; fi; done; fi
+# (Build 69) the handhelds get android/build.sh with no word, the owner's build (his ratings and TEST); the iPhone gets ARP_OWNER=YES below; a store build has neither
 # 6: the iPhone — a TEST build: it keeps itself up to date from the website (ARP_LIVE_UPDATE=YES here; the project's own Release setting is NO,
 # so an archive made for the store never does)
 if [ -z "$IPHONE" ] || [ -z "$TEAM" ]; then echo "  --  no iPhone or signing team named in scripts/local.env: the iPhone step is skipped"
 elif xcrun devicectl list devices 2>/dev/null | grep "$IPHONE" | grep -Eqw "available|connected"; then
   DD=~/Library/Developer/Xcode/DerivedData/arpcade-lockin
   rm -rf $DD/Build/Products; built=1   # (a failed build must never install the last LOCK IN's app)
-  xcodebuild -project ios/Arpcade.xcodeproj -scheme Arpcade -configuration Release -destination generic/platform=iOS -derivedDataPath $DD -allowProvisioningUpdates DEVELOPMENT_TEAM=$TEAM CODE_SIGN_STYLE=Automatic ARP_LIVE_UPDATE=YES build >$DD.log 2>&1 || built=0
+  xcodebuild -project ios/Arpcade.xcodeproj -scheme Arpcade -configuration Release -destination generic/platform=iOS -derivedDataPath $DD -allowProvisioningUpdates DEVELOPMENT_TEAM=$TEAM CODE_SIGN_STYLE=Automatic ARP_LIVE_UPDATE=YES ARP_OWNER=YES build >$DD.log 2>&1 || built=0
   APP=$(find $DD/Build/Products -maxdepth 2 -name '*.app' 2>/dev/null | head -1); ok=0
   if [ $built = 1 ] && [ -n "$APP" ]; then for i in 1 2 3 4; do xcrun devicectl device install app --device $IPHONE "$APP" >/dev/null 2>&1 && { ok=1; break; }; sleep 10; done
     [ $ok = 1 ] && echo "  ok  iPhone: $V installed" || echo "  !!  iPhone: the install did not go through (wake the phone and run LOCK IN ARP again — it picks up here)"

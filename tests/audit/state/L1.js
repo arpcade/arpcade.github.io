@@ -9,7 +9,7 @@ const disk=async()=>{await w(2200);return JSON.parse(localStorage.getItem('arpca
 if(!mine(await disk())){await back();return 'FAIL L1 could not store its own starting state (storage blocked?)'}
 S.screen='menu';S.menuIdx=G.menu.findIndex(m=>m.k==='SAVES');S.mlv=1;S.ctl=0;S.bank=1;S.recipe=false;S.facSel=F.findIndex(f=>f.dir==='turing');await frame();tap('y');await frame();if(!S.hear)bad.push('HEAR did not start');
 const d1=await disk();if(!mine(d1))bad.push('during HEAR the store held '+[d1.dirId,d1.patId,d1.progName,JSON.stringify(Object.fromEntries(Object.entries(d1.wets).filter(x=>x[1])))].join(' / '));tap('b');await frame();await frame();if(S.playing)tap('select');
-S.screen='menu';S.menuIdx=G.menu.findIndex(m=>m.k==='ENGINE');S.mlv=1;S.ctl=Math.max(0,G.ctls('ENGINE').findIndex(c=>c.n==='SOUND'));S.editing=false;await frame();tap('x');await frame();if(!S.test)bad.push('TEST did not start');
-const d2=await disk();if(!mine(d2))bad.push('during TEST the store held '+[d2.dirId,d2.patId,d2.progName].join(' / '));if(S.test){tap('x');await frame()}
+if(ARP.owner){S.screen='menu';S.menuIdx=G.menu.findIndex(m=>m.k==='ENGINE');S.mlv=1;S.ctl=Math.max(0,G.ctls('ENGINE').findIndex(c=>c.n==='SOUND'));S.editing=false;await frame();tap('x');await frame();if(!S.test)bad.push('TEST did not start');
+const d2=await disk();if(!mine(d2))bad.push('during TEST the store held '+[d2.dirId,d2.patId,d2.progName].join(' / '));if(S.test){tap('x');await frame()}}   // (Build 69) the TEST part runs in the owner build
 await back();
 return (bad.length?'FAIL '+bad.slice(0,6).join('; '):'ok')+' L1 while a preset is only heard or a TEST plays, what is stored is your own direction, groove, progression and effects (down / swing / I V vi IV / delay 33 + filter -20)'})()

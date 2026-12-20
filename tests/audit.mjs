@@ -15,12 +15,16 @@ const plan = (d, f) => JSON.parse(fs.readFileSync(path.join(A, d, f), 'utf8'));
 const runs = [], add = (name, url, w, h, steps) => runs.push({name, url, w, h, steps});
 const std = (d, last) => { let f = js(d); if (last) f = f.filter(x => x !== last).concat([last]); add(d, PAGE + '?skipintro', 600, 1000, [{wait: 900}, ...evs(d, f), ...(NOLOG.has(d) ? [] : [{eval: LOG}])]) };
 for (const d of ['theory', 'copy', 'state', 'controls', 'sequencer', 'audiograph', 'synth']) std(d);
+// (Build 69) the guards of the owner's tools run a second time in the owner's build (the flag set before the page loads, as his apps and the staged preview do)
+const OWN = {state: ['L1.js', 'L2.js', 'L6.js', 'L9.js'], controls: ['L7.js', 'M5.js', 'M8.js']};
+for (const d in OWN) add(d + '-owner', PAGE + '?skipintro', 600, 1000, [{owner: true}, {wait: 900}, ...evs(d, OWN[d]), {eval: LOG}]);
 std('arcade', 'L4.js');   // L4 marks an app controller as connected for the rest of its page: last
 add('worlds', PAGE + '?skipintro', 600, 1000, [{wait: 900}, ...evs('worlds', ['4c.js']), ...evs('worlds', js('worlds', f => !/^4/.test(f))), {eval: LOG}]);   // 4c on the title, first
 add('worlds-4a', PAGE, 600, 1000, [{wait: 400}, ...evs('worlds', ['4a.js'])]);   // a fresh launch, before any press
 add('worlds-4b', PAGE, 600, 1000, [{wait: 400}, ...evs('worlds', ['4b.js'])]);
 for (const p of fs.readdirSync(path.join(A, 'state')).filter(f => f.endsWith('.reload.json')).sort()) add('state-' + p.split('.')[0], PAGE + '?skipintro', 600, 1000, plan('state', p));
 add('arcade-L7', PAGE + '?skipintro', 600, 1000, plan('arcade', 'L7_H1.plan.json'));
+add('state-M4b-owner', PAGE + '?skipintro', 600, 1000, [{owner: true}, ...plan('state', 'M4b.reload.json')]);   // (Build 69) damaged ratings, and rating them, in the owner's build
 add('pages', PAGE + '?skipintro', 600, 1000, plan('pages', 'all.json'));
 add('pages-phone', PAGE + '?skipintro', 390, 844, plan('pages', 'all.phone.json'));
 add('platform', PAGE + '?skipintro', 600, 1000, plan('platform', 'plan_all.json'));

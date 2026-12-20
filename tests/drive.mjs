@@ -30,6 +30,8 @@ const plan = JSON.parse(fs.readFileSync(planFile, 'utf8'));
 /* a plan that starts with {"phone": true} runs as a phone: touch screen, phone size and pixel density (body.phone layout). (Build 67 audit) Set BEFORE
    the page loads, so the plan's first visit is the phone's first visit: it used to load as a computer, then load again with what that visit had stored. */
 const phone = !!(plan[0] && plan[0].phone);
+/* (Build 69) a plan that starts with {"owner": true} runs as the owner's build: the page is told before it loads, as the apps' shells and the staged preview tell it */
+if (plan[0] && plan[0].owner) await cmd('Page.addScriptToEvaluateOnNewDocument', {source: 'window.ARP_OWNER = true;'});
 await cmd('Emulation.setDeviceMetricsOverride', {width: +w, height: +h, deviceScaleFactor: phone ? 2 : 1, mobile: phone});
 if (phone) await cmd('Emulation.setTouchEmulationEnabled', {enabled: true, maxTouchPoints: 5});
 await cmd('Page.navigate', {url}); await sleep(phone ? 1500 : 800);

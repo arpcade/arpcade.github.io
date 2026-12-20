@@ -6,7 +6,7 @@ const back=async()=>{if(S.playing)tap('select');S.naming=null;S.test=null;S.reci
 const tucked=JSON.stringify({slots:[[40,44,47]],orders:[[]]});S.slots=[[50,53,57],[48,52,55]];S.orders=[[],[]];S.slot=0;S.progSig='';S.progIdx=-1;S.ownChords=JSON.parse(tucked);
 S.screen='menu';S.menuIdx=G.menu.findIndex(m=>m.k==='SAVES');S.mlv=1;S.ctl=0;S.bank=1;S.recipe=false;S.facSel=(Math.max(0,G.lastPreset())+3)%F.length;await frame();tap('y');await frame();if(!S.hear)bad.push('HEAR did not start');tap('b');await frame();await frame();
 if(JSON.stringify(S.ownChords)!==tucked)bad.push('after HEAR the chords tucked away were '+JSON.stringify(S.ownChords&&S.ownChords.slots));if(JSON.stringify(S.slots)!=='[[50,53,57],[48,52,55]]')bad.push('the chords on screen did not come back');
-S.ownChords=JSON.parse(tucked);S.screen='menu';S.menuIdx=G.menu.findIndex(m=>m.k==='ENGINE');S.mlv=1;S.ctl=Math.max(0,G.ctls('ENGINE').findIndex(c=>c.n==='SOUND'));S.editing=false;await frame();tap('x');await frame();if(!S.test)bad.push('TEST did not start');else{tap('x');await frame()}
-if(JSON.stringify(S.ownChords)!==tucked)bad.push('after TEST the chords tucked away were '+JSON.stringify(S.ownChords&&S.ownChords.slots));
+if(ARP.owner){S.ownChords=JSON.parse(tucked);S.screen='menu';S.menuIdx=G.menu.findIndex(m=>m.k==='ENGINE');S.mlv=1;S.ctl=Math.max(0,G.ctls('ENGINE').findIndex(c=>c.n==='SOUND'));S.editing=false;await frame();tap('x');await frame();if(!S.test)bad.push('TEST did not start');else{tap('x');await frame()}
+if(JSON.stringify(S.ownChords)!==tucked)bad.push('after TEST the chords tucked away were '+JSON.stringify(S.ownChords&&S.ownChords.slots));}   // (Build 69) the TEST part runs in the owner build
 await back();
 return (bad.length?'FAIL '+bad.slice(0,6).join('; '):'ok')+' L2 hearing a preset or a TEST and leaving it gives back the chords tucked away in CHANGES as well as the ones on screen'})()

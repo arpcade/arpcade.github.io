@@ -35,6 +35,8 @@ nt comment_lint '^comments ok$'; nt theory_test ' fails 0$'; nt arp_test '^arp o
 echo "  ok  logic tests · version $V"
 # the behaviour gate: sound, sequencer, inputs and saved settings, run in a hidden muted browser
 gate behaviour "file://$PWD/index.html?skipintro" 600 1000 tests/regress.json 480000   # (its checks are counted from the plan; some of them play for seconds: up to 8 minutes)
+# (Build 69) the owner gate: the owner's build (the flag set before the page loads, as his apps and the staged preview do) — ratings, TEST, the saves
+gate owner "file://$PWD/index.html?skipintro" 600 1000 tests/owner_gate.json 300000
 # the phone gate: real touches on a phone-sized screen — every button lands on itself, the menu answers the d-pad, CONTROLS, the launch on a locked iPhone-style sound
 gate phone "file://$PWD/index.html?nopreset" 390 844 tests/phone_gate.json   # (?nopreset: the real launch, on the plain fresh start its checks are written for)
 # the layout gate: a short phone, a phone on its side, an iPad-sized app — the whole handheld, every button and CONTROLS on the screen; a controller fills the screen and gives it back

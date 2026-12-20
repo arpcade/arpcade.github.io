@@ -139,6 +139,8 @@ final class GameViewController: UIViewController, WKNavigationDelegate, WKScript
         cfg.allowsInlineMediaPlayback = true
         cfg.mediaTypesRequiringUserActionForPlayback = []                              // sound starts from a button press, no screen tap needed
         cfg.setURLSchemeHandler(BundleFiles(), forURLScheme: "arpcade")
+        // (Build 69) the owner's build (LOCK IN passes ARP_OWNER=YES) tells the game before it loads, from here and not from the web files that update from the site; never without live updates, which a store build never has
+        if LiveUpdate.enabled && (Bundle.main.infoDictionary?["ArpOwner"] as? String) == "YES" { cfg.userContentController.addUserScript(WKUserScript(source: "window.ARP_OWNER = true;", injectionTime: .atDocumentStart, forMainFrameOnly: true)) }
         cfg.userContentController.add(self, name: "arpExport")                          // EXPORT hands its files to the share sheet
         cfg.userContentController.add(self, name: "arpView")                            // (Build 65) which view is showing: upright, or on its side
         web = WKWebView(frame: view.bounds, configuration: cfg)

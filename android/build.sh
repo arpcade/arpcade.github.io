@@ -2,13 +2,15 @@
 # Build the ARPCADE Android app (Nova and other Android handhelds). Output: android/out/ARPCADE-<version>.apk
 #   ./build.sh          a test build: the Mac can inspect and time the game on the device over USB
 #   ./build.sh store    a store build: inspection switched off (sign it with the store key before uploading)
+#   (Build 69) ./build.sh with no word is the owner's build (his ratings and TEST on ENGINE and PRESETS, for the handhelds LOCK IN installs); ./build.sh plain is a test build without them; a store build never has them
 set -e
 cd "${0:A:h}"
 export JAVA_HOME=/opt/homebrew/opt/openjdk@17; export PATH="$JAVA_HOME/bin:$PATH"
 SDK=~/Library/Android/sdk; BT=$SDK/build-tools/36.1.0; JAR=$SDK/platforms/android-36/android.jar
 KEYS=~/Documents/Arpcade-keys; KS=$KEYS/arpcade-test.jks
 VER=$(grep -o 'versionName="[^"]*"' AndroidManifest.xml | cut -d'"' -f2)
-if [ "$1" = store ]; then DBG=(); NAME=ARPCADE-$VER-store; else DBG=(--debug-mode); NAME=ARPCADE-$VER; fi
+if [ "$1" = store ]; then DBG=(); NAME=ARPCADE-$VER-store; elif [ "$1" = plain ]; then DBG=(--debug-mode); NAME=ARPCADE-$VER-plain; else DBG=(--debug-mode); NAME=ARPCADE-$VER; fi
+OWN=false; [ -z "$1" ] && OWN=true; [ "$1" = store ] && OWN=false   # (Build 69) the owner's tools: the build with no word only, never plain or store
 rm -rf build out; mkdir -p build/assets/www build/res build/gen build/classes build/dex out
 # a STORE build has no internet permission at all: it needs no connection and can make none (updates then come only as new builds through the store);
 # a test build keeps it, so the handheld on the desk can pick up each website release by itself
@@ -19,6 +21,7 @@ cp -R ../js build/assets/www/js
 mkdir build/assets/www/img; for f in device.jpg logo-mark.svg favicon-32.png icon-192.png icon-512.png; do cp ../img/$f build/assets/www/img/; done
 $BT/aapt2 compile --dir res -o build/res/res.zip
 $BT/aapt2 link $DBG -I $JAR --manifest build/AndroidManifest.xml -A build/assets build/res/res.zip --java build/gen -o build/base.apk --min-sdk-version 24 --target-sdk-version 36
+mkdir -p build/gen/io/github/arpcade; printf 'package io.github.arpcade;\n/** (Build 69) written by build.sh: true only in the owner build */\nfinal class Owner { static final boolean ON = %s; }\n' $OWN > build/gen/io/github/arpcade/Owner.java
 javac -source 11 -target 11 -Xlint:-options -classpath $JAR -d build/classes $(find src build/gen -name '*.java')
 $BT/d8 --release --min-api 24 --lib $JAR --output build/dex $(find build/classes -name '*.class')
 cp build/base.apk build/unsigned.apk; (cd build/dex && zip -q ../unsigned.apk classes.dex)

@@ -63,6 +63,7 @@ public class MainActivity extends Activity {
     }
     /* A STORE BUILD NEEDS NO CONNECTION (Zac 12-16: like Cosmic Creatures — nothing sent, nothing received; fixes come as new builds through the store).
        ./build.sh store leaves the internet permission out of the app altogether, so the system itself guarantees it; LIVE UPDATES below then never run. */
+    private boolean ownerOn() { return Owner.ON && (getApplicationInfo().flags & android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0 && live(); }   // (Build 69) a store build is neither inspectable nor connected: it can never be the owner's
     private boolean live() { return getPackageManager().checkPermission(android.Manifest.permission.INTERNET, getPackageName()) == android.content.pm.PackageManager.PERMISSION_GRANTED; }
     /* (Build 65: the view is something you select, and a phone starts on the drawn handheld): on a phone the
        view is picked, never tilted — THE HANDHELD holds the phone upright, VISUAL's FULL SCREEN holds it on its side (the horizontal mode, its controls
@@ -313,6 +314,7 @@ public class MainActivity extends Activity {
 
     class Bridge {
         @JavascriptInterface public void quit() { runOnUiThread(() -> finishAndRemoveTask()); }
+        @JavascriptInterface public boolean owner() { return ownerOn(); }   // (Build 69) the owner's tools: only an owner build (build.sh with no word), which is always a test build with its connection
         @JavascriptInterface public void view(String v) { final boolean f = "full".equals(v); runOnUiThread(() -> { if (f != viewFull) { viewFull = f; orient(); } }); }   // (Build 65) THE HANDHELD or FULL SCREEN
         /* EXPORT: a file made in the game (an audio loop, a MIDI file) is written to Downloads/ARPCADE, where the Files app and any computer the device
            is plugged into can see it. Android 10 and up need no permission for this; older systems get it in the app's own folder. */
