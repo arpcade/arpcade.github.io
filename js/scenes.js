@@ -375,6 +375,10 @@ const BP = {ink: [242, 242, 242], g1: [154, 154, 154], g2: [102, 102, 102], g3: 
    and reaches the centre line at the right half-way through, so the orbits stack in line with each other. Each extra rhythm adds its
    own orbit and moon; the planet's phase grows from a thin crescent to full as the complexity rises. ───────── */
 const ORB = {cx: W / 2, cy: 114, R: 30, tilt: .46, rings: [76, 102, 128]};   // (Build 64, Zac 12-18: "not overlapping each other in a weird way") tipped open enough that no orbit crosses the planet's face
+const ORB_SC = 141, CROPS = [[8, 24, 1, 1], [W - 8, 24, -1, 1], [8, 206, 1, -1], [W - 8, 206, -1, -1]];   // the outer scale ring's radius · the four crop marks round the chart (their corner, then which way their arms point)
+/* (Build 68) the corner stars' four paths: from a crop mark's corner straight toward the planet's centre, ending just outside the tips of the outer
+   ring's ticks, so a star never crosses or touches any ring. Mirror images, left to right and (to within the chart's 2 units) top to bottom. */
+const CORNER = CROPS.map(([px, py]) => { const dx = px - ORB.cx, dy = py - ORB.cy, e = ORB_SC + 7, s = 1 / Math.hypot(dx / e, dy / (e * ORB.tilt)); return [px, py, ORB.cx + dx * s, ORB.cy + dy * s] });
 function Saturn() { this.stars = []; for (let k = 0; this.stars.length < 28 && k < 400; k++) { const x = 8 + hash(k, 71) * 148, y = 27 + hash(k, 72) * 176, ex = (x - ORB.cx) / 151, ey = (y - ORB.cy) / (141 * ORB.tilt + 8);   // (Build 64, Zac 12-18: "twinkling stars should be outside of the orbit") only beyond the outer scale, clear of the two waves
     if (ex * ex + ey * ey > 1 && !(x > 92 && (Math.abs(y - 34) < 11 || Math.abs(y - 194) < 11))) this.stars.push([x, y], [W - x, y]) }   // mirrored pairs (symmetry everywhere), clear of the centre line's labels and the corner readings
   this.rip = []; this.flash = 0 }
@@ -391,11 +395,17 @@ function keep(a, t, age) { let w = 0; for (let i = 0; i < a.length; i++) if (t -
 /* THE STARS PING INTO BEING (Build 62, Zac 12-17: "see how they just ping into existence with the attack of the arpeggio"): every star owns one step of
    the bar; when a note lands on that step its stars flash and fade (on a beat a little longer); between, they are only faint points. A quarter of them
    flash orange. Mirrored twins flash together. REVERB lets them ring longer. */
-function glitter(v, c, o, stars) { const m = beatMem(o, c), t = c.t || 0, x = v.ctx, sl = o.slotT || (o.slotT = new Float64Array(16).fill(-9)), kk = o.slotK || (o.slotK = new Uint8Array(16)), h = c.hits && c.hits[0], vb = 1 + 2 * ((c.fx && c.fx.verb) || 0);
+/* (Build 68) gn: how strongly a note flashes them (1 = in full; BASS lets less through at the lower levels, and then the beats do not flash them) */
+function glitter(v, c, o, stars, gn) { if (gn == null) gn = 1; const m = beatMem(o, c), t = c.t || 0, x = v.ctx, sl = o.slotT || (o.slotT = new Float64Array(16).fill(-9)), kk = o.slotK || (o.slotK = new Uint8Array(16)), h = c.hits && c.hits[0], vb = 1 + 2 * ((c.fx && c.fx.verb) || 0);
   if (h && h.fresh && c.stepNow >= 0) { const q = c.stepNow % 16; sl[q] = t; kk[q] = 0 }
-  if (m.kT === t) { const q = ((m.beat % 4) + 4) % 4 * 4; sl[q] = t; kk[q] = 1 }
-  for (let k = 0; k < stars.length; k++) { const p = k >> 1, slot = (hash(p, 501) * 16) | 0, a = t - sl[slot], fl = a < 3 ? Math.exp(-a / ((kk[slot] ? .45 : .28) * vb)) : 0, tw = .5 + .5 * Math.sin(t * (1.2 + hash(p, 503) * 2) + hash(p, 504) * TAU), [sx, sy] = stars[k];
-    const al = .14 + .16 * tw + .7 * fl, arm = 1 + 2.2 * fl, col = fl > .08 && hash(p, 502) < .25 ? C.or : C.ink;
+  if (m.kT === t && gn > .5) { const q = ((m.beat % 4) + 4) % 4 * 4; sl[q] = t; kk[q] = 1 }
+  const F = o.glF && o.glF.length === stars.length ? o.glF : (o.glF = new Float32Array(stars.length));
+  for (let k = 0; k < stars.length; k++) { const slot = (hash(k >> 1, 501) * 16) | 0, a = t - sl[slot]; F[k] = a < 3 ? gn * Math.exp(-a / ((kk[slot] ? .45 : .28) * vb)) : 0 }
+  /* (Build 68) at rest a star holds still (it used to twinkle on its own clock): two faint shades, drawn in two strokes */
+  for (let sh = 0; sh < 2; sh++) { x.globalAlpha = sh ? .26 : .17; const pp = v.pen(C.g1, 1); pp.beginPath();
+    for (let k = 0; k < stars.length; k++) { if (F[k] > .02 || (hash(k >> 1, 503) < .5 ? 0 : 1) !== sh) continue; const sx = stars[k][0], sy = stars[k][1]; pp.moveTo(sx - 1, sy); pp.lineTo(sx + 1, sy); pp.moveTo(sx, sy - 1); pp.lineTo(sx, sy + 1) } pp.stroke() }
+  for (let k = 0; k < stars.length; k++) { const fl = F[k]; if (fl <= .02) continue; const p = k >> 1, sx = stars[k][0], sy = stars[k][1];
+    const al = .22 + .7 * fl, arm = 1 + 2.2 * fl, col = fl > .08 && gn > .5 && hash(p, 502) < .25 ? C.or : C.ink;
     x.globalAlpha = Math.min(1, al); const pp = v.pen(fl > .08 ? col : C.g1, fl > .3 ? 1.2 : 1); pp.beginPath(); pp.moveTo(sx - arm, sy); pp.lineTo(sx + arm, sy); pp.moveTo(sx, sy - arm); pp.lineTo(sx, sy + arm); pp.stroke();
     if (fl > .15) v.disc(sx, sy, .5 + .8 * fl, col) } x.globalAlpha = 1 }
 /* THE KALEIDOSCOPE (Build 62, Zac 12-17: "a super psychedelic kaleidoscope inner section ... inside the planet"): a Chladni plate — the figure sand makes
@@ -426,20 +436,28 @@ const wahPulse = c => { const w = (c.fx && c.fx.wah) || 0; return w > .02 ? w * 
 /* the smooth layer's colours (the same palette as everywhere else) */
 const C = {ink: '#f2f2f2', g1: '#9a9a9a', g2: '#666666', g3: '#3a3a3a', g4: '#242424', or: '#fb5701', blk: '#080808', fill: '#e8e8e8', emb: 'rgba(251,87,1,.42)', cream: '#f2f2f2', red: '#fb5701', hot: '#ffffff', edge: '#fb5701'};   // (Build 63, Zac 12-17: "It's all black, white, gray, and orange") one orange, fainter where it is further
 Saturn.prototype.draw = function (g, c) {
-  const v = c.vx; if (!v) return; const x = v.ctx, t = c.t, I = c.I, PI = Math.PI, {cx, cy, R, tilt, rings} = ORB, SC = 141;
+  const v = c.vx; if (!v) return; const x = v.ctx, t = c.t, I = c.I, PI = Math.PI, {cx, cy, R, tilt, rings} = ORB, SC = ORB_SC;
   const lanes = c.lanes && c.lanes.length ? c.lanes : [{n: 16, hits: []}], h0 = c.hits[0];
   if (h0.fresh) this.flash = 1; this.flash *= Math.pow(.86, c.steps || 1);
+  c.ownShots = true;   // (Build 68) this world draws its own shooting stars, from the crop marks (see THE CORNER STARS): the sky leaves its own out
+  /* (Build 68) CALM: 0 up to level 5, 1 at level 8. The things that are not the notes themselves (the stars' flashes, the beat's moon, the planet's
+     turning) come in with it, so at the lower levels the arp's moon and the pulse on the one lead the eye, and only at the top does everything fire */
+  const calm = smooth01((c.cx - 5) / 3);
+  /* (Build 68) an orbit's lane is drawn only while it is heard: a MONO line under a machine plays its first lane alone, so the extra orbits stayed
+     empty of sound while their moons still rode them. A lane comes in when its first note sounds and goes out two of its cycles after its last */
+  const sdur = c.stepDur || .125, lp = this.lp || (this.lp = new Float32Array([1, 0, 0])), lt = this.lt || (this.lt = new Float64Array(3).fill(-99));
+  for (let li = 1; li < 3; li++) { const h = c.hits[li]; if (h && h.fresh) lt[li] = t; if (c.stepNow >= 0) { const ln = lanes[li], on = !!ln && t - lt[li] < ln.n * sdur * 2 + .3; lp[li] += ((on ? 1 : 0) - lp[li]) * Math.min(1, .1 * (c.steps || 1)) } }
   // ── the chart it is all drawn on: stars as plus marks, the graticule of the orbital plane, a scale ring lettered by step, the axes, crop marks ──
-  glitter(v, c, this, this.stars);   // (Build 62) the chart's stars ping on the notes
+  glitter(v, c, this, this.stars, .3 + .7 * calm);   // (Build 62) the chart's stars ping on the notes
   /* THE RINGS, OPENED UP (Build 63, Zac 12-17: "rings to have some space in between them"): three orbits, well apart, clear of the planet — the
      pattern's lanes (a second from level 4, a third from level 7); the beat rides the outer scale ring. (Build 64: the free-orbiting planets and their strings are gone —
      Zac 12-18: "all the visual elements in the orbital pathway should make sense and be deliberate, punctual".) */
   const bars = c.bars || 0, ORBS = rings, NL = Math.min(3, lanes.length);
-  for (let o = 0; o < 3; o++) { const r = ORBS[o]; v.ell(cx, cy, r, r * tilt, o < NL ? C.g3 : C.g4) }   // an orbit carrying a lane is drawn; one waiting for a higher level only just
+  for (let o = 0; o < 3; o++) { const r = ORBS[o]; v.ell(cx, cy, r, r * tilt, o < NL && lp[o] > .5 ? C.g3 : C.g4) }   // an orbit carrying a lane that is heard is drawn; one waiting (for a higher level, or for its lane to sound) only just
   v.ell(cx, cy, SC, SC * tilt, C.g3);   // (Build 62, Zac 12-17: the outermost sound-wave ring is gone — the planet's own pulses are the sound now) a still, straight ellipse under its scale
   { const n0 = lanes[0].n, NT = n0 * 4, p = v.pen(C.g2); p.beginPath(); for (let k = 0; k < NT; k++) { const a = PI - k / NT * TAU, l = k % 4 ? 2.4 : 5; p.moveTo(cx + Math.cos(a) * SC, cy + Math.sin(a) * SC * tilt); p.lineTo(cx + Math.cos(a) * (SC + l), cy + Math.sin(a) * (SC + l) * tilt) } p.stroke();
     }   // (Build 64) the ticks only: the step numbers could never read the same from both sides
-  { const p = v.pen(C.g2); p.beginPath(); for (const [px, py, dx, dy] of [[8, 24, 1, 1], [W - 8, 24, -1, 1], [8, 206, 1, -1], [W - 8, 206, -1, -1]]) { p.moveTo(px + dx * 7, py); p.lineTo(px, py); p.lineTo(px, py + dy * 7) } p.stroke() }
+  { const p = v.pen(C.g2); p.beginPath(); for (const [px, py, dx, dy] of CROPS) { p.moveTo(px + dx * 7, py); p.lineTo(px, py); p.lineTo(px, py + dy * 7) } p.stroke() }
   /* THE PLANET PULSES THE SOUND OUT (Build 62, Zac 12-17: "I want to focus on the pulsing of the planet sending out sound waves"): on every beat a clear
      white wave front leaves the planet — round while it hugs the planet, flattening into the ring plane as it travels, a faint echo just behind it, the
      bar's downbeat drawn heavier — and every bass note sends a thin orange one after it. Far halves behind the planet, near halves in front; every orbit a
@@ -475,22 +493,28 @@ Saturn.prototype.draw = function (g, c) {
      else rides the orbits. */
   const at = (s0, n) => PI / 2 - s0 / n * TAU, bT = this.bT || (this.bT = new Float64Array(4).fill(-9)), mem = c.stepMem || [], sd = c.stepDur || .125;
   if (bm.kT === t) bT[((bm.beat % 4) + 4) % 4] = t;
-  const tracks = [{r: SC, n: 4, on: () => true, hitT: s0 => bT[s0], pos: bars % 1, mr: 1.8, cr: s0 => s0 ? 1.4 : 1.9, moon: C.ink, flash: C.or, acc: s0 => s0 === 0}];   // the beat: its moon flashes orange on the bar's downbeat
+  /* the beat: its moon flashes orange on the bar's downbeat — (Build 68) from level 6; below that it is a grey moon that only turns white on the one, and its
+     circles light without throwing rings, so it keeps the time without pulling the eye from the notes */
+  const loud = calm > .2, tracks = [{r: SC, n: 4, on: () => true, hitT: s0 => bT[s0], pos: bars % 1, mr: 1.8, cr: s0 => s0 ? 1.4 : 1.9, moon: loud ? C.ink : C.g1, flash: loud ? C.or : C.ink, acc: s0 => s0 === 0, al: 1, ring: loud}];
   for (let li = 0; li < NL; li++) { const ln = lanes[li], n = ln.n, m = mem[li] || [], cyc = n * sd * 1.5;
-    tracks.push({r: ORBS[li], n, on: s0 => !!ln.hits[s0] || !!(m[s0] && t - m[s0].t < cyc), hitT: s0 => m[s0] ? m[s0].t : -9, pos: c.stepF >= 0 ? (c.stepF % n) / n : 0, mr: li ? 2.1 : 2.5, cr: () => li ? 1.6 : 1.9, moon: li ? C.ink : C.or, flash: li ? C.or : C.ink, acc: s0 => li > 0 || (m[s0] && m[s0].vel >= .85)}) }   // the arp's moon flashes white on its accents; the sparse lanes' moons orange on every hit
-  const side = far => { for (const k of tracks) { const n = k.n, rx = k.r, ry = rx * tilt; let lT = -9, lS = 0;
+    tracks.push({r: ORBS[li], n, on: s0 => !!ln.hits[s0] || !!(m[s0] && t - m[s0].t < cyc), hitT: s0 => m[s0] ? m[s0].t : -9, pos: c.stepF >= 0 ? (c.stepF % n) / n : 0, mr: li ? 2.1 : 2.5, cr: () => li ? 1.6 : 1.9, moon: li ? C.ink : C.or, flash: li ? C.or : C.ink, acc: s0 => li > 0 || (m[s0] && m[s0].vel >= .85), al: lp[li], ring: true}) }   // the arp's moon flashes white on its accents; the sparse lanes' moons orange on every hit
+  const side = far => { for (const k of tracks) { const n = k.n, rx = k.r, ry = rx * tilt, A0 = k.al; if (A0 < .02) continue; let lT = -9, lS = 0;   // (Build 68) A0: the lane's presence — a lane not heard is not drawn
       for (let s0 = 0; s0 < n; s0++) { if (!k.on(s0)) continue; const hT = k.hitT(s0), f = Math.max(0, 1 - (t - hT) / .45); if (hT > lT) { lT = hT; lS = s0 } const a = at(s0, n); if ((Math.sin(a) < 0) !== far) continue;
         const px = cx + Math.cos(a) * rx, py = cy + Math.sin(a) * ry, r = k.cr(s0), ahead = ((s0 - k.pos * n) % n + n) % n, near = ahead > 0 && ahead < 1 ? 1 - ahead : 0;
-        v.disc(px, py, r + .5, '#000'); v.ell(px, py, r, r, near > .02 || f > .02 ? C.ink : C.g1, .8 + .4 * near);   // the circle, brightening as its moon comes
-        if (f > .02) { x.globalAlpha = Math.min(1, f * 1.4); v.disc(px, py, r - .2, C.ink); x.globalAlpha = f; const rr = r + 1 + 6 * easeQ(1 - f); v.ell(px, py, rr, rr * .8, k.moon, .9); x.globalAlpha = 1 } }   // the note: the circle lights white and throws a ring in its moon's colour
+        x.globalAlpha = A0; v.disc(px, py, r + .5, '#000'); v.ell(px, py, r, r, near > .02 || f > .02 ? C.ink : C.g1, .8 + .4 * near);   // the circle, brightening as its moon comes
+        if (f > .02) { x.globalAlpha = A0 * Math.min(1, f * 1.4); v.disc(px, py, r - .2, C.ink); if (k.ring) { x.globalAlpha = A0 * f; const rr = r + 1 + 6 * easeQ(1 - f); v.ell(px, py, rr, rr * .8, k.moon, .9) } } x.globalAlpha = 1 }   // the note: the circle lights white and throws a ring in its moon's colour
       const a = at(k.pos * n, n); if ((Math.sin(a) < 0) !== far) continue;
       const mf = Math.max(0, 1 - (t - lT) / .45), mx = cx + Math.cos(a) * rx, my = cy + Math.sin(a) * ry, col = mf > .55 && k.acc(lS) ? k.flash : k.moon, mr = k.mr + .9 * mf + 1.2 * wahPulse(c);   /* every hit swells the moon; an accent turns it the other colour for an instant; (Build 67 audit) WAH breathes them, as the note above the worlds says (nothing changes with WAH off) */
-      v.disc(mx, my, mr + 1.4, '#000'); v.disc(mx, my, mr, col) } };
+      x.globalAlpha = A0; v.disc(mx, my, mr + 1.4, '#000'); v.disc(mx, my, mr, col); x.globalAlpha = 1 } };
   side(true);
   // ── the planet: the night side hatched like an engraving, the lit side one solid shape whose phase is the complexity ──
   /* THE ECLIPSE TURNS WITH THE RHYTHM (Build 62, Zac 12-17: "it wasn't just a one-time change with the complexity. The eclipse continues to rotate with the
      rhythm"): one whole round of phases every four bars — new, crescent, half, full, and back down the other side — the shadow stepping on with every beat */
-  const bt = bars * 4, b0 = Math.floor(bt), lun = ((((b0 + easeQ((bt - b0) / .45)) / 16) % 1) + 1) % 1, th = PI * Math.abs(1 - 2 * lun), cth = Math.cos(th), spin = bars * PI / 2, o = lun >= .5 ? PI : 0;
+  /* (Build 68) it steps on the ONE up to level 5 (a round in sixteen bars, moving with the pulse that leaves the planet), on beats one and three at 6 and 7, on
+     every beat at 8 — the meridians turn half their spacing with each step and hold between (they used to turn all the time) */
+  const ek = c.cx >= 8 ? 1 : c.cx >= 6 ? 2 : 4; if (this.ecN == null) { this.ecN = 8; this.ecT = -99 }
+  if (bm.kT === t && ((bm.beat % ek) + ek) % ek === 0) { this.ecN++; this.ecT = t }
+  const es = this.ecN - 1 + easeQ((t - this.ecT) * (c.beat || 2) / .45), lun = (((es / 16) % 1) + 1) % 1, th = PI * Math.abs(1 - 2 * lun), cth = Math.cos(th), spin = es * PI / 8, o = lun >= .5 ? PI : 0;
   const lit = () => { x.beginPath(); x.arc(cx, cy, R, -PI / 2 + o, PI / 2 + o); x.ellipse(cx, cy, Math.max(.01, R * Math.abs(cth)), R, o, PI / 2, PI * 1.5, cth < 0) }, gb = this.gb || (this.gb = new Float64Array(2100)); let gn = 0;   // (Build 67 audit) the graticule's points are worked out once a frame into a kept buffer (it is drawn twice, dark side and lit side): no array per point
   {
     /* THE GRATICULE (Build 63, Zac 12-17: "can they be improved somehow to really get that longitude, latitude kind of feeling?"): a true globe — latitudes at
@@ -514,8 +538,27 @@ Saturn.prototype.draw = function (g, c) {
   side(false);
   /* THE WAVE (Build 63, Zac 12-17: "one lone kind of wave ... wavetable ... if it was a sawtooth, it would show that ... maybe one line above and one below"):
      the sound itself, two cycles of it locked still, floating under the rings and mirrored above them — it rises out of a flat line at either end */
-  if (c.wave) for (const [yy, sg] of [[194, 1], [34, -1]]) { const wv2 = c.wave, M = wv2.length, p = v.pen(C.or, 1.1); x.globalAlpha = .95;   /* (Build 64, Zac 12-18: "a little more color") the sound itself, in the orange */ p.beginPath();
-    for (let q = 0; q < M; q++) { const u = q / (M - 1), X = cx - 62 + u * 124, Y = yy - sg * Math.max(-1, Math.min(1, wv2[q] * 2.2)) * 7 * Math.sin(PI * u); if (q) p.lineTo(X, Y); else p.moveTo(X, Y) } p.stroke(); x.globalAlpha = 1 }
+  /* (Build 68) the shape is eased toward each frame's reading over about a tenth of a second: it swells and changes with the notes, but no longer
+     trembles from frame to frame as detuned voices drift against each other. Both lines are one stroke */
+  if (c.wave) { const src = c.wave, M = src.length, wv2 = this.wv && this.wv.length === M ? this.wv : (this.wv = new Float32Array(M)), kf = 1 - Math.pow(.7, c.steps || 1); for (let q = 0; q < M; q++) wv2[q] += (src[q] - wv2[q]) * kf;
+    const p = v.pen(C.or, 1.1); x.globalAlpha = .95;   /* (Build 64, Zac 12-18: "a little more color") the sound itself, in the orange */ p.beginPath();
+    for (let sg = -1; sg <= 1; sg += 2) { const yy = sg > 0 ? 194 : 34; for (let q = 0; q < M; q++) { const u = q / (M - 1), X = cx - 62 + u * 124, Y = yy - sg * Math.max(-1, Math.min(1, wv2[q] * 2.2)) * 7 * Math.sin(PI * u); if (q) p.lineTo(X, Y); else p.moveTo(X, Y) } } p.stroke(); x.globalAlpha = 1 }
+  /* THE CORNER STARS (Build 68): rare, and only when the music is genuinely intense. On the one of a four-bar phrase, at level 7 or 8, with a busy bar just
+     heard (many notes) played loud, four stars leave the four crop marks at once and streak straight in toward the planet, landing just outside the outer
+     ring's ticks and fading there — never into the rings. The odds are the music's: none below level 7, about one phrase in four at level 8 with nearly
+     every step sounding loud, a small fraction of that at level 7. DELAY or PING PONG sends their echoes down the same paths. */
+  { const cs = this.cs || (this.cs = []), st = c.steps || 1; for (let li = 0; li < 3; li++) if (c.hits[li] && c.hits[li].fresh) this.nbC = (this.nbC || 0) + 1;
+    this.lvA = (this.lvA || 0) + ((c.m && c.m.rms) || 0) * st; this.lvW = (this.lvW || 0) + st;
+    if (bm.kT === t && ((bm.beat % 4) + 4) % 4 === 0) { const nb = this.nbC || 0, lv = this.lvA / Math.max(1e-6, this.lvW); this.nbC = 0; this.lvA = this.lvW = 0;
+      if (((bm.beat % 16) + 16) % 16 === 0) { const cw = smooth01((c.cx - 6) / 2), busy = cw * cw * smooth01((nb - 8) / 7) * smooth01((lv - .3) / .25);
+        if (busy > 0 && hash(Math.floor(bm.beat / 16), 347) < .25 * busy) { const f = c.fx || {}, pg = (f.ping || 0) > (f.delay || 0), fe = Math.max(f.delay || 0, f.ping || 0), dT = (c.echo && c.echo[pg ? 1 : 0]) || .5, E = Math.round(3 * fe), fb = .3 + .3 * fe;
+          for (let k = 0; k <= E; k++) cs.push({t0: t + k * dT, al: Math.pow(fb, k)}) } } }
+    const DUR = .7; keep(cs, t, DUR);
+    for (const s of cs) { const p = (t - s.t0) / DUR; if (p < 0) continue; const e = 1 - Math.pow(1 - p, 3), tl = .42 * Math.sin(PI * p), lum = s.al * Math.sqrt(Math.sin(PI * p));   // eased into its landing; the tail grows and draws back into the head as it lands
+      for (let b = 0; b < 5; b++) { const u1 = e - tl * b / 5, u0 = Math.max(0, e - tl * (b + 1) / 5); if (u1 <= u0) break; x.globalAlpha = lum * (1 - b / 5) * .95; const pp = v.pen(b ? C.ink : C.hot, 1.15 - b * .1); pp.beginPath();
+        for (const q of CORNER) { pp.moveTo(q[0] + (q[2] - q[0]) * u0, q[1] + (q[3] - q[1]) * u0); pp.lineTo(q[0] + (q[2] - q[0]) * u1, q[1] + (q[3] - q[1]) * u1) } pp.stroke() }   // the tail in five fading lengths, all four stars in each stroke
+      x.globalAlpha = lum; for (const q of CORNER) v.disc(q[0] + (q[2] - q[0]) * e, q[1] + (q[3] - q[1]) * e, 1.1, C.hot) }
+    x.globalAlpha = 1 }
 };
 
 /* the sign above the PADS sun (Build 66, Zac 12-18: "I want that shape on top of the sunset water image to be a 3-dimensional shape" · of LEAD's side
@@ -541,7 +584,7 @@ function sigil(x, c, st, cx, cy, r) { const bars = c.bars || 0, b = Math.floor(b
    The flock is the music. Every note runs through the birds as a wave of wingbeats (low notes at one end of the flock, high
    notes at the other); the way the arp travels turns the flock; a new chord, direction or level scatters them, and they
    settle into a new figure. Light tells the rest: complexity is the time of day. ───────── */
-const NB = 96, FLOCK_BARS = 4;   // FLOCK_BARS: how many bars the quickest voice takes to circle the sun once (Zac 12-15: one bar was too fast). Whole numbers keep the bar-line symmetry; fours keep it on the phrase.
+const NB = 96, FLOCK_BARS = 4, BIRD_S = [2.3, 3.7, 5.3];   // BIRD_S: a bird's span by its size (far, middle, near) · FLOCK_BARS: how many bars the quickest voice takes to circle the sun once (Zac 12-15: one bar was too fast). Whole numbers keep the bar-line symmetry; fours keep it on the phrase.
 function Ocean() {
   this.x = new Float32Array(NB); this.y = new Float32Array(NB); this.vx = new Float32Array(NB); this.vy = new Float32Array(NB);
   this.ph = new Float32Array(NB); this.lit = new Float32Array(NB); this.j1 = new Float32Array(NB); this.j2 = new Float32Array(NB); this.sz = new Uint8Array(NB);
@@ -630,16 +673,19 @@ Ocean.prototype.draw = function (g, c) {
      sways them less and its wings beat every other beat; a pluck keeps the full flight */
   const en = this.en = (this.en == null ? 1 : this.en) + ((c.energy == null ? 1 : c.energy) - (this.en == null ? 1 : this.en)) * Math.min(1, .05 * st);
   const pitchAt = td => { for (let k = mel.length - 1; k >= 0; k--) if (mel[k].t <= td) return mel[k].u; return .5 }, flapPh = c.stepNow >= 0 ? TAU * bars * (en < .6 ? 2 : 4) : t * (en < .6 ? 3 : 6);
+  /* (Build 68) the flock moves as much as the sound does: lv is how loud the pad is right now. A quiet pad leaves the birds gliding almost still, a note
+     sends a small lift through them; the melody's swing, the slow roll and every flutter are smaller than before and scale with it */
+  const lv = this.lv = (this.lv || 0) + (Math.min(1, ((c.m && c.m.rms) || 0) * 2) - (this.lv || 0)) * Math.min(1, .05 * st), mo = .45 + .55 * lv;
   for (let i = 0; i < NB; i++) { let tx, ty, u = 0;
-    if (i < n) { const p = i >> 1, side = i & 1 ? -1 : 1, row = p % rowsN, k = (p / rowsN) | 0; u = Math.min(1, k / (perRow - 1));
+    if (i < n) { const p = i >> 1, side = i & 1 ? -1 : 1, row = p % rowsN, k = (p / rowsN) | 0; u = Math.max(0, Math.min(1, (k + (k ? .42 * (hash(p, 68) * 2 - 1) : 0)) / (perRow - 1)));   // (Build 68) uneven gaps along the ribbon: each bird is nudged up to four tenths of a place either way (its mirror twin the same)
       const td = t - u * 1.4, mv = (pitchAt(td) + pitchAt(td - .07) + pitchAt(td + .07)) / 3;
-      let lift = 0; for (const q of bm.notes) { const a = t - q.t0, d = (u - a * .7) / .07; lift += 18 * en * q.vel * Math.exp(-d * d) * Math.exp(-a / .9) }
-      const off = 62 + u * 258 + row * 12 + this.disorder * 40 * (this.j1[p] * .5 + .5);
-      tx = X + side * (off + this.j1[p] * 6 + sn(t * 1.3 + p * 2.1) * 2.5);
-      ty = HZ - 95 - 70 * Math.sin(PI * u * .9) - (mv - .5) * 110 * (.4 + .6 * en) + 16 * (.5 + .5 * en) * sn(TAU * (u * 1.6 - bars / 2)) + row * 16 - lift + this.j2[p] * (3.5 + row) + sn(t * 1.7 + p * 1.3) * 1.6 + this.disorder * this.j2[p] * 24 }
+      let lift = 0; for (const q of bm.notes) { const a = t - q.t0, d = (u - a * .7) / .07; lift += 12 * en * q.vel * Math.exp(-d * d) * Math.exp(-a / .9) }
+      const off = 56 + u * 274 + row * 14 + this.disorder * 40 * (this.j1[p] * .5 + .5);   // (Build 68) spread a little wider, and each bird a little further from its even place
+      tx = X + side * (off + this.j1[p] * 11 + sn(t * 1.3 + p * 2.1) * 2.5 * lv);
+      ty = HZ - 95 - 78 * Math.sin(PI * u * .9) - (mv - .5) * 78 * (.4 + .6 * en) * mo + 11 * (.5 + .5 * en) * mo * sn(TAU * (u * 1.6 - bars / 2)) + row * 26 - lift + this.j2[p] * (15 + 2 * row) + sn(t * 1.7 + p * 1.3) * 1.6 * lv + this.disorder * this.j2[p] * 24 }
     else { tx = this.j1[i] < 0 ? -90 : 730; ty = 90 + this.j2[i] * 60 }   // not needed at this level: off beyond the edge of the sky
     if (ty > HZ - 12) ty = HZ - 12; if (ty < 48) ty = 48;
-    const f = Math.min(1, .3 * st), bx = this.x[i] + (tx - this.x[i]) * f, by = this.y[i] + (ty - this.y[i]) * f;   // a bird follows its place with a little lag: that lag is what makes it look alive
+    const f = Math.min(1, .16 * st), bx = this.x[i] + (tx - this.x[i]) * f, by = this.y[i] + (ty - this.y[i]) * f;   // a bird follows its place with a little lag: that lag is what makes it look alive — (Build 68) a longer one, so it glides
     this.vx[i] = bx - this.x[i]; this.vy[i] = by - this.y[i]; this.x[i] = bx; this.y[i] = by;
     let lit = this.lit[i] * (1 - .13 * st); if (i < n) for (const q of bm.notes) { const a = t - q.t0; if (a > .5) continue; const d = (u - a * .7) / .08, w = Math.exp(-d * d) * Math.exp(-a / .35) * q.vel; if (w > lit) lit = w }
     this.lit[i] = lit; this.ph[i] = flapPh - u * 6 - ((i >> 1) % rowsN); this.zz[i] = 1;   // the wingbeat: on the beat, rippling outward along the ribbon
@@ -648,7 +694,7 @@ Ocean.prototype.draw = function (g, c) {
   const batch = this.batch || (this.batch = {ink: [], g1: [], or: [], blk: []}); for (const k in batch) batch[k].length = 0;
   for (const i of this.order) { const bx = this.x[i], by = this.y[i]; if (bx < -10 || bx > 650 || by < 44 || by > HZ - 4) continue;
     const sz = this.sz[i >> 1], fx = bx - X, fy = by - Y, d2 = fx * fx + fy * fy, back = this.zz[i] < -.15; if (back && d2 < R2) continue;   // gone behind the sun
-    const lit = this.lit[i], s = [2.3, 3.7, 5.3][this.sz[i >> 1]], glide = lit < .2 && this.vy[i] > 1.2, f = glide ? -s * .1 : Math.sin(this.ph[i]) * s * .6 * (.45 + .55 * (this.en == null ? 1 : this.en)), bank = Math.max(-.5, Math.min(.5, this.vx[i] * .14)), over = d2 < R2;
+    const lit = this.lit[i], s = BIRD_S[this.sz[i >> 1]], glide = lit < .2 && this.vy[i] > 1.2, f = glide ? -s * .1 : Math.sin(this.ph[i]) * s * .6 * (.45 + .55 * (this.en == null ? 1 : this.en)) * Math.min(1, .2 + .5 * lv + 1.3 * lit), bank = Math.max(-.5, Math.min(.5, this.vx[i] * .14)), over = d2 < R2;   // (Build 68) the wings beat as hard as the sound: a soft flutter on a quiet pad, a full beat where a note's lift is passing
     batch[over ? (lit > .3 ? 'ink' : 'blk') : lit > .3 ? 'or' : (back || sz === 0) ? 'g1' : 'ink'].push(bx / 2, by / 2, s, f, bank) }
   for (const k in batch) { const b = batch[k]; if (!b.length) continue; const p = v.pen(C[k], k === 'blk' ? 1.7 : 1.15); p.beginPath();
     for (let q = 0; q < b.length; q += 5) { const ax = b[q], ay = b[q + 1], s = b[q + 2], f = b[q + 3], tl = b[q + 4] * s * .5; p.moveTo(ax - s, ay - f + tl); p.quadraticCurveTo(ax - s * .45, ay - f * .25 - s * .3, ax, ay); p.quadraticCurveTo(ax + s * .45, ay - f * .25 - s * .3, ax + s, ay - f - tl) } p.stroke() }
@@ -725,7 +771,7 @@ Sculpture.prototype.draw = function (g, c) {
         const ap = pr[n]; v.disc(ap[0], ap[1], .9 + 1.1 * pe, pe > .5 || c.held ? C.or : C.ink) } } }
   v.ell(cx, cy, RR + 1.2 * kE, RR + 1.2 * kE, C.cream, 1.25);   // (Build 62) the ring pulses on every beat
   { const p = v.pen(C.cream); p.beginPath(); for (let k = 1; k < 12; k++) { const a = at(k); p.moveTo(cx + Math.cos(a) * (RR - 4), cy + Math.sin(a) * (RR - 4)); p.lineTo(cx + Math.cos(a) * RR, cy + Math.sin(a) * RR) } p.stroke() }
-  v.line(cx, cy - RR - 8, cx, cy - RR - 1, C.or, 1.8);
+  /* (Build 68) no orange notch above twelve o'clock any more: it only marked where the chord's root sits, and the root's own node already stands there */
   // (Build 65, Zac 12-18: "please remove the watch hands from behind the lead shape") the pair of playhead hands is gone
   // each note that plays lights its own node; from level 4 an inner circle appears, from level 7 spokes tie every chord node to it
   c.hits.forEach(h => { if (h.fresh && h.pc != null) this.node[h.pc] = 1 }); for (let k = 0; k < 12; k++) this.node[k] *= Math.pow(.9, c.steps || 1);
@@ -809,21 +855,26 @@ const smooth01 = u => { u = Math.max(0, Math.min(1, u)); return u * u * (3 - 2 *
 /* behind the world: the stars and the planets */
 Sky.prototype.back = function (v, c) { const x = v.ctx, f = c.fx || {}, t = c.t || 0, beat = c.beat || 2, bars = c.bars || 0, PI = Math.PI;
   const st = Math.max(f.verb || 0, (f.trem || 0) * .9);
-  if (st > .02) { const n = Math.max(2, Math.round(this.stars.length * Math.min(1, st * 1.25))), tg = c.grid || 16, gate = f.trem > .02 ? ((c.stepNow >= 0 ? (bars * (tg === 12 ? 12 : tg / 2)) % 1 : (t * beat * 2) % 1) < .5 ? 1 : 1 - .85 * f.trem) : 1;   // (Build 67 audit) while the music plays the blink is counted from the bar line, as the sound's own gate is
-    for (let i = 0; i < n; i++) { const s = this.stars[i], tw = .5 + .5 * Math.sin(t * s.sp + s.ph), a = Math.min(1, st * 2.2) * (.35 + .65 * tw) * gate, arm = 1 + 1.9 * tw, col = s.c < .62 ? SKY.cream : s.c < .86 ? SKY.amber : SKY.or;
-      x.globalAlpha = a; for (const X of [s.x, W - s.x]) { const p = v.pen(col, .9); p.beginPath(); p.moveTo(X - arm, s.y); p.lineTo(X + arm, s.y); p.moveTo(X, s.y - arm); p.lineTo(X, s.y + arm); p.stroke(); v.disc(X, s.y, .7 + .5 * tw, col) } }
+  /* (Build 68) a star no longer twinkles on its own clock: each note that sounds rings one of them (and its mirror twin), and it dies away as long as the
+     reverb's tail does; between notes they rest, faint */
+  const rt = this.rt || (this.rt = new Float64Array(this.stars.length).fill(-99)), h0 = c.hits && c.hits[0];
+  if (st > .02) { const n = Math.max(2, Math.round(this.stars.length * Math.min(1, st * 1.25))), tg = c.grid || 16, gate = f.trem > .02 ? ((c.stepNow >= 0 ? (bars * (tg === 12 ? 12 : tg / 2)) % 1 : (t * beat * 2) % 1) < .5 ? 1 : 1 - .85 * f.trem) : 1, tail = .25 + 1.6 * (f.verb || 0);   // (Build 67 audit) while the music plays the blink is counted from the bar line, as the sound's own gate is
+    if (h0 && h0.fresh && c.playing) { this.rn = (this.rn || 0) + 1; rt[Math.floor(hash(this.rn, 306) * n)] = t }
+    for (let i = 0; i < n; i++) { const s = this.stars[i], ag = t - rt[i], tw = ag >= 0 && ag < 8 * tail ? Math.exp(-ag / tail) : 0, a = Math.min(1, st * 2.2) * (.3 + .7 * tw) * gate, arm = 1 + 1.9 * tw, col = s.c < .62 ? SKY.cream : s.c < .86 ? SKY.amber : SKY.or;
+      x.globalAlpha = a; for (let sd = 0; sd < 2; sd++) { const X = sd ? W - s.x : s.x, p = v.pen(col, .9); p.beginPath(); p.moveTo(X - arm, s.y); p.lineTo(X + arm, s.y); p.moveTo(X, s.y - arm); p.lineTo(X, s.y + arm); p.stroke(); v.disc(X, s.y, .7 + .5 * tw, col) } }
     x.globalAlpha = 1 }
 };
 /* in front of the world: the shooting stars and the comets */
-Sky.prototype.front = function (v, c) { const x = v.ctx, f = c.fx || {}, t = c.t || 0, beat = c.beat || 2, bl = 1 / beat, [dT, pT] = c.echo || [2 * bl, bl], h0 = c.hits && c.hits[0];
+Sky.prototype.front = function (v, c) { const x = v.ctx, f = c.fx || {}, t = c.t || 0, beat = c.beat || 2, bl = 1 / beat, [dT, pT] = c.echo || [2 * bl, bl], h0 = c.hits && c.hits[0], own = !!c.ownShots;   // (Build 68) own: the world draws its own shooting stars (BASS)
+  if (own) { this.star = null; this.shots.length = 0 }
   /* THE PHRASE STAR (Build 62, Zac 12-17: "graceful shooting stars, but they're rare ... I love the timing on these"): on the first beat of every four-bar
      phrase one star streaks across the top of the sky in 1.3 s, its long tail growing and fading, from the left or from the right */
   { const ph = Math.floor((c.bars || 0) / 4 + 1e-6); if (this.phr === undefined) this.phr = ph;
-    if (ph !== this.phr) { if (c.playing && c.stepNow >= 0 && ph > this.phr && hash(ph, 343) < .55) this.star = {t0: t, dir: hash(ph, 344) < .5 ? -1 : 1, r1: hash(ph, 341), r2: hash(ph, 342)}; this.phr = ph }   // (Build 63, Zac 12-17: "a lone random event once in a while, but to the music ... out in the black")
+    if (ph !== this.phr) { if (!own && c.playing && c.stepNow >= 0 && ph > this.phr && hash(ph, 343) < .55) this.star = {t0: t, dir: hash(ph, 344) < .5 ? -1 : 1, r1: hash(ph, 341), r2: hash(ph, 342)}; this.phr = ph }   // (Build 63, Zac 12-17: "a lone random event once in a while, but to the music ... out in the black")
     const sr = this.star; if (sr) { const p = (t - sr.t0) / 1.3; if (p >= 1) this.star = null; else { const pe = p * p * (3 - 2 * p), x0 = sr.dir > 0 ? 14 + 22 * sr.r1 : W - 14 - 22 * sr.r1, y0 = 28 + 10 * sr.r2, L = 78, sl = .32, hx = x0 + sr.dir * L * pe, hy = y0 + L * sl * pe, tl = 34 * Math.sin(Math.PI * p), lum = Math.sqrt(Math.sin(Math.PI * p));
         for (let k = 0; k < 6; k++) { const u0 = k / 6 * tl, u1 = (k + 1) / 6 * tl; x.globalAlpha = (1 - k / 6) * .95 * lum; v.line(hx - sr.dir * u0, hy - u0 * sl, hx - sr.dir * u1, hy - u1 * sl, k ? SKY.cream : SKY.hot, 1.6 - k * .2) }
         x.globalAlpha = lum; v.disc(hx, hy, 1.1, SKY.hot); x.globalAlpha = 1 } } }
-  if (h0 && h0.fresh && c.playing) { this.n++;
+  if (!own && h0 && h0.fresh && c.playing) { this.n++;
     if (f.delay > .02 && t - this.last.delay > dT * .95 && hash(this.n, 321) < .45 + .55 * f.delay) { this.last.delay = t; const s = {x0: 34 + hash(this.n, 322) * 52, y0: 22 + hash(this.n, 323) * 30, a: .42 + .3 * hash(this.n, 324), L: 30 + 22 * hash(this.n, 325)}, fb = .3 + .3 * f.delay, E = 2 + Math.round(4 * f.delay);
       for (let k = 0; k <= E; k++) this.shots.push(Object.assign({t0: t + k * dT, dur: .6, al: Math.pow(fb, k) * (.55 + .45 * f.delay), pair: true, side: 1}, s)) }   // the star, then its echoes on the same path every half note
     if (f.ping > .02 && t - this.last.ping > pT * .95 && hash(this.n, 331) < .45 + .55 * f.ping) { this.last.ping = t; const s = {x0: 30 + hash(this.n, 332) * 56, y0: 24 + hash(this.n, 333) * 34, a: .38 + .3 * hash(this.n, 334), L: 26 + 20 * hash(this.n, 335)}, fb = .4 + .25 * f.ping, E = 3 + Math.round(4 * f.ping), s0 = hash(this.n, 336) < .5 ? -1 : 1;
@@ -838,7 +889,12 @@ Sky.prototype.front = function (v, c) { const x = v.ctx, f = c.fx || {}, t = c.t
   /* RINGS (REPEAT): while it stutters, a ring leaves the middle on every sixteenth and fades as it grows */
   if (c.stutter) { const ph = c.stepNow >= 0 ? ((c.bars || 0) * (c.grid || 16)) % 1 : (t * beat * 4) % 1;   // (Build 67 audit) counted from the bar line while the music plays
     for (let k = 0; k < 3; k++) { const u = (ph + k) / 3, r = 14 + u * 118; x.globalAlpha = (1 - u) * .55; v.ell(W / 2, 114, r, r * .78, SKY.amber, 1) } x.globalAlpha = 1 }
-  if (f.flang > .02) { const ph = ((c.bars || 0) % 1), tri = ph < .5 ? ph * 2 : 2 - ph * 2, hx = 20 + 118 * smooth01(ph), hy = 56 + 26 * Math.sin(ph * Math.PI);   // the jet you can see: two comets meet in the middle and part again, once a bar
-    for (const side of [-1, 1]) streak(side < 0 ? hx : W - hx, hy, side < 0 ? 1 : -1, .18, 20 + 26 * f.flang, f.flang * (.45 + .55 * tri), SKY.amber) ; x.globalAlpha = 1 } };
+  if (f.flang > .02 && !own) { const ph = ((c.bars || 0) % 1), tri = ph < .5 ? ph * 2 : 2 - ph * 2, hx = 20 + 118 * smooth01(ph), hy = 56 + 26 * Math.sin(ph * Math.PI);   // the jet you can see: two comets meet in the middle and part again, once a bar
+    for (const side of [-1, 1]) streak(side < 0 ? hx : W - hx, hy, side < 0 ? 1 : -1, .18, 20 + 26 * f.flang, f.flang * (.45 + .55 * tri), SKY.amber) ; x.globalAlpha = 1 }
+  /* (Build 68) in BASS the two comets ride the top two corner stars' paths instead: in from the crop marks to the outer ring's edge and back, once a bar,
+     their tails kept on the path, so nothing streaks into the rings */
+  if (f.flang > .02 && own) { const ph = ((c.bars || 0) % 1), tri = ph < .5 ? ph * 2 : 2 - ph * 2, u = smooth01(tri), a = f.flang * (.45 + .55 * tri);
+    for (let k = 0; k < 2; k++) { const q = CORNER[k], L = Math.hypot(q[2] - q[0], q[3] - q[1]), ux = (q[2] - q[0]) / L, uy = (q[3] - q[1]) / L, inw = ph < .5, len = Math.min(20 + 26 * f.flang, (inw ? u : 1 - u) * L);
+      if (len > .5) streak(q[0] + ux * L * u, q[1] + uy * L * u, inw ? ux : -ux, inw ? uy : -uy, len, a, SKY.amber) } x.globalAlpha = 1 } };
 A.scenes = { Boot, Saturn, Ocean, Sculpture, Sky, SOLIDS, hudMini, blockSVG: HOME.blockSVG, HOME_T: HOME.T };
 })(typeof window !== 'undefined' ? (window.ARP = window.ARP || {}) : (globalThis.ARP = globalThis.ARP || {}));
