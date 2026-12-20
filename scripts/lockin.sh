@@ -49,15 +49,16 @@ else echo "  !!  the Android build failed — this snapshot holds NO APK (run an
 { echo "ARPCADE $V — locked in $(date '+%Y-%m-%d %H:%M')"; echo "commit $(git rev-parse --short HEAD) · tag v$V"; echo
   echo "WHAT CHANGED${PREV:+ since $PREV}:"; git log --format='- %s' ${PREV:+$PREV..}HEAD | head -60; } > "$R/WHAT CHANGED.txt"
 echo "  ok  snapshot → Releases/$(date +%-m:%-d:%y)/Build $V ($(du -sh "$R" | cut -f1))"
-# 5: the handheld
-# (an install force-stops the game — it once closed on the player mid-session) never while ARPCADE is on the handheld's screen:
-# then the APK waits and the game takes the release from the website the next time it opens
+# 5: the handhelds (NOVA in scripts/local.env may name several serials, space-separated: the Nova, the Mangmi …)
+# (an install force-stops the game — it once closed on the player mid-session) never while ARPCADE is on a handheld's screen:
+# then the APK waits and that handheld takes the release from the website the next time it opens
 if [ -z "$NOVA" ]; then echo "  --  no handheld named in scripts/local.env: the APK waits in the snapshot"
-elif [ $APK = 0 ]; then echo "  --  handheld: nothing to install (no APK was built)"
-elif $ADB devices 2>/dev/null | grep -q "^${NOVA}[[:space:]]*device" && $ADB -s $NOVA shell dumpsys activity activities 2>/dev/null | grep -E "ResumedActivity" | grep -q io.github.arpcade; then echo "  --  handheld: ARPCADE is open on it — not installing (it would close the game); it takes $V from the website the next time it opens"
-elif $ADB devices 2>/dev/null | grep -q "^${NOVA}[[:space:]]*device"; then
-  if $ADB -s $NOVA install -r "$R/ARPCADE-$V.apk" >/dev/null 2>&1; then echo "  ok  handheld: $V installed"; else echo "  !!  handheld: the install did not go through — the APK is in the snapshot"; fi
-else echo "  --  handheld not plugged in: the APK waits in Nova build/ (its web part updates itself online)"; fi
+elif [ $APK = 0 ]; then echo "  --  handhelds: nothing to install (no APK was built)"
+else for H in ${=NOVA}; do
+  if ! $ADB devices 2>/dev/null | grep -q "^${H}[[:space:]]*device"; then echo "  --  handheld $H not plugged in: the APK waits in Nova build/"
+  elif $ADB -s $H shell dumpsys activity activities 2>/dev/null | grep -E "ResumedActivity" | grep -q io.github.arpcade; then echo "  --  handheld $H: ARPCADE is open on it — not installing (it would close the game)"
+  elif $ADB -s $H install -r "$R/ARPCADE-$V.apk" >/dev/null 2>&1; then echo "  ok  handheld $H: $V installed"
+  else echo "  !!  handheld $H: the install did not go through — the APK is in the snapshot"; fi; done; fi
 # 6: the iPhone — a TEST build: it keeps itself up to date from the website (ARP_LIVE_UPDATE=YES here; the project's own Release setting is NO,
 # so an archive made for the store never does)
 if [ -z "$IPHONE" ] || [ -z "$TEAM" ]; then echo "  --  no iPhone or signing team named in scripts/local.env: the iPhone step is skipped"
