@@ -1,0 +1,13 @@
+(async()=>{const G=ARP.game,S=G.S,M=G.menu,bad=[],fr=n=>new Promise(r=>{let i=0;const f=()=>++i>=(n||2)?r():requestAnimationFrame(f);requestAnimationFrame(f)}),w=ms=>new Promise(r=>setTimeout(r,ms)),tap=k=>{G.press(k);G.release(k)},idx=k=>M.findIndex(m=>m.k===k),cv=document.getElementById("hi"),pt=(gx,gy)=>{const r=cv.getBoundingClientRect();return {clientX:r.left+gx/320*r.width,clientY:r.top+gy/240*r.height}},tapAt=(gx,gy,type)=>{const o=Object.assign({pointerId:7,pointerType:type||"touch",isPrimary:true,bubbles:true,cancelable:true,button:0,buttons:1},pt(gx,gy));cv.dispatchEvent(new PointerEvent("pointerdown",o));dispatchEvent(new PointerEvent("pointerup",Object.assign({},o,{buttons:0})))},page=(k,n)=>{S.naming=null;S.pickList=null;S.recipe=false;S.editing=false;S.held=null;S.screen="menu";S.menuIdx=idx(k);S.mlv=0;if(n!==undefined){tap("a");if(typeof n==="string")S.ctl=G.ctls(k).findIndex(c=>c.n===n)}},hint=async()=>{S.toastUntil=0;await fr(3);const h=ARP.hints();return h.length?h[h.length-1]:{s:"",cut:0}},PX=104,PY=30;if(S.screen==="boot")G.enterPlay();if(S.playing){S.screen="play";tap("select")}
+const key=(code,k,up)=>dispatchEvent(new KeyboardEvent(up?'keyup':'keydown',{code,key:k,bubbles:true,cancelable:true})),tapKey=(code,k)=>{key(code,k);key(code,k,1)};
+S.screen='play';S.held=null;const p0=S.pattern,n=ARP.arp.PATTERNS.length;S.pattern=2;
+tapKey('KeyA','q');if(S.pattern!==2)bad.push('the key at the A place, sending q (a French keyboard), stepped the groove');
+tapKey('KeyQ','a');if(S.pattern!==1)bad.push('the key at the Q place, sending a, did not step the groove back (by its place)');
+tapKey('KeyK','t');tapKey('KeyO','r');if(S.pattern!==1)bad.push('a letter key off the diamond, sending r, stepped the groove');
+key('KeyZ','y');if(S.held!=='y')bad.push('the key at the Z place, sending y (a German keyboard), did not hold rack Y');key('KeyZ','y',1);if(S.held!==null)bad.push('it did not let go');
+key('KeyY','z');if(S.held)bad.push('the key at the Y place, sending z, held a rack');key('KeyY','z',1);
+key('','d');if(S.held!=='a')bad.push('a key that names no place, sending d, did not hold rack A (the letter must still serve)');key('','d',1);
+const pl=S.playing;tapKey('Key ',' ');if(S.playing===pl)bad.push('a space whose place is not a known code did not play / stop');if(S.playing)tap('select');
+tapKey('Space',' ');if(!S.playing)bad.push('Space did not play');if(S.playing)tap('select');
+S.pattern=p0;
+return (bad.length?'FAIL '+bad.join('; '):'ok')+' THE KEYBOARD BY PLACE: a letter key answers by where it sits alone — no stray key becomes a button on a keyboard laid out another way; a key that names no place still answers by its letter'})()

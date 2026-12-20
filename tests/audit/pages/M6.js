@@ -1,0 +1,27 @@
+(async () => { const G = ARP.game, S = G.S, au = G.au, R = ARP.arp, P = ARP.gfx.Hi.prototype, o0 = {text: P.text, frame: P.frame, rect: P.rect, uline: P.uline, udisc: P.udisc, clear: P.clear}; let cur = null, last = null;
+  const col = c => (c || []).map(v => Math.round(v)).join(',');
+  P.clear = function () { last = cur; cur = {t: [], f: [], r: [], l: [], d: []}; return o0.clear.apply(this, arguments) };
+  P.text = function (s, x, y, o) { const w = o0.text.call(this, s, x, y, o); if (cur) { o = o || {}; const sc = this.scOf(o.sc); let x0 = x; if (o.align === 'c') x0 -= w / 2; else if (o.align === 'r') x0 -= w; const y0 = y - 3.5 * (sc - (o.sc || 1)); cur.t.push({s: String(s), x0, y0, x1: x0 + w, y1: y0 + 7 * sc, sc, c: col(o.c)}) } return w };
+  P.frame = function (x, y, w, h, c) { if (cur) cur.f.push([x, y, w, h, col(c)]); return o0.frame.apply(this, arguments) };
+  P.rect = function (x, y, w, h, c) { if (cur) cur.r.push([x, y, w, h, col(c)]); return o0.rect.apply(this, arguments) };
+  P.uline = function (x0, y0, x1, y1, c) { if (cur) cur.l.push([x0, y0, x1, y1, col(c)]); return o0.uline.apply(this, arguments) };
+  P.udisc = function (x, y, r, c) { if (cur) cur.d.push([x, y, r, col(c)]); return o0.udisc.apply(this, arguments) };
+  const raf = () => new Promise(r => requestAnimationFrame(() => r())), frame = async () => { await raf(); await raf(); await raf(); return last }, wait = ms => new Promise(r => setTimeout(r, ms)), tap = (...ks) => { for (const k of ks) { G.press(k); G.release(k) } };
+  const page = (k, ctl, edit) => { S.naming = null; S.pickList = null; S.recipe = false; S.editing = false; S.screen = 'menu'; S.menuIdx = G.menu.findIndex(m => m.k === k); S.mlv = 0; if (ctl == null) return; tap('a'); if (ctl >= 0) S.ctl = ctl; if (edit) tap('a') };
+  const done = () => { Object.assign(P, o0); if (S.playing) tap('select'); S.naming = null; S.pickList = null; S.recipe = false; S.editing = false; S.mlv = 0; S.screen = 'play' };
+  const web = document.getElementById('hi').getBoundingClientRect().width / 320 < 1.4, size = web ? 'letters drawn larger (a small screen)' : 'letters as designed';
+  /* text that leaves the screen or the panel, or lies over other text */
+  const clash = F => { const out = [], T = F.t.filter(t => t.s.trim()); for (const t of T) { if (t.x0 < -.3 || t.x1 > 320.3 || t.y0 < -.3 || t.y1 > 240.3) out.push('"' + t.s + '" leaves the screen'); else if (S.screen === 'menu' && t.y0 >= 20 && t.y1 <= 221 && (t.x0 < 96 ? t.x1 > 92.3 : t.x0 < 100.4 || t.x1 > 307.6)) out.push('"' + t.s + '" leaves its panel (' + t.x0.toFixed(0) + '–' + t.x1.toFixed(0) + ')') }
+    for (let i = 0; i < T.length; i++) for (let j = i + 1; j < T.length; j++) { const a = T[i], b = T[j]; if (a.s === b.s && Math.abs(a.x0 - b.x0) < 3 && Math.abs(a.y0 - b.y0) < 3) continue; if (Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0) > .8 && Math.min(a.y1, b.y1) - Math.max(a.y0, b.y0) > .8) out.push('"' + a.s + '" over "' + b.s + '"') } return out };
+  let res; try { res = await (async () => {
+    const bad = [], keep = [S.pattern, S.drums, S.drumLv, S.bpm, S.drumMute, S.rate, S.swing], sx = i => 104 + 42 + Math.floor(i / 4) * 38.4 + (i % 4) * 8, bi = n => G.beats.findIndex(b => b.name === n);
+    const gridOf = async () => { const F = await frame(), rows = [0, 1, 2, 3].map(() => Array(16).fill(0)); for (const r of F.r) for (let row = 0; row < 4; row++) { const y = 30 + 26.5 + row * 11.4; if (r[1] > y - 2 && r[1] < y + 7.5 && r[2] < 8) for (let i = 0; i < 16; i++) if (Math.abs(r[0] - sx(i)) < .05) rows[row][i] = r[1] >= y - .01 && r[3] > 5 ? 2 : Math.max(rows[row][i], 1) } return rows };
+    S.rate = 1; S.swing = 0; S.drumMute = false; S.bpm = 240; au.setTempo(240);
+    for (const [pat, beat, lv] of [['straight', 'GARAGE', 2], ['triplet', 'GARAGE', 2], ['odd', 'HOUSE', 2], ['triplet', 'HALF TIME', 2]]) { S.pattern = R.PATTERNS.findIndex(p => p.id === pat); S.drums = bi(beat); S.drumLv = lv; page('DRUMS', -1); await wait(60); const g = await gridOf(), drawn = Array.from({length: 16}, (_, i) => g.some(r => r[i]) ? 1 : 0), grid = R.PATTERNS[S.pattern].grid, tick = 60 / 240 / (grid === 12 ? 3 : 4), hits = [], orig = au.drum; au.drum = function (t) { hits.push(t); return orig.apply(au, arguments) };
+      tap('select'); await wait(60); const st0 = G.clock().steps.slice().reverse().find(s => s.n === 0), t0 = st0 ? st0.t : au.now(); await wait((grid * tick + .35) * 1000); tap('select'); au.drum = orig; await wait(150); const heard = Array(16).fill(0);
+      for (const t of hits) { const q = Math.round((t - t0) / tick); if (q < 0) continue; const qi = q % grid; heard[grid === 12 ? 4 * Math.floor(qi / 3) + qi % 3 : qi] = 1 }
+      if (drawn.join('') !== heard.join('')) bad.push(pat.toUpperCase() + ' + ' + beat + ': drawn ' + drawn.join('') + ', struck ' + heard.join('')) }
+    S.pattern = 0; S.drums = bi('HOUSE'); S.drumLv = 1; page('DRUMS', -1); const g = await gridOf(), hat = [2, 6, 10, 14].filter(i => g[2][i] === 2).length; if (hat !== 4) bad.push('HOUSE LAYERED: ' + hat + ' of its 4 open hats are drawn as a filled step');
+    [S.pattern, S.drums, S.drumLv, S.bpm, S.drumMute, S.rate, S.swing] = keep; au.setTempo(S.bpm);
+    return (bad.length ? 'FAIL ' + bad.join(' | ') : 'ok') + ' the DRUMS grid shows exactly the steps that are struck on STRAIGHT, TRIPLET and ODD METER, and an open hat fills its step';
+  })() } catch (e) { res = 'FAIL the check itself threw: ' + (e && e.message) } done(); return res })()

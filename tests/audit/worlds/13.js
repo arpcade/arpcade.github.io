@@ -1,0 +1,6 @@
+/* WORLDS 13 · after the screen changes size, nothing is drawn on the text layer before its scale is set again (one frame used to be drawn unscaled, in a corner) */
+(async () => { const G = ARP.game, sl = ms => new Promise(r => setTimeout(r, ms)), cv = document.getElementById('hi'), wd = document.getElementById('world'), x = cv.getContext('2d'); if (G.S.screen === 'boot' && G.S.boot.phase !== 'title') return 'FAIL needs the title or the game';
+  await sl(1100); let bad = 0, seen = 0, on = false; const f0 = x.fillRect, s0 = x.stroke, chk = () => { if (on) { seen++; if (Math.abs(x.getTransform().a - cv.width / 320) > .01) bad++ } };
+  x.fillRect = function () { chk(); return f0.apply(this, arguments) }; x.stroke = function () { chk(); return s0.apply(this, arguments) };
+  const w0 = cv.width, css = Math.round(cv.offsetWidth * .8) + 'px'; on = true; cv.style.width = css; wd.style.width = css; await sl(1500); const w1 = cv.width; cv.style.width = ''; wd.style.width = ''; await sl(1500); on = false; delete x.fillRect; delete x.stroke;
+  return w1 !== w0 && seen > 20 && !bad ? 'ok ' + seen + ' strokes and fills across two changes of size (' + w0 + ' → ' + w1 + ' → ' + cv.width + '), none unscaled' : 'FAIL ' + bad + ' of ' + seen + ' strokes and fills were drawn unscaled after a change of size (' + w0 + ' → ' + w1 + ')' })()

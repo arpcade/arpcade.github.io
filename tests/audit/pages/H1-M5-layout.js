@@ -1,0 +1,27 @@
+(async () => { const G = ARP.game, S = G.S, au = G.au, R = ARP.arp, P = ARP.gfx.Hi.prototype, o0 = {text: P.text, frame: P.frame, rect: P.rect, uline: P.uline, udisc: P.udisc, clear: P.clear}; let cur = null, last = null;
+  const col = c => (c || []).map(v => Math.round(v)).join(',');
+  P.clear = function () { last = cur; cur = {t: [], f: [], r: [], l: [], d: []}; return o0.clear.apply(this, arguments) };
+  P.text = function (s, x, y, o) { const w = o0.text.call(this, s, x, y, o); if (cur) { o = o || {}; const sc = this.scOf(o.sc); let x0 = x; if (o.align === 'c') x0 -= w / 2; else if (o.align === 'r') x0 -= w; const y0 = y - 3.5 * (sc - (o.sc || 1)); cur.t.push({s: String(s), x0, y0, x1: x0 + w, y1: y0 + 7 * sc, sc, c: col(o.c)}) } return w };
+  P.frame = function (x, y, w, h, c) { if (cur) cur.f.push([x, y, w, h, col(c)]); return o0.frame.apply(this, arguments) };
+  P.rect = function (x, y, w, h, c) { if (cur) cur.r.push([x, y, w, h, col(c)]); return o0.rect.apply(this, arguments) };
+  P.uline = function (x0, y0, x1, y1, c) { if (cur) cur.l.push([x0, y0, x1, y1, col(c)]); return o0.uline.apply(this, arguments) };
+  P.udisc = function (x, y, r, c) { if (cur) cur.d.push([x, y, r, col(c)]); return o0.udisc.apply(this, arguments) };
+  const raf = () => new Promise(r => requestAnimationFrame(() => r())), frame = async () => { await raf(); await raf(); await raf(); return last }, wait = ms => new Promise(r => setTimeout(r, ms)), tap = (...ks) => { for (const k of ks) { G.press(k); G.release(k) } };
+  const page = (k, ctl, edit) => { S.naming = null; S.pickList = null; S.recipe = false; S.editing = false; S.screen = 'menu'; S.menuIdx = G.menu.findIndex(m => m.k === k); S.mlv = 0; if (ctl == null) return; tap('a'); if (ctl >= 0) S.ctl = ctl; if (edit) tap('a') };
+  const done = () => { Object.assign(P, o0); if (S.playing) tap('select'); S.naming = null; S.pickList = null; S.recipe = false; S.editing = false; S.mlv = 0; S.screen = 'play' };
+  const web = document.getElementById('hi').getBoundingClientRect().width / 320 < 1.4, size = web ? 'letters drawn larger (a small screen)' : 'letters as designed';
+  /* text that leaves the screen or the panel, or lies over other text */
+  const clash = F => { const out = [], T = F.t.filter(t => t.s.trim()); for (const t of T) { if (t.x0 < -.3 || t.x1 > 320.3 || t.y0 < -.3 || t.y1 > 240.3) out.push('"' + t.s + '" leaves the screen'); else if (S.screen === 'menu' && t.y0 >= 20 && t.y1 <= 221 && (t.x0 < 96 ? t.x1 > 92.3 : t.x0 < 100.4 || t.x1 > 307.6)) out.push('"' + t.s + '" leaves its panel (' + t.x0.toFixed(0) + '–' + t.x1.toFixed(0) + ')') }
+    for (let i = 0; i < T.length; i++) for (let j = i + 1; j < T.length; j++) { const a = T[i], b = T[j]; if (a.s === b.s && Math.abs(a.x0 - b.x0) < 3 && Math.abs(a.y0 - b.y0) < 3) continue; if (Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0) > .8 && Math.min(a.y1, b.y1) - Math.max(a.y0, b.y0) > .8) out.push('"' + a.s + '" over "' + b.s + '"') } return out };
+  let res; try { res = await (async () => {
+    const bad = [], see = async label => { const F = await frame(); for (const m of clash(F)) bad.push(label + ': ' + m) }, keep = JSON.stringify({dir: S.dir, pattern: S.pattern, src: S.src, notes: S.notes, engine: S.engine, cx: S.cx, mode: S.mode, key: S.key, bpm: S.bpm}), dirIx = id => R.DIRECTIONS.findIndex(d => d.id === id), sv = G.saves(), sv0 = sv[0];
+    page('RESET'); await see('RESET');
+    for (const [pat, d] of [['straight', 'updownin'], ['sync', 'updownin'], ['odd', 'condiv'], ['sync', 'interlock']]) { S.pattern = R.PATTERNS.findIndex(p => p.id === pat); S.dir = dirIx(d); page('PATTERN', -1); await see('PATTERN ' + pat + ' + ' + d); S.screen = 'play'; S.mlv = 0; await see('play screen ' + pat + ' · ' + d) }
+    S.pattern = 0; S.dir = 0; S.notes = [61, 63, 66, 68, 70, 73, 75, 78, 80, 82, 60, 71]; S.src = 1; page('NOTES', -1); await see('NOTES, twelve lit'); S.screen = 'play'; S.mlv = 0; await see('play screen, twelve NOTES'); S.src = 0; S.notes = [];
+    page('BUTTONS', -1); await see('BUTTONS'); const F1 = last; if (!F1.t.some(t => t.s === 'PLAY · STOP')) bad.push('BUTTONS: PLAY · STOP is not written whole');
+    page('SOUND', 8); await see('SOUND, SUSTAIN in focus'); { const F = last, t = F.t.find(q => q.s === 'SUSTAIN'), f = F.f.find(q => q[4] === '242,242,242' && q[2] > 20 && q[2] < 60 && t && q[0] < t.x0 && q[0] + q[2] > t.x1 && q[1] < t.y0 && q[1] + q[3] > t.y1); if (!f) bad.push('SOUND: SUSTAIN is not inside its focus frame') }
+    page('SAVES', 0); S.bank = 1; S.facSel = 0; tap('x'); S.recSel = 9; await see('THE RECIPE'); tap('b');
+    S.bank = 0; S.saveSel = 0; sv[0] = null; tap('x'); if (S.naming) tap('a'); S.saveMsgUntil = 0; S.replaceUntil = 0; await see('PRESETS › USER, a save of four chords'); sv[0] = sv0; try { localStorage.setItem('arpcade.saves.v1', JSON.stringify(sv.map(x => x && {patch: x.patch, name: x.name}))) } catch (e) {}
+    S.bank = 1; { const k = JSON.parse(keep); S.dir = k.dir; S.pattern = k.pattern; S.src = k.src; S.notes = k.notes; S.engine = k.engine; S.cx = k.cx }
+    return (bad.length ? 'FAIL ' + bad.slice(0, 5).join(' | ') + (bad.length > 5 ? ' … ' + bad.length + ' in all' : '') : 'ok') + ' no word leaves its box or lies over another (' + size + '): RESET, PATTERN\'s caption and the play screen\'s corner with the longest names, twelve NOTES on their page and on the play screen, BUTTONS, SOUND, THE RECIPE, a USER preset\'s card';
+  })() } catch (e) { res = 'FAIL the check itself threw: ' + (e && e.message) } done(); return res })()

@@ -4,27 +4,39 @@ An arcade inspired synthesizer. A Bazooka Zac production.
 
 Plays at **https://arpcade.github.io** — on a phone, on a computer, or full-screen on a 4:3 handheld with a controller (add `?nova` for screen-only).
 
+Three engines (BASS, BEDS, LEAD) with 33 sounds each, 99 in all, played by an arpeggiator: 16 directions or 24 machines, 8 grooves, 8 levels of complexity, 4 effect racks (12 effects), drums, 36 FACTORY presets, and ARCADE, a rhythm game played on the arp itself.
+
 - `index.html` — the page and the handheld
-- `js/theory.js` — chord library and naming · `js/arp.js` — directions, grooves, complexity
-- `js/synth.js` — the synth engine (27 sounds, on the audio thread) · `js/audio.js` — the sound system: 4 effect racks (12 effects), drums, limiter
+- `js/theory.js` — chords, their names, keys and progressions · `js/arp.js` — directions, grooves, complexity
+- `js/synth.js` — the synth engine (on the audio thread) · `js/audio.js` — the sound system: each engine's own sounds, 4 effect racks (12 effects), drums, limiter · `js/lab.js` — the further sound patches (with the engines' own: 33 sounds per engine)
+- `js/sfx.js` — the intro and Start sounds, baked in (see Sound effects)
 - `js/gfx.js` + `js/scenes.js` — the vector drawing layers and the worlds · `js/retro.js` — the page's lettering · `js/main.js` — the game
-- `tests/` — `node tests/theory_test.js`, `arp_test.js`, `glyphs_test.js`, `scenes_test.js`, `progressions_test.js`, `comment_lint.js`; `drive.mjs` drives headless Chrome
+- `sw.js` — the website's offline copy and its updates · `manifest.webmanifest` · `privacy.html`
+- `tests/` — logic tests: `node tests/theory_test.js`, `arp_test.js`, `glyphs_test.js`, `scenes_test.js`, `progressions_test.js`, `comment_lint.js`; `drive.mjs` drives headless Chrome through the gate plans (`regress.json`, `phone_gate.json`, `layout_gate.json`, `launch_noskip.json`, `monkey.json`, `fx_audit.json`, `quality_gate.json`)
 - `tests/regress.json` — the behaviour gate (sound, sequencer, inputs, saved settings): `node tests/drive.mjs "file://$PWD/index.html?skipintro" /tmp/gate 600 1000 tests/regress.json` must print only `ok` lines
-- `scripts/publish.sh` — release: runs every gate (behaviour, phone, layout, launch, monkey, sound audit, quality), then pushes. `scripts/publish.sh --check` runs the gates only. Bump the version first (four places, below).
+- `scripts/publish.sh` — release: runs every gate (behaviour, phone, layout, launch, monkey, sound audit, quality), then pushes. `scripts/publish.sh --check` runs the gates only. Bump the version first (below).
+- `scripts/lockin.sh` — a whole release: publish, tag, snapshot, then the test devices. Which devices, which signing team and where the snapshots go are read from `scripts/local.env`, which is never committed.
+- `scripts/artifact_stage.py` — stages a copy of the page for a hosted preview
 
 © 2026 Bazooka Zac. All rights reserved.
+
+## The version
+One build number in four places: `VERSION` in `sw.js` and in `js/main.js`, `versionName` in `android/AndroidManifest.xml`, and `MARKETING_VERSION` in the iOS project.
+Android's `versionCode` goes with it: the build × 1000, and it may only ever go up.
 
 ## Android handhelds (Retroid Pocket Nova and friends)
 `android/build.sh` packs the game into a small Android app (`android/out/ARPCADE-<version>.apk`) that runs offline, full-screen,
 and reads the handheld's buttons and sticks directly. Install with `adb install -r android/out/ARPCADE-<version>.apk`.
-Keep the version the same in four places: `VERSION` in `sw.js` and in `js/main.js`, `versionName` in `android/AndroidManifest.xml`, and `MARKETING_VERSION` in the iOS project.
-`./build.sh store` makes a store build (inspection off). Google Play needs an App Bundle (.aab), which this script does not make yet.
+- `./build.sh` makes a test build: it can be inspected over USB, and it has the internet permission so that it can look for a newer release on the website.
+- `./build.sh store` makes a store build: no internet permission at all, inspection off. Sign it with the store key before uploading. Google Play needs an App Bundle (.aab), which this script does not make yet.
 
 ## iPhone and iPad
 `ios/Arpcade.xcodeproj` wraps the same game files in a small native app (controller support, plays with the ring switch off, no internet needed).
-It copies the game from this folder at build time. Before shipping: set your own bundle identifier and signing team in Xcode.
+It copies the game from this folder at build time.
+The Release configuration is the store build: `ARP_LIVE_UPDATE = NO`, so the app never opens a connection. A test build that looks for a newer release on the website
+is made by passing `ARP_LIVE_UPDATE=YES` to `xcodebuild` (`scripts/lockin.sh` does). Before shipping: set your own bundle identifier and signing team in Xcode.
 
 ## Sound effects
-The intro and Start sounds are Zac's own Cosmic Creatures sound effects (provenance in `sfx_src/CREDITS.txt`). They ship only
-baked into the app (`js/sfx.js`). The separate audio files are kept off this repository on purpose (`~/Documents/Arpcade-private/sfx_src`
-on the build machine): they must never be published as standalone files or as a pack.
+The intro and Start sounds are Bazooka Zac's own sound effects from Cosmic Creatures (provenance in `sfx_src/CREDITS.txt`). They ship only
+baked into the app (`js/sfx.js`). The separate audio files are kept off this repository on purpose: they must never be published as
+standalone files or as a pack.

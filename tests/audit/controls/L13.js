@@ -1,0 +1,7 @@
+(()=>{const bad=[],inside=(el,x,y)=>{const m=/polygon\(([^)]*)\)/.exec(getComputedStyle(el).clipPath||'');if(!m)return null;const p=m[1].split(',').map(q=>q.trim().split(/\s+/).map(parseFloat));let c=false;for(let i=0,j=p.length-1;i<p.length;j=i++){const [xi,yi]=p[i],[xj,yj]=p[j];if((yi>y)!==(yj>y)&&x<(xj-xi)*(y-yi)/(yj-yi)+xi)c=!c}return c};
+for(const d of document.querySelectorAll('.disc')){const w=k=>d.querySelector('.'+k),all=['wu','wr','wd','wl'].map(w);if(all.some(q=>!q)){bad.push('a pad has lost an arm');continue}
+ if(all.some(q=>inside(q,50,50)===null)){bad.push('an arm has no shape');continue}
+ const mid=all.filter(q=>inside(q,50,50)).map(q=>q.dataset.k);if(mid.length)bad.push('the very middle of the '+(d.classList.contains('dp')?'d-pad':'A B X Y pad')+' presses '+mid.join('+'));
+ for(const [k,x,y] of [['wu',50,20],['wr',80,50],['wd',50,80],['wl',20,50],['wu',50,38],['wr',62,50],['wd',50,62],['wl',38,50],['wu',10,5],['wr',95,90]]){const hit=all.filter(q=>inside(q,x,y));if(hit.length!==1||hit[0]!==w(k))bad.push((d.classList.contains('dp')?'d-pad':'face pad')+' at '+x+','+y+' belongs to '+hit.map(q=>q.dataset.k).join('+')+' (want '+w(k).dataset.k+')')}}
+if(document.querySelectorAll('.disc').length!==2)bad.push('the two pads are not there');
+return (bad.length?'FAIL '+bad.join('; '):'ok')+' THE PHONE\'S PADS: the very middle belongs to no arm and no button; every arm and button keeps its own quarter up to the hub'})()

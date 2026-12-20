@@ -1,0 +1,6 @@
+/* WORLDS 15 · the worlds are told how much time a frame took: frames 1/120 s apart must count half a step each (every frame used to count 1, so a fast screen ran everything double speed) */
+(async () => { const G = ARP.game, S = G.S, sl = ms => new Promise(r => setTimeout(r, ms)); if (S.screen === 'boot') { G.enterPlay(); await sl(1200) } if (S.screen !== 'play') return 'FAIL not on the play screen';
+  const got = {}, undo = []; let rec = false; for (const w of G.worlds) { const d = w.draw; w.draw = function (g, c) { if (rec) got[c.steps] = (got[c.steps] || 0) + 1; return d.call(this, g, c) }; undo.push(() => { w.draw = d }) }
+  rec = true; await sl(900); rec = false; const at60 = JSON.stringify(got); for (const k in got) delete got[k];
+  const raf = window.requestAnimationFrame; let fake = 0; window.requestAnimationFrame = cb => raf.call(window, ts => { fake = fake ? fake + 1000 / 120 : ts; cb(fake) }); await sl(200); rec = true; await sl(900); rec = false; window.requestAnimationFrame = raf; undo.forEach(f => f());
+  const n = Object.values(got).reduce((a, b) => a + b, 0), half = got[.5] || 0; return n > 10 && half / n > .9 ? 'ok frames 1/120 s apart count 0.5 each (' + half + ' of ' + n + '); at this screen\'s own rate: ' + at60 : 'FAIL frames 1/120 s apart were counted as ' + JSON.stringify(got) + ' (want 0.5)' })()

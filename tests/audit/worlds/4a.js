@@ -1,0 +1,4 @@
+/* WORLDS 4a · RUN ON THE PAGE WITHOUT ?skipintro, before any press. The sound cannot start on the first press; the silent film must not fall back to its start when the sound wakes */
+(async () => { const G = ARP.game, B = G.S.boot, sl = ms => new Promise(r => setTimeout(r, ms)), ac = G.au.ac; if (B.phase !== 'wait' || !ac) return 'FAIL needs the plain page before the first press (phase ' + B.phase + ')';
+  await ac.suspend(); ac.resume = () => new Promise(() => {}); G.press('a'); G.release('a'); await sl(5200); const t1 = G.bootT(), p1 = B.phase; delete ac.resume; await ac.resume(); await sl(400); const t2 = G.bootT();
+  return p1 !== 'wait' && p1 !== 'loading' && t1 > 1 && t2 > t1 ? 'ok the silent film went on when the sound woke: ' + t1.toFixed(2) + ' s → ' + t2.toFixed(2) + ' s' : 'FAIL the film went from ' + t1.toFixed(2) + ' s to ' + t2.toFixed(2) + ' s when the sound woke (phase ' + p1 + ')' })()

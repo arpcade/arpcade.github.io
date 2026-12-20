@@ -16,6 +16,6 @@ press start:
   ko_chime ← ui/new_continue.wav (the KO / scene sting; trimmed 6 s, fade from 2.5 s)
 
 
-Everything else that sounds in ARPCADE — all 27 instrument sounds, the drum voices, all 12 effects — is synthesized in code
-(js/synth.js, js/audio.js): no samples, nothing third-party. The TR-808-style metal for the hats + ride is a well-known synthesis technique
+Everything else that sounds in ARPCADE — all 99 instrument sounds, the drum voices, all 12 effects — is synthesized in code
+(js/synth.js, js/lab.js, js/audio.js): no samples, nothing third-party. The TR-808-style metal for the hats + ride is a well-known synthesis technique
 (six square waves at unrelated pitches), written from scratch here.

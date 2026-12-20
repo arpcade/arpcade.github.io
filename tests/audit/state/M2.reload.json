@@ -1,0 +1,14 @@
+[
+ {
+  "wait": 800
+ },
+ {
+  "eval": "(()=>{const G=ARP.game,S=G.S,au=G.au;if(S.screen==='boot')G.enterPlay();if(S.playing){G.press('select');G.release('select')}window.__m2={bpm:S.bpm};S.drums=3;S.drumLv=2;S.dfx=[-5,3,4,2,6,7,-3,4];S.dfx.forEach((v,i)=>au.setDrumFx(i,v));S.bpm=97;au.setTempo(97);return 'ok'+' M2 step 1: drums HIP HOP-row 3, level FULL, eight knobs and 97 BPM stored'})()"
+ },
+ {
+  "reload": true
+ },
+ {
+  "eval": "(()=>{const G=ARP.game,S=G.S,au=G.au,keep=/[?&]keep(&|=|$)/.test(location.search),boot=!/[?&](keep|skipintro|nopreset)(&|=|$)/.test(location.search),bad=[];\nif(S.drumLv!==2)bad.push('DRUMS LEVEL came back '+S.drumLv+' (stored FULL = 2): the loader stopped before the drums');\nif(!boot&&(S.bpm!==97||au.bpm!==97))bad.push('tempo: the screen says '+S.bpm+', the sound engine runs at '+au.bpm+' (stored 97)');if(boot&&au.bpm!==S.bpm)bad.push('tempo: screen '+S.bpm+', engine '+au.bpm);\nif(keep){if(S.drums!==3)bad.push('with ?keep the beat came back '+S.drums);if(JSON.stringify(S.dfx)!=='[-5,3,4,2,6,7,-3,4]'||JSON.stringify(au.dfx)!=='[-5,3,4,2,6,7,-3,4]')bad.push('with ?keep the drum knobs came back '+JSON.stringify(S.dfx)+' / '+JSON.stringify(au.dfx))}\nelse{if(S.drums!==0)bad.push('a fresh start left the drums on');if(S.dfx.some(v=>v)||au.dfx.some(v=>v)||au.dfx.length!==8)bad.push('a fresh start left drum knobs on or lost some: '+JSON.stringify(S.dfx)+' / '+JSON.stringify(au.dfx));if(Object.values(au.wets).some(w=>w)&&!boot)bad.push('a fresh start left effects on');if(S.cx!==1&&!boot)bad.push('a fresh start left complexity at '+S.cx)}\nS.drumLv=1;\nreturn (bad.length?'FAIL '+bad.join('; '):'ok')+' M2 after a reload'+(keep?' with ?keep: the beat, DRUMS LEVEL, all eight drum knobs and the tempo are back as stored':': a fresh start (drums off, knobs at 0) with DRUMS LEVEL remembered and the sound engine at the tempo on screen')})()"
+ }
+]

@@ -1,0 +1,14 @@
+[
+ {
+  "wait": 800
+ },
+ {
+  "eval": "(()=>{const a=JSON.parse(localStorage.getItem('arpcade.saves.v1')||'[]')||[];while(a.length<91)a.push(null);window.__dummy=0;a[90]={patch:{sv:2,slots:[['a','b'],[null],[{}]],key:'x',bpm:101,engine:1},name:'BAD CHORDS'};localStorage.setItem('arpcade.saves.v1',JSON.stringify(a));return 'ok L8 step 1: slot 91 now holds chords that are not notes'})()"
+ },
+ {
+  "reload": true
+ },
+ {
+  "eval": "(async()=>{if(!window.ARP||!ARP.game)return 'FAIL L8 the game did not start';const G=ARP.game,S=G.S,bad=[],frame=()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))),errs=()=>ARP.logText().split('\\n').filter(l=>/ERROR frame/.test(l)).length;\nif(S.screen==='boot')G.enterPlay();const s=G.saves()[90];if(!s)bad.push('the damaged slot reads as empty (it should still show, with no chords)');else if(s.info.chords.some(c=>typeof c!=='string'))bad.push('its card holds a chord with no name: '+JSON.stringify(s.info.chords));\nconst e0=errs();S.screen='menu';S.menuIdx=G.menu.findIndex(m=>m.k==='SAVES');S.mlv=1;S.ctl=0;S.bank=0;S.saveSel=90;S.naming=null;for(let q=0;q<4;q++)await frame();if(errs()>e0)bad.push('PRESETS \u203a USER could not be drawn with the cursor on it');\nif(s){const k=S.slots.length;G.press('a');G.release('a');await frame();if(!S.slots.length||S.slots.some(c=>c.some(n=>!Number.isInteger(n))))bad.push('loading it broke the chords')}\nG.saves()[90]=null;const a=JSON.parse(localStorage.getItem('arpcade.saves.v1')||'[]');a[90]=null;localStorage.setItem('arpcade.saves.v1',JSON.stringify(a));S.saveSel=0;S.screen='play';\nreturn (bad.length?'FAIL '+bad.join('; '):'ok')+' L8 a stored slot whose chords are not notes: its card names none, PRESETS \u203a USER draws with the cursor on it, loading it keeps your chords'})()"
+ }
+]

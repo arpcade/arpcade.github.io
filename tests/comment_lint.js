@@ -12,4 +12,4 @@ for (const f of fs.readdirSync(path.join(__dirname, '..', 'js')).filter(f => f.e
     if (/[\w$\])]\s*\([^)]*\)\s*;\s*\S[^]*[;}]\s*$/.test(tail) && /\b(const|let|if|else|for|return|[a-z]\w*\.[a-zA-Z]\w*\()/.test(tail.replace(/'[^']*'|"[^"]*"/g, ''))) bad.push(f + ':' + (i + 1) + '  ' + tail.trim().slice(0, 110));
   });
 }
-console.log(bad.length ? 'SWALLOWED CODE?\n' + bad.join('\n') : 'comments ok');
+console.log(bad.length ? 'SWALLOWED CODE?\n' + bad.join('\n') : 'comments ok'); if (bad.length) process.exitCode = 1;   // (Build 67 audit) the exit code says what the line says

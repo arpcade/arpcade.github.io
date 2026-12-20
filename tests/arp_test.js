@@ -7,4 +7,16 @@ const pk=new R.Picker(), pool=R.spread([57,60,64],2); console.log('pool',pool.jo
 let bad=0; for (const d of R.DIRECTIONS.slice(0,10)) for (const n of [1,2,3,5,8]) if (R.cycle(d.id,n).some(i=>i<0||i>=n)) { bad++; console.log('FAIL direction', d.id, n) }
 for (let p=0;p<R.PATTERNS.length;p++) for (let l=2;l<=8;l++) { const a=R.lanesFor(p,l-1).lanes[0].hits, b=R.lanesFor(p,l).lanes[0].hits; if (a.some((h,i)=>h&&!b[i])) { bad++; console.log('FAIL groove', p, 'level', l, 'drops a hit') } }
 const pk2=new R.Picker(); for (const d of R.DIRECTIONS) for (let i=0;i<40;i++) { const got=pk2.next(d.id,[60,64,67,72],[64,60,67,72]); if (!got.length||got.some(n=>![60,64,67,72].includes(n))) { bad++; console.log('FAIL picker', d.id) } }
-console.log(bad ? 'arp FAIL' : 'arp ok');
+// (Build 67 audit) METER's name is the figure's true length on every groove and RATE: a signature says exactly n steps, or the name is the steps themselves
+for (let p=0;p<R.PATTERNS.length;p++) for (let poly=1;poly<=3;poly++) for (let r=0;r<3;r++) { const nm=R.meterName(p,poly,r), n=R.lanesFor(p,3,poly).lanes[0].n, g=R.PATTERNS[p].grid, mul=R.RATES[r].mul, whole=n*mul/(g===12?12:16), [a,b]=nm.split('/').map(Number), per=Math.round(g/mul);
+  if (!((Math.abs(a/b-whole)<1e-9 && (b&(b-1))===0) || (a===n && b===per))) { bad++; console.log('FAIL meter', R.PATTERNS[p].id, poly, r, nm) } }
+if ([R.meterName(0,0,1),R.meterName(0,1,1),R.meterName(0,2,1),R.meterName(0,3,1),R.meterName(0,2,0),R.meterName(7,3,1),R.meterName(7,1,1),R.meterName(3,1,1),R.meterName(3,2,1)].join(' ')!=='OFF 3/4 5/8 7/8 5/4 3/4 11/16 3/4 8/12') { bad++; console.log('FAIL meter names') }
+// (Build 67 audit) each direction plays its notes in ITS order — until now the lines printed at the top were only ever read by eye. Three, four and five notes:
+const ORDER = {up: ['012', '0123', '01234'], down: ['210', '3210', '43210'], updown: ['0121', '012321', '01234321'], downup: ['2101', '321012', '43210123'], updownin: ['012210', '01233210', '0123443210'],
+  converge: ['021', '0312', '04132'], diverge: ['120', '2130', '23140'], condiv: ['0212', '031213', '04132314'], pinky: ['0212', '031323', '04142434'], thumb: ['0102', '010203', '01020304']};
+for (const id in ORDER) [3, 4, 5].forEach((n, k) => { const got = R.cycle(id, n).join(''); if (got !== ORDER[id][k]) { bad++; console.log('FAIL order', id, 'on', n, 'notes plays', got, 'not', ORDER[id][k]) } });
+if (Object.keys(ORDER).join() !== R.DIRECTIONS.slice(0, 10).map(d => d.id).join()) { bad++; console.log('FAIL the first ten directions are no longer the ten with a fixed order') }
+{ const p = new R.Picker(), got = []; for (let i = 0; i < 8; i++) got.push(p.next('order', [60, 64, 67, 72], [64, 60, 67, 72])[0]); if (got.join() !== '64,60,67,72,64,60,67,72') { bad++; console.log('FAIL AS DRAWN plays', got.join()) } }
+{ const got = new R.Picker().next('chord', [60, 64, 67], []); if (got.join() !== '60,64,67') { bad++; console.log('FAIL CHORD plays', got.join()) } }
+{ const p = new R.Picker(), pool = [60, 62, 64, 65, 67]; for (let pass = 0; pass < 6; pass++) { const got = []; for (let i = 0; i < pool.length; i++) got.push(p.next('shuffle', pool, [])[0]); if (new Set(got).size !== pool.length) { bad++; console.log('FAIL SHUFFLE did not play every note once in a pass:', got.join()) } } }
+console.log(bad ? 'arp FAIL' : 'arp ok'); if (bad) process.exitCode = 1;

@@ -1,0 +1,5 @@
+/* WORLDS 1 · every character of the page's lettering (and ';') has a glyph — a missing one is drawn as '?' */
+(() => { const GL = ARP.gfx.GLYPH, has = c => Object.prototype.hasOwnProperty.call(GL, c), MAP = {'’': "'", '‘': "'", '›': '>', '–': '-', '—': '-', '←': '◀', '→': '▶', '↑': '▲', '↓': '▼', '✕': 'X', '…': '...'};
+  const SEL = 'header .hook, .testbar, .lbl, .phfoot p, .ctlbtn, .help .title, .help .shead + .grp h2, .help h2, .help kbd, .help .row > span:last-child, .help .sfoot, .help .close, .help .lhint';
+  const miss = {}; let n = 0; document.querySelectorAll(SEL).forEach(el => { const t = (el.dataset.text != null ? el.dataset.text : el.textContent).toUpperCase().replace(/[’‘›–—←→↑↓✕…]/g, c => MAP[c]); n++; for (const ch of t) if (!/\s/.test(ch) && !has(ch)) miss[ch] = (miss[ch] || 0) + 1 });
+  const bad = Object.keys(miss); return has(';') && n > 50 && !bad.length ? 'ok ' + n + ' lettered page elements, every character has a glyph' : 'FAIL no glyph for ' + (bad.length ? bad.map(c => JSON.stringify(c) + ' ×' + miss[c]).join(' ') : has(';') ? 'nothing, but only ' + n + ' elements were found' : '";"') })()

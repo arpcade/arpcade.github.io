@@ -8,4 +8,4 @@ S.forEach((p, i) => { const deg = p.V.map((_, v) => p.E.filter(e => e.includes(v
 // arp tables added in 2.0
 if (R.RATES.length !== 3 || R.GATES.length !== 11 || R.SWINGS.length !== 8 || R.GATES[5] !== 1) { bad++; console.log('FAIL arp tables') }
 for (const g of [16, 12, 14]) for (let p = 0; p < g; p++) { const a = R.accent(g, p); if (!(a > .5 && a <= 1) || (p === 0 && a !== 1)) { bad++; console.log('FAIL accent', g, p, a) } }
-console.log('faces', faces.join(' '), '|', bad ? 'FAIL' : 'solids ok');
+console.log('faces', faces.join(' '), '|', bad ? 'FAIL' : 'solids ok'); if (bad) process.exitCode = 1;   // (Build 67 audit) the exit code says what the line says

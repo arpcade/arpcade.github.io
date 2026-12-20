@@ -162,5 +162,12 @@ function spread(notes, octaves, shift) {
   return [...new Set(out)].sort((a,b)=>a-b);
 }
 
-A.arp = { euclid, DIRECTIONS, cycle, PATTERNS, LEVEL_NAMES, lanesFor, Picker, spread, accent, RATES, GATES, SWINGS };
+/* (Build 67 audit) WHAT A METER SETTING REALLY PLAYS, as a time signature. The figure is a share of the bar's steps (POLY_FRAC, rounded), so its true length follows
+   the groove and the RATE: 3/4 · 5/8 · 7/8 on the six sixteenth grooves at NORMAL (3/2 · 5/4 · 7/4 at HALF, 3/8 · 5/16 · 7/16 at DOUBLE); on ODD METER 11/16 · 9/16 · 3/4;
+   on TRIPLET 3/4, and where no signature fits (8 or 11 triplet steps) the figure's steps over the bar's. The box used to read 3/4 · 5/8 · 7/8 everywhere. */
+function meterName(patternIndex, poly, rate) { if (!poly) return 'OFF'; const P = PATTERNS[patternIndex] || PATTERNS[0], n = lanesFor(PATTERNS.indexOf(P), 1, poly).lanes[0].n, mul = (RATES[rate == null ? 1 : rate] || RATES[1]).mul, g = (a, b) => b ? g(b, a % b) : a;
+  let num = n * mul * 2, den = P.grid === 12 ? 24 : 32; const d = g(num, den); num /= d; den /= d;   // the figure in whole notes: a step is a sixteenth (a triplet eighth on TRIPLET), twice as long at HALF, half at DOUBLE
+  return (den & (den - 1)) === 0 ? num + '/' + den : n + '/' + Math.round(P.grid / mul) }
+
+A.arp = { euclid, DIRECTIONS, cycle, PATTERNS, LEVEL_NAMES, lanesFor, Picker, spread, accent, RATES, GATES, SWINGS, meterName };
 })(typeof window !== 'undefined' ? (window.ARP = window.ARP || {}) : (globalThis.ARP = globalThis.ARP || {}));

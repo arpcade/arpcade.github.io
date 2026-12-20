@@ -34,8 +34,8 @@ import java.util.regex.Pattern;
    The handheld's buttons and sticks are passed straight to the game, so it never depends on the browser's gamepad support. */
 public class MainActivity extends Activity {
     private WebView web;
-    /* A PHONE IS THE HANDHELD (Zac 12-16: "I want the app to look exactly like my GitHub page, so it is a Game Boy"). A device with its own buttons
-       (the Nova, a Retroid, a KONKR) shows the game's screen alone, as before. A device without them — a phone — shows the drawn handheld, upright,
+    /* A PHONE IS THE HANDHELD (the app looks exactly as the website does on a phone). A device with its own buttons
+       (a gaming handheld) shows the game's screen alone, as before. A device without them — a phone — shows the drawn handheld, upright,
        its buttons under your thumbs, exactly as the website does on a phone; connect a controller and it turns into the screen alone, like a console. */
     private boolean phone = false, padNow = false;
     private boolean hasPad() {
@@ -50,8 +50,8 @@ public class MainActivity extends Activity {
             if (android.os.Build.VERSION.SDK_INT < 29 || !d.isExternal()) return true; }
         return false;
     }
-    /* (Build 62 fix, Zac 12-17: "no gameboy graphic on an actual handheld") a gaming handheld often wires its own controls in over USB, so Android calls
-       them EXTERNAL (the Retroid Pocket Nova's show up as an external "Xbox Wireless Controller"). So a device is a handheld when its controls are built in,
+    /* (Build 62 fix: no drawn handheld on a real one) a gaming handheld often wires its own controls in over USB, so Android calls
+       them EXTERNAL (on one such device they show up as an external wireless controller). So a device is a handheld when its controls are built in,
        OR when it has a controller and its maker or model is a known gaming handheld. A phone with a controller still starts as the drawn handheld. */
     private static final java.util.regex.Pattern HANDHELD = java.util.regex.Pattern.compile("retroid|moorechip|\\bayn\\b|odin|anbernic|mangmi|air ?x|ayaneo|\\bgpd\\b|g cloud|razer edge|powkiddy|trimui|\\bthor\\b|miyoo");
     private boolean isHandheld() { String id = (android.os.Build.MANUFACTURER + " " + android.os.Build.BRAND + " " + android.os.Build.MODEL + " " + android.os.Build.DEVICE + " " + android.os.Build.PRODUCT).toLowerCase(java.util.Locale.ROOT);
@@ -64,13 +64,33 @@ public class MainActivity extends Activity {
     /* A STORE BUILD NEEDS NO CONNECTION (Zac 12-16: like Cosmic Creatures — nothing sent, nothing received; fixes come as new builds through the store).
        ./build.sh store leaves the internet permission out of the app altogether, so the system itself guarantees it; LIVE UPDATES below then never run. */
     private boolean live() { return getPackageManager().checkPermission(android.Manifest.permission.INTERNET, getPackageName()) == android.content.pm.PackageManager.PERMISSION_GRANTED; }
-    /* (Build 65, Zac 12-18: "It should have to be like something you select ... people on the phone ... just play it like a Game Boy"): on a phone the
+    /* (Build 65: the view is something you select, and a phone starts on the drawn handheld): on a phone the
        view is picked, never tilted — THE HANDHELD holds the phone upright, VISUAL's FULL SCREEN holds it on its side (the horizontal mode, its controls
-       either side of the screen, or a controller). The game says which view is showing (ArpNative.view); a handheld like the Nova keeps its landscape. */
+       either side of the screen, or a controller). The game says which view is showing (ArpNative.view); a gaming handheld keeps its landscape. */
     private boolean viewFull = false;
     private void orient() { if (!phone) return; setRequestedOrientation(viewFull ? android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE : android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT); }
     private float hatX = 0, hatY = 0;
     private boolean trigL = false, trigR = false;
+    /* WHICH AXES ARE THE RIGHT STICK (Build 67 audit). By the system's own convention a pad sends its right stick on Z / RZ and its triggers on
+       LTRIGGER / RTRIGGER or BRAKE / GAS. A pad the system has no layout for can arrive the other way round: the right stick on RX / RY and the
+       triggers on Z / RZ, resting at -1. Read as a stick, that is a stick held hard in one corner: it took over every held rack. So a pad that has
+       all four of those axes and no trigger axis of its own is judged by the first clear look at it: Z and RZ both at the bottom of their travel =
+       the triggers (the stick is RX / RY); both near the middle = the stick. Until one of the two is seen, its right stick rests.
+       Every pad with a trigger axis of its own, or without RX / RY, is read exactly as before. 1 = stick on Z / RZ · 2 = on RX / RY · 0 = not judged yet */
+    private final android.util.SparseIntArray stickOn = new android.util.SparseIntArray();
+    static int judgeStick(boolean hasZRz, boolean hasRxRy, boolean hasTrigger, float z, float rz) {
+        if (!hasZRz || !hasRxRy || hasTrigger) return 1;
+        return z <= -.85f && rz <= -.85f ? 2 : Math.abs(z) < .5f && Math.abs(rz) < .5f ? 1 : 0;
+    }
+    private static boolean hasAxis(InputDevice d, int axis) { return d.getMotionRange(axis) != null; }
+    private int rightStick(MotionEvent e) {
+        int id = e.getDeviceId(), k = stickOn.get(id, 0); if (k != 0) return k; InputDevice d = e.getDevice(); if (d == null) return 1;
+        k = judgeStick(hasAxis(d, MotionEvent.AXIS_Z) && hasAxis(d, MotionEvent.AXIS_RZ), hasAxis(d, MotionEvent.AXIS_RX) && hasAxis(d, MotionEvent.AXIS_RY),
+            hasAxis(d, MotionEvent.AXIS_LTRIGGER) || hasAxis(d, MotionEvent.AXIS_RTRIGGER) || hasAxis(d, MotionEvent.AXIS_BRAKE) || hasAxis(d, MotionEvent.AXIS_GAS),
+            e.getAxisValue(MotionEvent.AXIS_Z), e.getAxisValue(MotionEvent.AXIS_RZ));
+        if (k != 0) { stickOn.put(id, k); if (k == 2) Log.i("ARPCADE", "pad " + id + ": right stick on RX / RY, triggers on Z / RZ"); }
+        return k;
+    }
     /* EVERY HANDHELD BY ITS OWN LETTERS (Build 62, the deep dive: Arpcade-private/research_notes/ARPCADE controller mapping/handhelds_and_phones.md).
        Android means BUTTON_A = the BOTTOM face button — but Retroid, AYN and Anbernic ship in their own mode, where the button PRINTED A sends
        BUTTON_A (on a Nintendo-printed device, the right one). Each device is sorted once: does it number by place or by letter, and where is its A
@@ -272,8 +292,9 @@ public class MainActivity extends Activity {
 
     @Override public boolean dispatchGenericMotionEvent(MotionEvent e) {
         if ((e.getSource() & InputDevice.SOURCE_JOYSTICK) == InputDevice.SOURCE_JOYSTICK && e.getAction() == MotionEvent.ACTION_MOVE) {
+            final int rs = rightStick(e);
             js("ARP.native.axes(" + e.getAxisValue(MotionEvent.AXIS_X) + "," + e.getAxisValue(MotionEvent.AXIS_Y) + ","
-                + e.getAxisValue(MotionEvent.AXIS_Z) + "," + e.getAxisValue(MotionEvent.AXIS_RZ) + ")");
+                + (rs == 1 ? e.getAxisValue(MotionEvent.AXIS_Z) : rs == 2 ? e.getAxisValue(MotionEvent.AXIS_RX) : 0f) + "," + (rs == 1 ? e.getAxisValue(MotionEvent.AXIS_RZ) : rs == 2 ? e.getAxisValue(MotionEvent.AXIS_RY) : 0f) + ")");
             // some handhelds report the d-pad as a hat axis instead of keys
             float hx = e.getAxisValue(MotionEvent.AXIS_HAT_X), hy = e.getAxisValue(MotionEvent.AXIS_HAT_Y);
             if (hx != hatX) { if (hatX < -.5f) js("ARP.native.button(14,false)"); if (hatX > .5f) js("ARP.native.button(15,false)");
@@ -282,6 +303,7 @@ public class MainActivity extends Activity {
                 if (hy < -.5f) js("ARP.native.button(12,true)"); if (hy > .5f) js("ARP.native.button(13,true)"); hatY = hy; }
             // some pads send the back triggers only as analog axes (no key press): past 60% is a press, back under 30% is a release
             float lt = Math.max(e.getAxisValue(MotionEvent.AXIS_LTRIGGER), e.getAxisValue(MotionEvent.AXIS_BRAKE)), rt = Math.max(e.getAxisValue(MotionEvent.AXIS_RTRIGGER), e.getAxisValue(MotionEvent.AXIS_GAS));
+            if (rs == 2) { lt = Math.max(lt, (e.getAxisValue(MotionEvent.AXIS_Z) + 1) / 2); rt = Math.max(rt, (e.getAxisValue(MotionEvent.AXIS_RZ) + 1) / 2); }   // (Build 67 audit) such a pad's triggers: -1 at rest = 0, fully pulled = 1
             if (!trigL && lt > .6f) { trigL = true; js("ARP.native.button(6,true)"); } else if (trigL && lt < .3f) { trigL = false; js("ARP.native.button(6,false)"); }
             if (!trigR && rt > .6f) { trigR = true; js("ARP.native.button(7,true)"); } else if (trigR && rt < .3f) { trigR = false; js("ARP.native.button(7,false)"); }
             return true;
@@ -309,7 +331,7 @@ public class MainActivity extends Activity {
                 }
                 java.io.File dir = new java.io.File(getExternalFilesDir(null), "exports"); dir.mkdirs();
                 try (java.io.FileOutputStream o = new java.io.FileOutputStream(new java.io.File(dir, new java.io.File(name).getName()))) { o.write(data); }   // (the bare file name: it can only land in this folder)
-                return "ok";
+                return "ok-app";   // (Build 67 audit) not Downloads: the game is told, so it names the true place instead of SAVED TO DOWNLOADS
             } catch (Exception e) { Log.w("ARPCADE", "export failed: " + e); return "fail"; }
         }
     }

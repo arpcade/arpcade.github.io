@@ -167,5 +167,8 @@
  },
  {
   "eval": "(()=>{const au=ARP.game.au;return (au.ac!==window.__old&&au.ready()?'ok':'FAIL state '+au.ac.state+' same '+(au.ac===window.__old))+' when a tap cannot wake the sound, the next tap builds a fresh engine and it starts'})()"
+ },
+ {
+  "eval": "(()=>{const e=ARP.logText().split('\\n').filter(l=>/ ERROR/.test(l));return (e.length?'FAIL '+e.length+' in the game\\'s own log: '+e.slice(0,4).join(' // ').slice(0,700):'ok')+' the game log holds no ERROR (what the game catches by itself — the note scheduler, the first preset, a rebuilt sound — never reaches the browser\\'s console)'})()"
  }
 ]

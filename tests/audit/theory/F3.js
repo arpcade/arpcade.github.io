@@ -1,0 +1,9 @@
+(async () => { try { return await ((() => { const T = ARP.theory, bad = [];
+  for (const [n, key, mode, exp, sp] of [[[48, 52, 59], 0, 0, 'Cmaj7(no5)', 'C E B'], [[50, 53, 60], 0, 0, 'Dm7(no5)', 'D F C'], [[43, 47, 53], 0, 0, 'G7(no5)', 'G B F'], [[48, 51, 58], 0, 1, 'Cm7(no5)', 'C E♭ B♭'], [[43, 47, 53, 56], 0, 1, 'G7♭9(no5)', 'G B F A♭'], [[40, 44, 50, 55], 9, 1, 'E7♯9(no5)', 'E G♯ D F×'],
+    [[48, 52, 58, 62, 69], 5, 0, 'C13(no5)', 'C E B♭ D A'], [[48, 58, 64, 69], 5, 0, 'C7(no5) +A', 'C B♭ E A'], [[48, 52, 57], 0, 0, 'Am/C', 'C E A'], [[48, 52, 58, 54], 0, 0, 'C7♭5', 'C E B♭ G♭'], [[48, 55, 58], 0, 0, 'C5 +B♭', 'C G B♭'], [[48, 52], 0, 0, 'C E', 'C E']]) {
+    const ctx = {key, mode}, got = T.nameChord(n, ctx).name, gs = T.spellNotes(n, ctx).join(' '); if (got !== exp || gs !== sp) bad.push(JSON.stringify(n) + ' reads ' + got + ' | ' + gs + ', not ' + exp + ' | ' + sp) }
+  if (T.romanOf([48, 52, 59], 0, 0) !== 'Imaj7' || T.chordBase([48, 52, 59], {key: 0, mode: 0}) !== 'Cmaj7(no5)') bad.push('the numeral or the card of C E B follows another root');
+  let twice = 0, n = 0; for (let mask = 1; mask < 4096; mask++) { const pcs = []; for (let i = 0; i < 12; i++) if (mask >> i & 1) pcs.push(i); if (pcs.length < 2 || pcs.length > 8) continue;
+    for (const b of pcs) { n++; const s = T.nameChord([36 + b].concat(pcs.filter(p => p !== b).map(p => 48 + p))).name, m = /\/([A-G][♯♭×]*) \+(.*)$/.exec(s); if (m && m[2].split(',').includes(m[1])) twice++ } }
+  if (twice) bad.push(twice + ' of ' + n + ' names write their bass twice (X/B +B)');
+  return (bad.length ? 'FAIL ' + bad.slice(0, 4).join('; ') : 'ok') + ' a seventh chord without its fifth keeps its name (no5), and no name writes its bass twice (' + n + ' sets checked)' })()) } catch (e) { return 'FAIL threw: ' + (e && e.message || e) } })()

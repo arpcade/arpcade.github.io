@@ -40,7 +40,7 @@ const FONT = {
  '3':'11111,00010,00100,00010,00001,10001,01110','4':'00010,00110,01010,10010,11111,00010,00010','5':'11111,10000,11110,00001,00001,10001,01110',
  '6':'00110,01000,10000,11110,10001,10001,01110','7':'11111,00001,00010,00100,01000,01000,01000','8':'01110,10001,10001,01110,10001,10001,01110',
  '9':'01110,10001,10001,01111,00001,00010,01100',' ':'00000,00000,00000,00000,00000,00000,00000','.':'00000,00000,00000,00000,00000,01100,01100',
- ',':'00000,00000,00000,00000,01100,00100,01000',':':'00000,01100,01100,00000,01100,01100,00000','-':'00000,00000,00000,11111,00000,00000,00000',
+ ',':'00000,00000,00000,00000,01100,00100,01000',':':'00000,01100,01100,00000,01100,01100,00000',';':'00000,01100,01100,00000,01100,00100,01000','-':'00000,00000,00000,11111,00000,00000,00000',
  '+':'00000,00100,00100,11111,00100,00100,00000','/':'00001,00010,00010,00100,01000,01000,10000','%':'11001,11010,00010,00100,01000,01011,10011',
  '#':'01010,11111,01010,01010,01010,11111,01010','°':'01100,10010,10010,01100,00000,00000,00000','·':'00000,00000,00000,01100,01100,00000,00000',
  '>':'01000,00100,00010,00001,00010,00100,01000','<':'00010,00100,01000,10000,01000,00100,00010','!':'00100,00100,00100,00100,00100,00000,00100',
@@ -58,7 +58,8 @@ const textW = (s, sc) => s.length * 6 * (sc || 1) - (sc || 1);
 function Hi(canvas) { this.cv = canvas; this.ctx = canvas.getContext('2d'); this.k = 2; this.lw = .5; this.fit() }
 Hi.prototype.fit = function () { const r = {width: this.cv.offsetWidth || (this.cv.getBoundingClientRect ? this.cv.getBoundingClientRect().width : 0)}, d = (typeof window !== 'undefined' && window.devicePixelRatio) || 1, w = Math.max(320, Math.min(1920, Math.round((r.width || 320) * d))), h = Math.round(w * .75);
   if (this.cv.width !== w || this.cv.height !== h) { this.cv.width = w; this.cv.height = h } this.k = w / W; this.css = (r.width || 320) / W; this.lw = Math.max((this.k >= 3.5 ? 1.5 : this.k >= 2.5 ? 1.25 : 1) / this.k, .7 / this.css) };   // (2.24.8) and never thinner than 0.7 of a CSS pixel, so a small screen stays readable   // a hairline: one and a half screen pixels on a sharp screen
-Hi.prototype.clear = function () { const x = this.ctx; x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, this.cv.width, this.cv.height); x.setTransform(this.k, 0, 0, this.k, 0, 0); x.globalAlpha = 1; x.lineCap = 'round'; x.lineJoin = 'round'; x.setLineDash([]) };
+Hi.prototype.clear = function () { const x = this.ctx; for (let n = 0; n < 6; n++) x.restore();   // (Build 67 audit) as Vec.begin: a clip left by a frame that threw is unwound
+  x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, this.cv.width, this.cv.height); x.setTransform(this.k, 0, 0, this.k, 0, 0); x.globalAlpha = 1; x.lineCap = 'round'; x.lineJoin = 'round'; x.setLineDash([]) };
 Hi.prototype.flush = function () {};
 /* (Build 64, Zac 12-18 "make sure these button texts are centered") on a small screen a caption is drawn bigger than asked so it stays readable;
    scOf is that size, textW measures what is really drawn, and text() grows a boosted caption about its middle, so it stays centred in its button */
@@ -134,7 +135,7 @@ Vec.prototype.fit = function () { const r = {width: this.out.offsetWidth || this
    ghost smear · wavefold folds it onto its own mirror. FILTER: low pass blurs and darkens · high pass hollows the middle, the edges carry it ·
    wah breathes it in and out. MOTION: phaser swings it slowly · tremolo gates it on the same eighth notes as the sound · repeat freezes it. */
 Vec.prototype.present = function (P, m, t, beat, freeze) {
-  P = Object.assign({crush: 0, drive: 0, fold: 0, lp: 0, hp: 0, wah: 0, phase: 0, trem: 0, flang: 0}, P); t = t || 0; beat = beat || 1;   // every effect defaults to 0 (2.24.3: the title passed none, the maths went NaN and the picture landed off-centre)
+  const cr = (P && P.crush) || 0; t = t || 0; beat = beat || 1;   // (Build 67 audit) only BITCRUSH is read here now, so no object is built every frame; a missing or broken level counts as 0   // every effect defaults to 0 (2.24.3: the title passed none, the maths went NaN and the picture landed off-centre)
   const o = this.octx, src = this.cv, w = src.width, h = src.height, tm = this.tmp, tx = this.tctx, k = this.k; m = m || {rms: 0};
   if (tm.width !== w || tm.height !== h) { tm.width = w; tm.height = h }
   o.setTransform(1, 0, 0, 1, 0, 0); o.globalAlpha = 1; o.globalCompositeOperation = 'source-over'; o.filter = 'none';
@@ -142,11 +143,11 @@ Vec.prototype.present = function (P, m, t, beat, freeze) {
   this.held = !!freeze;
   let img = src;
   // BITCRUSH: the world shown on a PIXEL DISPLAY (see mosaic below) — all pixels from the first percent
-  if (P.crush > .004) img = this.mosaic(src, P.crush, P, m, t, beat);
+  if (cr > .004) img = this.mosaic(src, cr, P || {}, m, t, beat);
   /* (Build 53, Zac 12-16: "when it just grits and grains up the design it looks sloppy and unintentional" · "I like added features more than glitching
      out what we have"): FILTER, FLANGER, WAVEFOLD and TREMOLO no longer blur, darken, hollow, double or black out the picture — they ADD to the sky
      (js/scenes.js Sky). BITCRUSH and DISTORT, designed to his notes, still bend it here. */
-  o.fillStyle = '#000'; o.fillRect(0, 0, w, h); o.save();
+  o.save();   // (Build 67 audit) no black fill first: the picture copied next is opaque from edge to edge
   // whole-picture motion: wah breathes (zoom on its own sweep), phaser swings, distort shakes
   const wz = 1, ang = 0;   // (2.25.1: no whole-picture zoom for WAH or swing for PHASER — cheesy; WAH moves elements inside the worlds instead)
   // (2.24.2: no whole-picture shake — Zac: "the whole screen is shaking a ton. that's wrong")
@@ -175,7 +176,9 @@ Vec.prototype.present = function (P, m, t, beat, freeze) {
    Low on the dial the picture keeps its own colours and the movement is a gentle ripple. (2.41.1, Zac 12-16: "i dont think colors on the full BIT should
    be all red. mostly B&W with some colors") — turned up, the display goes BLACK AND WHITE: every square shows its brightness in grey, and only the
    crest of each ring carries a heat colour — a new one every beat (deep red, orange, yellow, red) — and the sparks thrown into the dark wear it too. */
-const RINGPAL = [[168, 22, 14], [251, 87, 1], [255, 176, 56], [214, 40, 18]];   // HEAT COLOURS ONLY (Zac 12-16: "no blues. its all yellows, oranges, reds, deep reds — those are the only colors we ever see in this app"): deep red, orange, yellow, red
+/* (Build 67 audit) the display's colours: every square is a grey of its own brightness or one of three bright shades of the one orange. The picture's own
+   orange stays orange, a ring's crest and the sparks burn orange, and nothing is ever a brown, a red, a yellow or a pink — at any dial position */
+const OR3 = [[201, 70, 1], [226, 78, 1], [251, 87, 1]];
 const HEATLUT = (() => { const st = [[0, 0, 0, 0], [.14, 58, 6, 10], [.34, 168, 22, 14], [.55, 251, 87, 1], [.78, 255, 176, 56], [1, 255, 246, 220]], o = new Uint8Array(256 * 3);
   for (let i = 0; i < 256; i++) { const u = i / 255; let q = 1; while (q < st.length - 1 && u > st[q][0]) q++; const a = st[q - 1], b = st[q], f = (u - a[0]) / (b[0] - a[0]); for (let c = 0; c < 3; c++) o[i * 3 + c] = Math.round(a[c + 1] + (b[c + 1] - a[c + 1]) * Math.max(0, Math.min(1, f))) } return o })();
 Vec.prototype.mosaic = function (src, c, P, m, t, beat) { const w = src.width, h = src.height, k = this.k, tm = this.tmp, tx = this.tctx;
@@ -194,20 +197,34 @@ Vec.prototype.mosaic = function (src, c, P, m, t, beat) { const w = src.width, h
     sx.imageSmoothingEnabled = true; sx.globalCompositeOperation = 'source-over'; sx.fillStyle = '#000'; sx.fillRect(0, 0, gw, gh); sx.drawImage(cur, 0, 0, cw, ch, -ox / cell, -oy / cell, w / cell, h / cell);
     const id = sx.getImageData(0, 0, gw, gh), d = id.data, tick = Math.floor(t * beat * 4), lift = 7 + 9 * c, lv = Math.round(10 - 7 * c), heat = .18 + .82 * Math.pow(c, .8), shim = .08 + .3 * c, rms = Math.min(1, (m.rms || 0) * 1.6);
     const cxg = (gw - 1) / 2, cyg = (gh - 1) / 2, RN = 3, rg = this.rg, bgA = Math.pow(Math.max(0, (c - .06) / .94), 1.2) * .55 * (.55 + .9 * rms), spark = Math.pow(c, 1.5) * .05 * (.3 + 1.6 * rms), off = 1 / (2 * lv), tide = t * .9, hudA = 1 - 2 * 44 / 240;
-    for (let y = 0, i = 0; y < gh; y++) { const ay = Math.abs(y - cyg) / (gh / 2); for (let x = 0; x < gw; x++, i += 4) { const r = d[i], g2 = d[i + 1], b = d[i + 2], mx = r > g2 ? (r > b ? r : b) : (g2 > b ? g2 : b);
+    /* (Build 67 audit) three passes, so that a shape drawn in fine orange lines can never break into the light and dark patches of a face. Low on the dial only
+       the squares a full orange line crosses burn (the shape stays a fine lattice); from the middle of the dial every square with any orange in it burns and
+       the holes left inside an orange shape are closed, so it stands as one plain mass, like the sun */
+    const N = gw * gh, mv = this.mv && this.mv.length >= N ? this.mv : (this.mv = new Float32Array(N)), mp = this.mp && this.mp.length >= N ? this.mp : (this.mp = new Float32Array(N));
+    let mh = this.mh && this.mh.length >= N ? this.mh : (this.mh = new Uint8Array(N)), m2 = this.m2 && this.m2.length >= N ? this.m2 : (this.m2 = new Uint8Array(N));
+    const TH = c < .3 ? .5 : c < .45 ? .5 - (c - .3) * 2.2 : c < .6 ? .17 : .17 + (c - .6) * .325, barRow = y => oy + (y + .5) * cell < 20 * k || oy + (y + 1) * cell > 210 * k + 1;   // barRow: a row under the top bar, or one that reaches into the bottom strip — never orange (the strip's dark glass would turn it brown)
+    // 1 · each square's brightness, and whether it burns orange (1 the picture's own orange · 2 a spark · 3 lit by a ring's crest); + 4 = part of the picture, 8 = dark
+    for (let y = 0, i = 0, j = 0; y < gh; y++) { const ay = Math.abs(y - cyg) / (gh / 2), bar = barRow(y);
+      for (let x = 0; x < gw; x++, i += 4, j++) { const r = d[i], g2 = d[i + 1], b = d[i + 2], mx = r > g2 ? (r > b ? r : b) : (g2 > b ? g2 : b);
       const ax = Math.abs(x - cxg) / (gw / 2), hx = x < cxg ? x : gw - 1 - x, ph = rg - (ax + ay) * .5 * RN, f = ph - Math.floor(ph), q = 1 - f, pulse = q * q, h1 = hash(hx + tick * 57, y + tick * 131);
-      let v = 0, own = 0;
-      if (mx > 2) { v = (1 - Math.exp(-mx / 255 * lift)) * (1 - shim + 2 * shim * h1) * (.8 + .42 * pulse); own = 1 }
-      else { v = bgA * pulse * q; if (h1 < spark) v = .4 + .6 * hash(hx + tick * 13, y + 7 + tick * 29) }
-      if (v <= off) { d[i] = d[i + 1] = d[i + 2] = 0; continue }
+      let v = 0, own = 0, hot = 0; mp[j] = pulse;
+      if (mx > 2) { const mn = r < g2 ? (r < b ? r : b) : (g2 < b ? g2 : b); if (1 - Math.exp(-(mx - mn) / 255 * lift) >= TH) hot = 1; v = (1 - Math.exp(-mx / 255 * lift)) * (1 - shim + 2 * shim * h1) * (.8 + .42 * pulse); own = 4 }
+      else { v = bgA * pulse * q; if (h1 < spark) { v = .4 + .6 * hash(hx + tick * 13, y + 7 + tick * 29); hot = 2 } }
+      if (v <= off && hot !== 1) { mh[j] = 8; mv[j] = 0; continue }
       v = Math.min(1, Math.max(1 / lv, Math.round(v * lv) / lv));
-      if (!own && ay > hudA) v = Math.min(v, 1 / lv, .34);   // (behind the lettering, top and bottom, an empty square never rises above its dimmest: every word still reads)
-      /* its heat colour (the ring and the slow tide decide how hot) · mixed with its own colour at the new brightness */
-      /* black and white, with colour on the rings: the grey of its brightness (the slow tide still moves it), and on a ring's crest that ring's colour */
-      const gy = Math.min(255, Math.round(255 * v * Math.min(1.15, .62 + .38 * pulse + .18 * fsin((ax * 2.2 - ay * 1.3) * 6.283 + tide)))), pc = RINGPAL[((Math.floor(ph) % 4) + 4) % 4], crest = pulse > .55 ? Math.pow((pulse - .55) / .45, 1.4) : 0;
-      if (own) { const s0 = v * 255 / mx, ko = 1 - heat, kc = heat * crest * .85, kg = heat - kc;
-        d[i] = Math.min(255, r * s0) * ko + gy * kg + pc[0] * v * kc; d[i + 1] = Math.min(255, g2 * s0) * ko + gy * kg + pc[1] * v * kc; d[i + 2] = Math.min(255, b * s0) * ko + gy * kg + pc[2] * v * kc }
-      else { const kc = h1 < spark ? 1 : crest * .7; d[i] = gy * (1 - kc) + pc[0] * v * kc; d[i + 1] = gy * (1 - kc) + pc[1] * v * kc; d[i + 2] = gy * (1 - kc) + pc[2] * v * kc } } }
+      if (!own && ay > hudA) { v = Math.min(v, 1 / lv, .34); hot = 0 }   // (behind the lettering, top and bottom, an empty square never rises above its dimmest grey: every word still reads)
+      if (!hot && pulse > .55 && hash(hx + tick * 91, y + 3 + tick * 17) < 2.5 * heat * heat * Math.pow((pulse - .55) / .45, 1.4) * (own ? 1 : .8 * Math.min(1, v * 2))) hot = 3;   // a few sparks along the crest low on the dial, the whole crest alight at the top
+      mv[j] = v; mh[j] = (bar ? 0 : hot) | own } }
+    // 2 · close the holes inside an orange shape: a square with five or more orange neighbours burns too (from the middle of the dial up)
+    if (c >= .38) for (let n = 0; n < 3; n++) { m2.set(mh.subarray(0, N)); for (let y = 0, j = 0; y < gh; y++) { const bar = barRow(y); for (let x = 0; x < gw; x++, j++) { if (bar || (mh[j] & 3) === 1) continue; let o = 0;
+          for (let q = -1; q <= 1; q++) for (let p = -1; p <= 1; p++) { const X = x + p, Y = y + q; if ((p || q) && X >= 0 && X < gw && Y >= 0 && Y < gh && (mh[Y * gw + X] & 3) === 1) o++ }
+          if (o >= 5) m2[j] = 5 } } const sw = mh; mh = m2; m2 = sw } this.mh = mh; this.m2 = m2;
+    // 3 · its colour — a grey or an orange, never a mix: an orange shape's shade follows the ring (travelling bands, not blotches); the rest show their brightness in grey
+    for (let y = 0, i = 0, j = 0; y < gh; y++) { const ay = Math.abs(y - cyg) / (gh / 2); for (let x = 0; x < gw; x++, i += 4, j++) { const s = mh[j], hot = s & 3, v = mv[j], pulse = mp[j];
+      if (s & 8) { d[i] = d[i + 1] = d[i + 2] = 0; continue }
+      if (hot) { const u = hot === 1 ? 1 - .2 * Math.min(1, heat * 1.5) * (1 - pulse) : hot === 2 ? v : .8 + .2 * Math.pow((pulse - .55) / .45, 1.4), o3 = OR3[u >= .95 ? 2 : u >= .85 ? 1 : 0]; d[i] = o3[0]; d[i + 1] = o3[1]; d[i + 2] = o3[2] }
+      else { const ax = Math.abs(x - cxg) / (gw / 2), gy = Math.min(255, Math.round(255 * v * Math.min(1.15, .62 + .38 * pulse + .18 * fsin((ax * 2.2 - ay * 1.3) * 6.283 + tide))));   // the grey of its brightness (the slow tide still moves it)
+        d[i] = d[i + 1] = d[i + 2] = s & 4 ? Math.min(255, Math.round(255 * v * (1 - heat) + gy * heat)) : gy } } }
     sx.putImageData(id, 0, 0) }
   if (tm.width !== w || tm.height !== h) { tm.width = w; tm.height = h }
   tx.setTransform(1, 0, 0, 1, 0, 0); tx.globalAlpha = 1; tx.globalCompositeOperation = 'source-over'; tx.imageSmoothingEnabled = false; tx.fillStyle = '#000'; tx.fillRect(0, 0, w, h); tx.drawImage(sm, 0, 0, gw, gh, ox, oy, gw * cell, gh * cell); tx.imageSmoothingEnabled = true;
@@ -216,7 +233,8 @@ Vec.prototype.mosaic = function (src, c, P, m, t, beat) { const w = src.width, h
     tx.save(); tx.translate(ox, oy); tx.fillStyle = this.grid.pat; tx.fillRect(-ox, -oy, w, h); tx.restore() }
   return tm };
 /* start a frame: black, or (when an echo or reverb is on) the last frame left to fade, so everything that moves draws a trail */
-Vec.prototype.begin = function (trail) { const x = this.ctx; x.setTransform(1, 0, 0, 1, 0, 0); x.globalAlpha = trail > .01 && this.shown ? 1 - trail : 1; x.fillStyle = '#000'; x.fillRect(0, 0, this.cv.width, this.cv.height); x.globalAlpha = 1;
+Vec.prototype.begin = function (trail) { const x = this.ctx; for (let n = 0; n < 6; n++) x.restore();   // (Build 67 audit) a frame that threw inside a clipped section leaves its clip behind: unwind it (nothing happens when the stack is empty)
+  x.setTransform(1, 0, 0, 1, 0, 0); x.globalAlpha = trail > .01 && this.shown ? 1 - trail : 1; x.fillStyle = '#000'; x.fillRect(0, 0, this.cv.width, this.cv.height); x.globalAlpha = 1;
   x.setTransform(this.k, 0, 0, this.k, 0, 0); x.lineCap = 'round'; x.lineJoin = 'round'; x.setLineDash([]); this.shown = true };
 Vec.prototype.hide = function () { if (!this.shown) return; for (const x of [this.ctx, this.octx]) { x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, this.cv.width, this.cv.height) } this.shown = false };   // the intro and title belong to the art layer beneath
 Vec.prototype.pen = function (c, w) { const x = this.ctx; x.strokeStyle = c; x.lineWidth = (w || 1) / this.k * (this.k < 3 ? 1 : 1.25); return x };   // a hairline is about one real pixel wide, whatever the screen

@@ -17,10 +17,10 @@
 <meta property="og:description" content="An arcade inspired synthesizer. A Bazooka Zac production.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://arpcade.github.io/">
-<meta property="og:image" content="https://arpcade.github.io/img/share.png?v=2.37.1">
+<meta property="og:image" content="https://arpcade.github.io/img/share.png?pic=2">
 <meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:image" content="https://arpcade.github.io/img/share.png?v=2.37.1">
+<meta name="twitter:image" content="https://arpcade.github.io/img/share.png?pic=2">
 <style>
 :root{--bg:#000;--body:#1d1d20;--body2:#151517;--edge:#2b2b2f;--ink:#e9e6df;--mute:#8a8885;--ember:#fb5701;--btn:#e8e4dc}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -33,7 +33,15 @@ header h1{margin:0;font-size:22px;letter-spacing:.42em;font-weight:700}
 header p{margin:6px 0 0;color:var(--mute);font-size:11px;letter-spacing:.24em}
 header p.hook{margin:10px 0 0;color:var(--ink);font-size:14px;letter-spacing:.26em}   /* the hook and the byline are one style: same face, size and spacing (Zac 12-16) */
 /* ── the handheld: Zac's device art, the game lives in its glass ── */
-.dev{position:relative;margin-bottom:110px;width:min(600px,100%,max(440px,calc((100svh - 250px) * .7156)));aspect-ratio:1336/1867;background:url(img/device.jpg) center/100% 100% no-repeat;user-select:none;-webkit-user-select:none;touch-action:none}
+.dev{position:relative;margin-bottom:110px;width:min(600px,100%,max(440px,calc((100svh - 300px) * .7156)));aspect-ratio:1336/1867;background:url(img/device.jpg) center/100% 100% no-repeat;user-select:none;-webkit-user-select:none;touch-action:none}
+/* (Build 67 audit) the handheld, the byline and CONTROLS must all be on the screen: 300px (not 250) is what the heading above and CONTROLS below really take;
+   and in a window too short for the heading and a 440px handheld together (under 914px: every laptop), the heading steps aside, as it does on a phone
+   (it keeps 20px of its room, so the shoulders' names above the handheld stay clear of the top of the page) */
+@media (max-height:913px){header{visibility:hidden;height:0;margin:0 0 20px;overflow:hidden}.dev{width:min(600px,100%,max(320px,calc((100svh - 168px) * .7156)))}}
+/* (Build 67 audit) one plain line where the game cannot run (scripts switched off, or an engine too old for it) instead of a dead black handheld with no word */
+.cant{display:none;max-width:520px;margin:0 auto 46px;padding:0 16px;text-align:center;color:var(--ink);font-size:13px;line-height:1.7;letter-spacing:.16em}
+noscript .cant{display:block}
+body.full .cant,body.phone .cant,body.appmode .cant{position:fixed;left:0;right:0;top:38%;z-index:70}   /* (where the game fills the screen the line lies over it) */
 .glass{position:absolute;left:8.907%;top:7.124%;width:82.111%;height:45.046%;background:#0c0c0d;display:flex;align-items:center}
 .stack{position:relative;width:100%;aspect-ratio:4/3}
 #screen{position:absolute;inset:0;width:100%;height:100%;display:block;image-rendering:pixelated;image-rendering:crisp-edges}
@@ -133,11 +141,11 @@ body.appmode .testbar,body.appmode header{display:none}
 /* screen-only on a phone or in the phone app (a controller was connected): the game fills the display here too — the phone rules above must not shrink it */
 body.full.phone .dev,body.full.appmode .dev{width:min(100vw,133.333vh);margin-top:0}
 body.full.phone,body.full.appmode{justify-content:center}
-/* ON A PHONE THE VIEW IS PICKED, NEVER TILTED (Build 65, Zac 12-18: "No tilt/change on the handheld ... It should have to be like something you
-   select, because I really want people on the phone to just default to the Game Boy"). js/main.js sets body.turn (and which way: turnL / turnR)
+/* ON A PHONE THE VIEW IS PICKED, NEVER TILTED (Build 65: turning the phone changes nothing; the view is something you select,
+   and a phone starts on the drawn handheld). js/main.js sets body.turn (and which way: turnL / turnR)
    when the screen is held the other way from the view: THE HANDHELD on a phone held sideways, or the horizontal full screen on a phone held
    upright. The whole page then turns a quarter inside the screen, its width and height swapped. --vw / --vh are the page's own width and height,
-   MEASURED by js/main.js (Zac's iPhone 12-18, inside the Claude app: the browser's own svh unit came out a fraction of the real height there, and
+   MEASURED by js/main.js (inside an in-app browser on a phone the browser's own svh unit came out a fraction of the real height, and
    the full screen shrank to a postage stamp); the units below are only the fallback. */
 body{--vw:100vw;--vh:100svh}
 body.turn{--vw:100svh;--vh:100vw;position:fixed;left:50%;top:50%;width:var(--vw);height:var(--vh);min-height:0;transform:translate(-50%,-50%) rotate(-90deg)}
@@ -171,7 +179,7 @@ body.tpads .pads{display:block;position:fixed;inset:0;pointer-events:none;-webki
 /* the pads, drawn: a cross in a ring (its arrows in its arms), and A B X Y in a diamond — A orange, as on the handheld */
 .disc{position:relative;flex:none;width:var(--d);height:var(--d)}
 .disc .w{position:absolute;inset:0}
-.wu{clip-path:polygon(0 0,100% 0,50% 50%)}.wr{clip-path:polygon(100% 0,100% 100%,50% 50%)}.wd{clip-path:polygon(0 100%,100% 100%,50% 50%)}.wl{clip-path:polygon(0 0,0 100%,50% 50%)}
+.wu{clip-path:polygon(0 0,100% 0,58% 42%,42% 42%)}.wr{clip-path:polygon(100% 0,100% 100%,58% 58%,58% 42%)}.wd{clip-path:polygon(0 100%,100% 100%,58% 58%,42% 58%)}.wl{clip-path:polygon(0 0,0 100%,42% 58%,42% 42%)}   /* (Build 67 audit) the very middle of a pad belongs to no arm and no button: a thumb resting there presses nothing */
 .disc svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible;fill:none;stroke:#3a3a3d;stroke-width:1;stroke-linejoin:round}
 .disc svg *{vector-effect:non-scaling-stroke;transition:stroke .08s,fill .08s}
 .disc svg .rim{stroke:#232325}
@@ -198,7 +206,8 @@ body.phone,body.appmode{-webkit-user-select:none;user-select:none;-webkit-touch-
 body.phone,body.appmode{touch-action:none}
 /* browsers without the small-viewport unit (iPhones before iOS 15.4): the same sizes from the plain viewport height, so the handheld is never 0 wide */
 @supports not (height:1svh){
-  .dev{width:min(600px,100%,max(440px,calc((100vh - 250px) * .7156)))}
+  .dev{width:min(600px,100%,max(440px,calc((100vh - 300px) * .7156)))}
+  @media (max-height:913px){.dev{width:min(600px,100%,max(320px,calc((100vh - 168px) * .7156)))}}
   body.phone{min-height:100vh;height:100vh}
   body.appmode{min-height:100vh}
   body.phone .dev,body.appmode .dev{--dw:min(100vw,calc((100vh - 64px) * .7156));--up:max(0px,calc((100vh - var(--dw) * 1.3975) / 2))}
@@ -212,8 +221,9 @@ body.phone,body.appmode{touch-action:none}
 <script>(function(){var q=location.search,b=document.body.classList;if(/[?&](nova|full)(&|=|$)/.test(q))b.add('full');if(/[?&]ios(&|=|$)/.test(q))b.add('appmode');else if(!b.contains('full')&&window.matchMedia&&matchMedia('(pointer:coarse)').matches&&Math.min(screen.width,screen.height)<820)b.add('phone')})()</script>
 <div class="testbar">AN ACTIVE TEST</div>
 <header><img class="mark" src="img/logo-mark.svg" alt="" width="44" height="44"><h1>ARPCADE</h1><p class="hook">AN ARCADE INSPIRED SYNTHESIZER</p></header>
+<noscript><p class="cant">ARPCADE NEEDS JAVASCRIPT. TURN IT ON AND RELOAD THE PAGE.</p></noscript><p class="cant" id="cant">ARPCADE COULD NOT START IN THIS BROWSER. IT NEEDS A CURRENT ONE: UPDATE YOUR BROWSER AND RELOAD THE PAGE.</p>
 <div class="dev">
-  <div class="glass"><div class="stack"><canvas id="screen" width="320" height="240"></canvas><canvas id="world"></canvas><canvas id="hi"></canvas></div></div>
+  <div class="glass"><div class="stack"><canvas id="screen" width="320" height="240" aria-hidden="true"></canvas><canvas id="world" aria-hidden="true"></canvas><canvas id="hi" role="img" aria-label="ARPCADE screen"></canvas></div></div>
     <button class="z r" data-k="up" aria-label="up" style="left:20.060%;top:60.739%;width:7.485%;height:5.838%"></button>
     <button class="z r" data-k="down" aria-label="down" style="left:20.060%;top:71.934%;width:7.485%;height:5.838%"></button>
     <button class="z r" data-k="left" aria-label="left" style="left:11.901%;top:66.577%;width:8.159%;height:5.356%"></button>
@@ -250,12 +260,12 @@ body.phone,body.appmode{touch-action:none}
   <div class="grp"><h2>Play</h2>
     <div class="row"><span class="keys"><kbd class="w">SELECT</kbd></span><span>Play / stop</span></div>
     <div class="row"><span class="keys"><kbd class="w">START</kbd></span><span>Menu. The music keeps playing</span></div>
-    <div class="row"><span class="keys"><kbd class="dot">●</kbd></span><span>Randomize: one of the FACTORY presets, at its own tempo. Changed your mind? MENU › PRESETS › X takes it back</span></div>
+    <div class="row"><span class="keys"><kbd class="dot">●</kbd></span><span>Randomize: one of the FACTORY presets, at its own tempo</span></div>
     <div class="row"><span class="keys"><kbd class="w">ENGINE</kbd></span><span>Change engine (BASS, BEDS, LEAD): tap its name at the top of the game screen, or MENU › ENGINE</span></div>
   </div>
   <div class="grp"><h2>Shape the pattern</h2>
     <div class="row"><span class="keys"><kbd>▲</kbd><kbd>▼</kbd></span><span>Complexity, 1 to 8</span></div>
-    <div class="row"><span class="keys"><kbd>◀</kbd><kbd>▶</kbd></span><span>Direction</span></div>
+    <div class="row"><span class="keys"><kbd>◀</kbd><kbd>▶</kbd></span><span>Direction or machine</span></div>
     <div class="row"><span class="keys"><kbd>LB</kbd><kbd>RB</kbd></span><span>Previous / next chord. One past the last is AUTO: the chords change by themselves</span></div>
     <div class="row"><span class="keys"><kbd>LT</kbd><kbd>RT</kbd></span><span>Groove (the triggers; LB and RB, the bumpers, step the chords)</span></div>
   </div>
@@ -304,7 +314,7 @@ body.phone,body.appmode{touch-action:none}
   <div class="grp"><h2>Controller</h2>
     <div class="row"><span class="keys"><kbd class="w">PLUG</kbd></span><span>Plug one in and play. The handheld stays in view; VISUAL in the menu takes it full screen</span></div>
     <div class="row"><span class="keys"><kbd class="w">A B X Y</kbd></span><span>Every controller uses its own printed letters. If one comes out swapped: MENU › BUTTONS, set it once, it remembers that controller</span></div>
-    <div class="row"><span class="keys"><kbd class="w">SHARE</kbd></span><span>● the randomizer, like the middle button. With no rack held, a stick click rolls too</span></div>
+    <div class="row"><span class="keys"><kbd class="w">SHARE</kbd></span><span>● the randomizer, like the middle button. With no rack held, a stick click randomizes too</span></div>
     <div class="row"><span class="keys"><kbd class="w">STICK</kbd></span><span>While holding a rack: swirl its three effects together. Touch the d-pad to go back to buttons</span></div>
   </div>
   <p class="sfoot">TAP CONTROLS TO CLOSE</p>
@@ -329,13 +339,15 @@ body.phone,body.appmode{touch-action:none}
 <script src="js/retro.js"></script>
 <script src="js/lab.js"></script>
 <script src="js/main.js"></script>
+<script>/* (Build 67 audit) the game did not start: say so. Old-style script on purpose — it must run where the game's own scripts cannot. Inside the apps the engine is the system's own web view. */
+if(!window.ARP||!ARP.game){var cant=document.getElementById('cant');if(/[?&](native|ios)(&|=|$)/.test(location.search))cant.firstChild.nodeValue='ARPCADE COULD NOT START ON THIS DEVICE: ITS SYSTEM WEB VIEW IS TOO OLD. UPDATE THE SYSTEM, THEN OPEN ARPCADE AGAIN.';cant.style.display='block'}</script>
 <script>
 (function(){
   const q = new URLSearchParams(location.search);
   if (q.has('ios')) document.body.classList.add('appmode');
   // full screen or the handheld = VISUAL in the menu (Build 61, js/main.js: the Nova and a landscape app start full screen until one is picked)
   if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) navigator.serviceWorker.register('sw.js').catch(() => {});
-  // (Build 61, Zac 12-17 "i always want to see the gameboy": a controller arriving no longer hides the handheld)
+  // (Build 61: the handheld always stays in view — a controller arriving no longer hides it)
   // the fine layer stays pixel-sharp when shown at its size or bigger; smaller than that it's smoothed so hairlines never drop out
   const hiC = document.getElementById('hi'), fit = () => hiC.classList.toggle('soft', hiC.clientWidth < 600);
   addEventListener('resize', fit); new MutationObserver(fit).observe(document.body, {attributes: true}); setTimeout(fit, 0);

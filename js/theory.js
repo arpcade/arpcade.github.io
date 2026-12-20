@@ -55,6 +55,9 @@ const QUALITIES = [
   {sym:'quartal', name:'Quartal stack',    iv:[0,5,10,15], deg:['1','4','♭7','♭3']},
 ];
 QUALITIES.forEach(q => { q.pcs = [...new Set(q.iv.map(i => i % 12))].sort((a,b)=>a-b) });
+/* (Build 67 audit) a thirteenth chord in full has its eleventh too (1 3 5 ♭7 9 11 13); the library keeps the voicing players use, without it. By name
+   they are the same chord, so the full stack on its root is recognised as that thirteenth */
+QUALITIES.forEach(q => { if (/^(13|maj13|m13)$/.test(q.sym)) q.full = [...q.pcs, 5].sort((a, b) => a - b) });
 /* every chord's formula: which degrees of the scale it is built from (a minor 7th is 1 ♭3 5 ♭7) */
 const DEG = {0:'1',1:'♭2',2:'2',3:'♭3',4:'3',5:'4',6:'♭5',7:'5',8:'♯5',9:'6',10:'♭7',11:'7',13:'♭9',14:'9',15:'♯9',17:'11',18:'♯11',20:'♭13',21:'13'};
 QUALITIES.forEach(q => { if (!q.deg) q.deg = q.iv.map(i => DEG[i]) });
@@ -63,7 +66,7 @@ QUALITIES.forEach(q => { if (!q.deg) q.deg = q.iv.map(i => DEG[i]) });
 const FAMILIES = [
   {name:'TRIADS',      q:['', 'm', 'dim', 'aug']},
   {name:'SUS · POWER', q:['sus2', 'sus4', '5', '7sus2', '7sus4', '9sus4', 'quartal']},
-  {name:'SIXTH · ADD', q:['6', 'm6', '6/9', 'm6/9', 'add9', 'madd9', 'add11']},
+  {name:'SIXTHS · ADD', q:['6', 'm6', '6/9', 'm6/9', 'add9', 'madd9', 'add11']},
   {name:'SEVENTHS',    q:['maj7', '7', 'm7', 'mMaj7', 'm7♭5', 'dim7']},
   {name:'NINTHS',      q:['maj9', '9', 'm9', 'mMaj9']},
   {name:'ELEVENTHS',   q:['maj11', '11', 'm11']},
@@ -74,7 +77,11 @@ const FAMILIES = [
 const pc = n => ((n % 12) + 12) % 12;
 const noteName = n => NOTE[pc(n)];
 /* the root's name for a chord of quality q: chords with a minor third take the sharp-side names (C♯m, G♯m), the rest the flat-side ones (D♭, A♭) */
-const rootName = (r, q) => (q && q.iv.includes(3) ? ROOT_MIN : ROOT_MAJ)[pc(r)];
+/* (Build 67 audit) three families take the root name that needs no double sign: a diminished chord is a leading-tone chord and sits on the sharp
+   side (D♯dim7 = D♯ F♯ A C, where E♭ would need B♭♭ and D♭♭); an augmented chord on F♯ is written from G♭ (F♯ would need C×); a stack of fourths
+   on D♭ or A♭ is written from C♯ or G♯ (the flat names would need C♭ and F♭) */
+const ROOT_AUG = ROOT_MAJ.map(n => n === 'F♯' ? 'G♭' : n), ROOT_4TH = ROOT_MAJ.map(n => n === 'D♭' ? 'C♯' : n === 'A♭' ? 'G♯' : n);
+const rootName = (r, q) => (!q ? ROOT_MAJ : /^(dim|dim7|m7♭5)$/.test(q.sym) ? SHARP : /^(aug|7♯5|maj7♯5)$/.test(q.sym) ? ROOT_AUG : q.sym === 'quartal' ? ROOT_4TH : q.iv.includes(3) ? ROOT_MIN : ROOT_MAJ)[pc(r)];
 /* the chord's notes, spelled STRICTLY by the letter each degree lands on (A♭7 is A♭ C E♭ G♭, not G♯ C D♯ F♯) — Zac 12-16: "precise music theory …
    stand up against scrutiny": E♯, B♯, C♭, F♭, double sharps (×) and double flats (♭♭) wherever the theory puts them (F♯maj7 = F♯ A♯ C♯ E♯,
    Cdim7 = C E♭ G♭ B♭♭, B+ = B D♯ F×). rn: the root's own name when a key decides it (D♯m in B major, G♭ in D♭ major) */
@@ -87,11 +94,22 @@ const withOctave = (nm, n) => { let a = 0; for (const ch of nm.slice(1)) a += ch
 const fullName = n => NOTE[pc(n)] + (Math.floor(n / 12) - 1);
 /* one pitch as a chord of root r and quality q would write it: a chord tone takes its spelled name (the G♯ of E, the A♭ of Fm); a note outside the
    chord keeps to the root's side of the keyboard (sharps with C♯m, flats with A♭) */
-function toneName(r, q, p, rn) { const k = q.iv.findIndex(iv => pc(r + iv) === pc(p)); if (k >= 0) return spell(r, q, rn)[k];
-  rn = rn || rootName(r, q); return (rn.includes('♯') || rn.includes('×') ? SHARP : rn.includes('♭') ? FLAT : NOTE)[pc(p)] }
-/* the notes of any chord, each named as that chord spells it (A♭7 = A♭ C E♭ G♭); a set of notes that is no known chord keeps the everyday names */
+/* (Build 67 audit) a note outside the chord is written by its interval above the root, on that interval's own letter: ♭9 9 ♯9 (♭3 when the chord
+   has no major third) 11 ♯11 ♭13 13 ♭7 7 — the A♯ over E, the B♯ over F♯. The name line and the spelled line now come from this one rule, so they
+   always agree; the key (or, with no key, the everyday name) only decides when the letter would need more than a double sign */
+const EXTRA_LETTER = [0, 1, 1, 2, 2, 3, 3, 4, 5, 5, 6, 6];
+function toneName(r, q, p, rn, ctx) { const k = q.iv.findIndex(iv => pc(r + iv) === pc(p)); if (k >= 0) return spell(r, q, rn)[k];
+  rn = rn || rootName(r, q); const d = pc(p - r), off = d === 3 && q.pcs.includes(4) ? 1 : EXTRA_LETTER[d];
+  return onLetter((LETTERS.indexOf(rn[0]) + off) % 7, p) || (ctx ? rootInKey(pc(p), ctx.key, ctx.mode, null) : NOTE[pc(p)]) }
+/* the notes of any chord, each named as that chord spells it (A♭7 = A♭ C E♭ G♭); a set of notes that is no known chord is written as the key writes
+   it, and with no key keeps the everyday names — the same choice nameChord makes for the name (Build 67 audit) */
 function spellNotes(notes, ctx) { const nm = nameChord(notes, ctx), q = nm.quality == null ? null : QUALITIES.find(x => x.sym === nm.quality);
-  return q && nm.root != null ? notes.map(n => toneName(nm.root, q, n, nm.rootName)) : notes.map(noteName) }
+  return q && nm.root != null ? notes.map(n => toneName(nm.root, q, n, nm.rootName, ctx)) : notes.map(n => ctx ? rootInKey(pc(n), ctx.key, ctx.mode, null) : noteName(n)) }
+/* (Build 67 audit) ONE pitch where a chord and a key are known (the play screen's NOTE, the chord editor's cursor, a machine's staff): as that chord
+   writes it — the G♯ of E, never A♭ — else as the key writes it; with neither, its everyday name */
+function speller(chord, ctx) { const nm = chord && chord.length ? nameChord(chord, ctx) : null, q = nm && nm.quality != null ? QUALITIES.find(x => x.sym === nm.quality) : null;
+  return n => q ? toneName(nm.root, q, n, nm.rootName, ctx) : ctx ? rootInKey(pc(n), ctx.key, ctx.mode, null) : noteName(n) }
+const pitchName = (n, chord, ctx) => speller(chord, ctx)(n), pitchNames = (notes, chord, ctx) => notes.map(speller(chord, ctx));   // (pitchNames: several pitches against one chord)
 
 /* Name any set of MIDI notes: exact match first (root in the bass wins), then slash chords, then the closest chord
    plus its extra notes. Returns {name, root, quality} — name is what the screen shows. */
@@ -103,7 +121,12 @@ const DEGREE_OF = [[1, 2, 2, 3, 3, 4, 4, 5, 6, 6, 7, 7], [1, 2, 2, 3, 3, 4, 5, 5
    below: in major ♯I° (C♯° → ii), ♯II° (D♯° → iii), ♯V° (G♯° → vi); in minor ♯IV° (F♯° → V) */
 const RAISED_DIM = [{1: 1, 3: 2, 8: 5}, {6: 4}], isDim = q => !!q && /^(dim|dim7|m7♭5)$/.test(q.sym);
 function rootInKey(r, key, mode, q) { const tonic = (mode ? ROOT_MIN : ROOT_MAJ)[pc(key)], s = pc(r - key), deg = isDim(q) && RAISED_DIM[mode ? 1 : 0][s] ? RAISED_DIM[mode ? 1 : 0][s] : DEGREE_OF[mode ? 1 : 0][s], l = (LETTERS.indexOf(tonic[0]) + deg - 1) % 7;
-  return onLetter(l, r) || rootName(r, q || QUALITIES[0]) }
+  const nm = onLetter(l, r); if (nm && (!q || spellsClean(nm, r, q))) return nm;
+  /* (Build 67 audit) a root on whose letter one of the chord's notes would need three signs (B♯aug in F♯ major: B♯ D× F×♯) takes the same key's
+     other name, so the whole chord is spelled on one set of letters (C E G♯) and never half one way, half the other */
+  const alt = [(l + 1) % 7, (l + 6) % 7].map(a => onLetter(a, r)).filter(a => a && q && spellsClean(a, r, q)).sort((a, b) => a.length - b.length)[0];
+  return alt || (nm && !q ? nm : rootName(r, q || QUALITIES[0])) }
+const spellsClean = (rn, r, q) => { const li = LETTERS.indexOf(rn[0]); return q.iv.every((iv, k) => onLetter((li + parseInt(q.deg[k].replace(/[♭♯]/g, ''), 10) - 1) % 7, r + iv)) };
 /* the key signature: sharps (+) or flats (-), for the MIDI file and anything that writes one */
 const SIG_MAJ = {C: 0, G: 1, D: 2, A: 3, E: 4, B: 5, 'F♯': 6, F: -1, 'B♭': -2, 'E♭': -3, 'A♭': -4, 'D♭': -5}, SIG_MIN = {A: 0, E: 1, B: 2, 'F♯': 3, 'C♯': 4, 'G♯': 5, D: -1, G: -2, C: -3, F: -4, 'B♭': -5, 'E♭': -6};
 const keySig = (key, mode) => (mode ? SIG_MIN[ROOT_MIN[pc(key)]] : SIG_MAJ[ROOT_MAJ[pc(key)]]);
@@ -121,33 +144,47 @@ function nameChord(notes, ctx) {
   for (const r of set) {
     const rel = key(set.map(p => pc(p - r)).sort((a,b)=>a-b));
     QUALITIES.forEach((q, qi) => {
-      if (key(q.pcs) !== rel) return;
+      if (key(q.pcs) !== rel && !(q.full && r === bass && key(q.full) === rel)) return;
       // prefer: root in the bass, then simpler chords (fewer intervals), then library order
-      const score = (r === bass ? 0 : 100) + q.iv.length * 2 + qi * 0.01;
+      // (Build 67 audit) when the root is not the bass, the stack of thirds reads before the added sixth: A C E G over E is Am7/E, not C6/E
+      const score = (r === bass ? 0 : 100 + (q.sym === '6' || q.sym === 'm6' ? .1 : 0)) + q.iv.length * 2 + qi * 0.01;
       if (!best || score < best.score) best = {score, r, q};
     });
   }
   if (best) {
     const rn = ctx ? rootInKey(best.r, ctx.key, ctx.mode, best.q) : rootName(best.r, best.q);
     const name = rn + best.q.sym + (best.r === bass ? '' : '/' + toneName(best.r, best.q, bass, rn));
-    return {name, root:best.r, quality:best.q.sym, rootName:rn};
+    return {name, root:best.r, quality:best.q.sym, rootName:rn, base: rn + best.q.sym};   // base: the chord without its bass note (Build 67 audit)
   }
+  /* (Build 67 audit) THE FIFTH LEFT OUT. A seventh chord is still that chord without its fifth — root, third and seventh carry it, the shell a
+     keyboard player reaches for first — so before anything looser the notes are read with the fifth above the bass put back: C E B = Cmaj7(no5),
+     G B F A♭ = G7♭9(no5). Only chords with a third and a seventh qualify, and only on the bass note */
+  const f5 = pc(bass + 7), shell = q => q.pcs.includes(7) && (q.pcs.includes(3) || q.pcs.includes(4)) && (q.pcs.includes(10) || q.pcs.includes(11));
+  const no5 = (q, extra) => { const rn = ctx ? rootInKey(bass, ctx.key, ctx.mode, q) : rootName(bass, q), base = rn + q.sym + '(no5)', add = extra.map(p => toneName(bass, q, bass + p, rn, ctx)).join(',');
+    return {name: base + (add ? ' +' + add : ''), root: bass, quality: q.sym, rootName: rn, base, no5: true} };
+  if (!set.includes(f5)) { const rel = key([...set, f5].map(p => pc(p - bass)).sort((a,b)=>a-b)), q = QUALITIES.find(x => shell(x) && key(x.pcs) === rel); if (q) return no5(q, []) }
   // nearest: the biggest library chord fully inside the set, extra notes listed
   let near = null;
   for (const r of set) {
     const rel = new Set(set.map(p => pc(p - r)));
     QUALITIES.forEach((q, qi) => {
-      if (!q.pcs.every(p => rel.has(p))) return;
+      const less5 = r === bass && !set.includes(f5) && shell(q);   // on the bass, a shell may be read with its fifth left out here too: C B♭ E A = C7(no5) +A
+      if (!q.pcs.every(p => rel.has(p) || (less5 && p === 7))) return;
       const extra = [...rel].filter(p => !q.pcs.includes(p));
-      const score = extra.length * 10 - q.pcs.length * 3 + (r === bass ? 0 : 4) + qi * 0.01;
-      if (!near || score < near.score) near = {score, r, q, extra};
+      const score = extra.length * 10 - (q.pcs.length - (less5 ? 1 : 0)) * 3 + (r === bass ? 0 : 4 + (q.sym === '6' || q.sym === 'm6' ? .1 : 0)) + (less5 ? 1 : 0) + qi * 0.01;   // (off the bass, thirds before the added sixth here too)
+      if (!near || score < near.score) near = {score, r, q, extra, less5};
     });
   }
   if (near && near.q.pcs.length >= 2) {
-    const rn = ctx ? rootInKey(near.r, ctx.key, ctx.mode, near.q) : rootName(near.r, near.q), add = near.extra.map(p => ctx ? rootInKey(pc(near.r + p), ctx.key, ctx.mode, null) : toneName(near.r, near.q, near.r + p, rn)).join(',');   // (Build 66 audit) an added note as the key writes it (G♯ in B major, not A♭)
-    return {name: rn + near.q.sym + (near.r === bass ? '' : '/' + toneName(near.r, near.q, bass, rn)) + ' +' + add, root:near.r, quality:near.q.sym, rootName:rn};
+    if (near.less5) return no5(near.q, near.extra);
+    /* (Build 67 audit) an added note is spelled from the chord (toneName), exactly as the spelled line writes it; and a bass note that is not in the
+       chord is written once, after the slash — it used to be listed again as an added note (E5/C +C) */
+    const rn = ctx ? rootInKey(near.r, ctx.key, ctx.mode, near.q) : rootName(near.r, near.q), add = near.extra.filter(p => near.r === bass || pc(near.r + p) !== bass).map(p => toneName(near.r, near.q, near.r + p, rn, ctx)).join(',');
+    return {name: rn + near.q.sym + (near.r === bass ? '' : '/' + toneName(near.r, near.q, bass, rn, ctx)) + (add ? ' +' + add : ''), root:near.r, quality:near.q.sym, rootName:rn, base: rn + near.q.sym};
   }
-  return {name: set.map(p => ctx ? rootInKey(p, ctx.key, ctx.mode, null) : NOTE[p]).join(' '), root:bass, quality:null};
+  /* (Build 67 audit) no chord: the notes themselves, from the bass up (they used to be listed from C whatever the bass was) */
+  const low = []; ns.forEach(n => { if (!low.includes(pc(n))) low.push(pc(n)) });
+  return {name: low.map(p => ctx ? rootInKey(p, ctx.key, ctx.mode, null) : NOTE[p]).join(' '), root:bass, quality:null};
 }
 
 /* A library chord as playable notes around C3. */
@@ -237,9 +274,12 @@ const keyName = (key, mode) => (mode ? ROOT_MIN : ROOT_MAJ)[pc(key)] + ' ' + MOD
 /* any chord as a Roman numeral in a key: upper case major, lower case minor, ° diminished, ø half diminished */
 const ROMAN = ['I', 'II', 'II', 'III', 'III', 'IV', 'IV', 'V', 'VI', 'VI', 'VII', 'VII'], ACC = [['', '♭', '', '♭', '', '', '♯', '', '♭', '', '♭', ''], ['', '♭', '', '', '♯', '', '♭', '', '', '♯', '', '♯']];
 function romanOf(notes, key, mode) { const nm = nameChord(notes); if (nm.root == null || nm.quality == null) return '—'; const d = pc(nm.root - key), q = nm.quality, dim = /^(dim|dim7|m7♭5)$/.test(q), up = dim && RAISED_DIM[mode ? 1 : 0][d];
-  const base = up ? ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII'][up - 1] : (mode && (d === 6) ? 'V' : ROMAN[d]), acc = up ? '♯' : dim && mode && d === 11 ? '' : ACC[mode][d];   // (Build 66 audit) raised-degree diminished chords · vii° in minor unmarked
+  const base = up ? ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII'][up - 1] : (mode && (d === 6) ? 'V' : ROMAN[d]), acc = up ? '♯' : dim && mode && d === 11 ? '' : dim && mode && d === 10 ? '♭' : ACC[mode][d];   // (Build 66 audit) raised-degree diminished chords · vii° in minor unmarked · (Build 67 audit) so the diminished chord on the lowered seventh wears its ♭: one numeral, one chord
   const minor = /^m(?!aj)/.test(q) || q === 'dim' || q === 'dim7', num = acc + (minor ? base.toLowerCase() : base);
   if (q === 'dim') return num + '°'; if (q === 'dim7') return num + '°7'; if (q === 'm7♭5') return num + 'ø7'; if (q === 'aug') return num + '+';
   return num + (minor ? q.replace(/^m/, '') : q) }
-A.theory = { NOTE, BOTH, QUALITIES, FAMILIES, SCALES, MODES, PROGRESSIONS, progsFor, buildProgression, keyName, keySig, romanOf, pc, noteName, fullName, rootName, rootInKey, spell, spellNotes, toneName, withOctave, nameChord, buildChord };
+/* (Build 67 audit) what a chord card prints: the chord without its bass note or added notes, put together from its parts — never by cutting the
+   name at a "/", which the 6/9 chord has one of its own. noBass does the same for a name that is already written out */
+const chordBase = (notes, ctx) => { const nm = nameChord(notes, ctx); return nm.base || nm.name }, noBass = name => String(name).replace(/\/[A-G][♯♭×]*(?= \+|$)/, '');
+A.theory = { NOTE, BOTH, QUALITIES, FAMILIES, SCALES, MODES, PROGRESSIONS, progsFor, buildProgression, keyName, keySig, romanOf, pc, noteName, fullName, rootName, rootInKey, spell, spellNotes, toneName, pitchName, pitchNames, chordBase, noBass, withOctave, nameChord, buildChord };
 })(typeof window !== 'undefined' ? (window.ARP = window.ARP || {}) : (globalThis.ARP = globalThis.ARP || {}));

@@ -102,7 +102,7 @@ final class GameViewController: UIViewController, WKNavigationDelegate, WKScript
 
     override var prefersStatusBarHidden: Bool { true }
     override var prefersHomeIndicatorAutoHidden: Bool { true }
-    /* (Build 65, Zac 12-18: "It should have to be like something you select ... people on the phone ... just play it like a Game Boy"): on a phone the
+    /* (Build 65: the view is something you select, and a phone starts on the drawn handheld): on a phone the
        view is picked, never tilted — THE HANDHELD holds the phone upright, VISUAL's FULL SCREEN holds it on its side (the horizontal mode, its controls
        either side of the screen). The game says which is showing (arpView). An iPad turns any way. */
     private var viewFull = false

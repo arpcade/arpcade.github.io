@@ -1,0 +1,2 @@
+/* WORLDS 18 · three stills of the LEAD world in a row, the same time asked each time: none throws and the last two are the same picture */
+(() => { try { const a = ARP.snap(2, 6, 0, false), b = ARP.snap(2, 7, 0, false), c = ARP.snap(2, 7, 0, false); return b === c && a.length > 20000 ? 'ok three LEAD stills, the second and third identical (' + b.length + ' characters)' : 'FAIL the same still twice gave two pictures (' + b.length + ' / ' + c.length + ')' } catch (e) { return 'FAIL ' + String(e).slice(0, 140) } })()

@@ -7,5 +7,8 @@
  },
  {
   "eval": "(()=>{const G=ARP.game,S=G.S,F=G.factory,i=G.lastPreset(),f=F[i],bad=[];if(!(i>=0)||!f)return 'FAIL no FACTORY preset was loaded at boot';const on=Object.keys(G.au.wets).filter(k=>G.au.wets[k]!==0);if(S.engine!==f.eng||S.sound[S.engine]!==f.snd)bad.push('sound');if(S.cx!==f.cx)bad.push('level');if(ARP.arp.DIRECTIONS[S.dir].id!==f.dir)bad.push('direction');if(S.drift!==(f.drift||0))bad.push('DRIFT');if(on.length!==f.fx.length||!f.fx.every(([id,v])=>G.au.wets[id]===v))bad.push('effects '+on.join(','));if(S.drums!==0)bad.push('drums on');if(S.auto)bad.push('AUTO on');if(S.playing)bad.push('it started playing by itself');if(S.facSel!==i)bad.push('PRESETS › FACTORY does not open on it');if(S.bpm!==f.bpm)bad.push('tempo '+S.bpm+' is not its own '+f.bpm);return (bad.length?'FAIL '+f.name+': '+bad.join('; '):'ok')+' EVERY OPEN STARTS ON A FACTORY PRESET (Zac 12-16): '+f.name+' loaded exactly at boot at its own BPM, drums off, AUTO off, nothing plays by itself'})()"
+ },
+ {
+  "eval": "(()=>{const e=ARP.logText().split('\\n').filter(l=>/ ERROR/.test(l));return (e.length?'FAIL '+e.length+' in the game\\'s own log: '+e.slice(0,4).join(' // ').slice(0,700):'ok')+' the game log holds no ERROR (what the game catches by itself — the note scheduler, the first preset, a rebuilt sound — never reaches the browser\\'s console)'})()"
  }
 ]

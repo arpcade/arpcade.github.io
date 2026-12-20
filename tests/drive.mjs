@@ -17,21 +17,25 @@ const ws = new WebSocket(tabs.find(t => t.type === 'page').webSocketDebuggerUrl)
 let id = 0; const pend = new Map(), errs = [];
 ws.onmessage = e => { const m = JSON.parse(e.data); if (m.id && pend.has(m.id)) { pend.get(m.id)(m); pend.delete(m.id) }
   if (m.method === 'Runtime.exceptionThrown') errs.push('EXC ' + (m.params.exceptionDetails.exception?.description || m.params.exceptionDetails.text));
-  if (m.method === 'Runtime.consoleAPICalled' && ['error', 'warning'].includes(m.params.type)) errs.push(m.params.type + ' ' + m.params.args.map(a => a.value ?? a.description).join(' '));
+  if (m.method === 'Inspector.targetCrashed') { console.log('EXC driver: the tab crashed'); kill(); process.exit(3) }   // (Build 67 audit) a crash is said at once, not left to the timeout
+  if (m.method === 'Runtime.consoleAPICalled' && ['error', 'warning', 'assert'].includes(m.params.type)) errs.push(m.params.type + ' ' + m.params.args.map(a => a.value ?? a.description).join(' '));   // (Build 67 audit) a failed console.assert counts too
   // what the browser itself reports — a script or picture that failed to load, a blocked request — is an error too (it never reaches the page's console)
   // (one exception: a page opened from a file may not read its own web-app manifest — the browser's rule for local files, nothing the site ever sees)
   if (m.method === 'Log.entryAdded' && m.params.entry.level === 'error' && !(url.startsWith('file:') && /manifest\.webmanifest/.test(m.params.entry.text + (m.params.entry.url || '')))) errs.push('error ' + m.params.entry.text + ' ' + (m.params.entry.url || '')) };
 const cmd = (method, params = {}) => new Promise(r => { const i = ++id; pend.set(i, r); ws.send(JSON.stringify({id: i, method, params})) });
-await cmd('Runtime.enable'); await cmd('Page.enable'); await cmd('Log.enable');
+await cmd('Runtime.enable'); await cmd('Page.enable'); await cmd('Log.enable'); await cmd('Inspector.enable');
 // real controllers paired to this Mac must never reach a test (and tests never fight the person holding them): hide them
 await cmd('Page.addScriptToEvaluateOnNewDocument', {source: 'Object.defineProperty(navigator, "getGamepads", {configurable: true, writable: true, value: () => []});'});
-await cmd('Emulation.setDeviceMetricsOverride', {width: +w, height: +h, deviceScaleFactor: 1, mobile: false});
-await cmd('Page.navigate', {url}); await sleep(800);
-const KEY = {up: 'ArrowUp', down: 'ArrowDown', left: 'ArrowLeft', right: 'ArrowRight', select: ' ', start: 'Enter', l: 'w', r: 'e', l2: 'q', r2: 'r', home: 'h', a: 'd', b: 'x', x: 's', y: 'z', f: 'f'};   // (2.25.1 keyboard: the S Z D X diamond, Q W E R shoulders)
-const key = async (type, k) => { const key = KEY[k] || k; await cmd('Input.dispatchKeyEvent', {type, key, code: key.length === 1 ? 'Key' + key.toUpperCase() : key, text: type === 'keyDown' && key.length === 1 ? key : undefined}) };
 const plan = JSON.parse(fs.readFileSync(planFile, 'utf8'));
-/* a plan that starts with {"phone": true} runs as a phone: touch screen, phone size and pixel density (body.phone layout) */
-if (plan[0] && plan[0].phone) { await cmd('Emulation.setDeviceMetricsOverride', {width: +w, height: +h, deviceScaleFactor: 2, mobile: true}); await cmd('Emulation.setTouchEmulationEnabled', {enabled: true, maxTouchPoints: 5}); await cmd('Page.reload', {}); await sleep(1200) }
+/* a plan that starts with {"phone": true} runs as a phone: touch screen, phone size and pixel density (body.phone layout). (Build 67 audit) Set BEFORE
+   the page loads, so the plan's first visit is the phone's first visit: it used to load as a computer, then load again with what that visit had stored. */
+const phone = !!(plan[0] && plan[0].phone);
+await cmd('Emulation.setDeviceMetricsOverride', {width: +w, height: +h, deviceScaleFactor: phone ? 2 : 1, mobile: phone});
+if (phone) await cmd('Emulation.setTouchEmulationEnabled', {enabled: true, maxTouchPoints: 5});
+await cmd('Page.navigate', {url}); await sleep(phone ? 1500 : 800);
+const KEY = {up: 'ArrowUp', down: 'ArrowDown', left: 'ArrowLeft', right: 'ArrowRight', select: ' ', start: 'Enter', l: 'w', r: 'e', l2: 'q', r2: 'r', home: 'h', a: 'd', b: 'x', x: 's', y: 'z', f: 'f'};   // (2.25.1 keyboard: the S Z D X diamond, Q W E R shoulders)
+const codeOf = key => key === ' ' ? 'Space' : /^[0-9]$/.test(key) ? 'Digit' + key : key === '-' ? 'Minus' : key === '=' ? 'Equal' : key.length === 1 ? 'Key' + key.toUpperCase() : key;   // (Build 67 audit) the key's real place on the keyboard, as a keyboard reports it
+const key = async (type, k) => { const key = KEY[k] || k; await cmd('Input.dispatchKeyEvent', {type, key, code: codeOf(key), text: type === 'keyDown' && key.length === 1 ? key : undefined}) };
 for (const st of plan) {
   if (st.offline !== undefined) { await cmd('Network.enable'); await cmd('Network.emulateNetworkConditions', {offline: st.offline, latency: 0, downloadThroughput: -1, uploadThroughput: -1}) }
   if (st.reload) { await cmd('Page.reload', {ignoreCache: false}); await sleep(1500) }
@@ -50,7 +54,11 @@ for (const st of plan) {
   if (st.tap) { await key('keyDown', st.tap); await sleep(60); await key('keyUp', st.tap) }
   if (st.hold) await key('keyDown', st.hold);
   if (st.release) await key('keyUp', st.release);
-  if (st.eval) { const r = await cmd('Runtime.evaluate', {expression: st.eval, returnByValue: true, awaitPromise: true}); console.log('eval', st.eval.slice(0, 50), '→', JSON.stringify(r.result?.result?.value ?? r.result?.exceptionDetails?.text)) }
+  /* (Build 67 audit) a step that throws — at once or inside its async body — or that the browser could not run is printed as EXC with its reason,
+     a check or a set-up step alike: no gate passes over it */
+  if (st.eval) { const r = await cmd('Runtime.evaluate', {expression: st.eval, returnByValue: true, awaitPromise: true}), x = r.result?.exceptionDetails;
+    console.log('eval', st.eval.slice(0, 50).replace(/\s+/g, ' ').replace(/FAIL|EXC|TIMEOUT|Uncaught/g, m => m.toLowerCase()).replace(/"ok /g, "'ok "), '→', r.error ? 'EXC driver: ' + r.error.message : x ? 'EXC ' + JSON.stringify(String(x.exception?.description ?? x.exception?.value ?? x.text).slice(0, 600)) : JSON.stringify(r.result?.result?.value)) }
   if (st.shot) { const r = await cmd('Page.captureScreenshot', {format: 'png'}); fs.writeFileSync(path.join(outDir, st.shot + '.png'), Buffer.from(r.result.data, 'base64')); console.log('shot', st.shot) }
 }
+await sleep(250);   // (Build 67 audit) an error raised by the last step is still heard
 console.log(errs.length ? errs.join('\n') : 'no console errors'); process.exit(0);

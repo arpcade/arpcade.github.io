@@ -1,0 +1,5 @@
+(async () => { try { return await ((() => { const T = ARP.theory, bad = [];
+  for (const [n, exp] of [[[48, 52, 55, 58, 62, 65, 69], 'C13'], [[48, 52, 55, 59, 62, 65, 69], 'Cmaj13'], [[50, 53, 57, 60, 64, 67, 71], 'Dm13'], [[48, 52, 55, 58, 62, 69], 'C13'], [[57, 59, 60, 62, 64, 65, 67], 'Am11 +F'],
+    [[52, 57, 60, 67], 'Am7/E'], [[55, 57, 60, 64], 'Am7/G'], [[45, 48, 50, 53], 'Dm7/A'], [[45, 47, 50, 53], 'Bm7♭5/A'], [[60, 64, 67, 69], 'C6'], [[57, 60, 64, 67], 'Am7'], [[53, 56, 60, 62], 'Fm6'],
+    [[43, 47, 50, 53], 'G7'], [[47, 50], 'B D'], [[52, 60], 'E C'], [[59, 60, 61], 'B C C♯'], [[60, 67], 'C5'], [[55, 60], 'C5/G']]) { const got = T.nameChord(n).name; if (got !== exp) bad.push(JSON.stringify(n) + ' reads ' + got + ', not ' + exp) }
+  return (bad.length ? 'FAIL ' + bad.slice(0, 4).join('; ') : 'ok') + ' a full thirteenth is named as one, an inverted minor seventh keeps its root, loose notes are listed from the bass' })()) } catch (e) { return 'FAIL threw: ' + (e && e.message || e) } })()

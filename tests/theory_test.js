@@ -1,7 +1,7 @@
 require('../js/theory.js'); const T=globalThis.ARP.theory;
 const cases=[[[60,64,67],'C'],[[57,60,64],'Am'],[[64,67,72],'C/E'],[[60,64,67,70],'C7'],[[62,65,69,72],'Dm7'],[[53,57,60,64],'Fmaj7'],[[59,62,65],'Bdim'],[[60,62,67],'Csus2'],[[60,65,67],'Csus4'],
-[[60,64,67,74],'Cadd9'],[[60,64,67,70,74],'C9'],[[60,63,66,69],'Cdim7'],[[60,67],'C5'],[[60],'C'],[[48,60,64,67,71,74],'Cmaj9'],[[60,64,67,69],'C6'],[[57,60,64,67],'Am7'],[[60,63,67,70,74,77],'Cm11'],[[60,64,67,66],'C +F#'],[[43,59,62,65],'G7']];
-let fail=0; for(const [n,exp] of cases){const got=T.nameChord(n).name; const ok=got===exp||(exp==='C +F#'&&got.startsWith('C'))||(exp==='G7'&&got==='G7'); if(!ok){fail++;console.log('FAIL',n,'expected',exp,'got',got)}}
+[[60,64,67,74],'Cadd9'],[[60,64,67,70,74],'C9'],[[60,63,66,69],'Cdim7'],[[60,67],'C5'],[[60],'C'],[[48,60,64,67,71,74],'Cmaj9'],[[60,64,67,69],'C6'],[[57,60,64,67],'Am7'],[[60,63,67,70,74,77],'Cm11'],[[60,64,67,66],'C +F♯'],[[43,59,62,65],'G7']];
+let fail=0; for(const [n,exp] of cases){const got=T.nameChord(n).name; if(got!==exp){fail++;console.log('FAIL',n,'expected',exp,'got',got)}}
 // slash chords name their bass as the chord spells it (E/G♯, never E/A♭), and a chord's notes are spelled by the chord (A♭7 has a G♭)
 for (const [n,exp] of [[[56,59,64],'E/G♯'],[[51,59,66],'B/D♯'],[[56,61,64],'C♯m/G♯'],[[48,56,63],'A♭/C'],[[53,56,61],'D♭/F'],[[54,57,62],'D/F♯'],[[58,63,67],'E♭/B♭'],[[59,64,68],'E/B']]) { const got=T.nameChord(n).name; if (got!==exp) { fail++; console.log('FAIL',n,'expected',exp,'got',got) } }
 for (const [n,exp] of [[[56,60,63,66],'A♭ C E♭ G♭'],[[61,64,68],'C♯ E G♯'],[[54,58,61],'F♯ A♯ C♯'],[[58,61,65],'B♭ D♭ F'],[[60,64,67],'C E G']]) { const got=T.spellNotes(n).join(' '); if (got!==exp) { fail++; console.log('FAIL spelling',n,'expected',exp,'got',got) } }
@@ -20,6 +20,41 @@ for (const [n,key,mode,exp] of [[[66,70,73],0,0,'♯IV'],[[60,64,68],0,0,'I+'],[
 { const want=[[0,-5,2,-3,4,-1,6,1,-4,3,-2,5],[-3,4,-1,-6,1,-4,3,-2,5,0,-5,2]]; for (let m=0;m<2;m++) for (let k=0;k<12;k++) if (T.keySig(k,m)!==want[m][k]) { fail++; console.log('FAIL key signature',T.keyName(k,m),T.keySig(k,m),'want',want[m][k]) } }
 // OCTAVES go with the letter
 for (const [nm,n,exp] of [['B♯',72,'B♯4'],['C♭',71,'C♭5'],['F×',67,'F×4'],['B♭♭',69,'B♭♭4'],['C♯',61,'C♯4'],['E♯',65,'E♯4']]) { const got=T.withOctave(nm,n); if (got!==exp) { fail++; console.log('FAIL octave',nm,n,'expected',exp,'got',got) } }
-console.log('qualities',T.QUALITIES.length,'| cases',cases.length,'fails',fail);
+// ───── (Build 67 audit) what the capstone audit found unchecked ─────
+const L7='CDEFGAB', NAT7=[0,2,4,5,7,9,11], pcOf=n=>{let a=0;for(const ch of n.slice(1))a+=ch==='♯'?1:ch==='×'?2:ch==='♭'?-1:0;return ((NAT7[L7.indexOf(n[0])]+a)%12+12)%12}, QI=s=>T.QUALITIES.findIndex(q=>q.sym===s);
+const KEYS=[0,1].flatMap(mode=>Array.from({length:12},(_,key)=>({key,mode})));
+// IN EVERY KEY: every chord of the library on every root, as that key names it — one letter per degree, the exact pitch, never half one spelling and half another (12,096 chords)
+for (const ctx of KEYS) for (let r=0;r<12;r++) T.QUALITIES.forEach((q,qi)=>{ const notes=T.buildChord(r,qi), nm=T.nameChord(notes,ctx), sp=T.spellNotes(notes,ctx), l0=L7.indexOf((nm.rootName||'?')[0]);
+  if (nm.quality!==q.sym||nm.root!==r||nm.name!==nm.base) { fail++; console.log('FAIL in-key name',T.keyName(ctx.key,ctx.mode),T.rootName(r,q)+q.sym,nm.name); return }
+  sp.forEach((s,k)=>{ const d=parseInt(q.deg[k].replace(/[♭♯]/g,''),10); if (L7.indexOf(s[0])!==(l0+d-1)%7||pcOf(s)!==T.pc(notes[k])) { fail++; console.log('FAIL in-key spelling',T.keyName(ctx.key,ctx.mode),nm.name,sp.join(' ')) } }) });
+// THE NAME LINE AND THE SPELLED LINE AGREE: every note a name writes out (an added note, a slash bass, a bare list of notes) is written the same way by
+// spellNotes, and its pitch is right — every set of 2 to 8 pitch classes on every bass with no key; in all 24 keys up to four notes, and in four far-apart keys (C major, F♯ major, E♭ minor, G♯ minor) for five. And a bass is never written twice (X/B +B).
+{ let bad=0; const said=nm=>{ const add=/ \+(.*)$/.exec(nm.name), sl=nm.quality!=null&&/\/([A-G][♯♭×]*)(?= \+|$)/.exec(nm.name), out=add?add[1].split(','):nm.quality==null?nm.name.split(' '):[]; if(sl){ if(out.includes(sl[1])) out.push('TWICE'); out.push(sl[1]) } return out };
+  for (let mask=1;mask<4096;mask++){ const pcs=[]; for(let i=0;i<12;i++) if(mask>>i&1) pcs.push(i); if(pcs.length<2||pcs.length>8) continue;
+    for (const b of pcs) { const notes=[36+b].concat(pcs.filter(p=>p!==b).map(p=>48+p));
+      for (const ctx of pcs.length>5?[undefined]:pcs.length===5?[undefined,KEYS[0],KEYS[6],KEYS[15],KEYS[20]]:[undefined].concat(KEYS)) { const nm=T.nameChord(notes,ctx), sp=T.spellNotes(notes,ctx), w=said(nm);
+        if (w.some(x=>!sp.includes(x))||sp.some((s,k)=>pcOf(s)!==T.pc(notes[k]))) { if (bad++<6) console.log('FAIL name and spelled notes disagree',ctx?T.keyName(ctx.key,ctx.mode):'no key',nm.name,'|',sp.join(' ')) } } } }
+  fail+=bad }
+// ONE NUMERAL, ONE CHORD: in a key no two roots of the same quality share a Roman numeral (in minor B° is vii° and B♭° is ♭vii°)
+for (let mode=0;mode<2;mode++) T.QUALITIES.forEach((q,qi)=>{ const rn=Array.from({length:12},(_,r)=>T.romanOf(T.buildChord(r,qi),0,mode)); if (new Set(rn).size!==12) { fail++; console.log('FAIL two chords share a numeral',T.MODES[mode],q.sym,rn.join(' ')) } });
+for (const [n,key,mode,exp] of [[[59,62,65],0,1,'vii°'],[[58,61,64],0,1,'♭vii°'],[[59,62,65,68],0,1,'vii°7'],[[58,61,64,68],0,1,'♭viiø7'],[[54,57,60],0,1,'♯iv°'],[[56,59,62],0,0,'♯v°'],[[61,64,67],0,0,'♯i°'],[[63,66,69,72],0,0,'♯ii°7'],[[58,62,65],0,1,'VII'],[[58,61,65,68],0,1,'vii7'],[[57,60,63],0,1,'♯vi°']]) { const got=T.romanOf(n,key,mode); if (got!==exp) { fail++; console.log('FAIL roman',n,key,mode,'expected',exp,'got',got) } }
+// THE FIFTH LEFT OUT, ADDED NOTES, A FULL THIRTEENTH, INVERSIONS, BARE LISTS: [notes, key, mode, the name, the spelled notes]
+for (const [n,key,mode,exp,sp] of [[[48,52,59],0,0,'Cmaj7(no5)','C E B'],[[50,53,60],0,0,'Dm7(no5)','D F C'],[[43,47,53],0,0,'G7(no5)','G B F'],[[43,47,53,56],0,1,'G7♭9(no5)','G B F A♭'],[[40,44,50,55],9,1,'E7♯9(no5)','E G♯ D F×'],
+  [[48,52,58,62,69],5,0,'C13(no5)','C E B♭ D A'],[[48,58,64,69],5,0,'C7(no5) +A','C B♭ E A'],[[48,52,57],0,0,'Am/C','C E A'],[[48,52,58,54],0,0,'C7♭5','C E B♭ G♭'],[[55,59,65,62],0,0,'G7','G B F D'],
+  [[52,56,59,70],4,0,'E +A♯','E G♯ B A♯'],[[54,58,61,72],6,0,'F♯ +B♯','F♯ A♯ C♯ B♯'],[[48,52,55,61],0,0,'C +D♭','C E G D♭'],[[45,49,52,63],9,0,'A +D♯','A C♯ E D♯'],[[49,54,63],2,0,'F♯5/C♯ +D♯','C♯ F♯ D♯'],[[57,59,60,62,64,65,67],6,0,'Am11 +F','A B C D E F G'],
+  [[48,52,55,58,62,65,69],5,0,'C13','C E G B♭ D F A'],[[48,52,55,59,62,65,69],0,0,'Cmaj13','C E G B D F A'],[[50,53,57,60,64,67,71],0,0,'Dm13','D F A C E G B'],
+  [[52,57,60,67],0,0,'Am7/E','E A C G'],[[45,48,50,53],0,0,'Dm7/A','A C D F'],[[45,47,50,53],0,0,'Bm7♭5/A','A B D F'],[[60,64,67,69],0,0,'C6','C E G A'],[[53,56,60,62],0,1,'Fm6','F A♭ C D'],
+  [[48,52],0,0,'C E','C E'],[[47,50],0,0,'B D','B D'],[[56,59],4,0,'G♯ B','G♯ B'],[[56],4,0,'G♯','G♯']]) { const ctx={key,mode}, got=T.nameChord(n,ctx).name, gs=T.spellNotes(n,ctx).join(' '); if (got!==exp||gs!==sp) { fail++; console.log('FAIL',n,T.keyName(key,mode),'expected',exp,'|',sp,'got',got,'|',gs) } }
+// THE LIBRARY'S OWN ROOTS: no double sign where the same key's other name needs none (the diminished family, the augmented family on F♯, fourths on D♭ and A♭)
+for (const [r,sym,exp] of [[3,'dim','D♯ F♯ A'],[3,'dim7','D♯ F♯ A C'],[3,'m7♭5','D♯ F♯ A C♯'],[10,'dim','A♯ C♯ E'],[10,'dim7','A♯ C♯ E G'],[6,'aug','G♭ B♭ D'],[6,'maj7♯5','G♭ B♭ D F'],[1,'quartal','C♯ F♯ B E'],[8,'quartal','G♯ C♯ F♯ B'],[3,'m','E♭ G♭ B♭'],[10,'m7','B♭ D♭ F A♭'],[6,'maj7','F♯ A♯ C♯ E♯']]) { const got=T.spell(r,T.QUALITIES[QI(sym)]).join(' '); if (got!==exp) { fail++; console.log('FAIL library root',sym,'on',r,'expected',exp,'got',got) } }
+for (let r=0;r<12;r++) for (const sym of ['dim','dim7','m7♭5','quartal']) { const sp=T.spell(r,T.QUALITIES[QI(sym)]).join(' '), maxDbl=sym==='dim7'?1:0 /* a diminished seventh on C or F keeps one ♭♭: the seventh itself */; if ((sp.match(/×|♭♭/g)||[]).length>maxDbl) { fail++; console.log('FAIL a double sign the other root name avoids',T.rootName(r,T.QUALITIES[QI(sym)])+sym,sp) } }
+// THE CARD TEXT: the chord without its bass or added notes — and the 6/9 chord keeps its own slash
+for (const [n,key,mode,exp] of [[T.buildChord(2,QI('6/9')),0,0,'D6/9'],[T.buildChord(0,QI('m6/9')),0,1,'Cm6/9'],[[52,60,67,69,74],0,0,'C6/9'],[[52,60,67],0,0,'C'],[[48,52,55,66],0,0,'C'],[[48,52,59],0,0,'Cmaj7(no5)'],[[48,58,64,69],5,0,'C7(no5)'],[[48,52],0,0,'C E']]) { const got=T.chordBase(n,{key,mode}); if (got!==exp) { fail++; console.log('FAIL card text',n,'expected',exp,'got',got) } }
+for (const [s,exp] of [['C6/9/E','C6/9'],['D6/9','D6/9'],['E/G♯','E'],['C/F♯ +D','C +D'],['Cm6/9/E♭','Cm6/9'],['C♭/E♭♭','C♭'],['C +F♯','C +F♯']]) { const got=T.noBass(s); if (got!==exp) { fail++; console.log('FAIL noBass',s,'expected',exp,'got',got) } }
+for (const p of T.PROGRESSIONS) for (let k=0;k<12;k++) T.buildProgression(k,p).forEach((c,i)=>{ const ctx={key:k,mode:p.mode}, nm=T.nameChord(c,ctx); if (T.chordBase(c,ctx)!==nm.rootName+p.chords[i][1]) { fail++; console.log('FAIL progression card',p.name,T.keyName(k,p.mode),T.chordBase(c,ctx)) } });
+// ONE PITCH, NAMED BY ITS CHORD AND ITS KEY (the play screen's NOTE, the editor's cursor, a machine's staff): [pitch, chord, key, the name]
+for (const [n,chord,ctx,exp] of [[56,[52,56,59],{key:4,mode:0},'G♯'],[56,[52,56,59],null,'G♯'],[56,null,{key:4,mode:0},'G♯'],[56,null,null,'A♭'],[63,[47,51,54,58],{key:11,mode:0},'D♯'],[70,[52,56,59],{key:4,mode:0},'A♯'],[61,[49,53,56],{key:1,mode:0},'D♭'],[68,[52,56,59],{key:9,mode:1},'G♯']]) { const got=T.pitchName(n,chord,ctx||undefined); if (got!==exp) { fail++; console.log('FAIL pitch name',n,chord,'expected',exp,'got',got) } }
+if (T.pitchNames([40,44,56,59],[52,56,59],{key:4,mode:0}).join(' ')!=='E G♯ G♯ B') { fail++; console.log('FAIL pitchNames') }
+console.log('qualities',T.QUALITIES.length,'| cases',cases.length,'fails',fail); if (fail) process.exitCode = 1;   // (Build 67 audit) the exit code says what the line says
 console.log('C6 vs Am7 ambiguity:', T.nameChord([60,64,67,69]).name, T.nameChord([57,60,64,67]).name);
 console.log('build F maj7:', T.buildChord(5,10).map(T.fullName).join(' '), '->', T.nameChord(T.buildChord(5,10)).name);

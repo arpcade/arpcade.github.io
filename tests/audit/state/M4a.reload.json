@@ -1,0 +1,14 @@
+[
+ {
+  "wait": 800
+ },
+ {
+  "eval": "(()=>{window.__logWas=localStorage.getItem('arpcade.log');localStorage.setItem('arpcade.log','{\"a\":1}');Storage.prototype.setItem=function(){};return 'ok M4a step 1: the stored game log is now an object, not a list'})()"
+ },
+ {
+  "reload": true
+ },
+ {
+  "eval": "(()=>{const bad=[];if(!window.ARP||!ARP.game)return 'FAIL M4a the game did not start with a damaged log in storage';const G=ARP.game,S=G.S;let t;try{t=ARP.logText()}catch(e){bad.push('the log cannot be read: '+String(e).slice(0,60))}try{ARP.log('probe','M4a')}catch(e){bad.push('nothing can be logged: '+String(e).slice(0,60))}\ntry{if(S.screen==='boot')G.enterPlay();const r=G.roll();if(!r||!r.recipe)bad.push('RANDOM dealt nothing')}catch(e){bad.push('RANDOM threw: '+String(e).slice(0,60))}\ntry{const c=S.cx;S.cx=5;S.screen='menu';S.menuIdx=G.menu.findIndex(m=>m.k==='RESET');S.mlv=1;S.ctl=0;G.press('a');G.release('a');if(S.cx!==1)bad.push('RESET did nothing');S.screen='play'}catch(e){bad.push('RESET threw: '+String(e).slice(0,60))}\nreturn (bad.length?'FAIL '+bad.join('; '):'ok')+' M4a a stored game log that is not a list: the game starts, logs, deals and resets'})()"
+ }
+]

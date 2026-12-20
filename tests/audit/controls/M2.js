@@ -1,0 +1,12 @@
+(async()=>{const G=ARP.game,S=G.S,M=G.menu,bad=[],fr=n=>new Promise(r=>{let i=0;const f=()=>++i>=(n||2)?r():requestAnimationFrame(f);requestAnimationFrame(f)}),w=ms=>new Promise(r=>setTimeout(r,ms)),tap=k=>{G.press(k);G.release(k)},idx=k=>M.findIndex(m=>m.k===k),cv=document.getElementById("hi"),pt=(gx,gy)=>{const r=cv.getBoundingClientRect();return {clientX:r.left+gx/320*r.width,clientY:r.top+gy/240*r.height}},tapAt=(gx,gy,type)=>{const o=Object.assign({pointerId:7,pointerType:type||"touch",isPrimary:true,bubbles:true,cancelable:true,button:0,buttons:1},pt(gx,gy));cv.dispatchEvent(new PointerEvent("pointerdown",o));dispatchEvent(new PointerEvent("pointerup",Object.assign({},o,{buttons:0})))},page=(k,n)=>{S.naming=null;S.pickList=null;S.recipe=false;S.editing=false;S.held=null;S.screen="menu";S.menuIdx=idx(k);S.mlv=0;if(n!==undefined){tap("a");if(typeof n==="string")S.ctl=G.ctls(k).findIndex(c=>c.n===n)}},hint=async()=>{S.toastUntil=0;await fr(3);const h=ARP.hints();return h.length?h[h.length-1]:{s:"",cut:0}},PX=104,PY=30;if(S.screen==="boot")G.enterPlay();if(S.playing){S.screen="play";tap("select")}
+const k0=JSON.stringify([S.slots,S.orders,S.slot]);S.slots=[[57,60,64],[53,57,60]];S.orders=[[],[]];S.slot=0;S.cfocus=null;page('CHORDS','EDIT');tap('a');await fr(3);
+const ww=280/15,wx=i=>20+i*ww+ww/2,now=()=>S.slots[S.slot].join('.');
+if(S.screen!=='chords')bad.push('the editor did not open');
+tapAt(wx(11),185);await fr(3);if(now()!=='57.60.64.67')bad.push('a tap on G4 (12th white key of C3–C5) gave '+now());
+tapAt(wx(11),185);await fr(3);if(now()!=='57.60.64')bad.push('the SAME spot again did not take G4 off: '+now()+' (the keyboard moved under the finger)');
+tapAt(wx(13),185,'mouse');await fr(3);tapAt(wx(13),185,'mouse');await fr(3);if(now()!=='57.60.64')bad.push('B4 on, B4 off with the mouse left '+now());
+tapAt(wx(0),185);await fr(3);tapAt(wx(0),185);await fr(3);if(now()!=='57.60.64')bad.push('C3 on, C3 off left '+now());
+/* the d-pad still carries the view along: cursor to A#4, the view becomes C4–C6, so the first white key is C4 */
+S.cursor=67;await fr(2);for(let i=0;i<3;i++)tap('right');await fr(3);tapAt(wx(0),185);await fr(2);if(S.cursor!==60)bad.push('after the d-pad took the cursor to A#4 the view did not follow (first white key = '+S.cursor+', want 60)');
+S.screen='play';[S.slots,S.orders,S.slot]=JSON.parse(k0);
+return (bad.length?'FAIL '+bad.join('; '):'ok')+' THE CHORD EDITOR under a finger: the same spot is the same note (on, then off), at both ends of the keyboard; the view still follows the d-pad'})()
