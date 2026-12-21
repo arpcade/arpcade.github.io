@@ -1465,6 +1465,18 @@ setInterval(() => { const ac = au.ac, wn = performance.now() / 1000; if (!ac || 
     else if (guard.cap < Math.min(24, guard.bad - 2) && ++guard.ok >= 12) { guard.ok = 0; guard.cap = Math.min(24, guard.cap + 2); au.voiceCap(guard.cap) } }
   guard.c = c; guard.p = p }, 1000);
 A.guard = () => Object.assign({}, guard);
+/* (Build 71) THE LOAD GUARD (Zac 12-20 on the Mangmi: punch-ins mashed, and the sound "glitched and failed"). The keep-up guard hears the sound fall behind
+   only once it has — and on a handheld every block the device waits for in vain makes its browser hold a longer buffer for good, until it runs away. The
+   limiter measures how busy the audio thread is (js/audio.js); past LOAD_HI of it, four fewer notes may ring on each engine but the bass, and only notes
+   already letting go fade (the quietest, in 10 ms: never one still sounding, the newest, a held or a MONO note). Below LOAD_OK for three seconds they come
+   back two at a time. Where the load is fine, or not measured (a computer), it never acts */
+const LOAD_HI = .8, LOAD_OK = .65, shed = {ok: 0, trips: 0, last: -99, peak: 0};
+au.onLoad = ld => { const w = performance.now() / 1000; shed.peak = Math.max(shed.peak, ld);
+  if (!S.playing || document.hidden) { shed.ok = 0; if (au.voiceSoft() < 24) au.voiceUnshed(24); return }
+  if (ld > LOAD_HI) { shed.ok = 0; shed.trips++; shed.last = w; au.voiceShed(4); A.log('shed', {load: +ld.toFixed(2), soft: au.voiceSoft()}) }
+  else if (ld < LOAD_OK && au.voiceSoft() < 24) { if (++shed.ok >= 6) { shed.ok = 0; au.voiceUnshed(2) } }
+  else shed.ok = 0 };
+A.shed = () => Object.assign({soft: au.voiceSoft(), load: au.loadNow()}, shed);
 // (Build 68) the runaway watch: once its audio thread falls behind, the browser makes up to 70 % more sound than plays and never catches up, so a sound clock 10 % off over four seconds, twice running, rebuilds with the next longer buffer
 const rw = {hist: [], bad: 0, trips: 0, last: -99, rate: 1, ac: null, since: 0}, WARM = 5;   // (Build 71) WARM: seconds a new, started or woken sound system is left to settle before either watch reads it
 /* (Build 71) a JUMP is not a runaway: the output restarting (a cable, a route change, a wake) moves the sound clock on once, by a fraction of a second, and it then keeps
@@ -1476,9 +1488,12 @@ setInterval(() => { const ac = au.ac, w = performance.now() / 1000; if (!ac || a
   const rate = (ac.currentTime - rw.hist[0][1]) / (w - rw.hist[0][0]), per = rw.hist.slice(1).map((h, i) => (h[1] - rw.hist[i][1]) / (h[0] - rw.hist[i][0])), off = per.filter(r => r > 1.05 || r < .95).length; rw.rate = rate;
   if (off <= 1 && per.some(r => Math.abs(r - 1) > .3)) { rw.hist = [rw.hist[rw.hist.length - 1]]; rw.bad = 0; return }   // a jump: start the count afresh
   rw.bad = (rate > 1.1 || rate < .9) && off >= 3 ? rw.bad + 1 : 0;
-  if (rw.bad >= 2 && S.playing && w - rw.last > 15) { rw.bad = 0; rw.last = w; rw.trips++; const was = au.latency;
-    if (latStep < LAT_STEPS.length - 1) { latStep++; try { localStorage.setItem(LAT_KEY, JSON.stringify(LAT_STEPS[latStep])) } catch (e) {} }
-    au.latency = LAT_STEPS[latStep]; A.log('runaway', {rate: +rate.toFixed(2), from: was, to: au.latency}); console.log('ARPCADE runaway: sound clock at ' + rate.toFixed(2) + ' of real time, rebuilt with buffer ' + au.latency); rebuildAudio('the sound clock ran away from real time', 1) } }, 1000);   // (the music rejoins a second later: the new sound system starts up in silence, not under a full arp)
+  const held = PUNCHKEYS.some(k => S.punch[k]); if (held || ['repeat', 'filter', 'echo', 'gate', 'wash', 'freeze', 'tape'].some(k => au.punchLive(k))) rw.pk = w;
+  /* (Build 71) a runaway that comes while punches are being played (or the load guard is at work) is the audio thread being full, not a buffer too short
+     for the device: it is cleared by the rebuild — and never while a punch is held, only once it is let go — but the buffer is not made longer for it */
+  if (rw.bad >= 2 && S.playing && w - rw.last > 15 && !held) { const busy = w - (rw.pk || -99) < 8 || w - shed.last < 8; rw.bad = 0; rw.last = w; rw.trips++; const was = au.latency;
+    if (!busy && latStep < LAT_STEPS.length - 1) { latStep++; try { localStorage.setItem(LAT_KEY, JSON.stringify(LAT_STEPS[latStep])) } catch (e) {} }
+    au.latency = LAT_STEPS[latStep]; A.log('runaway', {rate: +rate.toFixed(2), from: was, to: au.latency, busy}); console.log('ARPCADE runaway: sound clock at ' + rate.toFixed(2) + ' of real time, rebuilt with buffer ' + au.latency); rebuildAudio('the sound clock ran away from real time', 1) } }, 1000);   // (the music rejoins a second later: the new sound system starts up in silence, not under a full arp)
 A.runaway = () => ({trips: rw.trips, rate: rw.rate, latency: au.latency, step: latStep});
 /* (Build 67 audit) a step that throws: the clock still moves past it (the same step used to be handed over again every 25 ms), the machine's memory is built afresh (a damaged one would throw on every step), and each distinct error goes to the console once, where a test can see it */
 let schedErr = '', inStep = 0; const schedSeen = {}; setInterval(() => { try { schedule() } catch (e) { const m = String(e && e.stack || e).slice(0, 300); if (inStep) { nextT += inStep; stepNo++; inStep = 0 } mst.key = ''; if (m !== schedErr) { schedErr = m; A.log('ERROR schedule', m); logFlush() } if (!schedSeen[m]) { schedSeen[m] = 1; console.error('ARPCADE schedule: ' + m) } } }, 25);
@@ -1499,8 +1514,8 @@ if (/[?&]native/.test(location.search)) setInterval(() => {
   // (Build 68) clock: the sound clock against the wall (1.000 keeps time; 1.004 or more, a dropout) · lat: the buffer asked for · cap, keepUp: the keep-up guard · runaways: its rebuilds · voices: notes ringing on the audio thread
   console.log('ARPDIAG ' + JSON.stringify({playing: S.playing, engine: S.engine, sound: S.sound[S.engine], cx: S.cx, fxOn: Object.keys(au.wets).filter(k => au.wets[k] !== 0),
     audio: ac ? ac.state : 'none', sr: ac && ac.sampleRate, baseMs: ac && Math.round((ac.baseLatency || 0) * 1000), outMs: ac && Math.round((ac.outputLatency || 0) * 1000),
-    clock, lat: au.latency, cap: guard.cap, keepUp: guard.trips, runaways: rw.trips, voices: (au.voices ? au.voices.length : 0) + au.synthVoices(), skippedSteps: diag.skipped + hw.s5, timerMaxGapMs: Math.round(Math.max(diag.maxGap, hw.g5)), frameAvgMs: p.n ? +(p.sum / p.n).toFixed(1) : 0, artMs: +artMs.toFixed(1), artHalf, frameMaxMs: Math.round(p.max), frames: p.n}));
-  hw.skip += diag.skipped; hw.gap = Math.max(hw.gap, diag.maxGap); diag.maxGap = 0; diag.skipped = 0; hw.s5 = 0; hw.g5 = 0; if (A.perf) { A.perf.n = 0; A.perf.sum = 0; A.perf.max = 0 }
+    clock, lat: au.latency, cap: guard.cap, keepUp: guard.trips, load: au.loadNow() == null ? null : +au.loadNow().toFixed(2), loadPeak: +shed.peak.toFixed(2), soft: au.voiceSoft(), sheds: shed.trips, runaways: rw.trips, voices: (au.voices ? au.voices.length : 0) + au.synthVoices(), skippedSteps: diag.skipped + hw.s5, timerMaxGapMs: Math.round(Math.max(diag.maxGap, hw.g5)), frameAvgMs: p.n ? +(p.sum / p.n).toFixed(1) : 0, artMs: +artMs.toFixed(1), artHalf, frameMaxMs: Math.round(p.max), frames: p.n}));
+  hw.skip += diag.skipped; hw.gap = Math.max(hw.gap, diag.maxGap); diag.maxGap = 0; diag.skipped = 0; hw.s5 = 0; hw.g5 = 0; shed.peak = 0; if (A.perf) { A.perf.n = 0; A.perf.sum = 0; A.perf.max = 0 }
 }, 5000);
 /* RANGE: three keyboards, each set to any octave (-3 … +3) or OFF. The arp plays the chord in every octave that's on. */
 const OCT_MIN = -3, OCT_MAX = 3;

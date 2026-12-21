@@ -164,9 +164,9 @@ Audio.prototype.wire = function (offline) {   // offline: an OfflineAudioContext
   this.seats = [null, seats(this.bedsBus), seats(this.leadBus)];
   // ── an effect slot = dry + wet paths summed; wet path built per effect ──
   const slot = (wetIn, wetOut, opts) => {
-    const inp = g(1), out = g(1), dry = g(1), wet = g(0);
-    inp.connect(dry); dry.connect(out); wetOut.connect(wet); wet.connect(out);   // the wet branch is only fed while the effect is on (see route)
-    return Object.assign({inp, out, dry, wet, wetIn, wetOut, on: false, off: 0}, opts || {});
+    const inp = g(1), out = g(1), dry = g(1), wet = g(0), fed = !!(opts && opts.fed);
+    inp.connect(dry); dry.connect(out); wetOut.connect(wet); if (fed) wet.connect(out);   // the wet branch is only fed while the effect is on (see route) · (Build 71) and only reaches the output then: an effect that is off is not worked at all
+    return Object.assign({inp, out, dry, wet, wetIn, wetOut, on: false, off: 0, hooked: fed, drain: .1}, opts || {});
   };
   const fx = this.fx;
   // DRIVE
@@ -234,25 +234,31 @@ Audio.prototype.wire = function (offline) {   // offline: an OfflineAudioContext
   fx.delay.tail = () => Math.min(8, fx.delay.d.delayTime.value * 10);
   fx.ping.tail = () => Math.min(8, fx.ping.dl.delayTime.value * 12);
   fx.verb.tail = () => fx.verb.node ? Math.min(8, fx.verb.node.parameters.get('size').value * 1.1) : 2.5;   // (2.30) the hall rings as long as its size (RT60)
+  fx.delay.drain = 4.05; fx.ping.drain = 8.05;   // (Build 71) how long an echo that is off keeps being worked, so its lines are empty when it next comes on (its two lines in a row, for PING PONG)
   // (Build 69) the punch-in stages: a plain path at exactly 1, and an effect path joined only while its button punches in
-  const pk = this.pk = {}, stage = (head, tail, more) => { const inp = g(1), out = g(1), dry = g(1), wet = g(0); inp.connect(dry); dry.connect(out); tail.connect(wet); wet.connect(out); return Object.assign({inp, out, dry, wet, head, joined: false}, more) };
+  /* (Build 71, Zac 12-20 on the Mangmi: "glitched and failed" under a mash of punch-ins) its return reaches the output only while it is joined: left
+     hooked up, every idle effect path (FREEZE's lines, ECHO THROW's two voices, the hall…) was pulled through, silence and all, on every block — on
+     the Mangmi that idle graph was a third of the audio thread's time. Unhooked, the browser does not touch it */
+  const pk = this.pk = {}, stage = (head, tail, more) => { const inp = g(1), out = g(1), dry = g(1), wet = g(0); inp.connect(dry); dry.connect(out); tail.connect(wet); return Object.assign({inp, out, dry, wet, head, joined: false, hooked: false, drain: .05}, more) };
   { const send = g(0), hp = ac.createBiquadFilter(), sum = g(1); hp.type = 'highpass'; hp.frequency.value = 220; hp.Q.value = -3; send.connect(hp);   // ECHO THROW: left, right, left · (Build 71) two voices: a new time goes to the other one, so the echoes already ringing keep their own time and pitch
     const vs = [0, 1].map(() => { const sv = g(0), dl = ac.createDelay(2), dr = ac.createDelay(2), wl = ac.createBiquadFilter(), wr = ac.createBiquadFilter(), fl = g(PK_FB), fr = g(PK_FB), pl = ac.createStereoPanner(), pr = ac.createStereoPanner();
       for (const w of [wl, wr]) { w.type = 'lowpass'; w.frequency.value = 3200; w.Q.value = -3 } pl.pan.value = -.7; pr.pan.value = .7;
       hp.connect(sv); sv.connect(dl); dl.connect(wl); wl.connect(pl); wl.connect(fl); fl.connect(dr); dr.connect(wr); wr.connect(pr); wr.connect(fr); pl.connect(sum); pr.connect(sum); return {sv, dl, dr, wl, wr, fl, fr, pl, pr, quiet: 0} });
-    pk.echo = stage(send, sum, {send, vs, av: 0, loop: vs.map(v => v.fr), loopTo: vs.map(v => v.dl)}) }
+    pk.echo = stage(send, sum, {send, vs, av: 0, loop: vs.map(v => v.fr), loopTo: vs.map(v => v.dl), drain: 2.05}) }
   { const bq = ty => { const f = ac.createBiquadFilter(); f.type = ty; f.Q.value = -3; return f }, hp = bq('highpass'), lp = bq('lowpass'), probe = [bq('highpass'), bq('lowpass')]; hp.frequency.value = 20; lp.frequency.value = Math.min(20000, ac.sampleRate * .45); hp.connect(lp); pk.filter = stage(hp, lp, {hp, lp, probe}) }   // (Build 70) FILTER, after the FILTER rack: a high pass and a low pass the stick roams (probe: the same two, never connected, to weigh its loudness)
   { const vca = g(GATE_MEAN), dg = g(1), hp = ac.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 20; hp.Q.value = -3; vca.connect(hp); dg.connect(vca.gain); pk.gate = stage(vca, hp, {vca, dg, hp}) }   // GATE, after MOTION: the sound chopped on the grid (its beat drawn by an oscillator started on a step) · (Build 71) dg: how deep it chops · hp: how thin
   { const bq = ty => { const f = ac.createBiquadFilter(); f.type = ty; return f }, hp = bq('highpass'), lp = bq('lowpass'), pf = bq('peaking'), probe = [bq('highpass'), bq('lowpass'), bq('peaking')];   // SWIRL, after FILTER (probe: the same three, never connected, to weigh its loudness)
     hp.connect(lp); lp.connect(pf); pk.swirl = stage(hp, pf, {f: [hp, lp, pf], probe}); this.swirlTo(0, 0, true) }
   { const send = g(0), hp = ac.createBiquadFilter(), lp = ac.createBiquadFilter(), pre = ac.createDelay(1.6), conv = ac.createConvolver(), sum = g(1); hp.type = 'highpass'; hp.frequency.value = 250; hp.Q.value = -3; lp.type = 'lowpass'; lp.frequency.value = Math.min(20000, ac.sampleRate * .45); lp.Q.value = -3; pre.delayTime.value = 0;
-    send.connect(hp); hp.connect(lp); lp.connect(pre); pre.connect(conv); conv.connect(sum); pk.wash = stage(send, sum, {send, conv, hp, lp, pre}) }   // WASH: a long hall (its room is drawn the first time it is needed) · (Build 70) its send's tone and a pre-delay, for the stick
+    conv.channelCount = 1; conv.channelCountMode = 'explicit'; const wide = ac.createDelay(.1), ears = ac.createChannelMerger(2); wide.delayTime.value = WASH_WIDE;   // (Build 71) the hall worked once: as it is in one ear, turned and later in the other (see washRoom)
+    let turn = conv; for (const f of [270, 430, 690, 1100, 1800, 2900]) { const ap = ac.createBiquadFilter(); ap.type = 'allpass'; ap.frequency.value = f; ap.Q.value = 2.5; turn.connect(ap); turn = ap }   // (measured on a render: the two ears about as unalike as the two halls were, the level and the colour of each within a decibel)
+    send.connect(hp); hp.connect(lp); lp.connect(pre); pre.connect(conv); conv.connect(ears, 0, 0); turn.connect(wide); wide.connect(ears, 0, 1); ears.connect(sum); pk.wash = stage(send, sum, {send, conv, hp, lp, pre, wide, drain: .1}) }   // WASH: a long hall (its room is drawn the first time it is needed) · (Build 70) its send's tone and a pre-delay, for the stick
   { const lp = ac.createBiquadFilter(), hp = ac.createBiquadFilter(); lp.type = 'lowpass'; hp.type = 'highpass'; lp.frequency.value = Math.min(20000, ac.sampleRate * .45); hp.frequency.value = 20; lp.Q.value = hp.Q.value = -3; lp.connect(hp); pk.rtone = stage(lp, hp, {lp, hp}) }   // (Build 71) REPEAT's tone, after its second loop: the stick darkens or thins the stutter
-  { const gate = g(1), dl = ac.createDelay(2), fbk = g(0); dl.delayTime.value = .5; gate.connect(dl); dl.connect(fbk); pk.sub = stage(gate, dl, {gate, dl, fbk, loop: fbk, loopTo: dl}) }   // (Build 70) REPEAT's second loop, after MOTION: a piece of the stutter going round, looped shorter (the stick's subdivisions) · (it rests at half a second: a line set to 0 keeps no past to loop)
+  { const gate = g(1), dl = ac.createDelay(2), fbk = g(0); dl.delayTime.value = .5; gate.connect(dl); dl.connect(fbk); pk.sub = stage(gate, dl, {gate, dl, fbk, loop: fbk, loopTo: dl, drain: 2.05}) }   // (Build 70) REPEAT's second loop, after MOTION: a piece of the stutter going round, looped shorter (the stick's subdivisions) · (it rests at half a second: a line set to 0 keeps no past to loop)
   { const fin = g(0), sum = g(FR_OUT), hp = ac.createBiquadFilter(), dls = [], lps = [], fbs = [], mix = []; hp.type = 'highpass'; hp.frequency.value = 20; hp.Q.value = -3; sum.connect(hp);   // (Build 71) FREEZE, after the hall: four lines that feed one another (a Householder mix), so what goes in rings on as a cloud — held, it holds
     FR_T.forEach(d => { const dl = ac.createDelay(.25), lp = ac.createBiquadFilter(), fb = g(FR_FB); dl.delayTime.value = d; lp.type = 'lowpass'; lp.frequency.value = FR_LP; lp.Q.value = -3; fin.connect(dl); dl.connect(lp); lp.connect(sum); lp.connect(fb); dls.push(dl); lps.push(lp); fbs.push(fb) });
-    fbs.forEach((fb, i) => dls.forEach((dl, j) => { const m = g((i === j ? 1 : 0) - 2 / FR_T.length); fb.connect(m); mix.push([m, dl]) }));
-    pk.freeze = stage(fin, hp, {fin, sum, hp, dls, lps, fbs, loop: mix.map(x => x[0]), loopTo: mix.map(x => x[1])}) }
+    const hh = g(-2 / FR_T.length); fbs.forEach((fb, i) => { fb.connect(hh); mix.push([fb, dls[i]]) }); dls.forEach(dl => mix.push([hh, dl]));   // (Build 71) the Householder mix, I - 2/N: each line takes its own feedback and -2/N of all four, summed once (one gain in place of sixteen)
+    pk.freeze = stage(fin, hp, {fin, sum, hp, dls, lps, fbs, hh, loop: mix.map(x => x[0]), loopTo: mix.map(x => x[1]), drain: .25}) }
   { const dl = ac.createDelay(TAPE_MAX), amp = g(1); dl.delayTime.value = 0; dl.connect(amp); pk.tape = stage(dl, amp, {dl, amp}) }   // (Build 70) TAPE STOP, last: the sound read ever later, so it slows to a stop
   this.pkS = {};
   // chain the racks in order; inside a rack its three effects run in series
@@ -390,7 +396,7 @@ Audio.prototype.rptLetGo = function (min) { const R = this.rptRoll, s = this.fx.
   for (const [p, on, off] of [[s.gate.gain, 0, 1], [s.fbk.gain, 1, 0], [s.wet.gain, 1, 0], [s.dry.gain, 0, 1]]) { p.setValueAtTime(on, e - r); p.linearRampToValueAtTime(off, e) }
   R.until = e; return e };
 /* THE PUNCH-IN EFFECTS (Build 69; Build 70: eight, on A B X Y and the d-pad): each on top of the effects as the page sets them, giving the sound back exactly. While one is held the sticks shape it: a lean past half picks one of four ways, the middle is the punch as designed */
-const PK_TAP = 1, PK_RPT = 50, PK_SEND = .7, PK_FB = .62, SW_LO = 420, SW_Q = 5, WASH_SEND = .9, WASH_RING = 3.4, TAPE_MAX = 8, FR_T = [.0897, .1131, .1373, .1609], FR_FB = .997, FR_LP = 6000, FR_IN = .5, FR_OUT = .42, FR_DRY = .4;   // (Build 69) a tap lasts a beat · the echo's send and feedback · FILTER's dip · the wash · (Build 70) the tape's longest lag · (Build 71) FREEZE's four lines, its hold, its tone, how much goes in and comes out, how far the music steps back
+const PK_TAP = 1, PK_RPT = 50, PK_SEND = .7, PK_FB = .62, SW_LO = 420, SW_Q = 5, WASH_SEND = .9, WASH_RING = 3.4, WASH_WIDE = .005, TAPE_MAX = 8, FR_T = [.0897, .1131, .1373, .1609], FR_FB = .997, FR_LP = 6000, FR_IN = .5, FR_OUT = .42, FR_DRY = .4;   // (Build 69) a tap lasts a beat · the echo's send and feedback · FILTER's dip · the wash · (Build 70) the tape's longest lag · (Build 71) FREEZE's four lines, its hold, its tone, how much goes in and comes out, how far the music steps back
 const PK_AT = {a: [], y: ['filter', 'swirl'], x: ['sub', 'rtone', 'gate'], b: ['echo', 'wash', 'freeze', 'tape']};   // where each punch sits: after the rack it belongs with (Build 70: TAPE STOP last, so the echoes and the hall slow with it)
 const fin = (v, d) => Number.isFinite(v) ? v : d;   // (Build 70) a value a punch hands the sound graph is always a number (an AudioParam throws on anything else)
 /* (Build 71) THE STICK AS A PAD: every punch reads two smooth axes (x left to right, y up to down, each -1 to 1, the lean in them), the middle the punch as
@@ -408,9 +414,11 @@ const pkFilt = (x, y, top) => { const l = Math.max(0, -x), r = Math.max(0, x), f
 const GATE_SHAPE = p => p < .5 ? 1 : p < .57 ? .5 + .5 * Math.cos(Math.PI * (p - .5) / .07) : p < .93 ? 0 : .5 - .5 * Math.cos(Math.PI * (p - .93) / .07);
 const GATE_MEAN = (() => { let m = 0; for (let i = 0; i < 4096; i++) m += GATE_SHAPE(i / 4096); return m / 4096 })();
 const gateWave = ac => { const N = 40, re = new Float32Array(N + 1), im = new Float32Array(N + 1); for (let n = 1; n <= N; n++) { let a = 0, b = 0; for (let i = 0; i < 4096; i++) { const th = 2 * Math.PI * n * i / 4096, v = GATE_SHAPE(i / 4096); a += v * Math.cos(th); b += v * Math.sin(th) } re[n] = a * 2 / 4096; im[n] = b * 2 / 4096 } return ac.createPeriodicWave(re, im, {disableNormalization: true}) };
-/* (Build 69) WASH's room: a wide hall of about three and a half seconds, its highs dying first, drawn once */
-const washRoom = ac => { const sr = ac.sampleRate, len = Math.floor(sr * WASH_RING), ir = ac.createBuffer(2, len, sr);
-  for (let c = 0; c < 2; c++) { const d = ir.getChannelData(c); let seed = 2971 + c * 6007, lp = 0; for (let i = 0; i < len; i++) { seed = (seed * 16807) % 2147483647; const t = i / len, k = .06 + .7 * Math.pow(1 - t, 2); lp += (seed / 1073741823.5 - 1 - lp) * k; d[i] = lp * Math.pow(1 - t, 2.6) * (i < sr * .03 ? i / (sr * .03) : 1) } }
+/* (Build 69) WASH's room: a wide hall of about three and a half seconds, its highs dying first, drawn once · (Build 71) one ear of it, worked once: the
+   other ear hears the same hall through six all-pass filters and WASH_WIDE later (see the stage), which leaves its level and colour as they are and
+   makes it about as unlike the first ear as two separate halls were — at half the work (on the Mangmi the second ear alone was a twelfth of the audio thread) */
+const washRoom = ac => { const sr = ac.sampleRate, len = Math.floor(sr * WASH_RING), ir = ac.createBuffer(1, len, sr);
+  for (let c = 0; c < 1; c++) { const d = ir.getChannelData(c); let seed = 2971 + c * 6007, lp = 0; for (let i = 0; i < len; i++) { seed = (seed * 16807) % 2147483647; const t = i / len, k = .06 + .7 * Math.pow(1 - t, 2); lp += (seed / 1073741823.5 - 1 - lp) * k; d[i] = lp * Math.pow(1 - t, 2.6) * (i < sr * .03 ? i / (sr * .03) : 1) } }
   return ir };
 /* (Build 69) a punch's move: from exactly where its last move leaves it at t (tracked here: a ramp after a hold that cancels nothing starts from the event before, a jump) to exactly v */
 const fadeTo = (p, t, v, len, exp) => { const a = p.pk || {t0: 0, t1: 0, v0: p.value, v1: p.value}, u = a.t1 > a.t0 ? Math.max(0, Math.min(1, (t - a.t0) / (a.t1 - a.t0))) : 1, at = a.e ? a.v0 * Math.pow(a.v1 / a.v0, u) : a.v0 + (a.v1 - a.v0) * u;
@@ -421,9 +429,11 @@ Audio.prototype.pkGrid = function (t, step) { const P = this.plan; if (!P) retur
 /* (Build 69) where a punch lets go: at least a beat after it began, on the next step of the grid (with nothing playing, a beat) */
 Audio.prototype.pkEnd = function (t0, t, step) { return this.pkGrid(Math.max(t, t0 + PK_TAP * 60 / this.bpm), step) };
 const pkLoops = s => !s.loop ? [] : Array.isArray(s.loop) ? s.loop.map((l, i) => [l, s.loopTo[i]]) : [[s.loop, s.loopTo]];   // (Build 71) a stage may close several loops
-Audio.prototype.pkJoin = function (s) { s.gen = (s.gen || 0) + 1; clearTimeout(s.tm); if (!s.joined) { s.inp.connect(s.head); for (const [a, b] of pkLoops(s)) a.connect(b); s.joined = true } };   // (Build 69) the effect path joins the sound
+Audio.prototype.pkJoin = function (s) { s.gen = (s.gen || 0) + 1; clearTimeout(s.tm); clearTimeout(s.um); if (!s.hooked) { s.wet.connect(s.out); s.hooked = true } if (!s.joined) { s.inp.connect(s.head); for (const [a, b] of pkLoops(s)) a.connect(b); s.joined = true } };   // (Build 69) the effect path joins the sound · (Build 71) its return hooked up first (its level is 0 until the punch opens it)
 Audio.prototype.pkPart = function (s, at) { const gen = s.gen, ac = this.ac, go = () => { if (s.gen !== gen || !s.joined || this.ac !== ac) return; const left = ac.state === 'closed' ? 0 : at + .05 - ac.currentTime; if (left > 0) { s.tm = setTimeout(go, Math.max(10, left * 1000)); return }   // (Build 71) a closed clock never reaches the time: let go now
-    try { s.inp.disconnect(s.head); for (const [a, b] of pkLoops(s)) a.disconnect(b) } catch (e) {} s.joined = false };   // (Build 69) once its fade is heard, the effect path leaves: the stage is a plain wire again
+    try { s.inp.disconnect(s.head); for (const [a, b] of pkLoops(s)) a.disconnect(b) } catch (e) {} s.joined = false;   // (Build 69) once its fade is heard, the effect path leaves: the stage is a plain wire again
+    const unhook = () => { if (s.joined || !s.hooked || this.ac !== ac) return; try { s.wet.disconnect(s.out) } catch (e) {} s.hooked = false };   // (Build 71) and once what its lines held has run out (silent: its return is at 0), the browser stops working it
+    if (ac.state === 'closed') unhook(); else s.um = setTimeout(unhook, (s.drain || .05) * 1000 + 20) };
   clearTimeout(s.tm); s.tm = setTimeout(go, Math.max(10, (at + .05 - ac.currentTime) * 1000)) };
 Audio.prototype.pkFiltGain = function (P) { const s = this.pk.filter, f = new Float32Array(SW_HZ), m = new Float32Array(24), ph = new Float32Array(24), pw = new Float32Array(24).fill(1);   // (Build 70) how loud the FILTER leaves the sound, weighed as SWIRL does
   s.probe.forEach((q, i) => { q.frequency.value = Math.min(P[2 * i], this.ac.sampleRate * .49); q.Q.value = P[2 * i + 1]; q.getFrequencyResponse(f, m, ph); for (let k = 0; k < 24; k++) pw[k] *= m[k] * m[k] }); let e = 0; for (let k = 0; k < 24; k++) e += pw[k] * SW_PINK; return e };
@@ -460,7 +470,7 @@ Audio.prototype.punchOff = function (k) { const ac = this.ac, p = this.pkS && th
   else if (k === 'filter') { const open = Math.max(.1, Math.min(.5, beat / 2)); fadeTo(s.lp.frequency, te, top, open, true); fadeTo(s.lp.Q, te, -3, open); fadeTo(s.hp.frequency, te, 20, open, true); fadeTo(s.hp.Q, te, -3, open); fadeTo(s.wet.gain, te, 1, open);
     fadeTo(s.dry.gain, te + open, 1, .01); fadeTo(s.wet.gain, te + open, 0, .01); this.pkPart(s, te + open + .01) }   // opens back over half a beat, then the plain path takes over
   else if (k === 'gate') { fadeTo(s.dry.gain, te, 1, .003); fadeTo(s.wet.gain, te, 0, .003); if (s.osc) { try { s.osc.stop(te + .05) } catch (e) {} } this.pkPart(s, te + .06) }   // let go on a step, where the gate is open
-  else if (k === 'wash') { fadeTo(s.send.gain, te, 0, .03); fadeTo(s.dry.gain, te, 1, .03); fadeTo(s.wet.gain, te + WASH_RING, 0, .2); this.pkPart(s, te + WASH_RING + .2) }   // the hall rings out, then its return closes
+  else if (k === 'wash') { fadeTo(s.send.gain, te, 0, .03); fadeTo(s.dry.gain, te, 1, .03); fadeTo(s.wet.gain, te + WASH_RING, 0, .2); s.drain = s.pre.delayTime.value + WASH_WIDE + .05; this.pkPart(s, te + WASH_RING + .2) }   // the hall rings out, then its return closes
   else if (k === 'freeze') { fadeTo(s.fin.gain, te, 0, .02); fadeTo(s.dry.gain, te, 1, .05); fadeTo(s.wet.gain, te, 0, .5); this.pkPart(s, te + .52) }   // the music comes back on the grid as the cloud melts away
   else if (k === 'tape') { fadeTo(s.dry.gain, te, 1, .015); fadeTo(s.wet.gain, te, 0, .015); if (s.lfo) { try { s.lfo.stop(te + .02) } catch (e) {} } this.pkPart(s, te + .02) } };   // the music drops back in on the grid, at its own speed
 Audio.prototype.punchLive = function (k) { const p = this.pkS && this.pkS[k]; return !!p && (p.held || (!!this.ac && this.ac.currentTime < p.end)) };   // (Build 69) held, or still sounding its let-go
@@ -676,8 +686,15 @@ Audio.prototype.drum = function (time, kind, vel, len, soft) { const ac = this.a
    the limiter and level of before stay exactly as they were. */
 const LOUD_DB = 4, LIMITER_SRC = `class ArpLimiter extends AudioWorkletProcessor {
   constructor() { super(); this.L = Math.max(16, Math.round(sampleRate * .002)); this.bl = new Float32Array(this.L); this.br = new Float32Array(this.L); this.i = 0; this.g = 1; this.m = 1; this.hold = 0;
-    this.att = 1 - Math.exp(-4.5 / this.L); this.rel = 1 - Math.exp(-1 / (sampleRate * .12)); this.C = .891 }
-  process(ins, outs) { const a = ins[0], o = outs[0]; if (!a || !a.length) return true; const l = a[0], r = a[1] || a[0], ol = o[0], or = o[1], L = this.L, C = this.C;
+    this.att = 1 - Math.exp(-4.5 / this.L); this.rel = 1 - Math.exp(-1 / (sampleRate * .12)); this.C = .891; this.lt = this.bb = this.be = this.bs = this.bq = this.bn = 0 }
+  process(ins, outs) { const now = Date.now(), dt = now - this.lt; this.lt = now;
+    /* (Build 71) HOW BUSY THE AUDIO THREAD IS: a handheld asks for a long buffer at a time, and the blocks that fill it are worked one after another, then
+       the thread waits for the next ask. Over a run of eight blocks or more, the time from the first to the last is what those blocks cost; against the
+       time they play for, that is the share of the thread in use (1 = it can only just keep up). Sent about twice a second. Where the asks are short
+       (a computer) there are no such runs, and nothing is sent */
+    if (dt >= 4 || dt < 0) { if (this.bn >= 8) { this.bs += this.be - this.bb; this.bq += this.bn - 1 } this.bb = now; this.bn = 1 } else this.bn++;
+    this.be = now; if (this.bq >= 180) { this.port.postMessage(this.bs / this.bq * sampleRate / 128000); this.bs = 0; this.bq = 0 }
+    const a = ins[0], o = outs[0]; if (!a || !a.length) return true; const l = a[0], r = a[1] || a[0], ol = o[0], or = o[1], L = this.L, C = this.C;
     for (let n = 0; n < l.length; n++) { const p = Math.max(Math.abs(l[n]), Math.abs(r[n])), t = p > C ? C / p : 1;
       if (t <= this.m) { this.m = t; this.hold = L } else if (this.hold > 0) this.hold--; else this.m += (1 - this.m) * this.rel;
       this.g += (this.m - this.g) * (this.m < this.g ? this.att : this.rel);
@@ -692,7 +709,8 @@ Audio.prototype.enableLimiter = async function () { const ac = this.ac; if (!ac 
     catch (e1) { const url = URL.createObjectURL(new Blob([LIMITER_SRC], {type: 'application/javascript'})); try { await ac.audioWorklet.addModule(url) } finally { URL.revokeObjectURL(url) } }
     if (ac !== this.ac) return false;   // the sound system was rebuilt while this was loading: that one loads its own
     const node = new AudioWorkletNode(ac, 'arp-limiter', {numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [2]}), boost = ac.createGain(); boost.gain.value = Math.pow(10, LOUD_DB / 20); this.wk.push(node);
-    this.master.disconnect(this.tail.lim); if (this.tail.clip) this.tail.clip.disconnect(); this.master.connect(boost); boost.connect(node); node.connect(this.dest); node.connect(this.analyser); this.limOn = true }   // (Build 68) the stand-in limiter and its clipper, now fed nothing, leave the path too: they handed on only silence, every block
+    this.master.disconnect(this.tail.lim); if (this.tail.clip) this.tail.clip.disconnect(); this.master.connect(boost); boost.connect(node); node.connect(this.dest); node.connect(this.analyser); this.limOn = true
+    node.port.onmessage = e => { if (ac === this.ac && typeof e.data === 'number') { this.load = e.data; this.loadAt = performance.now(); if (this.onLoad) this.onLoad(e.data) } } }   // (Build 71) the audio thread's load, as the limiter measures it (see LIMITER_SRC)   // (Build 68) the stand-in limiter and its clipper, now fed nothing, leave the path too: they handed on only silence, every block
   catch (e) { if (ac !== this.ac) return false; this.limOn = false; this.limError = String(e && e.message || e) }
   return this.limOn };
 /* THE SYNTH ENGINE (2.27, js/synth.js): loaded into the audio thread like the limiter. Until it is ready (or on a browser without worklets)
@@ -767,6 +785,12 @@ Audio.prototype.liveShape = function (eng, snd, shape, o) { const ac = this.ac; 
   const s0 = shape || DEF_SHAPE, sh = Array.from({length: Math.max(4, s0.length)}, (_, k) => Number.isFinite(s0[k]) ? Math.max(0, Math.min(10, s0[k])) : k > 6 ? 0 : 5), LB = o.lab || null, E = shaped(eng, snd, sh, LB && LB.env);
   { const wid = Number.isFinite(sh[6]) ? Math.max(0, Math.min(2, sh[6] / 5)) : 1, M = this.ms && this.ms[eng]; if (M && M.w !== wid) { M.w = wid; const ta = ac.currentTime, A1 = (1 + wid) / 2, B1 = (1 - wid) / 2; [A1, B1, B1, A1].forEach((v, q) => { const p = M.k[q].gain; p.cancelScheduledValues(ta); p.setValueAtTime(p.value, ta); p.linearRampToValueAtTime(v, ta + .02) }) } }
   const sn = this.synthNodes && this.synthNodes[eng]; if (sn) sn.port.postMessage({cmd: 'shape', eng, snd, lid: LB ? LB.id : -1, sh, E: {a: E.a, d: E.d, s: E.s, r: E.r}}) };
+/* (Build 71) THE LOAD GUARD's hands (js/main.js): k fewer notes may ring on each engine but the bass — past that only tails fade (js/synth.js, trim) — or step
+   notes back, up to all 24 */
+Audio.prototype.voiceShed = function (k) { if (!this.synthOn) return; for (const e in this.synthNodes) { const sn = this.synthNodes[e]; if (!sn || +e === 0) continue; const n = Math.max(4, Math.min(sn.soft || 24, sn.nv || 24) - k); if (n !== sn.soft) { sn.soft = n; sn.port.postMessage({cmd: 'soft', n}) } } };
+Audio.prototype.voiceUnshed = function (k) { if (!this.synthOn) return; for (const e in this.synthNodes) { const sn = this.synthNodes[e]; if (!sn || !(sn.soft < 24)) continue; sn.soft = Math.min(24, sn.soft + k); sn.port.postMessage({cmd: 'soft', n: sn.soft}) } };
+Audio.prototype.voiceSoft = function () { let m = 24; for (const e in this.synthNodes || {}) { const sn = this.synthNodes[e]; if (sn && sn.soft < m) m = sn.soft } return m };
+Audio.prototype.loadNow = function () { return this.loadAt && performance.now() - this.loadAt < 1500 ? this.load : null };   // (Build 71) the audio thread's share in use, if it was measured in the last moment
 Audio.prototype.synthVoices = function () { let s = 0; for (const e in this.synthNodes || {}) { const n = this.synthNodes[e]; if (n && n.nv) s += n.nv } return s };
 /* let go of the notes that were started with o.hold = id (Y TO HEAR, held): they end now, as a key lifted would end them */
 Audio.prototype.releaseHeld = function (eng, id) { const sn = this.synthNodes && this.synthNodes[eng]; if (sn) sn.port.postMessage({cmd: 'release', hold: id});
@@ -827,12 +851,16 @@ Audio.prototype.fxAll = function () { for (const k in this.fxp) if (this.fxp[k] 
 // (Build 68) a parked processor feeds a dead end (sink), so the browser does not call it: asleep or with nothing to play, a call would change nothing
 function parkNode(n) { if (!n || n.parked || !n.to || !n.sink) return; try { n.disconnect() } catch (e) {} n.connect(n.sink); n.parked = true }
 function unparkNode(n) { if (!n || !n.parked) return; n.parked = false; try { n.disconnect() } catch (e) {} for (const d of n.to) n.connect(d) }
+/* (Build 71) an effect that is off leaves the graph: its return (at 0) is unhooked once its lines have run dry, and hooked up again the moment it comes on */
+const slotUnhook = s => { if (s.fed || !s.hooked) return; const ac = s.wet.context, q = s.wet.gain, t = ac.currentTime;
+  if (q.value > 1e-5) { holdAt(q, t); q.setValueAtTime(q.value, t); q.linearRampToValueAtTime(0, t + .02) }   // a ring-out's last trace (its fade is a curve that only nears 0) to exactly 0
+  clearTimeout(s.um); s.um = setTimeout(() => { if (s.on || !s.hooked) return; try { s.wet.disconnect(s.out) } catch (e) {} s.hooked = false }, ((s.drain || .1) + .03) * 1000) };
 function route(s, on, t) {
-  if (on) { clearTimeout(s.off); if (s.close) { s.close(); s.close = null } if (s.pk) { s.pk.asleep = false; unparkNode(s.pk) } if (!s.on) { s.inp.connect(s.wetIn); if (s.loop) s.loop.connect(s.loopTo); s.on = true }   // (Build 68) a parked effect is put back before anything reaches it
+  if (on) { clearTimeout(s.off); clearTimeout(s.um); if (!s.hooked) { s.wet.connect(s.out); s.hooked = true } if (s.close) { s.close(); s.close = null } if (s.pk) { s.pk.asleep = false; unparkNode(s.pk) } if (!s.on) { s.inp.connect(s.wetIn); if (s.loop) s.loop.connect(s.loopTo); s.on = true }   // (Build 68) a parked effect is put back before anything reaches it
     if (s.send) { s.send.gain.cancelScheduledValues(t); s.send.gain.setTargetAtTime(1, t, .01) } }
   else if (s.on) { clearTimeout(s.off); const ring = s.tail ? s.tail() : 0;
     if (s.send) { s.send.gain.cancelScheduledValues(t); s.send.gain.setTargetAtTime(0, t, .01) }   // the door in closes; the echoes inside keep going
-    s.off = setTimeout(() => { if (s.on) { try { if (!s.fed) s.inp.disconnect(s.wetIn); if (s.loop) s.loop.disconnect(s.loopTo) } catch (e) {} s.on = false; if (s.pk && s.pk.asleep) parkNode(s.pk) } }, 150 + ring * 1000) }   // after the fade (and the tail) · (Build 68) off and asleep: parked
+    s.off = setTimeout(() => { if (s.on) { try { if (!s.fed) s.inp.disconnect(s.wetIn); if (s.loop) s.loop.disconnect(s.loopTo) } catch (e) {} s.on = false; if (s.pk && s.pk.asleep) parkNode(s.pk); slotUnhook(s) } }, 150 + ring * 1000) }   // after the fade (and the tail) · (Build 68) off and asleep: parked
 }
 Audio.prototype.setWet = function (id, w, hit) {   // (hit: a d-pad press on REPEAT — always a fresh punch)
   this.wets[id] = w; if (!this.ac || !this.fx[id]) return; const s = this.fx[id], t = this.ac.currentTime, x = w / 100;
@@ -940,7 +968,7 @@ Audio.prototype.note = function (time, midi, vel, dur, eng, snd, o) {
   /* (Build 65, Zac 12-18: "maybe echoes need to EQ out the lows or something. This could get sloppy") the BASS engine's echoes keep the bite of a
      note, not its body: DELAY and PING PONG hear nothing below 260 Hz while a bass plays (150 Hz for BEDS and LEAD), so a repeat never thickens the
      line under it. Glided, so a change of engine never clicks. */
-  { const hz = eng === 0 ? 260 : 150, fx = this.fx; if (fx && this.echoHp !== hz && this.ac) { this.echoHp = hz; for (const id of ['delay', 'ping']) if (fx[id] && fx[id].hp) fx[id].hp.frequency.setTargetAtTime(hz, this.ac.currentTime, .04) } }
+  { const hz = eng === 0 ? 260 : 150, fx = this.fx; if (fx && this.echoHp !== hz && this.ac) { this.echoHp = hz; for (const id of ['delay', 'ping']) if (fx[id] && fx[id].hp) { const q = fx[id].hp.frequency; if (fx[id].hooked) q.setTargetAtTime(hz, this.ac.currentTime, .04); else { q.cancelScheduledValues(0); q.value = hz } } } }   // (Build 71) an echo that is off is not worked (route): its cut is simply set, ready for when it comes on
   { const dm = o.mono && eng === 0 ? 1 : 0, fx = this.fx; if (fx && fx.duckCurves && this.duckMode !== dm) { this.duckMode = dm; for (const id of ['delay', 'ping']) if (fx[id] && fx[id].du) fx[id].du.dk.curve = fx.duckCurves[dm] } }   // (Build 64) a MONO bass ducks its echoes all the way
   const tone = (sh[0] - 5) / 5, punch = (sh[1] - 5) / 5, move = 1, tail = (sh[3] - 5) / 5;   // -1..1, -1..1, (movement as designed), -1..1
   const bright = Math.pow(2, tone * 1.5), envAmt = 1 + punch * .5, fr = Math.max(0, Math.min(4, Math.round(sh[0] / 10 * 4)));

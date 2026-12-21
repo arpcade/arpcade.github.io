@@ -317,7 +317,9 @@ function dsp() {
         /* A NEW SOUND AT ONCE (Build 49, Zac 12-16: "make the change instant, no hangover"): every voice still ringing fades in 12 ms and every note not yet begun is dropped (the main thread plays those steps again with the new sound) */
         if (ev.cmd === 'shape') { for (const x of this.v) if (!x.done && x.ev.eng === ev.eng && x.ev.snd === ev.snd && x.ev.lid === ev.lid) x.reshape(ev.sh, ev.E);   // (Build 68) a SOUND-page dial: every voice of this sound now, and every note already waiting
           for (const q of this.q) if (q.eng === ev.eng && q.snd === ev.snd && q.lid === ev.lid) { q.sh = ev.sh.slice(); q.E = Object.assign({}, ev.E) } return }
-        if (ev.cmd === 'cap') { this.cap = Math.max(4, Math.min(24, ev.n | 0)); this.trim(); return }   // (Build 66) THE KEEP-UP GUARD (js/main.js): how many notes may ring at once — trimmed to it at once
+        if (ev.cmd === 'cap') { this.cap = Math.max(4, Math.min(24, ev.n | 0)); this.trim(); return }
+        if (ev.cmd === 'soft') { this.soft = Math.max(2, Math.min(24, ev.n | 0)); this.trim(); return }   // (Build 71) THE LOAD GUARD (js/main.js): past this many, only tails fade (see trim)
+        if (ev.cmd === 'peek') { this.port.postMessage({cmd: 'peek', v: this.v.filter(x => !x.done).map(x => ({t: x.ev.t, s: x.stage, f: !!x.fading}))}); return }   // (Build 71) for the tests: every voice ringing, its note's time, its stage (3: letting go), fading or not   // (Build 66) THE KEEP-UP GUARD (js/main.js): how many notes may ring at once — trimmed to it at once
         if (ev.cmd === 'drop') { for (let j = this.q.length - 1; j >= 0; j--) if (this.q[j].t >= ev.from) this.q.splice(j, 1); return }   // (Build 70) notes not yet begun, from a time on, taken back (OCTAVE JUMP plans them again)
         if (ev.cmd === 'cut') { const k = 1 / (sampleRate * .012); for (const x of this.v) if (!x.done && !(x.fading >= k)) { x.fading = k; x.fw = 0 } this.q.length = 0; return }
         if (ev.cmd === 'release') { const min = Math.round(.25 * sampleRate); for (const x of this.v) if (x.hold === ev.hold && x.stage !== 3 && x.off > Math.max(x.n, min)) x.off = Math.max(x.n, min);
@@ -330,12 +332,14 @@ function dsp() {
     /* THE VOICE LIMIT (Build 66 audit: it faded one voice per new note, so once over the cap — the keep-up guard lowering it — the count never came down
        while notes kept coming): past the cap (24, fewer while the device is falling behind) voices fade out over 10 ms, no click, until the cap holds —
        first the oldest already letting go (a tail), then the oldest not held by Y, a held one last */
-    trim() { const cap = this.cap || 24, kf = 1 / (sampleRate * .01); let live = 0; for (const x of this.v) if (!x.fading && !x.done) live++;
-      while (live > cap) { let pick = null;
-        if (cap < 24) { let q = Infinity; for (const x of this.v) if (!x.fading && !x.done && x.stage === 3) { const lv = x.env * x.lv * x.fade; if (lv < q) { q = lv; pick = x } } }   // (Build 68) once the device has fallen behind (the cap lowered): the QUIETEST fading tail goes first, never a note still held
-        if (!pick) for (const x of this.v) if (!x.fading && !x.done && x.stage === 3) { pick = x; break }
-        if (!pick) for (const x of this.v) if (!x.fading && !x.done && !x.hold) { pick = x; break }
-        if (!pick) for (const x of this.v) if (!x.fading && !x.done) { pick = x; break }
+    /* (Build 71) and a SOFT limit (the load guard: the audio thread itself near full): past it, only notes already letting go fade — the quietest first —
+       never a note still sounding, so never the newest, never a held or a MONO note */
+    trim() { const cap = this.cap || 24, sc = Math.min(cap, this.soft || 24), kf = 1 / (sampleRate * .01); let live = 0; for (const x of this.v) if (!x.fading && !x.done) live++;
+      while (live > sc) { let pick = null;
+        if (sc < 24) { let q = Infinity; for (const x of this.v) if (!x.fading && !x.done && x.stage === 3) { const lv = x.env * x.lv * x.fade; if (lv < q) { q = lv; pick = x } } }   // (Build 68) once the device has fallen behind (the cap lowered): the QUIETEST fading tail goes first, never a note still held
+        if (!pick && live > cap) { for (const x of this.v) if (!x.fading && !x.done && x.stage === 3) { pick = x; break }
+          if (!pick) for (const x of this.v) if (!x.fading && !x.done && !x.hold) { pick = x; break }
+          if (!pick) for (const x of this.v) if (!x.fading && !x.done) { pick = x; break } }
         if (!pick) break; pick.fading = kf; live-- } }
     process(ins, outs) {
       const out = outs[0], L = out[0], R = out[1] || out[0], N = L.length, f0 = currentFrame;
