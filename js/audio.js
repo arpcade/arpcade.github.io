@@ -121,8 +121,14 @@ Audio.prototype.build = function (offline) { this.rptRoll = null; try { this.wir
    hand back a sound system that says it is running while its clock stands still, and no tap wakes it. The cure is a new one: the old
    context is closed and everything is built again — the same effects at the same levels, the same tempo, the same decoded sounds. */
 Audio.prototype.rebuild = function () { const wets = Object.assign({}, this.wets), bpm = this.bpm, sfx = this.sfx, sfxL = this.sfxLoading, intro = this.introBuf, old = this.ac;
-  for (const n of this.wk || []) { try { n.disconnect() } catch (e) {} }   // (Build 67 audit) the old graph is let go before it is closed: its audio-thread nodes would otherwise hold every node after them for good
-  try { if (old && old.close) old.close().catch(() => {}) } catch (e) {}
+  /* (Build 71) and every one of its audio-thread nodes is told to end for good, and worked once more so it can (silent: its output is shut at once), and their message ports closed, before the
+     old system is closed: closed with them still running and listening, each kept the old system alive, and with it an audio thread of its own — on the Mangmi one more
+     thread after every rebuild, never ended (they stood idle). The old graph is let go a moment later (Build 67 audit: its audio-thread nodes would
+     otherwise hold every node after them for good) */
+  const wk = this.wk || [], dest = this.dest;
+  if (old && dest) { try { const p = dest.gain; p.cancelScheduledValues(0); p.setValueAtTime(0, old.currentTime); p.value = 0 } catch (e) {} }
+  for (const n of wk) { try { n.port.postMessage({cmd: 'close'}); if (dest) n.connect(dest) } catch (e) {} }
+  setTimeout(() => { for (const n of wk) { try { n.disconnect(); n.port.onmessage = null; n.port.close() } catch (e) {} } try { if (old && old.close) old.close().catch(() => {}) } catch (e) {} }, 150);   // (a port left listening holds its node, and its whole system, for good)
   this.ac = null; this.limOn = false; this.synthOn = false; this.synthNodes = {}; this.synthPend = {}; this.plan = null; this.gap = undefined; this.dead = false; this.refused = 0;
   this.echoHp = this.duckMode = undefined; this.glueNode = null;   // (Build 67 audit) a new graph starts from its defaults: the next note sets the bass's echo cut and duck again, and the path delay is counted afresh
   for (const id in this.wets) this.wets[id] = 0;
@@ -687,7 +693,8 @@ Audio.prototype.drum = function (time, kind, vel, len, soft) { const ac = this.a
 const LOUD_DB = 4, LIMITER_SRC = `class ArpLimiter extends AudioWorkletProcessor {
   constructor() { super(); this.L = Math.max(16, Math.round(sampleRate * .002)); this.bl = new Float32Array(this.L); this.br = new Float32Array(this.L); this.i = 0; this.g = 1; this.m = 1; this.hold = 0;
     this.att = 1 - Math.exp(-4.5 / this.L); this.rel = 1 - Math.exp(-1 / (sampleRate * .12)); this.C = .891; this.lt = this.bb = this.be = this.bs = this.bq = this.bn = 0 }
-  process(ins, outs) { const now = Date.now(), dt = now - this.lt; this.lt = now;
+  process(ins, outs) { if (!this.pm) { this.pm = 1; this.port.onmessage = e => { if (e.data && e.data.cmd === 'close') this.closed = true } } if (this.closed) return false;   // (Build 71) a rebuild ends it for good
+    const now = Date.now(), dt = now - this.lt; this.lt = now;
     /* (Build 71) HOW BUSY THE AUDIO THREAD IS: a handheld asks for a long buffer at a time, and the blocks that fill it are worked one after another, then
        the thread waits for the next ask. Over a run of eight blocks or more, the time from the first to the last is what those blocks cost; against the
        time they play for, that is the share of the thread in use (1 = it can only just keep up). Sent about four times a second (Build 71, measured on the Mangmi: a mash took it from 0.55 to past 0.85 within half a second). Where the asks are short
