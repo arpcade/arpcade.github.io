@@ -1,0 +1,8 @@
+(() => { const G = ARP.game, S = G.S, R = ARP.arp, TA = ARP.testsApi; let keep = null; try {
+  /* (Build 71) no automatic rolls: every FACTORY preset and every TEST, as it ships and at COMPLEXITY 6, 7 and 8, and at EVOLUTION 10, strikes each step once — no stutter, ratchet or triplet burst inside a step (a stutter is the player's REPEAT) */
+  if (S.screen === 'boot') G.enterPlay(); if (S.playing) { G.press('select'); G.release('select') } keep = G.capture(); const bad = []; let n = 0, notes = 0;
+  const one = (name, cx, evo) => { if (cx) S.cx = cx; if (evo) S.evo = evo; G.mach.state().key = ''; const r = G.simNotes(24); n++; notes += r.notes.length; const off = r.notes.filter(q => !q.g && Math.abs(q.t - Math.round(q.t)) > 1e-6).length; if (off) bad.push(name + (cx ? ' CX ' + cx : '') + (evo ? ' EVOLUTION ' + evo : '') + ': ' + off + ' strokes inside a step') };
+  const all = [...G.factory.map(f => () => G.applyFactory(f)), ...TA.tests().flat().map(t => () => TA.applyShowcase(t))], names = [...G.factory.map(f => f.name), ...TA.tests().flat().map(t => t.name)];
+  all.forEach((load, i) => { for (const [cx, evo] of [[0, 0], [6, 0], [7, 0], [8, 0], [0, 10]]) { S.key = 9; S.mode = 1; load(); one(names[i], cx, evo) } });
+  return (bad.length ? 'FAIL ' : 'ok ') + 'NOROLL1 no automatic rolls: ' + n + ' settings (36 FACTORY and 99 TESTS as they ship, at COMPLEXITY 6, 7, 8 and at EVOLUTION 10), ' + notes + ' notes over 24 bars each, every step struck once' + (bad.length ? ' — ' + bad.slice(0, 6).join(' · ') : '')
+} catch (e) { return 'FAIL NOROLL1 threw: ' + String(e && e.message || e).slice(0, 160) } finally { S.evo = 0; S.plen = 1; if (keep) G.loadPatch(keep) } })()

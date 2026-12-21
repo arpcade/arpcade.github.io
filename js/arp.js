@@ -1,5 +1,5 @@
 /* ARPCADE · the arpeggiator: directions, grooves (pattern), complexity. Pure logic, no audio, no drawing.
-   Complexity = HOW MUCH happens (density, extra lanes, ratchets, octave leaps).
+   Complexity = HOW MUCH happens (density, extra lanes, octave leaps; Build 71: no ratchets).
    Pattern    = WHICH GROOVE it happens in (straight, swing, triplet, gallop...). Two knobs, two jobs. */
 (function (A) {
 'use strict';
