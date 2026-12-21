@@ -1460,7 +1460,7 @@ function schedule() {
    and the warble). Every second the game checks that the sound kept real time; when it fell behind, fewer notes may ring at once (the oldest tails fade
    in 10 ms, no click); after twelve healthy seconds they come back two at a time. A device that keeps up never trips it. */
 const guard = {c: 0, p: 0, cap: 24, ok: 0, trips: 0, bad: 99, snd: ''};   // (Build 67 audit) bad: the fewest voices that have fallen behind on this sound — the count does not climb back to that (it used to try again every twelve seconds, and fall behind again every time)
-setInterval(() => { const ac = au.ac; if (!ac || ac.state !== 'running' || document.hidden || !S.playing) { guard.c = 0; return } if (guard.ac !== ac) { guard.ac = ac; guard.c = 0; try { ac.addEventListener('statechange', () => { guard.c = 0 }) } catch (e) {} }   /* (Build 66 audit) a rebuilt sound clock starts at 0 · (Build 67 audit) and a sound clock that was stopped and started again within the second (a short leave and return) is measured afresh: its time away used to be read as the sound falling behind */
+setInterval(() => { const ac = au.ac, wn = performance.now() / 1000; if (!ac || ac.state !== 'running' || document.hidden || !S.playing) { guard.c = 0; guard.since = wn; return } if (guard.since === undefined) guard.since = wn; if (wn - guard.since < WARM) { guard.c = 0; return }   /* (Build 71) a sound that has just started, woken or been rebuilt reports stale times for a few seconds: not a lag (it cut his voices to 12 after every wake) */ if (guard.ac !== ac) { guard.ac = ac; guard.c = 0; guard.since = wn; try { ac.addEventListener('statechange', () => { guard.c = 0 }) } catch (e) {} }   /* (Build 66 audit) a rebuilt sound clock starts at 0 · (Build 67 audit) and a sound clock that was stopped and started again within the second (a short leave and return) is measured afresh: its time away used to be read as the sound falling behind */
   { const sn = S.engine + ':' + S.sound[S.engine] + ':' + S.lab; if (sn !== guard.snd) { guard.snd = sn; guard.bad = 99 } }   // (another sound: what it can carry is found out anew)
   const ts = ac.getOutputTimestamp ? ac.getOutputTimestamp() : null, c = ts && ts.contextTime ? ts.contextTime : ac.currentTime, p = ts && ts.performanceTime ? ts.performanceTime / 1000 : performance.now() / 1000;
   if (guard.c) { const lag = (p - guard.p) - (c - guard.c);   // how far the sound fell behind the clock on the wall in this second
@@ -1470,11 +1470,16 @@ setInterval(() => { const ac = au.ac; if (!ac || ac.state !== 'running' || docum
   guard.c = c; guard.p = p }, 1000);
 A.guard = () => Object.assign({}, guard);
 // (Build 68) the runaway watch: once its audio thread falls behind, the browser makes up to 70 % more sound than plays and never catches up, so a sound clock 10 % off over four seconds, twice running, rebuilds with the next longer buffer
-const rw = {hist: [], bad: 0, trips: 0, last: -99, rate: 1, ac: null};
-setInterval(() => { const ac = au.ac, w = performance.now() / 1000; if (!ac || ac.state !== 'running' || document.hidden) { rw.hist.length = 0; rw.bad = 0; return }
-  if (rw.ac !== ac) { rw.ac = ac; rw.hist.length = 0; rw.bad = 0 }
+const rw = {hist: [], bad: 0, trips: 0, last: -99, rate: 1, ac: null, since: 0}, WARM = 5;   // (Build 71) WARM: seconds a new, started or woken sound system is left to settle before either watch reads it
+/* (Build 71) a JUMP is not a runaway: the output restarting (a cable, a route change, a wake) moves the sound clock on once, by a fraction of a second, and it then keeps
+   time — read over four seconds that showed as 1.17 of real time and stepped his buffer up for good (40 → 60 ms), and the rebuild's own start-up then read 1.33
+   (→ 100 ms). Now a runaway must be off in at least three of the four seconds; one second far off with the rest on time starts the count afresh */
+setInterval(() => { const ac = au.ac, w = performance.now() / 1000; if (!ac || ac.state !== 'running' || document.hidden) { rw.hist.length = 0; rw.bad = 0; rw.since = w; return }
+  if (rw.ac !== ac) { rw.ac = ac; rw.hist.length = 0; rw.bad = 0; rw.since = w } if (w - rw.since < WARM) return;
   rw.hist.push([w, ac.currentTime]); if (rw.hist.length > 5) rw.hist.shift(); if (rw.hist.length < 5) return;
-  const rate = (ac.currentTime - rw.hist[0][1]) / (w - rw.hist[0][0]); rw.rate = rate; rw.bad = rate > 1.1 || rate < .9 ? rw.bad + 1 : 0;
+  const rate = (ac.currentTime - rw.hist[0][1]) / (w - rw.hist[0][0]), per = rw.hist.slice(1).map((h, i) => (h[1] - rw.hist[i][1]) / (h[0] - rw.hist[i][0])), off = per.filter(r => r > 1.05 || r < .95).length; rw.rate = rate;
+  if (off <= 1 && per.some(r => Math.abs(r - 1) > .3)) { rw.hist = [rw.hist[rw.hist.length - 1]]; rw.bad = 0; return }   // a jump: start the count afresh
+  rw.bad = (rate > 1.1 || rate < .9) && off >= 3 ? rw.bad + 1 : 0;
   if (rw.bad >= 2 && S.playing && w - rw.last > 15) { rw.bad = 0; rw.last = w; rw.trips++; const was = au.latency;
     if (latStep < LAT_STEPS.length - 1) { latStep++; try { localStorage.setItem(LAT_KEY, JSON.stringify(LAT_STEPS[latStep])) } catch (e) {} }
     au.latency = LAT_STEPS[latStep]; A.log('runaway', {rate: +rate.toFixed(2), from: was, to: au.latency}); console.log('ARPCADE runaway: sound clock at ' + rate.toFixed(2) + ' of real time, rebuilt with buffer ' + au.latency); rebuildAudio('the sound clock ran away from real time', 1) } }, 1000);   // (the music rejoins a second later: the new sound system starts up in silence, not under a full arp)
