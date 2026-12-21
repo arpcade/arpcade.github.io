@@ -64,7 +64,7 @@ const S = {
   engine: 0, sound: [0, 0, 0], pattern: 0, dir: 0, cx: 1, range: 2, bpm: 112, playing: false,
   slots: [[57, 60, 64], [53, 57, 60, 64], [48, 52, 55, 59], [55, 59, 62]], orders: [[], [], [], []], slot: 0,
   octs: [0, 1, null], octSel: 0,
-  rack: 'a', rackSel: {a: 0, b: 0, x: 0, y: 0}, punch: {}, punchMap: {a: 'octave', b: 'echo', x: 'repeat', y: 'filter', up: 'jet', down: 'tape', left: 'gate', right: 'wash'}, punchF: {}, fxCat: 0, pressT: 0, held: null,   // (Build 69; Build 70: eight punches, A B X Y and the d-pad) punch: which of A B X Y a hand holds on the play screen · punchMap: the punch each plays (EFFECTS) · held: the last of them pressed
+  rack: 'a', rackSel: {a: 0, b: 0, x: 0, y: 0}, punch: {}, punchMap: {a: 'octave', b: 'echo', x: 'repeat', y: 'filter', up: 'freeze', down: 'tape', left: 'gate', right: 'wash'}, punchF: {}, fxCat: 0, pressT: 0, held: null,   // (Build 69; Build 70: eight punches, A B X Y and the d-pad) punch: which of A B X Y a hand holds on the play screen · punchMap: the punch each plays (EFFECTS) · held: the last of them pressed
   toast: '', toastUntil: 0, mlv: 0, ctl: 0, key: 9, mode: 1, progIdx: -1, progSig: '', ownChords: null, auto: false, prog: 1, drums: 0, drumLv: 1, dfx: [0, 0, 0, 0], exportBars: 2, exporting: false, exportMsg: '', exportMsgUntil: 0, lockT: 0, saveSel: 0, bank: 1, facSel: 0, facTop: 0, saveMsg: '', saveMsgUntil: 0, replaceUntil: 0, undo: null, menuIdx: 1, cursor: 60, libRoot: 9, libQ: 1, libCol: 0, layout: 'right',
   glitchT0: -9, glitchLen: 0, I: 0,
   shape: [0, 1, 2].map(() => NSOUND.map(() => [5, 5, 5, 5])),   // per sound: TONE, PUNCH, ATTACK, TAIL (2.25.1) (0..10, 5 = as designed)
@@ -72,8 +72,8 @@ const S = {
   src: 0, notes: [], ncur: 12, ncRoot: 9, ncType: 0, lab: -1, labEng: 0, labSel: [0, 0, 0], labTop: 0,
   mono: monoDefaults(),   // VOICE (2.40.2, Zac 12-16: per INSTRUMENT, "yes please"): [engine][sound] 1 MONO (one note at a time, each cuts the last) or 0 POLY (notes ring over each other) — every BASS and the gliding LEADs (PRISM, SPIRAL, MOBIUS) start MONO, the rest POLY   // NOTES (2.39): what the arp plays — 0 the chords, 1 your own notes (in the order you lit them) · ncur: the NOTES keyboard's cursor
 };
-const PUNCH_NAME = {repeat: 'REPEAT', filter: 'FILTER', echo: 'ECHO THROW', octave: 'OCTAVE JUMP', gate: 'GATE', wash: 'WASH', jet: 'FLANGER JET', tape: 'TAPE STOP'}, PK_FLAV = ['repeat', 'filter', 'echo', 'octave', 'gate', 'wash', 'jet', 'tape'];   // (Build 70) the eight punches
-const PUNCHKEYS = ['a', 'b', 'x', 'y', 'up', 'down', 'left', 'right'], PK_DEF = {a: 'octave', b: 'echo', x: 'repeat', y: 'filter', up: 'jet', down: 'tape', left: 'gate', right: 'wash'}, PK_GLYPH = {a: 'A', b: 'B', x: 'X', y: 'Y', up: '▲', down: '▼', left: '◀', right: '▶'};   // (Build 70) on the play screen the front of the handheld is all punches
+const PUNCH_NAME = {repeat: 'REPEAT', filter: 'FILTER', echo: 'ECHO THROW', octave: 'OCTAVE JUMP', gate: 'GATE', wash: 'WASH', freeze: 'FREEZE', tape: 'TAPE STOP'}, PK_FLAV = ['repeat', 'filter', 'echo', 'octave', 'gate', 'wash', 'freeze', 'tape'];   // (Build 70) the eight punches
+const PUNCHKEYS = ['a', 'b', 'x', 'y', 'up', 'down', 'left', 'right'], PK_DEF = {a: 'octave', b: 'echo', x: 'repeat', y: 'filter', up: 'freeze', down: 'tape', left: 'gate', right: 'wash'}, PK_GLYPH = {a: 'A', b: 'B', x: 'X', y: 'Y', up: '▲', down: '▼', left: '◀', right: '▶'};   // (Build 70) on the play screen the front of the handheld is all punches
 /* (Build 70) THE SHOULDERS ON THE PLAY SCREEN, in one table (flip it here): the bumpers step the complexity, the triggers the chords */
 const SHOULDERS = {l: ['cx', -1], r: ['cx', 1], l2: ['chord', -1], r2: ['chord', 1]}, SH_WORD = {cx: 'COMPLEXITY', chord: 'CHORD'};   // (BUTTONS reads its words from here too)
 const RACKKEYS = ['a', 'b', 'x', 'y'], NOTE_LO = 36, NOTE_HI = 84, MAX_NOTES = 8, NOTES_LO = 60, MAX_LIT = 12;   // NOTES: two octaves from middle C, up to twelve lit   // chords live on the editor's four octaves; RANGE moves them anywhere
@@ -1441,7 +1441,7 @@ function schedule() {
     if (stepNo % perBar === 0) { if (S.auto && S.slots.length > 1 && barNo > 0 && ++chordBars >= barsOf(S.slot)) { chordBars = 0; S.slot = (S.slot + 1) % S.slots.length; P = pool(); order = drawnOrder() }   // the chords step on by themselves
       barNo++; barTimes.push(t0); barPk = {n: stepNo, i: picker.i, walk: picker.walk, seed: picker.seed, bag: picker.bag && picker.bag.slice()}; if (arc.on) arc.bars.push({t: t0, len: perBar * step, n: barNo}); au.bar(t0, perBar * step, step, 60 / S.bpm / au.tapeSpeed() / (grid === 12 ? 3 : 2), swing > .5, tick) }   // each bar line: REPEAT and TREMOLO are planned for this bar, on its grid
     stepLog.push(Object.assign({t: t0, n: stepNo, grid, dur: step}, snap));
-    inStep = step; emitStep(stepNo, t0, step, L, P, order, shape, picker, (t, m, v, d, o) => { if (!notesRest()) au.note(t, m + octAt(t, stepNo, m), v, d, S.engine, sndB(), soundOpt(o)) }, e => { if (notesRest()) return; events.push(e); if (arc.on && S.screen === 'arcade') arFeed(e) }, k => nextT + (k - stepNo) * step + swingAt(k * mul, swing, tick));
+    inStep = step; emitStep(stepNo, t0, step, L, P, order, shape, picker, (t, m, v, d, o) => { if (!notesRest()) au.note(t, m + octAt(t, stepNo, m), v, d, S.engine, sndB(), octOpt(t, soundOpt(o))) }, e => { if (notesRest()) return; events.push(e); if (arc.on && S.screen === 'arcade') arFeed(e) }, k => nextT + (k - stepNo) * step + swingAt(k * mul, swing, tick));
     inStep = 0; nextT += step; stepNo++;
   }
   { const ds = 60 / S.bpm / 4 / au.tapeSpeed(), B = S.drums ? BEATS[S.drums].lv[S.drumLv] : null;   // (ds: a sixteenth — how long a swell or a reverse lasts)   // the drums keep the tempo's own sixteenths, whatever RATE the arp is at (and with the drums off this clock still runs, silently)
@@ -1535,8 +1535,8 @@ const noteCtl = box => pickOf('DIRECTION', () => R.DIRECTIONS.length, () => S.di
 const varLive = () => !!machOn() || !!S.evo;   // (Build 69) VARIATION also picks which version EVOLUTION plays
 const varCtl = box => pickOf('VARIATION', () => 99, () => (S.machSeed - 1) % 99, i => { S.machSeed = i + 1; mst.key = '' }, box, {dead: () => varLive() ? '' : 'VARIATION NEEDS A MACHINE'});   // (Build 67 audit) with a plain direction there is nothing to vary: the box says so instead of turning unseen
 /* EFFECTS (Build 69): six kinds of effect, a row of dials each — the levels of the twelve effects (in %, as before) and how they play (at 5, or the middle, as designed) — and below them which punch each of A B X Y plays */
-const FXC = [{n: 'DRIVE', pk: [], d: ['dist', 'crush', 'fold', 'dtone']}, {n: 'FILTER', pk: ['filter'], d: ['djf', 'fres', 'wah', 'wspd']}, {n: 'MOTION', pk: ['gate', 'jet'], d: ['phase', 'flang', 'trem', 'mspd']},
-  {n: 'STUTTER', pk: ['repeat'], d: ['rpt', 'slice', 'fade', 'every']}, {n: 'DELAY', pk: ['echo'], d: ['delay', 'ping', 'etime', 'efb']}, {n: 'REVERB', pk: ['wash'], d: ['verb', 'vsize', 'vtone', 'vpre']}];   // (Build 70) pk: the punches that belong with each kind
+const FXC = [{n: 'DRIVE', pk: [], d: ['dist', 'crush', 'fold', 'dtone']}, {n: 'FILTER', pk: ['filter'], d: ['djf', 'fres', 'wah', 'wspd']}, {n: 'MOTION', pk: ['gate'], d: ['phase', 'flang', 'trem', 'mspd']},
+  {n: 'STUTTER', pk: ['repeat'], d: ['rpt', 'slice', 'fade', 'every']}, {n: 'DELAY', pk: ['echo'], d: ['delay', 'ping', 'etime', 'efb']}, {n: 'REVERB', pk: ['wash', 'freeze'], d: ['verb', 'vsize', 'vtone', 'vpre']}];   // (Build 70) pk: the punches that belong with each kind
 const FX_LV = {}; for (const r in AU.RACKS) AU.RACKS[r].fx.forEach(f => { FX_LV[f.id] = f });   // the twelve levels, by their ids
 const SPD_T = ['1/4', '1/2', '1', '2', '4'], FXD = {dtone: {n: 'TONE'}, fres: {n: 'RESONANCE'}, wspd: {n: 'WAH SPEED', t: SPD_T}, mspd: {n: 'SPEED', t: SPD_T}, slice: {n: 'SLICE', t: ['AUTO', '1/16', '1/8', '1/4']}, fade: {n: 'FADE'}, every: {n: 'EVERY', t: ['1 BAR', '2 BARS', '4 BARS', '8 BARS']},
   etime: {n: 'TIME', t: ['1/8', '1/4', '1/2', '3/4', '1/1']}, efb: {n: 'FEEDBACK'}, vsize: {n: 'SIZE'}, vtone: {n: 'TONE'}, vpre: {n: 'PRE-DELAY', t: [...Array(11).keys()].map(v => Math.round(v <= 5 ? 4.2 * v : 21 + 12.8 * (v - 5)) + ' MS')}};
@@ -1946,24 +1946,26 @@ function release(k) {
     S.yDeleted = true }   // every release of Y closes the question, on any screen
   if (PUNCHKEYS.includes(k)) punchOff(k);   // (Build 69) a punch lets go with its button, on any screen
 }
-/* THE PUNCH-IN EFFECTS (Build 69; Build 70: eight): on the play screen A OCTAVE JUMP · B ECHO THROW · X REPEAT · Y FILTER · ▲ FLANGER JET · ▼ TAPE STOP · ◀ GATE · ▶ WASH hit while held and let go on the grid (a tap = one beat) */
+/* THE PUNCH-IN EFFECTS (Build 69; Build 70: eight): on the play screen A OCTAVE JUMP · B ECHO THROW · X REPEAT · Y FILTER · ▲ FREEZE (Build 71: was FLANGER JET) · ▼ TAPE STOP · ◀ GATE · ▶ WASH hit while held and let go on the grid (a tap = one beat) */
 const pkOf = k => S.punchF[k] || S.punchMap[k];   // (Build 69) the punch this button plays (the one it began, while it is held)
-/* (Build 70) a saved map made whole: each button keeps its punch if it is still one (SWEEP is FILTER now) and no other has it; the rest get their own, or one left over */
-function pkMapOf(o) { const m = {}, used = new Set(); for (const k of PUNCHKEYS) { const f = o[k] === 'sweep' ? 'filter' : o[k]; if (PK_FLAV.includes(f) && !used.has(f)) { m[k] = f; used.add(f) } }
+/* (Build 70) a saved map made whole: each button keeps its punch if it is still one (SWEEP is FILTER now, and FLANGER JET's button gets FREEZE) and no other has it; the rest get their own, or one left over */
+function pkMapOf(o) { const m = {}, used = new Set(); for (const k of PUNCHKEYS) { const f = o[k] === 'sweep' ? 'filter' : o[k] === 'jet' ? 'freeze' : o[k]; if (PK_FLAV.includes(f) && !used.has(f)) { m[k] = f; used.add(f) } }
   for (const k of PUNCHKEYS) if (!m[k] && !used.has(PK_DEF[k])) { m[k] = PK_DEF[k]; used.add(m[k]) }
   for (const k of PUNCHKEYS) if (!m[k]) { m[k] = PK_FLAV.find(f => !used.has(f)); used.add(m[k]) } const o2 = {}; for (const k of PUNCHKEYS) o2[k] = m[k]; return o2 }   // (in the buttons' own order)
 function punchOn(k) { const f = S.punchMap[k]; S.punch[k] = true; S.punchF[k] = f; S.held = k; S.pressT = nowS(); pkLatch[k] = stickNow.map(a => Math.hypot(a[0], a[1]) > DEAD); if (f === 'octave') octOn(); else au.punchOn(f) }   // (Build 70) a stick already leaning waits until it is let go to the middle
 function punchOff(k) { if (!S.punch[k]) return; S.punch[k] = false; const f = pkOf(k); if (f === 'octave') octOff(); else au.punchOff(f); delete S.punchF[k]; if (S.held === k) S.held = PUNCHKEYS.find(q => S.punch[q]) || null }   // (Build 69) another still held takes over the sticks
 const pkLive = f => au.punchLive(f);   // (Build 70) held, or still sounding its let-go (OCTAVE JUMP keeps its own times there too)
-/* (Build 70) OCTAVE JUMP: while it is held the arp's notes leap an octave, from the first step not yet heard to the step it lets go on; the stick picks
-   the leap — up two octaves, down one, left every other note, right every other note two (the middle, one up). The notes after it are the same notes as ever */
-const OCT_MAP = {c: [12], u: [24], d: [-12], l: [0, 12], r: [12, 24]};
+/* (Build 70) OCTAVE JUMP: while it is held the arp's notes leap an octave, from the first step not yet heard to the step it lets go on. The notes after it
+   are the same notes as ever. (Build 71) The stick is a pad: y the leap, on a ladder (up two octaves, the middle one, down every other note, further down an
+   octave below) · x the leaping notes' tone, gliding (left darker, right brighter), for every note handed over from then on */
+const OCT_MAP = [[24], [12], [0, 12], [-12]];
 let octP = null;
-function octOn() { const t = au.now(), from = t + .03; octP = {held: true, t0: t, to: Infinity, segs: [{from, dir: 'c'}]}; au.pkS.octave = {t0: t, held: true, end: Infinity}; replanFrom(from) }
+function octOn() { const t = au.now(), from = t + .03; octP = {held: true, t0: t, to: Infinity, x: 0, segs: [{from, ri: AU.OCT_EDGES.length >> 1}]}; au.pkS.octave = {t0: t, held: true, end: Infinity}; replanFrom(from) }
 function octOff() { if (!octP || !octP.held) return; octP.held = false; const t = au.now(); octP.to = au.pkEnd(octP.t0, t); au.pkS.octave = {t0: octP.t0, held: false, end: octP.to}; replanFrom(octP.to) }
-function octShape(x, y) { if (!octP || !octP.held) return; const sg = octP.segs[octP.segs.length - 1], d = AU.pkDir(x, y, sg.dir); if (sg.dir === d) return; const from = au.now() + .03; octP.segs = octP.segs.filter(q => q.from < from - 1e-4); octP.segs.push({from, dir: d}); replanFrom(from) }
+function octShape(x, y) { if (!octP || !octP.held) return; octP.x = Number.isFinite(x) ? Math.max(-1, Math.min(1, x)) : 0; const sg = octP.segs[octP.segs.length - 1], ri = AU.pkRung(Number.isFinite(y) ? y : 0, AU.OCT_EDGES, sg.ri); if (sg.ri === ri) return; const from = au.now() + .03; octP.segs = octP.segs.filter(q => q.from < from - 1e-4); octP.segs.push({from, ri}); replanFrom(from) }
 function octAt(t, n, m) { if (!octP || t < octP.segs[0].from - 1e-4 || t >= octP.to - 1e-4) return 0; let sg = octP.segs[0]; for (const q of octP.segs) if (q.from <= t + 1e-4) sg = q;
-  const L = OCT_MAP[sg.dir]; let d = L[((n % L.length) + L.length) % L.length]; while (m + d > 108 && d > -12) d -= 12; while (m + d < 24) d += 12; return d }   // (kept where the engines sound: a leap past the top comes down an octave)
+  const L = OCT_MAP[sg.ri] || OCT_MAP[1]; let d = L[((n % L.length) + L.length) % L.length]; while (m + d > 108 && d > -12) d -= 12; while (m + d < 24) d += 12; return d }   // (kept where the engines sound: a leap past the top comes down an octave)
+const octOpt = (t, o) => { if (!octP || !octP.held || !octP.x || t < octP.segs[0].from - 1e-4 || t >= octP.to - 1e-4) return o; const sh = (o.shape || []).slice(); sh[0] = Math.max(0, Math.min(10, (Number.isFinite(sh[0]) ? sh[0] : 5) + 4 * octP.x)); return Object.assign({}, o, {shape: sh}) };   // (Build 71) its x: the leaping notes' TONE, four steps either way
 /* (Build 70) the steps handed over to start at `from` or later are taken back and played again (the notes already sounding ring on) — as a new sound does, without cutting it */
 function replanFrom(from) { if (!au.ready() || !S.playing) return; const i = stepLog.findIndex(e => e.t >= from - 1e-4 && e.nt !== undefined); if (i < 0) return; const e = stepLog[i]; au.dropFrom(e.t - 1e-4);
   nextT = e.nt; stepNo = e.n; picker.i = e.pi; picker.walk = e.pw; picker.seed = e.ps; if (e.pb) picker.bag = e.pb.slice(); barNo = e.bar; chordBars = e.cb || 0; S.slot = clamp(e.slot, 0, S.slots.length - 1); stepLog.length = i;
@@ -3547,9 +3549,9 @@ function drawFrame() {
   const wet = id => au.wets[id] / 100;
   const live = S.screen === 'play' || S.screen === 'menu' || S.screen === 'chords' || S.screen === 'lib';
   P.drive = live ? wet('dist') : 0; P.crush = live ? wet('crush') : 0; P.fold = live ? wet('fold') : 0;   // (Build 69) the punches show too
-  { const sw = S.screen === 'play' && S.swirlXY; P.lp = live ? Math.max(0, -wet('djf'), .8 * au.pkLevel('filter'), .8 * au.pkLevel('tape'), sw ? Math.max(0, sw[1]) : 0) : 0; P.hp = live ? Math.max(0, wet('djf'), sw ? Math.max(0, -sw[1]) : 0) : 0 }   // (Build 69) SWIRL's lean shows as the FILTER does P.wah = live ? wet('wah') : 0; P.flang = live ? Math.max(wet('flang'), au.pkLevel('jet')) : 0;
+  { const sw = S.screen === 'play' && S.swirlXY; P.lp = live ? Math.max(0, -wet('djf'), .8 * au.pkLevel('filter'), .8 * au.pkLevel('tape'), sw ? Math.max(0, sw[1]) : 0) : 0; P.hp = live ? Math.max(0, wet('djf'), sw ? Math.max(0, -sw[1]) : 0) : 0 }   // (Build 69) SWIRL's lean shows as the FILTER does P.wah = live ? wet('wah') : 0; P.flang = live ? wet('flang') : 0;
   P.phase = live ? wet('phase') : 0; P.chor = 0; P.trem = live ? wet('trem') : 0;
-  P.delay = live ? Math.max(wet('delay'), .7 * au.pkLevel('echo'), .7 * au.pkLevel('wash')) : 0; P.ping = live ? wet('ping') : 0; P.verb = live ? wet('verb') : 0;
+  P.delay = live ? Math.max(wet('delay'), .7 * au.pkLevel('echo'), .7 * au.pkLevel('wash')) : 0; P.ping = live ? wet('ping') : 0; P.verb = live ? Math.max(wet('verb'), .8 * au.pkLevel('freeze')) : 0;
   const gl = t - S.glitchT0 < S.glitchLen ? Math.sin((t - S.glitchT0) / S.glitchLen * Math.PI) : 0;
   if (S.screen === 'boot') { if (frameNo++ % 60 === 0) { vec.fit(); hi.fit() } hi.clear(); vec.begin(0); const bt = bootTime(), w = S.boot.phase === 'wait' || S.boot.phase === 'loading'; boot.draw(vec, {t: w ? bt : Math.max(0, bt), wait: w}); vec.present({}, null, t, 1); drawBoot(bt); titleSound(bt) }   // the intro and the title are line drawings too: nothing is drawn in pixels any more
   else {
