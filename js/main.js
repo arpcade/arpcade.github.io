@@ -2658,9 +2658,9 @@ function pgReset() {
   const away = RS_ORB.filter(([k]) => k !== 'key' && at[k].t > .001).length, hot = RS_ORB.some(([k]) => k !== 'key' && at[k].w < 1), out = RS_ORB[0][1];
   /* the stars, only beyond the outer orbit */
   for (let k = 0; k < 60; k++) { const sx = MX0 + hashU(k * 7 + 7) * (MX1 - MX0), sy = MY0 + hashU(k * 13 + 7) * (MY1 - MY0), ex = (sx - cx) / (out + 6), ey = (sy - cy) / (ry(out) + 6); if (ex * ex + ey * ey < 1) continue; hi.udisc(sx, sy, .25 + .15 * hashU(k * 3 + 1), WHITE, 26 + 76 * hashU(k * 5 + 2)) }
-  /* home: one dashed line from the globe to a mark above the outer orbit */
+  /* home: one dashed line from the globe up through the ships' home places (Build 72, Zac 12-21: "there's like an arrow at the very top of the reset
+     circle, and it's like touching one of my ships. Like, remove that arrow" — the white mark on top is gone) */
   hi.dash(cx, cy - R - 2, cx, cy - ry(out) - 3, away ? MID : LIGHT, 255, 1, 2.5);
-  { const g = hi.pen(WHITE), y0 = cy - ry(out) - 3; g.fillStyle = g.strokeStyle; g.beginPath(); g.moveTo(cx - 2.2, y0 - 3.3); g.lineTo(cx + 2.2, y0 - 3.3); g.lineTo(cx, y0); g.closePath(); g.fill() }
   /* the orbits: smooth ellipses, no marks (the one that never moves dashed) · each trail home in orange, and its home slot */
   for (const [k, a] of RS_ORB) { const g = hi.pen(HD); if (k === 'key') g.setLineDash([1, 1.5]); g.beginPath(); g.ellipse(cx + .25, cy + .25, a, ry(a), 0, 0, TAU); g.stroke(); g.setLineDash([]) }
   for (const [k, a] of RS_ORB) { const t = at[k].t; if (t <= .001) continue;
@@ -2850,10 +2850,14 @@ function pgPattern(L) {
     card(x, y, w, h, nm, val, on, act ? (on && S.editing ? EMB : WHITE) : MID);
     if (i === 0) { const m = LF.lanes[0].n, g = LF.grid; for (let j = 0; j < 3; j++) { const ww = 38 * (j === 2 && S.poly ? m / g : 1); hi.rect(x + 10.25, gy - 2 + j * 2, Math.min(38, ww), .7, j === 2 && S.poly ? (on ? EMB : WHITE) : DIM) } }   // the bar, and the figure's own length under it
     else if (i === 1) { const ln0 = LF.lanes[0], m1 = machOn(), crest = chanceRests(ln0, !!m1 && machOwn(m1, ln0.n), m1); /* (Build 67 audit) the rests as they are played: one rule for the sound and this picture */ for (let j = 0; j < 8; j++) { const lit = !crest(j); hi.rect(x + 9.5 + j * 5, gy - 2.5, 2.2, 5, lit ? (S.chance ? WHITE : DIM) : HD) } }   // eight steps, the ones that rest dark
-    /* (Build 63, Zac 12-17: "i cant tell if the 4 dots on ghosts work ... can it share the number of dots?") a little score of the setting: the white dot is
-       your note, and each ghost is one more dot — as far right as it is steps later, higher or lower as it sounds, as big as it is loud. OFF is one dot. */
-    else { const plan = GHOST_PLAN[S.ghost] || [], x0 = x + 12, y0 = gy, DY = {oct: -4.6, oct2: -6, up1: -3.3, up2: -6, same: 0, mir: -3.3, dn: 4.4, dn1: 2.4, dn2: 3.8, dn3: 5.2};
-      hi.udisc(x0, y0, 1.7, WHITE); plan.forEach(([d, how, lv]) => { const gx = x0 + d * 4, g2 = y0 + (DY[how] || 0) * .6, r = .7 + lv * 1.6; if (d) hi.uline(x0 + 2.1, y0, gx - r - .8, g2, HD); hi.udisc(gx, g2, r, on ? EMB : LIGHT) }) } });   // a note and its ghosts
+    /* (Build 72, Zac 12-21: "the ghost notes box, I wish all of those dots were presented in a cooler way. It feels like chaos ... can that whole dot
+       structure ... be way more calibrated and intuitive?") one fixed little grid for every setting, a tiny piano roll: nine steps left to right (your
+       note on the first), six rows of pitch — two octaves up, an octave up, two chord tones up, one chord tone up, your note, below. Every place is a
+       faint point (your note's row a little brighter); your note is white, each ghost lights its own place, brighter the louder it is. OFF: your note alone. */
+    else { const plan = GHOST_PLAN[S.ghost] || [], ROW = {oct2: 0, oct: 1, up2: 2, up1: 3, mir: 3, same: 4, dn1: 5, dn2: 5, dn3: 5, dn: 5}, cw = 4.75, rh = 1.7, x0 = x + w / 2 - 4 * cw, y0 = gy - 4, P = (c, r) => [x0 + c * cw, y0 + r * rh];
+      for (let c = 0; c < 9; c++) for (let r = 0; r < 6; r++) { const [px, py] = P(c, r); hi.udisc(px, py, .3, r === 4 ? MID : HD) }
+      { const [nx, ny] = P(0, 4); hi.udisc(nx, ny, .9, WHITE) }
+      plan.forEach(([d, how, lv]) => { const [px, py] = P(d, ROW[how] == null ? 4 : ROW[how]); hi.udisc(px, py, .75, on ? EMB : WHITE, Math.round(Math.min(255, 110 + lv * 330))) }) } });   // a note and its ghosts
   /* (Build 69) LENGTH and EVOLUTION, a row of their own: the phrase's bars, the one heard orange · these sixteen bars, the ones EVOLUTION varies standing taller (a fill tallest), the one heard orange */
   { const pb = barSteps(LF), ph = phraseSteps(LF), hb = L.step >= 0 ? Math.floor(L.step / pb) : -1, y = PY + 115, w = 90.5, h = 33, gy = y + 16;
     { const x = PX + 6.5, on = fd === at('LENGTH'), ib = hb >= 0 && ph ? Math.floor(L.step % ph / pb) : -1; card(x, y, w, h, 'LENGTH', S.plen + (S.plen > 1 ? ' BARS' : ' BAR'), on, on && S.editing ? EMB : S.plen > 1 ? WHITE : MID);
