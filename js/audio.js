@@ -690,10 +690,10 @@ const LOUD_DB = 4, LIMITER_SRC = `class ArpLimiter extends AudioWorkletProcessor
   process(ins, outs) { const now = Date.now(), dt = now - this.lt; this.lt = now;
     /* (Build 71) HOW BUSY THE AUDIO THREAD IS: a handheld asks for a long buffer at a time, and the blocks that fill it are worked one after another, then
        the thread waits for the next ask. Over a run of eight blocks or more, the time from the first to the last is what those blocks cost; against the
-       time they play for, that is the share of the thread in use (1 = it can only just keep up). Sent about twice a second. Where the asks are short
+       time they play for, that is the share of the thread in use (1 = it can only just keep up). Sent about four times a second (Build 71, measured on the Mangmi: a mash took it from 0.55 to past 0.85 within half a second). Where the asks are short
        (a computer) there are no such runs, and nothing is sent */
     if (dt >= 4 || dt < 0) { if (this.bn >= 8) { this.bs += this.be - this.bb; this.bq += this.bn - 1 } this.bb = now; this.bn = 1 } else this.bn++;
-    this.be = now; if (this.bq >= 180) { this.port.postMessage(this.bs / this.bq * sampleRate / 128000); this.bs = 0; this.bq = 0 }
+    this.be = now; if (this.bq >= 90) { this.port.postMessage(this.bs / this.bq * sampleRate / 128000); this.bs = 0; this.bq = 0 }
     const a = ins[0], o = outs[0]; if (!a || !a.length) return true; const l = a[0], r = a[1] || a[0], ol = o[0], or = o[1], L = this.L, C = this.C;
     for (let n = 0; n < l.length; n++) { const p = Math.max(Math.abs(l[n]), Math.abs(r[n])), t = p > C ? C / p : 1;
       if (t <= this.m) { this.m = t; this.hold = L } else if (this.hold > 0) this.hold--; else this.m += (1 - this.m) * this.rel;
