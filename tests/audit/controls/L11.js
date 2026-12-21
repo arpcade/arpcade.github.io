@@ -6,6 +6,6 @@ page('SAVES',1);S.facSel=0;await fr(2);await wheel(PX+100,PY+100,-100);if(S.facS
 const N=G.factory.length;S.facSel=N-1;await fr(2);await wheel(PX+100,PY+100,100);if(S.facSel!==N-1)bad.push('the wheel down on the last FACTORY preset wrapped');
 tap('r');S.saveSel=98;await fr(2);await wheel(PX+100,PY+100,100);if(S.saveSel!==98)bad.push('the wheel down on slot 99 wrapped to '+(S.saveSel+1));S.saveSel=0;await wheel(PX+100,PY+100,-100);if(S.saveSel!==0)bad.push('the wheel up on slot 1 wrapped');
 /* a box that is a choice still goes round, as ◀▶ do */
-page('PATTERN','GROOVE');S.pattern=0;await fr(2);await wheel(PX+100,PY+5,-100);if(S.pattern===0)bad.push('the wheel no longer turns a choice box');S.pattern=0;
+page('PATTERN','GROOVE');S.pattern=0;await fr(2);await wheel(PX+100,PY+5,-100);if(S.pattern===0&&!S.user)bad.push('the wheel no longer turns a choice box');S.pattern=0;S.user=false;S.ustep=null;   /* (Build 72) up from the first groove is USER, the last in the list */
 S.facSel=0;S.saveSel=0;S.bank=1;S.screen='play';[S.sound,S.engine,S.octs]=JSON.parse(keep);
 return (bad.length?'FAIL '+bad.join('; '):'ok')+' THE WHEEL stops at the ends of a list (the 33 sounds, FACTORY, the 99 slots), as a held arrow does; a choice box still goes round'})()

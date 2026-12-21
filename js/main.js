@@ -61,7 +61,7 @@ function monoDefaults() { return [0, 1, 2].map(e => NSOUND.map(s => { const r = 
 const monoNow = () => S.mono[S.engine][S.sound[S.engine]] === 1;
 const S = {
   screen: 'boot', bootT0: performance.now() / 1000,
-  engine: 0, sound: [0, 0, 0], pattern: 0, dir: 0, cx: 1, range: 2, bpm: 112, playing: false,
+  engine: 0, sound: [0, 0, 0], pattern: 0, user: false, ustep: null, ubase: 0, scur: 0, dir: 0, cx: 1, range: 2, bpm: 112, playing: false,
   slots: [[57, 60, 64], [53, 57, 60, 64], [48, 52, 55, 59], [55, 59, 62]], orders: [[], [], [], []], slot: 0,
   octs: [0, 1, null], octSel: 0,
   rack: 'a', rackSel: {a: 0, b: 0, x: 0, y: 0}, punch: {}, punchMap: {a: 'octave', b: 'echo', x: 'repeat', y: 'filter', up: 'freeze', down: 'tape', left: 'gate', right: 'wash'}, punchF: {}, fxCat: 0, pressT: 0, held: null,   // (Build 69; Build 70: eight punches, A B X Y and the d-pad) punch: which of A B X Y a hand holds on the play screen · punchMap: the punch each plays (EFFECTS) · held: the last of them pressed
@@ -118,7 +118,7 @@ const SHAPE_DEF = [5, 5, 5, 5, 5, 5, 5, 0, 0], SHAPE_NAMES = ['TONE', 'PUNCH', '
 const shv = (sh, k) => sh && Number.isFinite(sh[k]) ? sh[k] : SHAPE_DEF[k];
 const SND2_X = q => 6.5 + 186.75 / 5 * (q + .5);   // the SOUND page's dials, five across
 const SND_ROWS = [0, 1, 'LEVEL', 6, 8, 2, 4, 5, 3, 7];   // (Build 66) TONE PUNCH LEVEL WIDTH DRIVE · ATTACK DECAY SUSTAIN TAIL VIBRATO (a number = the sound's dial)   // (2.25.1: REPEAT → RANDOM, a chance per bar of a musical variation)   // the DRUMS page's four knobs (2.23)
-const SAVE_KEY = 'arpcade.v1', SAVED = ['view', 'padLay', 'dfx', 'engine', 'sound', 'pattern', 'dir', 'cx', 'octs', 'bpm', 'slots', 'orders', 'slot', 'layout', 'rackSel', 'rack', 'punchMap', 'shape', 'rate', 'gate', 'swing', 'prog', 'drums', 'drumLv', 'key', 'mode', 'progIdx', 'progSig', 'auto', 'ownChords', 'src', 'notes', 'mono', 'poly', 'chance', 'ghost', 'drift', 'machSeed', 'presetName', 'cbars', 'level', 'evo', 'plen'];
+const SAVE_KEY = 'arpcade.v1', SAVED = ['view', 'padLay', 'dfx', 'engine', 'sound', 'pattern', 'dir', 'cx', 'octs', 'bpm', 'slots', 'orders', 'slot', 'layout', 'rackSel', 'rack', 'punchMap', 'shape', 'rate', 'gate', 'swing', 'prog', 'drums', 'drumLv', 'key', 'mode', 'progIdx', 'progSig', 'auto', 'ownChords', 'src', 'notes', 'mono', 'poly', 'chance', 'ghost', 'drift', 'machSeed', 'presetName', 'cbars', 'level', 'evo', 'plen', 'user', 'ustep'];
 /* every saved value is checked on the way in: a damaged or older save can change a setting back to its default, never break the game */
 const int = (v, lo, hi, d) => { if (typeof v !== 'number' && (typeof v !== 'string' || v.trim() === '')) return d; v = Math.round(+v); return Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : d };
 /* a list of chords as it comes out of storage, made safe: real notes only, each chord brought home by whole octaves (an older version let a chord
@@ -149,6 +149,7 @@ function applySettings(o, live) { o = slotsFrom(o);
     // direction and groove are saved by name, so adding a new one to the list can never shift an old save (older saves stored the position)
     const di = R.DIRECTIONS.findIndex(d => d.id === o.dirId), pi = R.PATTERNS.findIndex(d => d.id === o.patId);
     S.dir = di >= 0 ? di : int(o.dir, 0, R.DIRECTIONS.length - 1, 0); S.pattern = pi >= 0 ? pi : int(o.pattern, 0, R.PATTERNS.length - 1, 0);
+    { const ub = R.PATTERNS.findIndex(d => d.id === o.ubaseId), ok = ub >= 0 && Array.isArray(o.ustep) && o.ustep.length === R.PATTERNS[ub].grid; S.ubase = ok ? ub : 0; S.ustep = ok ? o.ustep.map(v => v ? 1 : 0) : null; S.user = ok && o.user === true; if (S.user) S.pattern = ub }   // (Build 72) USER, its steps and its groove's clock
     S.cx = int(o.cx, 1, 8, 1); S.bpm = int(o.bpm, 40, 240, 112); S.rate = int(o.rate, 0, 2, 1); S.gate = int(o.gate, 0, 10, 5); S.swing = int(o.swing, 0, 7, 0); S.poly = int(o.poly, 0, 3, 0); S.chance = int(o.chance, 0, 10, 0); S.ghost = int(o.ghost, 0, 9, 0); S.drift = int(o.drift, 0, 10, 0); S.machSeed = int(o.machSeed, 1, 2e9, 1); S.evo = int(o.evo, 0, 10, 0); S.plen = [2, 4, 8].includes(o.plen) ? o.plen : 1; S.level = int(o.level, -12, 6, 0); au.setLevel(S.level); S.presetName = String(o.presetName || '').toUpperCase().replace(/[^A-Z0-9 \-]/g, '').slice(0, 20).trim();
     { const cc = cleanChords(o.slots, o.orders); if (cc) { S.slots = cc.slots; S.orders = cc.orders } }
     if (o.ownChords !== undefined) S.ownChords = o.ownChords && typeof o.ownChords === 'object' ? cleanChords(o.ownChords.slots, o.ownChords.orders) : null;   // (a SAVE carries no tucked-away chords: loading one leaves yours where they are)
@@ -181,7 +182,7 @@ function applySettings(o, live) { o = slotsFrom(o);
     if (live) au.setTempo(S.bpm); else au.bpm = S.bpm;
 }
 let lastSaved = '';
-function saveSettings() { try { const o = {sv: 2}, pv = S.test || S.hear || null, own = (pv && pv.p) || null; SAVED.forEach(k => o[k] = own && PATCH.includes(k) && own[k] !== undefined ? own[k] : S[k]);   /* (Build 66 audit) during HEAR or TEST your own sound is the one kept */ o.progName = progNow(); o.dirId = R.DIRECTIONS[S.dir].id; o.patId = R.PATTERNS[S.pattern].id; o.wets = au.wets; o.fxp = au.fxp; if (own) { for (const k of ['progName', 'dirId', 'patId', 'wets']) if (own[k] !== undefined) o[k] = own[k]; if (pv.own !== undefined) o.ownChords = pv.own }   /* (Build 67 audit) and its direction, groove, progression and effects, which are stored by name beside the list above, and the chords tucked away in CHANGES */ const j = JSON.stringify(o); if (j !== lastSaved) { localStorage.setItem(SAVE_KEY, j); lastSaved = j } } catch (e) {} }
+function saveSettings() { try { const o = {sv: 2}, pv = S.test || S.hear || null, own = (pv && pv.p) || null; SAVED.forEach(k => o[k] = own && PATCH.includes(k) && own[k] !== undefined ? own[k] : S[k]);   /* (Build 66 audit) during HEAR or TEST your own sound is the one kept */ o.progName = progNow(); o.dirId = R.DIRECTIONS[S.dir].id; o.patId = R.PATTERNS[S.pattern].id; o.ubaseId = R.PATTERNS[S.ubase] ? R.PATTERNS[S.ubase].id : ''; o.wets = au.wets; o.fxp = au.fxp; if (own) { for (const k of ['progName', 'dirId', 'patId', 'ubaseId', 'wets']) if (own[k] !== undefined) o[k] = own[k]; if (pv.own !== undefined) o.ownChords = pv.own }   /* (Build 67 audit) and its direction, groove, progression and effects, which are stored by name beside the list above, and the chords tucked away in CHANGES */ const j = JSON.stringify(o); if (j !== lastSaved) { localStorage.setItem(SAVE_KEY, j); lastSaved = j } } catch (e) {} }
 /* VISUAL (Build 61: the drawn handheld always stays in view unless full screen is picked, on its own page of the menu):
    THE HANDHELD or 4:3 FULL SCREEN, picked on the VISUAL page (or F on a keyboard) and kept. A controller no longer switches it. Until
    one is picked, a handheld with its own buttons and an installed app on a landscape screen start full screen (they are the handheld); everything else shows the handheld. */
@@ -236,8 +237,8 @@ function loadFactory(i) { const f = FACTORY[i]; if (!f) return;   // chosen by h
 /* SAVES (Zac 12-15): 99 slots (Build 67 audit: the count and the dials had grown) that each keep a whole sound exactly as it was when it was saved — engine, sound and its dials, groove, rate,
    gate, swing, direction, level, range, tempo, every chord and every effect level. They live in their own store, apart from the settings, and every
    value is checked again on the way back in, so a damaged slot can never break the instrument. */
-const SAVES_KEY = 'arpcade.saves.v1', NSAVES = 99, SAVE_ROWS = 9, SAVE_Y = 77.5, SAVE_ROW = 10, PATCH = ['rackSel', 'punchMap', 'dfx', 'engine', 'sound', 'pattern', 'dir', 'cx', 'octs', 'bpm', 'slots', 'orders', 'slot', 'shape', 'rate', 'gate', 'swing', 'prog', 'drums', 'drumLv', 'key', 'mode', 'progIdx', 'progSig', 'auto', 'mono', 'src', 'notes', 'poly', 'chance', 'ghost', 'drift', 'machSeed', 'presetName', 'cbars', 'level', 'evo', 'plen'];   // (2.42.2: a save keeps each sound's MONO / POLY, and the NOTES you lit)
-function capture() { const o = {sv: 2}; PATCH.forEach(k => o[k] = S[k]); o.progName = progNow(); o.dirId = R.DIRECTIONS[S.dir].id; o.patId = R.PATTERNS[S.pattern].id; o.wets = au.wets; o.fxp = au.fxp; if (machOn() && mst.key && mst.r) o.mach = {key: mst.key, r: mst.r}; return JSON.parse(JSON.stringify(o)) }   // (Build 60) a machine's grown loop is part of the save
+const SAVES_KEY = 'arpcade.saves.v1', NSAVES = 99, SAVE_ROWS = 9, SAVE_Y = 77.5, SAVE_ROW = 10, PATCH = ['rackSel', 'punchMap', 'dfx', 'engine', 'sound', 'pattern', 'dir', 'cx', 'octs', 'bpm', 'slots', 'orders', 'slot', 'shape', 'rate', 'gate', 'swing', 'prog', 'drums', 'drumLv', 'key', 'mode', 'progIdx', 'progSig', 'auto', 'mono', 'src', 'notes', 'poly', 'chance', 'ghost', 'drift', 'machSeed', 'presetName', 'cbars', 'level', 'evo', 'plen', 'user', 'ustep'];   // (2.42.2: a save keeps each sound's MONO / POLY, and the NOTES you lit)
+function capture() { const o = {sv: 2}; PATCH.forEach(k => o[k] = S[k]); o.progName = progNow(); o.dirId = R.DIRECTIONS[S.dir].id; o.patId = R.PATTERNS[S.pattern].id; o.ubaseId = R.PATTERNS[S.ubase] ? R.PATTERNS[S.ubase].id : ''; o.wets = au.wets; o.fxp = au.fxp; if (machOn() && mst.key && mst.r) o.mach = {key: mst.key, r: mst.r}; return JSON.parse(JSON.stringify(o)) }   // (Build 60) a machine's grown loop is part of the save
 /* what a slot's card and row show, worked out once when the slot is read or written */
 function patchInfo(p) { try { p = slotsFrom(p); const e = int(p.engine, 0, 2, 0), sn = int((p.sound || [])[e], 0, NSOUND.length - 1, 0), pat = R.PATTERNS.find(d => d.id === p.patId), dir = R.DIRECTIONS.find(d => d.id === p.dirId), cx = int(p.cx, 1, 8, 1);
     const back = progBack(p, int(p.key, 0, 11, 9), int(p.mode, 0, 1, 1)), chords = /* (Build 67 audit) only chords made safe are named, as LOAD will make them: a slot holding things that are not notes froze this page */ ((back || cleanChords(p.slots) || {}).slots || []).map(c => T.nameChord(c, {key: int(p.key, 0, 11, 9), mode: int(p.mode, 0, 1, 1)}).name), fx = [];
@@ -521,6 +522,7 @@ function applyFactory(f) { S.src = 0; S.lab = -1; S.drums = 0; S.presetName = f.
   const ps = T.progsFor(S.mode), nm = S.mode ? f.min : f.maj,   /* (your key and scale stay: the preset names a progression for each) */ pi = T.progIndex(S.mode, nm); stashOwn(); S.progIdx = pi >= 0 ? pi : 0; applyProg();
   S.engine = f.eng; S.sound[S.engine] = f.snd; S.shape[S.engine][S.sound[S.engine]] = (f.shape || [5, 5, 5, 5]).slice(); S.cx = f.cx; S.rate = f.rate; S.gate = f.gate; S.swing = f.swing || 0;
   S.dir = Math.max(0, R.DIRECTIONS.findIndex(d => d.id === f.dir)); S.pattern = Math.max(0, R.PATTERNS.findIndex(p => p.id === f.pat));
+  { const st = typeof f.steps === 'string' && /^[01]+$/.test(f.steps) && f.steps.length === R.PATTERNS[S.pattern].grid ? f.steps : ''; S.user = !!st; if (st) { S.ustep = [...st].map(Number); S.ubase = S.pattern } }   // (Build 72) a preset with its own steps
   S.drift = f.drift || 0; S.machSeed = f.seed || 1; mst.key = ''; pickNew(); S.evo = f.evo || 0; S.plen = [2, 4, 8].includes(f.plen) ? f.plen : 1; S.poly = f.poly || 0; S.chance = f.chance || 0; S.ghost = f.ghost || 0;
   S.mono[f.eng][f.snd] = (f.mono === undefined ? monoDef(f.eng, f.snd) : f.mono) ? 1 : 0;   // (Build 66 audit) no voice written: the sound's own   // (Build 56) its voice and its keyboards, as designed
   if (f.octs) { S.octs = [0, 1, 2].map(q => f.octs[q] === undefined ? null : f.octs[q]); S.octSel = 0; S.octMem = [0, 1, 2].map(q => f.octs[q] === undefined ? f.octs[0] + q : f.octs[q]) } else loadRange(); soundSwitch();
@@ -534,7 +536,7 @@ function applyFactory(f) { S.src = 0; S.lab = -1; S.drums = 0; S.presetName = f.
    stay as they were). The randomizer then uses it too. Kept in the browser; on the artifact they are also written to its database,
    and on a handheld to its log (ARPCADE FACTORY SAVE); they are read back and written into the game for good. */
 const FAC_EDIT_KEY = 'arpcade.factory.edits.v1', FAC_ORIG = JSON.parse(JSON.stringify(FACTORY));
-const FAC_FIELDS = ['bpm', 'eng', 'snd', 'shape', 'mono', 'octs', 'dir', 'drift', 'seed', 'cx', 'pat', 'rate', 'gate', 'swing', 'maj', 'min', 'poly', 'chance', 'ghost', 'evo', 'plen', 'lv', 'fx'];
+const FAC_FIELDS = ['bpm', 'eng', 'snd', 'shape', 'mono', 'octs', 'dir', 'drift', 'seed', 'cx', 'pat', 'rate', 'gate', 'swing', 'maj', 'min', 'poly', 'chance', 'ghost', 'evo', 'plen', 'lv', 'fx', 'steps'];
 let facEdits = (() => { try { const o = JSON.parse(localStorage.getItem(FAC_EDIT_KEY) || '{}'); return o && typeof o === 'object' && !Array.isArray(o) ? o : {} } catch (e) { return {} } })();
 /* (Build 66 audit) an edit read back from storage or the artifact's shared copy is checked field by field before it can reach the instrument: a value
    out of range or of the wrong kind is left as designed, and an effect the game no longer has is dropped */
@@ -543,7 +545,7 @@ function edSafe(e, k) { const v = e[k], n = x => typeof x === 'number' && Number
     case 'shape': return Array.isArray(v) && v.length >= 4 && v.length <= 9 && v.every(x => Number.isInteger(x) && inr(x, 0, 10)); case 'fx': return Array.isArray(v) && v.every(x => Array.isArray(x) && typeof x[0] === 'string' && x[0] in au.wets && inr(x[1], x[0] === 'djf' ? -100 : 0, 100));
     case 'octs': return Array.isArray(v) && v.length >= 1 && v.length <= 3 && v.every(x => x === null || (Number.isInteger(x) && inr(x, -3, 3))) && v.some(x => x !== null);
     case 'lv': return inr(v, -12, 6); case 'rate': case 'gate': case 'swing': case 'poly': case 'chance': case 'ghost': case 'drift': case 'seed': { const top = {rate: R.RATES.length - 1, gate: R.GATES.length - 1, swing: R.SWINGS.length - 1, poly: 3, chance: 10, ghost: 9, drift: 10, seed: 2e9}; return Number.isInteger(v) && inr(v, k === 'seed' ? 1 : 0, top[k]) }   /* (Build 67 audit) each inside its own control's range (they were all let through up to 999: a RATE of 7 stopped the picture and the sound), a whole-number engine, at least one keyboard on, no effect below zero but the FILTER, a progression the game has */
-    case 'evo': return Number.isInteger(v) && inr(v, 0, 10); case 'plen': return [1, 2, 4, 8].includes(v);   /* (Build 69) EVOLUTION a whole number 0-10, LENGTH 1, 2, 4 or 8 bars */
+    case 'evo': return Number.isInteger(v) && inr(v, 0, 10); case 'plen': return [1, 2, 4, 8].includes(v); case 'steps': return typeof v === 'string' && /^[01]{0,16}$/.test(v);   /* (Build 69) EVOLUTION a whole number 0-10, LENGTH 1, 2, 4 or 8 bars */
     case 'dir': return R.DIRECTIONS.some(d => d.id === v); case 'pat': return R.PATTERNS.some(p => p.id === v); case 'maj': case 'min': return T.progIndex(k === 'maj' ? 0 : 1, v) >= 0; case 'mono': return typeof v === 'boolean' || v === 0 || v === 1;
     default: return v !== null && typeof v !== 'function' } }
 function facApplyEdits() { FACTORY.forEach((f, i) => { let e = facEdits[f.name]; FAC_FIELDS.forEach(k => { if (!(k in FAC_ORIG[i])) delete f[k] }); /* (Build 69) an edit taken back leaves none of its values behind (EVOLUTION, LENGTH) */ Object.assign(f, JSON.parse(JSON.stringify(FAC_ORIG[i]))); if (e && typeof e === 'object' && edSafe(e, 'eng') && e.sv !== 2 && e.snd !== undefined) e = Object.assign({}, e, {snd: Number.isInteger(e.snd) && e.snd >= 0 && e.snd <= 12 ? slotOfB(e.eng, e.snd) : undefined});   /* (Build 67 audit) an edit kept before the ENGINE's 33 (no sv) holds the engine's own sound number: moved to its place, as a save's is */
@@ -553,9 +555,9 @@ facApplyEdits();
 function factoryOf(i) { return presetOf(FACTORY[i]) }
 function presetOf(f) { const e = S.engine, s = S.sound[e], ps = T.progsFor(S.mode), pn = (ps[S.progIdx] && ps[S.progIdx].name) || (S.mode ? f.min : f.maj), octs = S.octs.slice(); while (octs.length > 1 && octs[octs.length - 1] === null) octs.pop();
   return {bpm: S.bpm, eng: e, snd: s, shape: S.shape[e][s].slice(), mono: !!S.mono[e][s], octs, dir: R.DIRECTIONS[S.dir].id, drift: S.drift || 0, seed: S.machSeed || 1, cx: S.cx, pat: R.PATTERNS[S.pattern].id,
-    rate: S.rate, gate: S.gate, swing: S.swing || 0, maj: S.mode ? f.maj : pn, min: S.mode ? pn : f.min, poly: S.poly || 0, chance: S.chance || 0, ghost: S.ghost || 0, evo: S.evo || 0, plen: S.plen || 1, lv: S.level || 0,
+    rate: S.rate, gate: S.gate, swing: S.swing || 0, maj: S.mode ? f.maj : pn, min: S.mode ? pn : f.min, poly: S.poly || 0, chance: S.chance || 0, ghost: S.ghost || 0, evo: S.evo || 0, plen: S.plen || 1, lv: S.level || 0, steps: S.user && S.ustep ? S.ustep.join('') : '',
     fx: Object.keys(au.wets).filter(id => au.wets[id] !== 0).sort().map(id => [id, au.wets[id]])} }   // (Build 66 audit: !== 0 — a low-pass FILTER is negative)
-function facNorm(f) { const o = {}; FAC_FIELDS.forEach(k => o[k] = f[k]); o.shape = SHAPE_DEF.map((d, k) => shv(o.shape || [5, 5, 5, 5], k)); /* (Build 66) four dials or nine, read the same */ o.mono = o.mono === undefined ? !!monoDef(o.eng, o.snd) : !!o.mono; ['drift', 'swing', 'poly', 'chance', 'ghost', 'evo', 'lv'].forEach(k => o[k] = o[k] || 0); o.plen = o.plen || 1; o.seed = o.seed || 1; o.fx = (o.fx || []).filter(x => x[1] !== 0).map(x => x.slice()).sort((a, b) => a[0] < b[0] ? -1 : 1); return JSON.stringify(o) }
+function facNorm(f) { const o = {}; FAC_FIELDS.forEach(k => o[k] = f[k]); o.shape = SHAPE_DEF.map((d, k) => shv(o.shape || [5, 5, 5, 5], k)); /* (Build 66) four dials or nine, read the same */ o.mono = o.mono === undefined ? !!monoDef(o.eng, o.snd) : !!o.mono; ['drift', 'swing', 'poly', 'chance', 'ghost', 'evo', 'lv'].forEach(k => o[k] = o[k] || 0); o.plen = o.plen || 1; o.seed = o.seed || 1; o.steps = o.steps || ''; o.fx = (o.fx || []).filter(x => x[1] !== 0).map(x => x.slice()).sort((a, b) => a[0] < b[0] ? -1 : 1); return JSON.stringify(o) }
 /* the preset on the cursor is the one you loaded, you are not just hearing it, and it has changed since */
 const facChanged = () => OWNER && S.bank && !S.hear && lastRecipe === S.facSel && !!FACTORY[S.facSel] && facNorm(factoryOf(S.facSel)) !== facNorm(FACTORY[S.facSel]);
 function facSave(i) { const f = FACTORY[i]; if (!f) return false; const e = Object.assign(factoryOf(i), {at: new Date().toISOString(), sv: 2}); facEdits[f.name] = e;   // (sv 2: its sound is a place among the 33)
@@ -874,7 +876,26 @@ function advance(st, n, L, tick) { const keep = () => { st.sn = [[n, JSON.string
 const mst = {key: ''};   // the running machine's memory (plain numbers and arrays only: an EXPORT and a USER save copy it as JSON)
 function machState(id, L) { L = L || 16; const key = id + ':' + S.machSeed + ':' + L;
   if (mst.key !== key) { for (const k in mst) delete mst[k]; mst.key = key; mst.r = {}; MM[id].init(mst.r, S.machSeed, L) } return mst }
-const machOwn = (id, L) => { const M = MM[id]; if (!M) return false; return typeof M.own === 'function' ? !!M.own(machState(id, L).r) : !!M.own };   // makes its own rhythm: plays every step, chooses its own rests
+/* (Build 72, Zac 12-21: "You've got the 16 squares on the pattern page when notes play, but I'm not capable of clicking those on or off. Shouldn't
+   that be possible?" · "instead of the word mine, can it just say custom or user?") USER: the steps drawn by hand. A tap (or A) on a step copies the
+   steps you see into USER and turns that one; USER then plays exactly those steps on its groove's clock (ubase: its grid and its swing). COMPLEXITY
+   keeps its other jobs (the extra lanes, the octave leaps, the ratchets) but no longer rewrites them, and a machine plays its notes on them instead of
+   choosing its own steps. Any groove picked from the list goes back to the generated ones; USER, picked again, brings your steps back. */
+const userSig = () => S.user && S.ustep ? S.ustep.join('') : '', userMemo = {k: '', L: null};
+function lanesNow(cx) { const c = cx == null ? S.cx : cx, L = R.lanesFor(S.pattern, c, S.poly); if (!S.user || !S.ustep) return L;
+  const k = S.pattern + '|' + c + '|' + (S.poly | 0) + '|' + userSig(); if (userMemo.k === k) return userMemo.L;
+  const l0 = L.lanes[0], U = {grid: L.grid, swing: L.swing, lanes: [Object.assign({}, l0, {hits: Array.from({length: l0.n}, (_, i) => S.ustep[i] ? 1 : 0), user: true})].concat(L.lanes.slice(1))};
+  userMemo.k = k; userMemo.L = U; return U }
+/* the steps as you see them now (a machine's own, or this bar's with LENGTH or EVOLUTION), the whole bar long (under a METER the rest of it from the groove) */
+function userSeed() { const l0 = R.lanesFor(S.pattern, S.cx, S.poly).lanes[0], full = R.lanesFor(S.pattern, S.cx, 0).lanes[0].hits, mo = machOn(), mh = mo ? machSteps(mo) : S.plen > 1 || S.evo ? (heardPass() || {}).hits || null : null;
+  return Array.from({length: R.PATTERNS[S.pattern].grid}, (_, k) => (k < l0.n ? (mh ? mh[k] : l0.hits[k]) : full[k]) ? 1 : 0) }
+function userOn() { if (S.user) return; if (!(S.ustep && R.PATTERNS[S.ubase] && S.ustep.length === R.PATTERNS[S.ubase].grid)) { S.ubase = S.pattern; S.ustep = userSeed() } S.pattern = S.ubase; S.user = true }
+function userStep(i) { if (!S.user) { S.ubase = S.pattern; S.ustep = userSeed(); S.user = true }
+  const n = lanesNow().lanes[0].n; if (!(i >= 0 && i < n)) return; S.ustep[i] = S.ustep[i] ? 0 : 1; S.scur = i; if (!S.ustep.slice(0, n).some(v => v)) toast('LIGHT SOME STEPS') }
+/* which step is under a click or a finger on PATTERN (the cells as pgPattern draws them; between two, the nearer) */
+function stepAt(x, y) { if (y < 21 || y > 38) return -1; const n = lanesNow().lanes[0].n, grp = n % 4 === 0 && n <= 32 ? 4 : n, ng = Math.ceil(n / grp), gap = ng > 1 ? 5.25 : 0, cw = (186.5 - 2 - gap * (ng - 1)) / n;
+  let best = -1, bd = 1e9; for (let k = 0; k < n; k++) { const c = 7.5 + k * cw + Math.floor(k / grp) * gap + cw / 2, d = Math.abs(x - c); if (d < bd) { bd = d; best = k } } return bd <= cw / 2 + gap / 2 + .5 ? best : -1 }
+const machOwn = (id, L) => { const M = MM[id]; if (!M || S.user) return false; return typeof M.own === 'function' ? !!M.own(machState(id, L).r) : !!M.own };   // makes its own rhythm: plays every step, chooses its own rests
 function machFresh(st, id, L, ph) { st.r = {}; MM[id].init(st.r, S.machSeed, L); if (ph === undefined) { delete st.ph; delete st.clk; delete st.sn } else { st.ph = ph; st.clk = -1; st.sn = [[0, JSON.stringify(st.r)]] } }   // (Build 69) a machine from its pattern number, on the phrase's clock (ph) or the bar's
 function machStep(id, n, pos, P, L, heard, heardAt, ph) { const M = MM[id]; if (!M || !P.length) return null; const st = machState(id, L), d = S.drift || 0;
   if (ph !== undefined ? st.ph !== ph || st.clk === undefined || (n <= st.clk && !(st.sn || []).some(x => x[0] <= n)) : st.ph !== undefined) machFresh(st, id, L, ph);   // (Build 69) LENGTH: afresh on every phrase line (n counts from it)
@@ -1208,10 +1229,10 @@ function stepDir(d) { const L = R.DIRECTIONS.length, was = machOn(); S.dir = (S.
    Stopped, it is the pass PLAY will start. hits[k]: step k sounds · notes[k]: the note it plays, or null. */
 const passMemo = {k: '', v: null};
 function machPass(id) { if (S.plen > 1 && !S.drift) return MM[id] ? heardPass() : null; const v = machPass1(id); return v && (S.evo || S.plen > 1) ? evoPass(v) : v }   // (Build 69) with LENGTH or EVOLUTION: the pass as heard
-function machPass1(id) { const P = pool(), ln = R.lanesFor(S.pattern, S.cx, S.poly).lanes[0], Ln = ln.n, M = MM[id]; if (!M || !P.length) return null;
-  const lm = machState(id, Ln), own = machOwn(id, Ln), rest = chanceRests(ln, own, id), ph = phraseSteps(R.lanesFor(S.pattern, S.cx, S.poly)), hd = t => { const p = (ph ? t % ph : t) % Ln; return !!((ln.hits[p] || own) && !rest(p)) }, d = S.drift || 0;
+function machPass1(id) { const P = pool(), ln = lanesNow().lanes[0], Ln = ln.n, M = MM[id]; if (!M || !P.length) return null;
+  const lm = machState(id, Ln), own = machOwn(id, Ln), rest = chanceRests(ln, own, id), ph = phraseSteps(lanesNow()), hd = t => { const p = (ph ? t % ph : t) % Ln; return !!((ln.hits[p] || own) && !rest(p)) }, d = S.drift || 0;
   const go = S.playing && lm.clk !== undefined && lm.sn && lm.sn.length, hs = go ? live().step : -1, f0 = go ? Math.max(0, hs < 0 ? lm.clk : Math.min(hs, lm.clk)) : 0, p0 = f0 - f0 % Ln;   // the pass that holds the step being heard
-  const s = go ? lm.sn.filter(x => x[0] <= p0).pop() || lm.sn[0] : null, key = [id, S.machSeed, Ln, p0, S.plen, d, S.chance, S.pattern, S.cx, S.poly, S.engine, S.slot, P.join(), go ? s[0] + s[1] : lm.clk + JSON.stringify(lm.r)].join('|');
+  const s = go ? lm.sn.filter(x => x[0] <= p0).pop() || lm.sn[0] : null, key = [id, S.machSeed, Ln, p0, S.plen, d, S.chance, S.pattern, userSig(), S.cx, S.poly, S.engine, S.slot, P.join(), go ? s[0] + s[1] : lm.clk + JSON.stringify(lm.r)].join('|');
   if (passMemo.k === key) return passMemo.v;
   const st = go ? {r: JSON.parse(s[1]), clk: s[0] - 1, sn: [[s[0], s[1]]]} : deep(lm), hits = Array(Ln).fill(false), notes = Array(Ln).fill(null);
   for (let t = go ? s[0] : 0; t < p0 + Ln; t++) { advance(st, t, Ln, (r, tt) => M.tick(r, tt, Ln, d, hd(tt), P)); if (t < p0 || !hd(t)) continue;   // (a machine begun after this pass's first step: the steps before it stay dark)
@@ -1225,16 +1246,16 @@ function machFigure(id, pass) { const v = pass || machPass(id), ms = [], at = []
 function machSteps(id) { const v = machPass(id); return v && v.hits }
 /* (Build 69) the pass as heard with LENGTH or EVOLUTION on: the lane's pass holding the step being heard, played dry (from the phrase line with LENGTH) on copies of the memories */
 const dryMemo = {k: '', h: [], m: []};
-function dryPass(from, s0, Ln) { const L = R.lanesFor(S.pattern, S.cx, S.poly), P = pool(), order = drawnOrder(); if (!P.length) return null; const span = (phraseSteps(L) || s0 - from) + Ln;   // (Build 69) with LENGTH the whole phrase is played once, its passes read from it
-  const key = [from, span, S.dir, S.machSeed, S.drift, S.chance, S.pattern, S.cx, S.poly, S.rate, S.engine, S.evo, S.plen, P.join(), order.join(), mst.key].join('|');
+function dryPass(from, s0, Ln) { const L = lanesNow(), P = pool(), order = drawnOrder(); if (!P.length) return null; const span = (phraseSteps(L) || s0 - from) + Ln;   // (Build 69) with LENGTH the whole phrase is played once, its passes read from it
+  const key = [from, span, S.dir, S.machSeed, S.drift, S.chance, S.pattern, userSig(), S.cx, S.poly, S.rate, S.engine, S.evo, S.plen, P.join(), order.join(), mst.key].join('|');
   if (dryMemo.k !== key) { const keepM = JSON.stringify(mst), keepL = JSON.stringify(LEAK), rh = renderHold, h = Array(span).fill(false), m = Array(span).fill(null), pk = new R.Picker(), shape = shapeNow(); renderHold = {clk: -1};   // (DRIFT's morph as it stands: nothing new is morphed by a dry run)
     try { for (let k = from; k < from + span; k++) emitStep(k, k, 1, L, P, order, shape, pk, () => {}, e => { if (e.lane === 0 && e.t === k && !h[k - from]) { h[k - from] = true; m[k - from] = e.midi } }, null) }
     finally { renderHold = rh; const o = JSON.parse(keepM); for (const q in mst) delete mst[q]; Object.assign(mst, o); Object.assign(LEAK, JSON.parse(keepL)) }
     Object.assign(dryMemo, {k: key, h, m}) }
   const o = s0 - from; return {hits: dryMemo.h.slice(o, o + Ln), notes: dryMemo.m.slice(o, o + Ln), len: Ln, n0: s0} }
-function heardPass() { const L = R.lanesFor(S.pattern, S.cx, S.poly), Ln = L.lanes[0].n, ph = phraseSteps(L), a = S.playing ? Math.max(0, live().step) : 0, s0 = a - (ph ? a % ph : a) % Ln; return dryPass(ph ? a - a % ph : s0, s0, Ln) }
+function heardPass() { const L = lanesNow(), Ln = L.lanes[0].n, ph = phraseSteps(L), a = S.playing ? Math.max(0, live().step) : 0, s0 = a - (ph ? a % ph : a) % Ln; return dryPass(ph ? a - a % ph : s0, s0, Ln) }
 /* (Build 69) a machine's pass with LENGTH's answers and EVOLUTION's touches laid on (a LOCKED machine on a phrase is played dry instead) */
-function evoPass(v) { const L = R.lanesFor(S.pattern, S.cx, S.poly), P = pool(), pb = barSteps(L), ph = phraseSteps(L), hits = v.hits.slice(), notes = v.notes.slice();
+function evoPass(v) { const L = lanesNow(), P = pool(), pb = barSteps(L), ph = phraseSteps(L), hits = v.hits.slice(), notes = v.notes.slice();
   for (let k = 0; k < v.len; k++) { const n = v.n0 + k; if (ph && hits[k] && P.length) notes[k] = phraseXf([notes[k]], Math.floor(n % ph / pb), n % pb, pb, P, () => remHits(n, L), bassLow(n, L, P))[0]; const e = evoAt(n, L), tc = e && e.t; if (!tc) continue;
     if (hits[k]) { if (tc.hop) notes[k] = hopOf([notes[k]], tc.hop, P)[0]; if (tc.nb) notes[k] = toneStep(notes[k], tc.nb, P) } else if (tc.add && P.length) { hits[k] = true; notes[k] = evoNote(tc, v.n0 + k, P) } }
   return Object.assign({}, v, {hits, notes}) }
@@ -1259,7 +1280,7 @@ function chanceRests(ln, own, id) { const ch = S.chance || 0, sd = S.machSeed % 
 /* (Build 69) LENGTH: a phrase of 1, 2, 4 or 8 bars — above 1 the lanes, the note picker and a LOCKED machine start again on the phrase line, so it comes round exactly (DRIFT up still evolves it), and the later bars answer the first; at 1 none of this runs */
 const PLENS = [1, 2, 4, 8];
 const barSteps = L => Math.round(L.grid / R.RATES[S.rate].mul), phraseSteps = L => S.plen > 1 ? barSteps(L) * S.plen : 0;   // (Build 69) the arp's steps in a bar, in a phrase (0: no phrase)
-const stepIn = (s, len) => { const ph = phraseSteps(R.lanesFor(S.pattern, S.cx, S.poly)); return (ph ? s % ph : s) % len };   // (Build 69) where step s stands in a figure of len steps
+const stepIn = (s, len) => { const ph = phraseSteps(lanesNow()); return (ph ? s % ph : s) % len };   // (Build 69) where step s stands in a figure of len steps
 const phraseHome = pk => { pk.i = 0; pk.walk = 0; pk.seed = 1234567; pk.bag = null; pk.onceKey = null };   // (Build 69) the note picker as on a fresh start
 /* (Build 69) a phrase's bars: the first states the figure · A answers it one chord tone up · B answers it upside down · L lifts the second half an octave · T its last one or two notes step toward home (Build 71: no run) */
 const PHRASE = {2: ['', 'AT'], 4: ['', 'A', 'L', 'AT'], 8: ['', 'A', '', 'AL', '', 'B', 'L', 'AT']};
@@ -1278,7 +1299,7 @@ function phraseXf(ns, b, q, pb, P, rem, low) { const w = (PHRASE[S.plen] || [])[
 /* (Build 71) EVOLUTION 0–10, the subtle way: once you know the pattern, one thing in a bar is different — a note moved to the neighbouring chord tone or its octave, one quiet chord tone on an empty weak step, an accent moved, one note a little shorter or longer — and the bar after is home again. Never a stutter, a roll, a fill or a new rhythm. EVO_Q bars in 16 vary; the downbeat is never touched; the integer hash of bar, step and VARIATION decides */
 const EVO_Q = [0, 1, 1.5, 2, 4, 5, 6, 8, 10, 12, 14];
 const evoMemo = {k: '', bars: {}, blocks: {}};
-function evoBlock(B) { const k = [S.evo, S.machSeed, S.plen, S.pattern, S.cx, S.poly, S.rate, S.chance, S.dir].join(); if (evoMemo.k !== k || Object.keys(evoMemo.bars).length > 512) { evoMemo.k = k; evoMemo.bars = {}; evoMemo.blocks = {} }
+function evoBlock(B) { const k = [S.evo, S.machSeed, S.plen, S.pattern, userSig(), S.cx, S.poly, S.rate, S.chance, S.dir].join(); if (evoMemo.k !== k || Object.keys(evoMemo.bars).length > 512) { evoMemo.k = k; evoMemo.bars = {}; evoMemo.blocks = {} }
   if (evoMemo.blocks[B]) return evoMemo.blocks[B]; const v = S.evo, sd = S.machSeed, Lp = S.plen, pick = [], w = b => Lp > 1 ? (b % Lp === Lp - 1 ? 3 : b % Lp ? 2 : 1) : b % 4 === 3 ? 3 : b % 2 ? 2 : 1;
   for (let b = 16 * B; b < 16 * B + 16; b++) if (b % 8) pick.push(b);
   const want = Math.floor(EVO_Q[v]) + (EVO_Q[v] % 1 && B % 2 ? 1 : 0); pick.sort((a, b) => hashI(a, 0xE70, sd) / w(a) - hashI(b, 0xE70, sd) / w(b));
@@ -1331,13 +1352,13 @@ function emitStep(n, t0, step, L, P, order, shape, pk, note, event, tAt) { const
    twice over and the second time is kept, so the echoes and tails of its end already lie under its start and it loops without a seam. Only the
    instrument's own sound engine is in the render: the intro and menu sound effects never pass through here. */
 const EXPORT_BARS = [1, 2, 4, 8];
-function loopPlan() { const L = R.lanesFor(S.pattern, S.cx, S.poly), grid = L.grid, step = stepSeconds(grid, true), perBar = Math.round(grid / R.RATES[S.rate].mul), bars = Math.max(EXPORT_BARS[S.exportBars], S.plen || 1), barSec = perBar * step; return {L, grid, step, perBar, bars, barSec, secs: bars * barSec} }   // (Build 69) at least one whole phrase of LENGTH
+function loopPlan() { const L = lanesNow(), grid = L.grid, step = stepSeconds(grid, true), perBar = Math.round(grid / R.RATES[S.rate].mul), bars = Math.max(EXPORT_BARS[S.exportBars], S.plen || 1), barSec = perBar * step; return {L, grid, step, perBar, bars, barSec, secs: bars * barSec} }   // (Build 69) at least one whole phrase of LENGTH
 function exportName() { const b = loopPlan().bars, safe = x => x.replace(/×/g, 'x').replace(/♯/g, '#').replace(/♭/g, 'b').replace(/[^A-Za-z0-9#]+/g, '-').replace(/^-|-$/g, '');
   const tonal = S.auto && S.slots.length > 1 ? T.keyName(S.key, S.mode).split(' ')[0] + (S.mode ? 'm' : '') : chordName();   // chords that step on by themselves: the file is named by the key; one chord: by the chord
   return 'ARPCADE_' + safe(labPage() ? labPage().name : slotName(S.engine, S.sound[S.engine])) + '_' + safe(tonal) + '_' + S.bpm + 'bpm_' + b + (b > 1 ? 'bars' : 'bar') }
 /* (Build 60) the notes a setting plays over some bars, without a sound — for the audits that choose and check the FACTORY's pattern numbers.
    The machine starts fresh from its pattern number (as when a preset loads) and plays on a copy of its memory. */
-function simNotes(bars, ev) { const L = R.lanesFor(S.pattern, S.cx, S.poly), perBar = Math.round(L.grid / R.RATES[S.rate].mul), keepM = JSON.stringify(mst), keepL = JSON.stringify(LEAK), slot0 = S.slot, out = [], P = pool(), order = drawnOrder(), pk = new R.Picker(), shape = shapeNow();
+function simNotes(bars, ev) { const L = lanesNow(), perBar = Math.round(L.grid / R.RATES[S.rate].mul), keepM = JSON.stringify(mst), keepL = JSON.stringify(LEAK), slot0 = S.slot, out = [], P = pool(), order = drawnOrder(), pk = new R.Picker(), shape = shapeNow();
   mst.key = ''; for (let k = 0; k < bars * perBar; k++) emitStep(k, k, 1, L, P, order, shape, pk, (t, m, v, d, o) => out.push({k, t, m, v, d, g: o && o.ghost ? 1 : 0}), ev || null, j => j);   // (Build 69) ev: the events too, for the tests
   const o = JSON.parse(keepM); for (const q in mst) delete mst[q]; Object.assign(mst, o); Object.assign(LEAK, JSON.parse(keepL)); S.slot = slot0; return {notes: out, perBar, P} }   // (Build 67 audit) the plain directions' DRIFT memory is put back too: a dry run leaves no trace
 let renderHold = null, barPk = null; const renderRelease = () => { renderHold = null };   // (Build 67 audit) renderHold {clk}: while an EXPORT is planned, DRIFT changes nothing after the live clock's last step (it used to be switched off for the whole file, which then lost what DRIFT had made of the loop) · barPk: the note picker as it stood on the last bar line
@@ -1408,9 +1429,9 @@ function drumTick(a, B, q, t, no, ds, sk, kv) { if (B.k.includes(q)) a.drum(t, 0
   if (B.u.includes(q)) a.drum(t, 8, .9, 0, sk); if (B.v.includes(q)) a.drum(t, 9, .85, 0, sk); if (B.j.includes(q)) a.drum(t, 10, .8, 0, sk); if (B.r.includes((q + 2) % 16)) a.drum(t, 11, 1, ds * 2, sk) }   // a reverse written on step q starts two steps before it and is cut right on q
 function schedule() {
   // the echoes are counted in the groove's own steps (a note you try with Y while stopped echoes in time too)
-  { const G = R.lanesFor(S.pattern, S.cx, S.poly); au.groove(G.grid === 12 ? 3 : 4, swingNow(G, G.grid) > .5) }
+  { const G = lanesNow(); au.groove(G.grid === 12 ? 3 : 4, swingNow(G, G.grid) > .5) }
   if (!S.playing) { diag.lastCall = 0; return }   // (Build 68) the time the music stands stopped is not a gap in the clock: the next call measures afresh
-  const L = R.lanesFor(S.pattern, S.cx, S.poly), grid = L.grid, step = stepSeconds(grid), swing = swingNow(L, grid), tick = tickSec(grid), mul = R.RATES[S.rate].mul, perBar = Math.round(grid / mul);   // perBar: the arp's steps in one bar of the groove (HALF half as many, DOUBLE twice)
+  const L = lanesNow(), grid = L.grid, step = stepSeconds(grid), swing = swingNow(L, grid), tick = tickSec(grid), mul = R.RATES[S.rate].mul, perBar = Math.round(grid / mul);   // perBar: the arp's steps in one bar of the groove (HALF half as many, DOUBLE twice)
   const now = au.now(), horizon = now + (arc.on && S.screen === 'arcade' && !arc.settings ? (arc.lead = Math.min(AR.LEAD, (arc.lead || .2) + .1)) : (arFar(), arc.lead = .2));   // 200 ms ahead: handheld timers can stall ~100 ms · (Build 66) ARCADE: 1.85 s, so every note is on the road before it sounds
   diag.calls++; const gap = performance.now() - diag.lastCall; if (diag.lastCall) diag.maxGap = Math.max(diag.maxGap, gap); diag.lastCall = performance.now();
   // a stall (device busy) must never be "caught up" by firing every missed note at once — skip ahead cleanly instead
@@ -1593,7 +1614,7 @@ const CTL = {
              TAIL) with VIBRATO. LEVEL is a dial like the rest: -12 … +6 dB, saved with the sound (the FACTORY presets use it to sit level) */
           ...SND_ROWS.map((k, p) => k === 'LEVEL' ? {n: 'LEVEL', k: 'value', repeat: true, get: () => S.level, step: d => { const v = clamp(S.level + d, -12, 6); if (v !== S.level) { S.level = v; au.setLevel(v) } }, put: i => { S.level = clamp(i - 12, -12, 6); au.setLevel(S.level) }, box: () => [SND2_X(p % 5) - 17.5, p < 5 ? 106 : 141, 35, 36]}
             : Object.assign(macro(SHAPE_NAMES[k], k), {k: 'value', box: () => [SND2_X(p % 5) - 17.5, p < 5 ? 106 : 141, 35, 36]}))],
-  PATTERN: [pickOf('GROOVE', () => R.PATTERNS.length, () => S.pattern, i => { S.pattern = i }, () => [2, -2, PW - 4, 15]),   // SIMPLE (the header)
+  PATTERN: [pickOf('GROOVE', () => R.PATTERNS.length + 1, () => S.user ? R.PATTERNS.length : S.pattern, i => { if (i >= R.PATTERNS.length) userOn(); else { S.user = false; S.pattern = i } }, () => [2, -2, PW - 4, 15]),   // SIMPLE (the header)
             ...[['RATE', 3, 'rate'], ['GATE', 11, 'gate'], ['SWING', 8, 'swing']].map(([n, c, key], i) => pickOf(n, () => c, () => S[key], v => { S[key] = v }, () => [6.5 + i * 64, 43, 58.5, 33])),
             /* (Build 69) how the rhythm lives over time: POLYMETER · CHANCE · GHOSTS, under RATE · GATE · SWING (they decide when, not which note) */
             pickOf('POLYMETER', () => 4, () => S.poly, i => { S.poly = i }, () => [6.5, 79, 58.5, 33]),
@@ -1604,7 +1625,10 @@ const CTL = {
             pickOf('EVOLUTION', () => 11, () => S.evo, i => { S.evo = i }, () => [103, 115, 90.5, 33], {stop: true}),
             /* COMPLEXITY 1–8 (Zac 12-16: "i should be able to click on complexity too ... on a device ... click complexity as a box and change the dial 1-8"):
                a click or a finger on a bar sets that level; on a controller ▲▼ reach it and ◀▶ step it, stopping at 1 and 8 */
-            pickOf('COMPLEXITY', () => 8, () => S.cx - 1, i => { S.cx = i + 1 }, () => [4.5, 151, PW - 9, 27.5], {row: {n: () => 8, at: () => S.cx - 1, go: i => { S.cx = i + 1 }, rect: i => [6.5 + i * 23.6, 160, 21.1, 18], hint: '◀▶ LEVEL · ▲▼ MOVE'}, stop: true, hit: (x, y) => y < 160 || (y < 167 && x < 64) ? -1 : clamp(Math.floor((x - 6.5) / 23.6), 0, 7)})],   // (Build 62) the value under its name, the bars below (Zac 12-17)
+            pickOf('COMPLEXITY', () => 8, () => S.cx - 1, i => { S.cx = i + 1 }, () => [4.5, 151, PW - 9, 27.5], {row: {n: () => 8, at: () => S.cx - 1, go: i => { S.cx = i + 1 }, rect: i => [6.5 + i * 23.6, 160, 21.1, 18], hint: '◀▶ LEVEL · ▲▼ MOVE'}, stop: true, hit: (x, y) => y < 160 || (y < 167 && x < 64) ? -1 : clamp(Math.floor((x - 6.5) / 23.6), 0, 7)}),
+            /* (Build 72) STEPS: a click or a finger turns a step on or off at once; on a controller A grabs the row, ◀▶ walk it, A turns a step, B is done */
+            {n: 'STEPS', k: 'keys', box: () => [4.5, 23, PW - 9, 17], cur: () => S.scur | 0, ehint: '◀▶ STEP · A ON/OFF · B DONE', hit: (x, y) => stepAt(x, y), toggle: i => userStep(i),
+             step: d => { if (Math.abs(d) > 1) return; const n = lanesNow().lanes[0].n; S.scur = (((S.scur | 0) + d) % n + n) % n }}],   // (Build 62) the value under its name, the bars below (Zac 12-17)
   /* WHICH NOTE: DIRECTION AND MACHINE IN ONE LIST (Build 66, Zac 12-18: "okay so please combine MACHINE and DIRECTION" — the GROOVE decides WHEN,
      and exactly one of the 16 directions or the 24 machines decides WHICH NOTE). The box steps through all 40, the directions first, then the
      machines; its label says which kind is playing. A machine's VARIATION (1–99, which version of its melody) sits under DRIFT. */
@@ -1814,7 +1838,7 @@ const hintOf = it => { const cs = ctlsOf(it), c = cs[S.ctl];
   /* (2.43) moving: the arrows go from box to box and change nothing · A grabs the box (orange) · then the arrows change it · A sets it · B puts it back */
   const hear = yHint(it);
   if (S.editing && c.k === 'cbars') return '◀▶ CHORD · ▲▼ BARS · A SET · B CANCEL';
-  if (S.editing) { if (c.k === 'keys') return '◀▶ KEY · ▲▼ OCTAVE · A ON/OFF · Y HEAR · B DONE'; if (c.k === 'lab') return '▲▼ PATCH · ◀▶ RATE · X ' + (S.test ? 'END TEST' : 'TEST') + ' · A DONE'; if (c.k === 'rate') return '◀▶ RATE · A DONE'; if (c.rateOf) return '▲▼ SOUND · ◀▶ RATE · X ' + (S.test ? 'END TEST' : 'TEST') + ' · A DONE'; return '▲▼◀▶ CHANGE · A SET · B CANCEL' + hear }
+  if (S.editing) { if (c.k === 'keys') return c.ehint || '◀▶ KEY · ▲▼ OCTAVE · A ON/OFF · Y HEAR · B DONE'; if (c.k === 'lab') return '▲▼ PATCH · ◀▶ RATE · X ' + (S.test ? 'END TEST' : 'TEST') + ' · A DONE'; if (c.k === 'rate') return '◀▶ RATE · A DONE'; if (c.rateOf) return '▲▼ SOUND · ◀▶ RATE · X ' + (S.test ? 'END TEST' : 'TEST') + ' · A DONE'; return '▲▼◀▶ CHANGE · A SET · B CANCEL' + hear }
   const mv = cs.length > 1 ? '▲▼◀▶ MOVE · ' : '';
   if (c.row && !S.editing && c.row.hint) return c.row.hint + (it.k === 'ENGINE' ? (S.playing ? '' : ' · Y HEAR') : c.k === 'cbars' || it.k === 'EFFECTS' ? ' · Y HEAR' : '');   // (Build 66) a row of pieces (Build 67 audit: asked first, so the chord cards' own line shows)
   if (c.k === 'act') return mv + 'A ' + c.n + hear + ' · B BACK';
@@ -1829,7 +1853,7 @@ const hintOf = it => { const cs = ctlsOf(it), c = cs[S.ctl];
    groove, direction, rate, gate and swing to default, every sound's dials home (5), RANGE to its default keyboards — and (Build 67 audit) METER, CHANCE, GHOSTS, DRIFT, VARIATION and LEVEL home, every sound's VOICE as designed. What you WROTE stays: the
    chords, the key, the tempo and the sound you are on. */
 function resetAll() { A.log('RESET'); S.resetFrom = resetAngles(); S.cx = 1; for (const r in AU.RACKS) AU.RACKS[r].fx.forEach(f => au.setWet(f.id, 0)); fxDefaults();
-  S.dfx = [0, 0, 0, 0]; DRUM_KNOBS.forEach((n, i) => au.setDrumFx(i, 0)); S.drums = 0; S.drumLv = 1; S.drumMute = false; S.pattern = 0; S.dir = 0; S.rate = 1; S.gate = 5; S.swing = 0;
+  S.dfx = [0, 0, 0, 0]; DRUM_KNOBS.forEach((n, i) => au.setDrumFx(i, 0)); S.drums = 0; S.drumLv = 1; S.drumMute = false; S.pattern = 0; S.user = false; S.ustep = null; S.ubase = 0; S.dir = 0; S.rate = 1; S.gate = 5; S.swing = 0;
   S.poly = 0; S.chance = 0; S.ghost = 0; S.drift = 0; S.machSeed = 1; mst.key = ''; S.evo = 0; S.plen = 1; S.level = 0; au.setLevel(0);   // (Build 67 audit) METER, CHANCE, GHOSTS, DRIFT, VARIATION and LEVEL go home too: RESET is everything back to the baseline
   S.shape = [0, 1, 2].map(() => NSOUND.map(() => [5, 5, 5, 5])); loadRange(); S.rackSel = {a: 0, b: 0, x: 0, y: 0}; S.mono = monoDefaults();
   S.resetFlash = nowS(); glitch(.35); saveSettings() }
@@ -1912,7 +1936,7 @@ function press(k, rep) { inN++;   // (Build 71) a press is answered on the very 
         else if (dir && c.k === 'pick' && (!rep || c.count() > 4)) applyStep(c, dd)
         else if (dir && c.k === 'value' && (!rep || c.repeat)) c.step(dd, !!rep)
         else if (dir && c.k === 'keys') c.step(k === 'up' || k === 'down' ? 12 * dd : dd)
-        else if (k === 'a' && !rep) { if (c.k === 'keys') c.toggle(S.ncur); else editEnd(c, false) }
+        else if (k === 'a' && !rep) { if (c.k === 'keys') c.toggle(c.cur ? c.cur() : S.ncur); else editEnd(c, false) }
         else if (k === 'y' && !rep) yPage(it) } }
     return;
   }
@@ -2389,7 +2413,7 @@ function drawPlay(t, c) {
   else if (!notesRest()) { for (let i = 0; i < S.slots.length; i++) hi.text(i === S.slot ? '●' : '○', 8 + i * 5.5, 213.2, {c: i === S.slot ? EMB : MID, sc: .6});
     hi.text('AUTO', 10.5 + S.slots.length * 5.5, 213.8, {c: S.auto ? EMB : DIM, sc: .5, track: .5}) }
   big(notesRest() ? '--' : chordName(), 8, 222.5, undefined, 100);   // (Build 69) NOTES with nothing lit rests: no chord is named
-  { const LN = R.lanesFor(S.pattern, S.cx, S.poly), g = LN.grid, on = !!c && c.stepF >= 0, c8 = on ? Math.min(7, Math.floor((c.stepF % g) / g * 8)) : -1, x0 = W / 2 - 46.2;
+  { const LN = lanesNow(), g = LN.grid, on = !!c && c.stepF >= 0, c8 = on ? Math.min(7, Math.floor((c.stepF % g) / g * 8)) : -1, x0 = W / 2 - 46.2;
     hi.text('STEP ' + String(c8 + 1).padStart(2, '0') + '/08', x0, 213.8, {c: on ? LIGHT : DIM, sc: .5, track: .5});
     hi.text('NOTE ' + ((c && c.note) || '--'), W / 2 + 46.2, 213.8, {c: c && c.note ? LIGHT : DIM, sc: .5, track: .5, align: 'r'});
     for (let i = 0; i < 8; i++) { const h = i % 2 ? 2.5 : 4; hi.rect(x0 + i * 11.7, 229.5 - h, 10.5, h, i === c8 ? EMB : i < c8 ? [87, 87, 87] : [42, 42, 42]) } }
@@ -2397,7 +2421,7 @@ function drawPlay(t, c) {
      things?"): they are not — the GROOVE is the rhythm (LT · RT) and the DIRECTION or MACHINE the notes (◀▶), and both always play. So the corner
      always names both, GROOVE · DIRECTION (a machine in orange, as since Build 60, with its DRIFT when there is room), and whichever you just changed
      flashes white */
-  { const m = machOn(), tn = nowS(), fl = t0 => tn - (t0 || -9) < .8, gN = R.PATTERNS[S.pattern].name, dN = m ? machName(m) : R.DIRECTIONS[S.dir].name, dr = m ? (S.drift ? 'DRIFT ' + S.drift : 'LOCKED') : '';
+  { const m = machOn(), tn = nowS(), fl = t0 => tn - (t0 || -9) < .8, gN = S.user ? 'USER' : R.PATTERNS[S.pattern].name, dN = m ? machName(m) : R.DIRECTIONS[S.dir].name, dr = m ? (S.drift ? 'DRIFT ' + S.drift : 'LOCKED') : '';
     let tr = .5; const sc = .55, wOf = s => hi.textW(s, sc) + Math.max(0, s.length - 1) * tr, parts = [[gN, fl(S.cfG) ? WHITE : LIGHT], [' · ', MID], [dN, fl(S.cfD) ? WHITE : m ? EMB : LIGHT]];
     if (dr && parts.reduce((a, [s]) => a + wOf(s) + tr, 0) + wOf(' · ' + dr) + tr <= 98) parts.push([' · ', MID], [dr, m ? EMB : LIGHT]);
     { const over = () => parts.reduce((a, [s]) => a + wOf(s) + tr, 0) - tr > W / 2 - 57.2; if (over()) tr = 0; if (over()) parts[1][0] = '·' }   // (Build 67 audit) where the letters are drawn larger the two names could reach NOTE: they close up first
@@ -2586,13 +2610,13 @@ function iconWorld(e, cx, cy, t, L, lit, k) { k = k || 1;   // k: smaller in a t
 /* a ledger row: label ········· value */
 function ledger(k, v, y, hot) { hi.text(k, PX + 8, y, {c: MID}); const lw = hi.textW(k) + 4, vw = hi.textW(v) + 4; hi.dash(PX + 8 + lw, y + 5, PX + PW - 8 - vw, y + 5, HD, 255, 1, 3); hi.text(v, PX + PW - 8, y, {c: hot ? WHITE : DIM, align: 'r'}) }
 /* (Build 62, the menu law · 01-Reset) how far each thing RESET touches is from home, as an angle from 12 o'clock */
-const grooveDirty = () => S.pattern !== 0 || S.dir !== 0 || S.rate !== 1 || S.gate !== 5 || S.swing !== 0 || S.shape.some(en => en.some(sh => sh.some((v, k) => v !== SHAPE_DEF[k])));
+const grooveDirty = () => S.pattern !== 0 || S.user || S.dir !== 0 || S.rate !== 1 || S.gate !== 5 || S.swing !== 0 || S.shape.some(en => en.some(sh => sh.some((v, k) => v !== SHAPE_DEF[k])));
 const fxCount = () => Object.values(au.wets).filter(w => w !== 0).length + S.dfx.filter(v => v).length + Object.keys(AU.FXP_DEF).filter(k => au.fxp[k] !== AU.FXP_DEF[k]).length;   // (Build 69) the levels and dials EFFECTS sets and the drum knobs
 /* (Build 66, the RESET handoff) each setting is a ship on an orbit notched once per value it can take; the ship sits as many notches clockwise of 12 o'clock
    as the setting is steps from home — θ = position / steps × 360° */
 const rsSteps = () => ({fx: Object.keys(au.wets).length + Object.keys(AU.FXP_DEF).length + DRUM_KNOBS.length + 1, cx: 8, gr: 7, key: 12, dr: 4});
 function resetAngles() { const st = rsSteps(), rg = recRange(), /* (Build 67 audit) THE MAP COUNTS EVERYTHING RESET CHANGES, each on the ship that names it. GROOVE + DIALS, six things as before: the groove · the direction with its METER, CHANCE, GHOSTS, DRIFT and VARIATION · rate · gate · swing · the dials with LEVEL, VOICE and RANGE. DRUMS: off with its level or its mute away is one notch out. */
-    gd = [S.pattern !== 0 || S.plen !== 1 || !!S.evo, S.dir !== 0 || !!S.poly || !!S.chance || !!S.ghost || !!S.drift || S.machSeed !== 1, S.rate !== 1, S.gate !== 5, S.swing !== 0, S.shape.some(en => en.some(sh => sh.some((v, k) => v !== SHAPE_DEF[k]))) || !!S.level || S.mono.some((row, e) => row.some((v, s) => v !== monoDef(e, s))) || [0, 1, 2].some(k => S.octs[k] !== (rg[k] === undefined ? null : rg[k]))].filter(Boolean).length,
+    gd = [S.pattern !== 0 || S.user || S.plen !== 1 || !!S.evo, S.dir !== 0 || !!S.poly || !!S.chance || !!S.ghost || !!S.drift || S.machSeed !== 1, S.rate !== 1, S.gate !== 5, S.swing !== 0, S.shape.some(en => en.some(sh => sh.some((v, k) => v !== SHAPE_DEF[k]))) || !!S.level || S.mono.some((row, e) => row.some((v, s) => v !== monoDef(e, s))) || [0, 1, 2].some(k => S.octs[k] !== (rg[k] === undefined ? null : rg[k]))].filter(Boolean).length,
     pos = {fx: Math.min(st.fx - 1, fxCount()), cx: clamp(S.cx - 1, 0, 7), gr: gd, key: 0, dr: S.drums ? clamp(S.drumLv + 1, 1, 3) : S.drumLv !== 1 || S.drumMute ? 1 : 0}, o = {};
   for (const k in pos) o[k] = pos[k] / st[k] * Math.PI * 2; return o }
 /* RESET (Build 66, Zac 12-18: "do your best to integrate these visual systems into a new reset page ... reset is the only button. You just click A and it
@@ -2700,7 +2724,7 @@ function pgEngine(L, t) {
 function pgDrums(L) { const B = S.drums ? BEATS[S.drums].lv[S.drumLv] : null, sx = i => PX + 42 + Math.floor(i / 4) * 38.4 + (i % 4) * 8, cw = 7.2, has = (a, i) => !!B && a.includes(i);   // (Build 62, the menu law · 11-Drums) steps in fours
   /* the playhead (Zac 12-15: "you gotta have them light up as the pattern moves across L to R"): the step you are hearing — the master clock, read at
      the moment the sound leaves the speaker — lights its column; its hits flash orange */
-  const dg = R.lanesFor(S.pattern, S.cx, S.poly).grid, ds = tickSec(dg), hd = au.heard(), dsw = swingNow(R.lanesFor(S.pattern, S.cx, S.poly), dg); let qn = S.playing && B ? drumNo - Math.ceil((drumT - hd) / ds - 1e-6) : -1; if (qn >= 0 && drumT - (drumNo - qn) * ds + swingAt(qn % dg, dsw, ds) > hd) qn--; const q = qn < 0 ? -1 : drumStep(dg, qn % dg);   // (the step lit is the one the shared grid is playing)
+  const dg = lanesNow().grid, ds = tickSec(dg), hd = au.heard(), dsw = swingNow(lanesNow(), dg); let qn = S.playing && B ? drumNo - Math.ceil((drumT - hd) / ds - 1e-6) : -1; if (qn >= 0 && drumT - (drumNo - qn) * ds + swingAt(qn % dg, dsw, ds) > hd) qn--; const q = qn < 0 ? -1 : drumStep(dg, qn % dg);   // (the step lit is the one the shared grid is playing)
   hi.frame(PX + 6.5, PY + 19, 186.5, 56.4, HD); if (S.drumMute) hi.text('MUTED', PX + 189, PY + 21.5, {c: EMB, sc: .55, track: .6, align: 'r'});   // (Build 63) Y mutes them
   ['KICK', 'SNARE', 'HAT', 'PERC'].forEach((nm, r) => { const y = PY + 26.5 + r * 11.4; hi.text(nm, PX + 11.9, y + 1.5, {c: B ? LIGHT : DIM, sc: .61, track: .65});
     for (let i = 0; i < 16; i++) { const x = sx(i), w = cw, beatC = i % 4 === 0 ? WHITE : LIGHT;
@@ -2796,7 +2820,7 @@ function pgEffects() { const C = FXC[S.fxCat], fd = S.field, n = C.d.length, R0 
     if (on) sideArrows(x + 4, x + bw - 4, gy - 2.2, on) });   // (the ◀ ▶ only on the box you are on, beside its button: eight boxes are too small for them all)
   hi.text(padSticks === 1 ? 'STICK · SWIRL, OR SHAPES A HELD PUNCH' : 'R STICK · SWIRL   STICKS · SHAPE PUNCH', PC, PY + 168, {c: MID, sc: .55, track: .4, align: 'c'}) }   // (Build 70) the sticks' own jobs: always there, nothing to set
 function pgPattern(L) {
-  const LF = R.lanesFor(S.pattern, S.cx, S.poly), swing = swingNow(LF, LF.grid) /* (Build 67 audit) the swing that is heard: none on TRIPLET, and a swinging drum beat's */, mul = R.RATES[S.rate].mul, swOf = k => swingAt(k * mul, swing, 1) / mul /* how late step k lands, in steps (HALF steps fall on the unswung ticks) */, fd = S.field, mo = machOn(), own = mo && machOwn(mo, LF.lanes[0].n), at = n => CTL.PATTERN.findIndex(c => c.n === n);
+  const LF = lanesNow(), swing = swingNow(LF, LF.grid) /* (Build 67 audit) the swing that is heard: none on TRIPLET, and a swinging drum beat's */, mul = R.RATES[S.rate].mul, swOf = k => swingAt(k * mul, swing, 1) / mul /* how late step k lands, in steps (HALF steps fall on the unswung ticks) */, fd = S.field, mo = machOn(), own = mo && machOwn(mo, LF.lanes[0].n), at = n => CTL.PATTERN.findIndex(c => c.n === n), stE = S.editing && fd === at('STEPS');   // (Build 72) the step under the cursor while the row is held
   /* (Build 62, the menu law · 07-Pattern) the groove on top as the header; the machine and its PATTERN number; the steps in fours; RATE ·
      GATE · SWING; COMPLEXITY across the foot.
      GROOVE AND MACHINE TOGETHER (Build 66, Zac 12-18: "I change it to triplet, and I do hear the triplet now happening, but it's grayed out like it's
@@ -2805,14 +2829,14 @@ function pgPattern(L) {
      14 odd meter, its swing) and, with no machine, which steps play; a MACHINE writes the notes on that clock, and most also choose their own steps.
      So the groove never dims (it is always heard); the machine's box is labelled MACHINE, OFF or its name; one line between them says who does what;
      and the steps show what is heard — the machine's own steps when it chooses them. */
-  header(R.PATTERNS.map(p => p.name), S.pattern, fd === 0, false);
+  header(R.PATTERNS.map(p => p.name).concat('USER'), S.user ? R.PATTERNS.length : S.pattern, fd === 0, false);
   hi.text('WHEN NOTES PLAY', PC, PY + 17.5, {c: MID, sc: .55, track: 1.2, align: 'c'});   // (Build 69) the page's rule, under the groove
   /* the steps: the first lane full size, in groups of four where the bar divides that way; any other lanes as fine strips under it */
   const mh = mo ? machSteps(mo) : S.plen > 1 || S.evo ? (heardPass() || {}).hits || null : null, crest = mo ? null : chanceRests(LF.lanes[0], false, '');   // (Build 66) a machine that chooses its own steps: show its steps, lit, with the playhead · (Build 67 audit) every machine shows the steps it really sounds (its own rests too), and CHANCE's rests are dark under a direction as well
   LF.lanes.forEach((ln, li) => { const n = ln.n, grp = n % 4 === 0 && n <= 32 ? 4 : n, ng = Math.ceil(n / grp), gap = ng > 1 ? 5.25 : 0, cw = (186.5 - 2 - gap * (ng - 1)) / n,
       x0 = PX + 7.5, y = PY + (li ? 33.25 + li * 2.5 : 24.5), h = li ? 1.5 : 8.75, cur = L.step >= 0 ? stepIn(L.step, n) : -1;
     for (let k = 0; k < n; k++) { const x = x0 + k * cw + Math.floor(k / grp) * gap + (li === 0 ? swOf(k) * cw * .6 : 0), w = Math.min(cw - (li ? 1 : 2.25), li ? cw : cw + (swOf(k + 1) - swOf(k)) * cw * .6 - .7) /* (Build 67 audit) a late step ends where the next begins: at 70% and 75% the cells ran into each other */, on = li === 0 ? (mh ? !!mh[k] : !!ln.hits[k] && !crest(k)) : !!ln.hits[k];
-      if (k === cur) hi.rect(x, y, w, h, on ? EMB : HD); else if (on) hi.rect(x, y, w, h, li ? LIGHT : WHITE); else if (!li) hi.frame(x, y, w, h, DIM) } });
+      if (k === cur) hi.rect(x, y, w, h, on ? EMB : HD); else if (on) hi.rect(x, y, w, h, li ? LIGHT : WHITE); else if (!li) hi.frame(x, y, w, h, DIM); if (!li && stE && k === (S.scur | 0)) hi.frame(x - 1, y - 1, w + 2, h + 2, EMB) } });
   if (S.plen > 1) { const pb = barSteps(LF), ib = L.step >= 0 ? Math.floor(L.step % (pb * S.plen) / pb) : 0; hi.text('BAR ' + (ib + 1) + '/' + S.plen, PX + PW - 6.5, PY + 17.5, {c: LIGHT, sc: .55, track: .45, align: 'r'}) }   // (Build 69) which bar of the phrase the steps show
   /* RATE · GATE · SWING: name, a small picture, the value — name and value in one style */
   [['RATE', R.RATES[S.rate].name], ['GATE', Math.round(R.GATES[S.gate] * 100) + '%'], ['SWING', S.swing ? Math.round(R.SWINGS[S.swing] * 100) + '%' : 'GROOVE']].forEach(([nm, val], i) => {
@@ -3070,7 +3094,7 @@ function recipeLines(i) { const f = FACTORY[i]; if (!f) return []; const dir = R
   for (const r of RACKKEYS) AU.RACKS[r].fx.forEach(x => { const w = f.fx.find(([id]) => id === x.id); if (w) fx.push(x.short + ' ' + w[1]) });
   const L = [['ENGINE', AU.ENGINES[f.eng].name + ' · ' + slotName(f.eng, f.snd)], ['ENGINE', f.mono ? 'VOICE MONO' : 'VOICE POLY'],
     ['SOUND', 'LEVEL ' + lvTxt(f.lv || 0)], ['SOUND', 'TONE ' + sh[0] + ' · PUNCH ' + sh[1]], ['SOUND', 'ATTACK ' + sh[2] + ' · TAIL ' + sh[3]], ['CHORDS', S.mode ? f.min : f.maj],
-    ['PATTERN', (pat ? pat.name : 'STRAIGHT') + ' · CX' + f.cx], ['PATTERN', R.RATES[f.rate].name + ' · GATE ' + Math.round(R.GATES[f.gate] * 100) + '%'],
+    ['PATTERN', (f.steps ? 'USER' : pat ? pat.name : 'STRAIGHT') + ' · CX' + f.cx], ['PATTERN', R.RATES[f.rate].name + ' · GATE ' + Math.round(R.GATES[f.gate] * 100) + '%'],
     ...(f.swing ? [['PATTERN', 'SWING ' + Math.round(R.SWINGS[f.swing] * 100) + '%']] : []),
     ...(f.plen > 1 ? [['PATTERN', 'LENGTH ' + f.plen + ' BARS']] : []), ...(f.evo ? [['PATTERN', 'EVOLUTION ' + f.evo]] : [])];   // (Build 69) only when they are on
   /* (Build 67 audit) each line is filed under the page that holds its tool and is short enough to be read whole: a machine's DRIFT under DIRECTION, SWING under PATTERN (the machine line was cut on 23 presets, losing its DRIFT; SWING sat under TEMPO) */
@@ -3208,7 +3232,7 @@ const AR_BUTTONS_X = [0, .5, 1, 1.5, 2, 3, 4.5, 7, 10], AR_BASE = [100, 60, 30],
    THE COMPLEXITY IS THE DIFFICULTY: every hit is worth ×AR_CX_X[complexity], and two charted notes are never closer than AR_FLOOR[complexity] s. */
 const AR_CX_X = [0, 1, 1.2, 1.4, 1.6, 1.8, 2, 2.5, 3], AR_FLOOR = [0, .33, .33, .2, .17, .12, .115, .11, .11];
 /* which complexity a step of this groove's main figure first appears at (a level only ever adds steps to the one below); 9 = a step the groove rests on */
-const AR_BORN = {}, arBorn = pos => { const k = S.pattern * 4 + (S.poly | 0); let b = AR_BORN[k]; if (!b) { b = AR_BORN[k] = []; for (let c = 8; c >= 1; c--) R.lanesFor(S.pattern, c, S.poly).lanes[0].hits.forEach((h, i) => { if (h) b[i] = c }) } return b[pos] || 9 }, arCx = () => clamp(S.cx | 0, 1, 8);
+const AR_BORN = {}, arBorn = pos => { if (S.user && S.ustep) return S.ustep[pos] ? 1 : 9; const k = S.pattern * 4 + (S.poly | 0); let b = AR_BORN[k]; if (!b) { b = AR_BORN[k] = []; for (let c = 8; c >= 1; c--) R.lanesFor(S.pattern, c, S.poly).lanes[0].hits.forEach((h, i) => { if (h) b[i] = c }) } return b[pos] || 9 }, arCx = () => clamp(S.cx | 0, 1, 8);
 const AR_LEVELS = ['', 'DORMANT', 'STARDUST', 'METEOR', 'SOLAR FLARE', 'RED GIANT', 'STARQUAKE', 'GAMMA BURST', 'BIG BANG'];   // how many buttons are armed, as a sky growing more violent (Zac 12-18: "planetary escalations ... of intensity, of explosivity, of largeness")
 const arStreakX = s => s >= 200 ? 6 : s >= 100 ? 5 : s >= 50 ? 4 : s >= 25 ? 3 : s >= 10 ? 2 : 1;
 const arc = {on: false, settings: false, armed: [0, 0, 1, 1, 1, 1, 0, 0], notes: [], bars: [], fx: [], press: new Array(8).fill(-9), glow: new Array(8).fill(-9), lock: new Array(8).fill(-9),
@@ -3239,7 +3263,7 @@ const arQ = dt => (1 / (1 + 4 * dt / AR.APP) - .2) / .8, arY = q => AR.VY + (AR.
 const arToast = s => { arc.toast = s; arc.toastT = nowS() };
 function arFresh() { arc.min = {on: false, el: 0, t0: 0, score: 0, k: 0}; arc.streak = 0; arc.judged = 0; arc.acc = 0; arc.fx.length = 0; arc.ghosts.length = 0; arc.lastT = arc.dryT = -9; arc.mp = -1; arc.lock.fill(-9); arDuck(false) }   // a fresh minute and streak (the session's totals stay)
 function arcOpen() { if (arc.on) return; arc.on = true; arc.settings = false; arc.far = ''; arc.wasPlaying = S.playing; arFresh(); arc.notes.length = 0; arc.bars.length = 0; S.screen = 'arcade'; S.held = null;
-  { const LF = R.lanesFor(S.pattern, S.cx, S.poly), len = Math.round(LF.grid / R.RATES[S.rate].mul) * stepSeconds(LF.grid); barTimes.forEach((t, i) => arc.bars.push({t, len, n: barNo - (barTimes.length - 1 - i)})) }   // the bar lines already planned: the chart knows the beat from the first note
+  { const LF = lanesNow(), len = Math.round(LF.grid / R.RATES[S.rate].mul) * stepSeconds(LF.grid); barTimes.forEach((t, i) => arc.bars.push({t, len, n: barNo - (barTimes.length - 1 - i)})) }   // the bar lines already planned: the chart knows the beat from the first note
   if (S.playing) { const now = arNow(); for (const e of events) if (e.t > now + .05) arFeed(e) }   // what is already planned flies in from where it is — (Build 67 audit) only while the music plays: after a stop those notes were taken back and would never sound
   if (!S.playing) play(true); A.log('arcade', {armed: arc.armed.join('')}) }
 function arcQuit() { arDuck(false); arSave(); const was = arc.wasPlaying; arc.on = false; arc.settings = false; arc.notes.length = 0; arc.bars.length = 0;
@@ -3542,7 +3566,7 @@ function drawFrame() {
   let barFresh = false; for (const b of barTimes) if (b <= at && b > seenArt) barFresh = true;
   for (const b of barTimes) if (b <= at && b > seenBar) { heardBars++; seenBar = b }   // the bars heard since SELECT: the corner's BAR reading (it used to start again at 001 whenever the tempo or RATE changed)
   seen = at;
-  const m = au.meter(), beat = S.bpm / 60, ph = (at * beat) % 1, LN = R.lanesFor(S.pattern, S.cx, S.poly), PB = Math.max(1, Math.round(LN.grid / R.RATES[S.rate].mul)), barLen = PB * stepSeconds(LN.grid);   // (Build 67 audit) PB: the arp's steps in one bar of the MUSIC, as the scheduler counts it (HALF half as many, DOUBLE twice) — the picture's bar was the arp's own 16 steps, so on HALF and DOUBLE its beat and its 'one' were not the music's
+  const m = au.meter(), beat = S.bpm / 60, ph = (at * beat) % 1, LN = lanesNow(), PB = Math.max(1, Math.round(LN.grid / R.RATES[S.rate].mul)), barLen = PB * stepSeconds(LN.grid);   // (Build 67 audit) PB: the arp's steps in one bar of the MUSIC, as the scheduler counts it (HALF half as many, DOUBLE twice) — the picture's bar was the arp's own 16 steps, so on HALF and DOUBLE its beat and its 'one' were not the music's
   let lb = NaN; for (let i = barTimes.length - 1; i >= 0; i--) if (barTimes[i] <= at) { lb = barTimes[i]; break } const bar = barTimes.length ? Math.max(0, (at - lb || 0) / barLen) : (at / barLen) % 1;
   let stepNow = -1, stepF = -1;   // the step being heard, and the same thing as a smooth number (step + how far through it): one source, so nothing that rides the steps can jump
   if (S.playing) for (let k = stepLog.length - 1; k >= 0; k--) if (stepLog[k].t <= at) { const st = stepLog[k]; stepNow = st.n; stepF = st.n + Math.min(.999, Math.max(0, (at - st.t) / (st.dur || .1))); break }
@@ -3643,7 +3667,7 @@ function rebuildAudio(why, lead) { const was = au.ac && au.ac.state; A.log('SOUN
   arc.notes.length = 0; arc.bars.length = 0; arc.ghosts.length = 0; arc.lastT = arc.dryT = -9; arc.mp = -1; /* (Build 67 audit) and all it remembered on the old clock: the road stayed empty until the new clock caught the old one up */   // (Build 66 audit) ARCADE's chart belonged to the old clock
   /* the music comes back ON A BAR LINE: the arp jumps to the start of its next bar and the drums rejoin on that same line, so the two can never
      come back out of step with each other (Zac 12-15: "my clock just got OFF on the nova") */
-  const pb = Math.round(R.lanesFor(S.pattern, S.cx, S.poly).grid / R.RATES[S.rate].mul); stepNo = Math.ceil(stepNo / pb) * pb; nextT = au.now() + (lead || .1); drumT = nextT; drumNo = 0; au.rptLive(false);
+  const pb = Math.round(lanesNow().grid / R.RATES[S.rate].mul); stepNo = Math.ceil(stepNo / pb) * pb; nextT = au.now() + (lead || .1); drumT = nextT; drumNo = 0; au.rptLive(false);
   barTimes.length = 0; events.length = 0; stepLog.length = 0; watchAc(au.ac);
   if (!au.ready()) toast(au.dead ? 'COULD NOT START THE SOUND' : 'PRESS ANY BUTTON FOR SOUND') }
 au.retry = () => rebuildAudio('asked again after a refusal');   // (Build 67 audit) the sound engine calls this on a press after a rebuild was refused
@@ -3657,5 +3681,5 @@ try { au.build(); prepIntro().catch(() => {}); const ac = au.ac; A.log('load', {
   // sound back after the phone took it away (a call, the lock screen): no stutter or chop is left half-way; both rejoin on the next bar line
   watchAc(au.ac) } catch (e) {}   // the launch waits for a press on every device (Zac 12-15: "it needs to launch right on PRESS ANY BUTTON"); it never starts by itself because the browser happens to allow sound
 A.game = {worlds, sky, setView, viewNow, toggleView: () => setView(viewNow() === 'full' ? 'hand' : 'full'), padView: has => { appPad = !!has; applyView() },   // (Build 62) the apps: a controller = the screen alone, unless VISUAL was picked by hand (Build 65: and the copied controls step aside)
-   capture, loadPatch, simNotes, applyFactory, recipeLines, recipeGo, machIds: MACH_IDS, machOn, nSimple, barsOf, kickVel, swingNow: () => swingNow(R.lanesFor(S.pattern, S.cx, S.poly), R.lanesFor(S.pattern, S.cx, S.poly).grid), factory: FACTORY, loadFactory, lastPreset: () => lastRecipe, mach: {step: machStep, state: () => mst, seq: dirSequence, pass: id => machPass(id)}, evo: {block: B => { const o = evoBlock(B); return {fill: [...o.fill], vary: [...o.vary]} }, heard: () => heardPass()},   /* (Build 69) for the tests: read only */ recRange: () => recRange().slice(), loadRange, rebuild: why => rebuildAudio(why || 'test'), ctls: k => CTL[k] || [], pointing: v => { pointForce = v === undefined ? null : !!v; return pointing() }, S, press, release, au, enterPlay, roll, clock: () => ({steps: stepLog.slice(), drumT, drumNo}), played: () => events.slice(), recipes: RECIPES, bars: () => barsAcc, menu: MENU, menuY, beats: BEATS, bootT: () => bootTime(), saves: () => saves, exportLoop, exportName};
+   capture, loadPatch, simNotes, applyFactory, recipeLines, recipeGo, machIds: MACH_IDS, machOn, nSimple, barsOf, kickVel, swingNow: () => swingNow(lanesNow(), lanesNow().grid), factory: FACTORY, loadFactory, lastPreset: () => lastRecipe, mach: {step: machStep, state: () => mst, seq: dirSequence, pass: id => machPass(id)}, evo: {block: B => { const o = evoBlock(B); return {fill: [...o.fill], vary: [...o.vary]} }, heard: () => heardPass()},   /* (Build 69) for the tests: read only */ recRange: () => recRange().slice(), loadRange, rebuild: why => rebuildAudio(why || 'test'), ctls: k => CTL[k] || [], pointing: v => { pointForce = v === undefined ? null : !!v; return pointing() }, S, press, release, au, enterPlay, roll, clock: () => ({steps: stepLog.slice(), drumT, drumNo}), played: () => events.slice(), recipes: RECIPES, bars: () => barsAcc, menu: MENU, menuY, beats: BEATS, bootT: () => bootTime(), saves: () => saves, exportLoop, exportName};
 })(window.ARP = window.ARP || {});

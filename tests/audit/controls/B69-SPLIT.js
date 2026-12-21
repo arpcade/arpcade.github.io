@@ -1,6 +1,6 @@
 (async()=>{const G=ARP.game,S=G.S,M=G.menu,R=ARP.arp,bad=[],P=ARP.gfx.Hi.prototype,ot=P.text,fr=n=>new Promise(r=>{let i=0;const f=()=>++i>=(n||2)?r():requestAnimationFrame(f);requestAnimationFrame(f)}),tap=k=>{G.press(k);G.release(k)},idx=k=>M.findIndex(m=>m.k===k);if(S.screen==="boot")G.enterPlay();if(S.playing){S.screen="play";tap("select")}
 /* (Build 69) PATTERN = WHEN NOTES PLAY, DIRECTION = WHICH NOTE NEXT: every control on exactly one of the two, and each page draws only its own */
-const WHEN=['GROOVE','RATE','GATE','SWING','POLYMETER','CHANCE','GHOSTS','COMPLEXITY'],LATER=['LENGTH','EVOLUTION'],WHICH=['DIRECTION','DRIFT','VARIATION'];
+const WHEN=['GROOVE','STEPS','RATE','GATE','SWING','POLYMETER','CHANCE','GHOSTS','COMPLEXITY'],LATER=['LENGTH','EVOLUTION'],WHICH=['DIRECTION','DRIFT','VARIATION'];
 const pn=G.ctls('PATTERN').map(c=>c.n),dn=G.ctls('DIRECTION').map(c=>c.n),all=pn.concat(dn);
 for(const n of new Set(all))if(all.filter(q=>q===n).length!==1)bad.push(n+' is on '+all.filter(q=>q===n).length+' boxes');
 for(const n of WHEN)if(!pn.includes(n))bad.push('PATTERN has no '+n);for(const n of pn)if(!WHEN.includes(n)&&!LATER.includes(n))bad.push('PATTERN holds '+n+', not a WHEN');
@@ -21,4 +21,4 @@ try{const look=async(k,mlv)=>{S.screen='menu';S.menuIdx=idx(k);S.mlv=mlv;S.ctl=0
  for(let i=0;i<G.factory.length;i++)for(const [pg,txt] of G.recipeLines(i)){if(/^METER |^GHOSTS /.test(txt)&&pg!=='PATTERN')bad.push(G.factory[i].name+': "'+txt+'" under '+pg);if(/VARIATION \d|^DRIFT \d|^LOCKED$/.test(txt)&&pg!=='DIRECTION')bad.push(G.factory[i].name+': "'+txt+'" under '+pg);if(txt==='NO MACHINE')bad.push(G.factory[i].name+': a NO MACHINE line')}
 }catch(e){bad.push('threw '+(e&&e.message||e))}
 finally{P.text=ot;[S.dir,S.dirSimple,S.drift,S.pattern]=keep;S.pickList=null;S.mlv=0;S.screen='play'}
-return (bad.length?'FAIL '+bad.slice(0,8).join('; '):'ok')+' PATTERN · DIRECTION (Build 69): every control on exactly one page — PATTERN the WHEN (groove, rate, gate, swing, meter, chance, ghosts, complexity), DIRECTION the WHICH (the 40, DRIFT, VARIATION); each page says its rule and draws nothing of the other; X LIST and THE RECIPE follow'})()
+return (bad.length?'FAIL '+bad.slice(0,8).join('; '):'ok')+' PATTERN · DIRECTION (Build 69): every control on exactly one page — PATTERN the WHEN (groove, its steps (Build 72), rate, gate, swing, meter, chance, ghosts, complexity), DIRECTION the WHICH (the 40, DRIFT, VARIATION); each page says its rule and draws nothing of the other; X LIST and THE RECIPE follow'})()
