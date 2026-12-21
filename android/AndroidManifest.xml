@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="io.github.arpcade"
-    android:versionCode="70000"
-    android:versionName="70">
+    android:versionCode="71000"
+    android:versionName="71">
     <uses-sdk android:minSdkVersion="24" android:targetSdkVersion="36" />
     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
     <uses-feature android:name="android.hardware.gamepad" android:required="false" />
