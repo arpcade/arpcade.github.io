@@ -1827,7 +1827,7 @@ function pause() { punchesOff(); S.screen = 'menu'; S.mlv = 0; S.editing = false
 function quit() { play(false); punchesOff(); S.screen = 'boot'; atTitle(); S.menuIdx = MENU.findIndex(m => m.k === 'ENGINE'); saveSettings();
   try { if (window.ArpNative) window.ArpNative.quit() } catch (e) {} }   // in the Android app, QUIT closes it
 
-function press(k, rep) {
+function press(k, rep) { inN++;   // (Build 71) a press is answered on the very next frame (see drawFrame's rest)
   if (!rep && au.ac && au.ac.state !== 'running') { try { const p = au.ac.resume(); if (p && p.catch) p.catch(() => {}) } catch (e) {} }   // (Build 67 audit) a sound clock that cannot wake (closed) says so in a promise: it is answered, never left unhandled
   const s = S.screen;
   if (k === 'home' && !rep && s !== 'boot') { if (s === 'play') roll(); return }   // the middle button = THE RANDOMIZER (Zac 12-15)
@@ -1941,7 +1941,7 @@ function libApply() {
    picker does: a held arrow never piles up chords */
 let libT = 0, libPend = 0;
 function libPreview() { const now = nowS(); if (now - libT < .12) { if (!libPend) libPend = setTimeout(() => { libPend = 0; libPreview() }, (.12 - (now - libT)) * 1000 + 5); return } libT = now; preview() }
-function release(k) {
+function release(k) { inN++;
   if (S.screen === 'arcade') { if (k === 'y') previewLetGo(); return }
   if (k === 'y') { previewLetGo(); if (S.screen === 'chords' && S.yDeleted === false && S.slots.length < 8) { cbFill(); S.slots.splice(S.slot + 1, 0, S.slots[S.slot].slice()); S.orders.splice(S.slot + 1, 0, S.orders[S.slot].slice()); S.cbars.splice(S.slot + 1, 0, S.cbars[S.slot]); S.slot++ }
     S.yDeleted = true }   // every release of Y closes the question, on any screen
@@ -3507,10 +3507,12 @@ let lastT = nowS(), seen = 0, seenArt = 0, lastBar = 0, chordKey = '', chordPcs 
 let artMs = 0, artHalf = false, artCover = 0, frameNo = 0, poolN = 6;
 /* (Build 67 audit) how many sixtieths of a second since a moment, from the screen's own frame times, in quarter steps: exactly 1 on a 60 Hz screen (2 when the art runs
    at half rate), a half on a 120 Hz one, 2 on a phone saving power at 30 — so nothing that fades or settles runs at the screen's speed instead of the clock's */
+let inN = 0, inSeen = -1, restN = 0, capTs = 0;   // (Build 71) presses so far, as of the last drawn frame · the rest's every-other count · when the next frame may be drawn (60 a second)
 let frameTs = 0, ftLast = 0, artTs = 0; const stepsSince = t0 => t0 && frameTs > t0 ? Math.min(4, Math.max(.25, Math.round((frameTs - t0) * .24) / 4)) : 1; const stepMem = [[], [], []];
 const perf = {n: 0, sum: 0, max: 0}; A.perf = perf;
 let frameErr = '';
-function frame(ts) { frameTs = ts || 0; try { hearWatch(); testWatch(); plWatch(); if (arc.on && S.screen !== 'arcade') { arc.on = false; arc.settings = false } if (S.recipe && !(S.screen === 'menu' && S.mlv === 1 && MENU[S.menuIdx] && MENU[S.menuIdx].k === 'SAVES')) S.recipe = false; drawFrame() } catch (e) { const m = String(e && e.stack || e); if (m !== frameErr) { frameErr = m; A.log('ERROR frame', m.slice(0, 300)); console.error('ARPCADE frame: ' + m) } } requestAnimationFrame(frame) }   // one bad frame is skipped, never the end of the picture
+function frame(ts) { if (ts && ts < capTs - 4) { requestAnimationFrame(frame); return } capTs = ts > capTs + 1000 / 60 ? ts + 1000 / 60 : capTs + 1000 / 60;   // (Build 71) never more than 60 pictures a second, whatever the screen's rate (a 120 Hz screen draws every other refresh)
+  frameTs = ts || 0; try { hearWatch(); testWatch(); plWatch(); if (arc.on && S.screen !== 'arcade') { arc.on = false; arc.settings = false } if (S.recipe && !(S.screen === 'menu' && S.mlv === 1 && MENU[S.menuIdx] && MENU[S.menuIdx].k === 'SAVES')) S.recipe = false; drawFrame() } catch (e) { const m = String(e && e.stack || e); if (m !== frameErr) { frameErr = m; A.log('ERROR frame', m.slice(0, 300)); console.error('ARPCADE frame: ' + m) } } requestAnimationFrame(frame) }   // one bad frame is skipped, never the end of the picture
 function drawFrame() {
   const f0 = performance.now();
   pollPad(); repeats();
@@ -3544,6 +3546,11 @@ function drawFrame() {
   else { lastStepF = -1; barsAcc += (Math.round(barsAcc) - barsAcc) * (fs === 1 ? .06 : 1 - Math.pow(.94, fs)) }   // stopped: everything glides to rest on the nearest bar line, where the figures are symmetric
   /* (Build 66, Zac 12-18: "The bird movement on Firefly's faded snapshot seems really aggressive for how tame the actual tonal wave is. Needs to match
      the intensity more") how hard the playing sound strikes, 0.35 (a slow swell) to 1 (a pluck), from its own attack — the worlds move as gently as it plays */
+  /* (Build 71, the handheld's fan) where nothing moves fast — the PADS world playing, any world stopped — every other frame is not drawn at all (both layers keep
+     their picture, so the screen has nothing new to show): 30 pictures a second. A note, a bar line, a press, a glitch or a message is drawn on its own frame,
+     at once, so nothing that answers the music or a button ever waits. ARCADE, the menus and BASS and LEAD playing stay at 60 */
+  { const calm = S.screen === 'play' && (S.engine === 1 || !S.playing), now = hits[0].fresh || hits[1].fresh || hits[2].fresh || barFresh || inN !== inSeen || t - S.glitchT0 < S.glitchLen || t < S.toastUntil;
+    restN ^= 1; if (calm && !now && restN) return; inSeen = inN }
   const E0 = AU.shaped(S.engine, sndB(), shapeNow(), ((labPage() || slotLab(S.engine, S.sound[S.engine])) || {}).env), energy = clamp(1 - (E0.a - .01) / .3, .35, 1);
   const ctx = {energy, hi, vx: vec, wave: S.engine === 0 ? waveShot() : null, held: S.screen === 'play' ? PUNCHKEYS.find(k => pkLive(pkOf(k))) || null : null, bars: barsAcc, barN: heardBars, hud: S.screen === 'play', bpmTxt: (S.playing ? '▶ ' : '❚ ') + S.bpm, playingNow: S.playing, stepMem, poolN, stepNow, stepF, stepDur: stepSeconds(LN.grid), slot: S.slot, dir: S.dir, pcs, note: S.playing ? noteNow : '', bpm: S.bpm, t, beat, phase: stepF >= 0 ? (barsAcc * 4) % 1 : ph, grid: LN.grid, bar: bar % 1, cx: S.cx, I: S.I, tier: tierOf(S.cx), hits, m, barFresh, lanes: LN.lanes};
   const P = fxPost; P.t = t; P.beat = beat; P.bars = barsAcc; P.play = S.playing; ctx.fx = P;   // the worlds see the effects too (WAH breathes elements inside them)
@@ -3567,7 +3574,7 @@ function drawFrame() {
     const cover = S.screen === 'menu' ? 1 : S.screen === 'arcade' ? 2 : 0, draw = !cover && (!half || frameNo % 2 === 0 || !vec.shown || artCover !== 0);
     if (cover && artCover !== cover) { vec.begin(0); vec.present({}, m, t, beat, false); artCover = cover }
     if (draw) { const a0 = performance.now(); artCover = 0;
-      vec.begin(0);   // (Build 53: the echoes show as shooting stars now, not as trails smeared behind everything)
+      vec.begin(0, P.crush > .004);   // (Build 53: the echoes show as shooting stars now, not as trails smeared behind everything) · (Build 71) straight onto the screen unless BITCRUSH is on
       { const rp0 = au.fx && au.fx.rpt; ctx.stutter = !!(live && rp0 && rp0.fbk.gain.value > .5) }
       ctx.steps = stepsSince(artTs); artTs = frameTs; ctx.echo = au.echoTimes(); ctx.playing = S.playing; if (live) sky.back(vec, ctx); if (S.screen !== 'arcade') worlds[S.engine].draw(null, ctx); if (live) sky.front(vec, ctx); seenArt = at; if (gl > 0) vec.glitch(gl, t);
       artMs = artMs * .9 + (performance.now() - a0) * .1 }   // a held frame simply leaves the world's canvas as it is
@@ -3576,13 +3583,14 @@ function drawFrame() {
     if (ctx.hud) { SC.hudMini(hi, ctx); if (gl > 0) hi.glitch(gl, t) }
     if (S.screen === 'play') drawPlay(t, ctx); else if (S.screen === 'menu') drawMenu(t); else if (S.screen === 'chords') drawChords(t); else if (S.screen === 'lib') drawLib(); else if (S.screen === 'arcade') drawArcade(t) }   // (distortion never touches the text, only the artwork — Zac 12-15)
   if (t < S.toastUntil && S.screen === 'play') { const w = hi.textW(S.toast) + 12; hi.veil(W / 2 - w / 2, 20, w, 13, true); hi.text(S.toast, W / 2, 23, {c: WHITE, align: 'c'}) }
+  hi.commit();   // (Build 71) the lettering is painted only if it changed (gfx.js Rec)
   const ft = performance.now() - f0; perf.n++; perf.sum += ft; perf.max = Math.max(perf.max, ft);
 }
 requestAnimationFrame(frame);
 /* timing probe for tests: draw n frames of one world straight through, return ms per frame */
 A.bench = (eng, cx, n) => { const hits = [{h: .8, idx: 1, vel: 1, fresh: true}, {h: .5, idx: 2, vel: .6, fresh: true}, {h: .3, idx: 0, vel: .6}];
   const ctx = {hi, vx: vec, t: 0, beat: 2, phase: 0, bar: 0, cx, I: (cx - 1) / 7, tier: tierOf(cx), hits, m: {rms: .4, low: .4, mid: .3, high: .2}, barFresh: true, lanes: R.lanesFor(0, cx).lanes};
-  const t0 = performance.now(); for (let i = 0; i < n; i++) { ctx.t = i / 60; hi.clear(); vec.begin(0); worlds[eng].draw(null, ctx); drawPlay(ctx.t, ctx) } return (performance.now() - t0) / n };
+  const t0 = performance.now(); for (let i = 0; i < n; i++) { ctx.t = i / 60; hi.clear(); vec.begin(0); worlds[eng].draw(null, ctx); drawPlay(ctx.t, ctx); hi.commit() } return (performance.now() - t0) / n };
 A.benchMenu = (n) => { S.screen = 'menu'; const t0 = performance.now(); for (let i = 0; i < n; i++) { S.menuIdx = i % MENU.length; hi.clear(); hints.length = 0; vec.begin(0); worlds[S.engine].draw(null, {vx: vec, t: i / 60, beat: 2, phase: 0, bar: 0, cx: 8, I: 1, tier: 2, hits: [{h: 0}, {h: 0}, {h: 0}], m: {rms: 0, low: 0, mid: 0, high: 0}, barFresh: false, lanes: R.lanesFor(0, 8).lanes}); vec.present({}, null, i / 60, 2); drawMenu(i / 60) } S.screen = 'play'; return (performance.now() - t0) / n };
 A.benchPanels = (n) => { const o = [S.screen, S.menuIdx], out = []; S.screen = 'menu';
   for (let k = 0; k < MENU.length; k++) { S.menuIdx = k; const t0 = performance.now(); for (let i = 0; i < n; i++) drawMenu(i / 60); out.push(MENU[k].k + ' ' + ((performance.now() - t0) / n).toFixed(1)) }
@@ -3594,7 +3602,7 @@ A.snap = (eng, cx, t, hud) => { const hits = [{h: .9, idx: 1, vel: 1, fresh: tru
   const wd = new worlds[eng].constructor();   // (Build 67 audit) a world of its own: the live one kept the still's made-up time, and a second still threw
   for (let i = 0; i <= 90; i++) { ctx.t = t + i / 60; hits[0].fresh = i % 15 === 0; hi.clear(); hints.length = 0; vec.begin(0); wd.draw(null, ctx) }
   vec.present({}, null, ctx.t, 2); if (hud) { const k = [S.cx, S.playing, S.engine]; S.cx = cx; S.playing = true; S.engine = eng; drawPlay(ctx.t, ctx); [S.cx, S.playing, S.engine] = k }
-  const o = document.createElement('canvas'); o.width = 1280; o.height = 960; const x = o.getContext('2d'); x.drawImage(vec.out, 0, 0, 1280, 960); x.drawImage(hiCv, 0, 0, 1280, 960); return o.toDataURL('image/png') };
+  hi.commit(); const o = document.createElement('canvas'); o.width = 1280; o.height = 960; const x = o.getContext('2d'); x.drawImage(vec.out, 0, 0, 1280, 960); x.drawImage(hiCv, 0, 0, 1280, 960); return o.toDataURL('image/png') };
 /* start straight away when sound is allowed (the Android app); browsers wait for the first press */
 if (!/[?&](keep|skipintro|nopreset)(&|=|$)/.test(location.search)) try { bootPreset() } catch (e) { A.log && A.log('ERROR bootPreset', String(e && e.stack || e).slice(0, 300)); console.error('ARPCADE bootPreset: ' + String(e && e.stack || e).slice(0, 300)) }   // (here: everything it needs is defined; a fault can never stop the boot)
 if (S.boot.phase === 'title') atTitle();   // ?skipintro (tests): land on the finished title

@@ -55,12 +55,44 @@ const textW = (s, sc) => s.length * 6 * (sc || 1) - (sc || 1);
 /* ───────── Hi: everything you read — menus, panels, the HUD, every letter — is drawn here as smooth vector lines at the screen's real
    resolution (Zac 12-15: "I don't want pixelation anywhere… all vector based, beautiful, crisp, clean lines"). It keeps the 320 × 240 units and
    the calls of the pixel layer it replaces, so every layout is exactly where it was. ───────── */
-function Hi(canvas) { this.cv = canvas; this.ctx = canvas.getContext('2d'); this.k = 2; this.lw = .5; this.fit() }
+/* (Build 71) THE TEXT LAYER IS PAINTED ONLY WHEN IT CHANGES (the handheld's fan): a frame's lettering is written down, not drawn, and at the end of the
+   frame (commit) compared with the last frame's. Only when the two differ is the canvas cleared and the list played onto it; an unchanged frame costs no
+   painting at all, and the screen simply keeps the picture it has. Rec stands in for the canvas's own 2D context, with the same calls and settings. */
+const REC_FN = ['beginPath', 'moveTo', 'lineTo', 'closePath', 'arc', 'arcTo', 'ellipse', 'rect', 'roundRect', 'quadraticCurveTo', 'bezierCurveTo', 'stroke', 'fill', 'fillRect', 'strokeRect', 'clearRect',
+  'setTransform', 'transform', 'translate', 'scale', 'rotate', 'resetTransform', 'clip', 'fillText', 'strokeText'];
+const REC_SRC = ['drawImage', 'putImageData'];   // these copy another picture in: a frame that uses one is always painted
+const REC_ASK = ['createLinearGradient', 'createRadialGradient', 'createConicGradient', 'createPattern', 'createImageData', 'measureText', 'isPointInPath', 'isPointInStroke', 'getTransform'];   // asked of the canvas itself (a frame that asks is always painted)
+const REC_PROP = ['strokeStyle', 'fillStyle', 'lineWidth', 'globalAlpha', 'lineCap', 'lineJoin', 'miterLimit', 'lineDashOffset', 'font', 'textAlign', 'textBaseline', 'direction', 'globalCompositeOperation', 'filter', 'imageSmoothingEnabled', 'shadowBlur', 'shadowColor', 'shadowOffsetX', 'shadowOffsetY'];
+function Rec(real) { this.real = real; this.canvas = real.canvas; this.ops = []; this.prev = []; this.n = 0; this.pn = -1; this.vol = true; this.st = {}; this.stk = []; this.sp = 0; this.dash = []; this.dashes = []; this.sync() }
+Rec.prototype.sync = function () { for (const p of REC_PROP) this.st[p] = this.real[p]; this.sp = 0; this.vol = true };   // (after the canvas is resized, its settings are the defaults again)
+const REC_NONE = [];
+for (const f of REC_FN) Rec.prototype[f] = function () { const o = this.ops; let n = this.n; o[n++] = f; o[n++] = arguments.length; for (let i = 0; i < arguments.length; i++) o[n++] = arguments[i]; this.n = n };
+for (const f of REC_SRC) Rec.prototype[f] = function () { this.vol = true; const o = this.ops; let n = this.n; o[n++] = f; o[n++] = arguments.length; for (let i = 0; i < arguments.length; i++) o[n++] = arguments[i]; this.n = n };
+for (const f of REC_ASK) Rec.prototype[f] = function () { this.vol = true; return this.real[f].apply(this.real, arguments) };
+for (const p of REC_PROP) Object.defineProperty(Rec.prototype, p, {get() { return this.st[p] }, set(v) { this.st[p] = v; const o = this.ops; let n = this.n; o[n++] = '='; o[n++] = p; o[n++] = v; this.n = n }});
+Rec.prototype.getImageData = function () { if (this.n) this.play(); this.vol = true; return this.real.getImageData.apply(this.real, arguments) };   // reading the pixels: what is written so far is painted first
+Rec.prototype.setLineDash = function (a) { const o = this.ops; let n = this.n; o[n++] = '-'; o[n++] = a.length; for (let i = 0; i < a.length; i++) o[n++] = a[i]; this.n = n; this.dash = a };
+Rec.prototype.getLineDash = function () { return this.dash.slice() };
+Rec.prototype.save = function () { const o = this.ops; o[this.n++] = 'save'; o[this.n++] = 0; const k = this.stk[this.sp] || (this.stk[this.sp] = {}); for (const p of REC_PROP) k[p] = this.st[p]; this.sp++ };
+Rec.prototype.restore = function () { const o = this.ops; o[this.n++] = 'restore'; o[this.n++] = 0; if (this.sp > 0) { const k = this.stk[--this.sp]; for (const p of REC_PROP) this.st[p] = k[p] } };
+/* end of the frame: paint it only if it differs from the last one */
+Rec.prototype.commit = function () { const a = this.ops, b = this.prev, N = this.n; let same = !this.vol && N === this.pn; for (let i = 0; same && i < N; i++) if (a[i] !== b[i]) same = false;
+  if (!same) this.play();
+  this.ops = b; this.prev = a; this.pn = N; this.n = 0; this.vol = false; return !same };
+Rec.prototype.play = function () { const a = this.ops, N = this.n, x = this.real; { for (let i = 0; i < N;) { const f = a[i++], k = a[i++];
+      if (f === '=') { x[k] = a[i++]; continue }
+      if (f === '-') { const d = this.dashes[k] || (this.dashes[k] = new Array(k)); for (let j = 0; j < k; j++) d[j] = a[i++]; x.setLineDash(d); continue }
+      switch (k) { case 0: x[f](); break; case 1: x[f](a[i]); break; case 2: x[f](a[i], a[i + 1]); break; case 3: x[f](a[i], a[i + 1], a[i + 2]); break; case 4: x[f](a[i], a[i + 1], a[i + 2], a[i + 3]); break;
+        case 5: x[f](a[i], a[i + 1], a[i + 2], a[i + 3], a[i + 4]); break; case 6: x[f](a[i], a[i + 1], a[i + 2], a[i + 3], a[i + 4], a[i + 5]); break; case 7: x[f](a[i], a[i + 1], a[i + 2], a[i + 3], a[i + 4], a[i + 5], a[i + 6]); break;
+        case 8: x[f](a[i], a[i + 1], a[i + 2], a[i + 3], a[i + 4], a[i + 5], a[i + 6], a[i + 7]); break; default: x[f](a[i], a[i + 1], a[i + 2], a[i + 3], a[i + 4], a[i + 5], a[i + 6], a[i + 7], a[i + 8]) }
+      i += k } } };
+function Hi(canvas) { this.cv = canvas; this.ctx = new Rec(canvas.getContext('2d')); this.k = 2; this.lw = .5; this.fit() }
 Hi.prototype.fit = function () { const r = {width: this.cv.offsetWidth || (this.cv.getBoundingClientRect ? this.cv.getBoundingClientRect().width : 0)}, d = (typeof window !== 'undefined' && window.devicePixelRatio) || 1, w = Math.max(320, Math.min(1920, Math.round((r.width || 320) * d))), h = Math.round(w * .75);
-  if (this.cv.width !== w || this.cv.height !== h) { this.cv.width = w; this.cv.height = h } this.k = w / W; this.css = (r.width || 320) / W; this.lw = Math.max((this.k >= 3.5 ? 1.5 : this.k >= 2.5 ? 1.25 : 1) / this.k, .7 / this.css) };   // (2.24.8) and never thinner than 0.7 of a CSS pixel, so a small screen stays readable   // a hairline: one and a half screen pixels on a sharp screen
-Hi.prototype.clear = function () { const x = this.ctx; for (let n = 0; n < 6; n++) x.restore();   // (Build 67 audit) as Vec.begin: a clip left by a frame that threw is unwound
-  x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, this.cv.width, this.cv.height); x.setTransform(this.k, 0, 0, this.k, 0, 0); x.globalAlpha = 1; x.lineCap = 'round'; x.lineJoin = 'round'; x.setLineDash([]) };
+  if (this.cv.width !== w || this.cv.height !== h) { this.cv.width = w; this.cv.height = h; this.ctx.sync() } this.k = w / W; this.css = (r.width || 320) / W; this.lw = Math.max((this.k >= 3.5 ? 1.5 : this.k >= 2.5 ? 1.25 : 1) / this.k, .7 / this.css) };   // (2.24.8) and never thinner than 0.7 of a CSS pixel, so a small screen stays readable   // a hairline: one and a half screen pixels on a sharp screen
+Hi.prototype.clear = function () { const x = this.ctx; if (x.n) { x.play(); x.vol = true } x.n = 0; for (let n = 0; n < 6; n++) x.restore();   // (Build 71) a new frame's list begins (one left unfinished, by a frame that threw, is painted first, so the canvas and the list agree)   // (Build 67 audit) as Vec.begin: a clip left by a frame that threw is unwound
+  x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, this.cv.width, this.cv.height); x.setTransform(this.k, 0, 0, this.k, 0, 0); x.globalAlpha = 1; x.lineCap = 'round'; x.lineJoin = 'round'; x.setLineDash(REC_NONE) };
 Hi.prototype.flush = function () {};
+Hi.prototype.commit = function () { return this.ctx.commit() };   // (Build 71) the end of a frame: painted only if it changed (see Rec)
 /* (Build 64, Zac 12-18 "make sure these button texts are centered") on a small screen a caption is drawn bigger than asked so it stays readable;
    scOf is that size, textW measures what is really drawn, and text() grows a boosted caption about its middle, so it stays centred in its button */
 Hi.prototype.scOf = function (sc) { sc = sc || 1; return this.css && this.css < 1.4 ? Math.max(sc, .74) : sc };
@@ -126,9 +158,9 @@ Hi.prototype.text = function (s, x, y, o) {
 /* 2.22: the world is drawn on an unseen canvas (cv) and put on the screen (out) by present(), which is where the effects bend it — so a
    bend never piles up inside the echo trails, and the bending keeps moving even on frames where the world itself is not redrawn. */
 function Vec(canvas) { this.out = canvas; this.octx = canvas.getContext('2d'); const mk = () => document.createElement('canvas');
-  this.cv = mk(); this.ctx = this.cv.getContext('2d'); this.tmp = mk(); this.tctx = this.tmp.getContext('2d'); this.k = 1; this.shown = false; this.fit() }
+  this.cv0 = mk(); this.cx0 = this.cv0.getContext('2d'); this.cv = canvas; this.ctx = this.octx; this.direct = true; this.fresh = false; this.tmp = mk(); this.tctx = this.tmp.getContext('2d'); this.k = 1; this.shown = false; this.fit() }
 Vec.prototype.fit = function () { const r = {width: this.out.offsetWidth || this.out.getBoundingClientRect().width}, d = window.devicePixelRatio || 1, w = Math.max(320, Math.min(1920, Math.round(r.width * d))), h = Math.round(w * .75);
-  for (const c of [this.cv, this.out]) if (c.width !== w || c.height !== h) { c.width = w; c.height = h } this.k = w / W };
+  for (const c of [this.cv0, this.out]) if (c.width !== w || c.height !== h) { c.width = w; c.height = h } this.k = w / W };
 /* THE EFFECTS BEND THE WORLDS (Zac 12-15: "when you turn up bit crush, it should be distorting the whole screen ... I want the effects to create
    changes in the three artistic backgrounds"). P = every effect's level 0..1, m = the music's loudness, t = time, beat = beats a second.
    DRIVE: bitcrush breaks the picture into blocks that grow with the dial · distort tears it sideways in bands, harder on loud notes, with a
@@ -141,6 +173,9 @@ Vec.prototype.present = function (P, m, t, beat, freeze) {
   o.setTransform(1, 0, 0, 1, 0, 0); o.globalAlpha = 1; o.globalCompositeOperation = 'source-over'; o.filter = 'none';
   if (freeze && this.held) return;   // REPEAT: the picture holds while the sound stutters
   this.held = !!freeze;
+  /* (Build 71) drawn straight onto the screen (see begin): there is nothing to copy. BITCRUSH turned on since: it waits for the next drawn frame (the screen holds
+     the plain picture until then, never a crush of a crush) */
+  if (this.direct) { const f = this.fresh; this.fresh = false; if (cr <= .004 || !f) return }
   let img = src;
   // BITCRUSH: the world shown on a PIXEL DISPLAY (see mosaic below) — all pixels from the first percent
   if (cr > .004) img = this.mosaic(src, cr, P || {}, m, t, beat);
@@ -233,7 +268,9 @@ Vec.prototype.mosaic = function (src, c, P, m, t, beat) { const w = src.width, h
     tx.save(); tx.translate(ox, oy); tx.fillStyle = this.grid.pat; tx.fillRect(-ox, -oy, w, h); tx.restore() }
   return tm };
 /* start a frame: black, or (when an echo or reverb is on) the last frame left to fade, so everything that moves draws a trail */
-Vec.prototype.begin = function (trail) { const x = this.ctx; for (let n = 0; n < 6; n++) x.restore();   // (Build 67 audit) a frame that threw inside a clipped section leaves its clip behind: unwind it (nothing happens when the stack is empty)
+/* (Build 71, the handheld's fan) the world is drawn straight onto the screen, with no full-screen copy each frame, unless BITCRUSH is on: its pixel display is
+   worked out from a finished picture, so then the world is drawn on the unseen canvas and present() lays the display over the screen. off: BITCRUSH is on */
+Vec.prototype.begin = function (trail, off) { if (!off !== this.direct) { this.direct = !off; this.cv = off ? this.cv0 : this.out; this.ctx = off ? this.cx0 : this.octx } this.fresh = true; const x = this.ctx; for (let n = 0; n < 6; n++) x.restore();   // (Build 67 audit) a frame that threw inside a clipped section leaves its clip behind: unwind it (nothing happens when the stack is empty)
   x.setTransform(1, 0, 0, 1, 0, 0); x.globalAlpha = trail > .01 && this.shown ? 1 - trail : 1; x.fillStyle = '#000'; x.fillRect(0, 0, this.cv.width, this.cv.height); x.globalAlpha = 1;
   x.setTransform(this.k, 0, 0, this.k, 0, 0); x.lineCap = 'round'; x.lineJoin = 'round'; x.setLineDash([]); this.shown = true };
 Vec.prototype.hide = function () { if (!this.shown) return; for (const x of [this.ctx, this.octx]) { x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, this.cv.width, this.cv.height) } this.shown = false };   // the intro and title belong to the art layer beneath
