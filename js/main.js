@@ -1472,7 +1472,8 @@ A.guard = () => Object.assign({}, guard);
    back two at a time. Where the load is fine, or not measured (a computer), it never acts */
 const LOAD_HI = .8, LOAD_OK = .65, shed = {ok: 0, trips: 0, last: -99, peak: 0};
 au.onLoad = ld => { const w = performance.now() / 1000; shed.peak = Math.max(shed.peak, ld);
-  if (!S.playing || document.hidden) { shed.ok = 0; if (au.voiceSoft() < 24) au.voiceUnshed(24); return }
+  if (!S.playing || document.hidden) { shed.ok = 0; au.lite = false; if (au.voiceSoft() < 24) au.voiceUnshed(24); return }
+  au.lite = ld > LOAD_HI || (!!au.lite && !(ld < LOAD_OK));   // and while it is that busy, a punch let go rings out sooner (ECHO THROW, WASH: js/audio.js)
   if (ld > LOAD_HI) { shed.ok = 0; shed.trips++; shed.last = w; au.voiceShed(4); A.log('shed', {load: +ld.toFixed(2), soft: au.voiceSoft()}) }
   else if (ld < LOAD_OK && au.voiceSoft() < 24) { if (++shed.ok >= 6) { shed.ok = 0; au.voiceUnshed(2) } }
   else shed.ok = 0 };
