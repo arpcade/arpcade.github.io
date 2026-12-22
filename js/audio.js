@@ -107,7 +107,12 @@ function echoLine(ac, max, v) { const i = ac.createGain(), o = ac.createGain(), 
     set(v, t) { if (t < .05) { for (const n of d) { n.delayTime.cancelScheduledValues(0); n.delayTime.value = v } L.delayTime.value = v; return }   // (the very start of a render: simply set)
       if (Math.abs(v - L.delayTime.value) < 1e-7) return; L.delayTime.value = v;
       if (t + .006 < L.s) { const p = d[L.cur].delayTime; p.cancelScheduledValues(L.s); p.setValueAtTime(v, L.s); return }   // its fade has not begun: only where it goes changes
-      const s = Math.max(t, L.e), a = L.cur, b = 1 - a; d[b].delayTime.setValueAtTime(v, s); g[a].gain.setValueCurveAtTime(EQP[0], s, LINE_X); g[b].gain.setValueCurveAtTime(EQP[1], s, LINE_X); L.cur = b; L.s = s; L.e = s + LINE_X + .003 }};
+      const s = Math.max(t, L.e), a = L.cur, b = 1 - a; d[b].delayTime.setValueAtTime(v, s);
+      /* the audio clock runs on while this is being asked (on a handheld in jumps of a whole buffer), and a fade asked for in the past begins at the clock's own
+         "now": later than s. A next one planned 3 ms after s + 40 then stood inside it, and the browser refuses that with an error, which stopped a preset half-way
+         through loading. So the end is counted from the clock as it reads AFTER the asking, plus a buffer; refused all the same: straight to the new line */
+      try { g[a].gain.setValueCurveAtTime(EQP[0], s, LINE_X); g[b].gain.setValueCurveAtTime(EQP[1], s, LINE_X) } catch (e) { for (const [q, w] of [[a, 0], [b, 1]]) { const p = g[q].gain; p.cancelScheduledValues(0); p.setValueAtTime(w, ac.currentTime) } }
+      L.cur = b; L.s = s; L.e = Math.max(s, ac.currentTime + .022) + LINE_X + .003 }};
   return L }
 /* (Build 72) BITCRUSH's steps: a new number of bits swapped the curve under the sound (a tick at each one on the way up or down). Two crushers now, the new curve
    into the silent one, then a 12 ms crossfade; silent = the first press from 0, or the start of a render: put straight in */
