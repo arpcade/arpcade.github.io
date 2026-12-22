@@ -45,8 +45,7 @@
         </activity>
         <!-- /HANDHELD -->
     </application>
-    <!-- HANDHELD: the second game and the device's own home screen can be found, and what was last in front when the screen sleeps -->
-    <uses-permission android:name="android.permission.PACKAGE_USAGE_STATS" />
+    <!-- HANDHELD: the second game and the device's own home screen can be found -->
     <queries>
         <intent><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent>
         <intent><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.HOME" /></intent>
