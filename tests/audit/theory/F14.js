@@ -22,7 +22,8 @@
     const f0 = G.factory[0], n0 = f0.name, w0 = [f0.maj, f0.min];
     ARP.factoryEditsMerge({[n0]: Object.assign(JSON.parse(J(f0)), {maj: 'SALT AIR', min: 'PALE HARBOR', at: '2999-01-01T00:00:00.000Z', sv: 2})});
     if (f0.maj !== 'Imaj7 IVmaj7' || f0.min !== 'i VI III VII') bad.push('a FACTORY edit naming SALT AIR / PALE HARBOR reads ' + f0.maj + ' / ' + f0.min);
-    { const ln = G.recipeLines(0).find(l => l[0] === 'CHORDS'); if (!ln || !kept(S.mode, ln[1])) bad.push('the recipe line reads ' + (ln && ln[1])) }
+    { const ls = G.recipeLines(0).filter(l => l[0] === 'CHORDS').map(l => l[1]);   /* (Build 72) two lines: the preset's own key, then its progression */
+      if (ls.length !== 2 || ls[0] !== T.keyName(f0.key, f0.mode) || ls[1] !== (f0.mode ? f0.min : f0.maj) || !kept(f0.mode, ls[1])) bad.push('the recipe lines read ' + ls.join(' / ')) }
     ARP.factoryRevert(n0); if (f0.maj !== w0[0] || f0.min !== w0[1]) bad.push('the FACTORY edit did not revert');
     /* CHANGES: each progression of each list drawn by name with every chord's card; the twelve-bar forms set each chord's bars */
     S.screen = 'menu'; S.menuIdx = G.menu.findIndex(m => m.k === 'CHORDS'); S.mlv = 1; S.ctl = 0; S.src = 0; S.key = 0;

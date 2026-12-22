@@ -28,5 +28,28 @@
                 <category android:name="android.intent.category.GAME" />
             </intent-filter>
         </activity>
+        <!-- HANDHELD: ARPCADE MODE (HomeActivity.java). Off until a computer asks for it; build.sh leaves these lines out of store and plain builds -->
+        <activity
+            android:name=".HomeActivity"
+            android:enabled="false"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:launchMode="singleTask"
+            android:taskAffinity=""
+            android:configChanges="orientation|screenSize|smallestScreenSize|density|screenLayout|keyboard|keyboardHidden|navigation|uiMode|fontScale|locale">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.HOME" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
+        <!-- /HANDHELD -->
     </application>
+    <!-- HANDHELD: the second game and the device's own home screen can be found, and what was last in front when the screen sleeps -->
+    <uses-permission android:name="android.permission.PACKAGE_USAGE_STATS" />
+    <queries>
+        <intent><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent>
+        <intent><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.HOME" /></intent>
+    </queries>
+    <!-- /HANDHELD -->
 </manifest>

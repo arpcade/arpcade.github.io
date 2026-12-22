@@ -117,13 +117,23 @@ function dsp() {
   /* (Build 67 audit) ONE SHAPE FOR EVERY OSCILLATOR, VOICE AND PATCH: each is made with all of its fields at once, in one order, and none is added
      later — so the per-sample loop stays as fast after a hundred different sounds as it is on the first (measured: 3.7 times less work, the output
      the same sample for sample) */
-  const mkO = (type, lv, det, w, hz, mul, ratio, i0, i1, fall, ae, am, ks, raw, ph, pl, pr) => ({type, lv, det, w, hz, mul, ratio, i0, i1, fall, ae, am, ks, raw, ph, mph: 0, pl, pr, inc: 0, lvNow: lv, lvT: undefined, minc: 0, ie: 1, ik: 0, amp: 0, kb: null, kw: 0, klp: 0, kd: 0, kt: 0, kg: 0, kc: 0, kpd: 0, pa: null, pi: 0, pk: 0});
+  const mkO = (type, lv, det, w, hz, mul, ratio, i0, i1, fall, ae, am, ks, raw, ph, pl, pr) => ({type, lv, det, w, hz, mul, ratio, i0, i1, fall, ae, am, ks, raw, ph, mph: 0, pl, pr, inc: 0, lvNow: lv, lvT: undefined, minc: 0, ie: 1, ik: 0, amp: 0, kb: null, kw: 0, klp: 0, kd: 0, kt: 0, kg: 0, kc: 0, kpd: 0, pa: null, pi: 0, pk: 0, sm: null, si: null, sw: null, ig: 1, wv: 0});
   /* (Build 67 audit) EVERY NOTE STARTS FROM THE SAME POINT: the oscillators used to start wherever a dice roll put them, so a wave and the pure tone
      under it added on one note and cancelled on the next (the same note, 6 to 18 dB apart on 24 of the 99 sounds). Now the waves start in step with
      each other and a quarter-turn from a pure tone — the two neither add nor cancel, which is the average of what the dice gave */
   const PH0 = (t, w) => t === 'saw' ? .25 : t === 'sq' ? .75 : t === 'pulse' ? (w / 2 + .5) % 1 : 0;
   const MO = new Float64Array(16), RA = new Float64Array(16);   // (Build 68) one stretch of the oscillators' sums (see render): shared by every voice, made once
-  const PATCH0 = {o: null, f: null, n: null, v: null, kt: null, fl: null, flT: null, pe: null, d: 0, b: 0, tr: null, tilt: 0, warm: 0, grit: null, dust: 0};
+  const PATCH0 = {o: null, f: null, n: null, v: null, kt: null, fl: null, flT: null, pe: null, d: 0, b: 0, tr: null, tilt: 0, warm: 0, grit: null, dust: 0, sl: null};
+  /* THE SLOW LIFE (Zac 12-21: "deep, swelling, modular, ambient, meditative beds that you could play for 20 minutes ... little variations and evolutions
+     that keep it fresh, but it's subtle, it's slow, it's deep"). A bed can carry several very slow cycles, tens of seconds to minutes long, whose lengths
+     share no common measure, so together they never come round the same way twice. They run on ONE CLOCK, the sound engine's own time, not the note's:
+     a note struck again, or a step to another chord, picks the evolution up exactly where it is and never starts it over. Each pitch sits at its own
+     point of the cycles, so the inner voices of one held chord rise and sink in turn. Pitch is never touched. A cycle is [seconds, depth, phase 0..1]
+       an oscillator:  sm its level (depth 0..1) · si its FM index (0..1) · sw its pulse width (± depth)
+       a noise band:   an eighth value, its level
+       the patch, sl:  f = a list of filter cycles (depth in octaves) · w = its place left to right (± depth) · v = the whole note's level (0..1) ·
+                       h: 1 = the layers' levels are evened out as they cross, so the sound changes colour, not volume */
+  const slow = (c, T, at) => .5 - .5 * Math.cos(TAU * (T / c[0] + (c[2] || 0) + at));   // 0..1
   class Voice {
     constructor(ev, sr) {
       this.at = 0; this.gNow = 1; this.fdt = 0; this.fm1 = null; this.fm2 = null; this.fnorm = 1; this.a1 = 0; this.a2 = 0; this.a3 = 0; this.sk = 0; this.lgFrom = 0; this.lgT = undefined; this.lgDur = 0; this.hkTo = undefined; this.hkx = 0; this.dk = undefined; this.da = 0; this.tkT = undefined; this.tnT = 1; this.warmT = 0; this.vibT = 0; this.fcG = 1;   // (Build 67 audit) every field a voice may ever carry, from the start
@@ -132,11 +142,13 @@ function dsp() {
       this.P = P; this.drift = 0; this.wander = rnd() * 100; this.vv = P.v ? (Array.isArray(P.v[0]) ? P.v : [P.v]) : null;   // (the vibratos, listed once)
       /* (Build 66) VIBRATO (0 = none … 10 = ±40 cents, 5.4 Hz, easing in over a third of a second) and DRIVE (0 = none … 10: a warm saturation, level held) */
       { const vb = Number.isFinite(sh[7]) ? sh[7] / 10 : 0, dr = Number.isFinite(sh[8]) ? sh[8] / 10 : 0; this.vib = 40 * Math.pow(vb, 1.4); this.udr = dr > 0 ? 1 + 7 * Math.pow(dr, 1.3) : 0; this.dpi = 0; this.dpo = 0; this.dpc = 1 - Math.exp(-1 / (sr * .03)) }
+      this.t0 = ev.t; this.sp = (ev.midi || 60) * .618034 % 1; this.sg = 1; this.sq = 0;   // (THE SLOW LIFE) the note's place on the one clock, and its own point in the cycles
       const p = clamp(ev.pan, -1, 1); this.pl = Math.cos((p + 1) * Math.PI / 4); this.pr = Math.sin((p + 1) * Math.PI / 4);
       this.osc = [];
       for (const o of P.o) {
         if (!Array.isArray(o)) this.osc.push(mkO(o.t, o.lv, o.det || 0, o.w, 0, o.mul || 1, o.ratio, o.i0, o.i1, o.fall, o.ae, o.am, o.ks, o.raw, 0, this.pl, this.pr));
-        else this.osc.push(mkO(o[0], o[1], o[2], o[3], o[0] === 'fm' ? 0 : o[4] || 0, 1, o[3], o[4], o[5], o[6], undefined, undefined, undefined, undefined, PH0(o[0], o[3]), this.pl, this.pr));
+        if (!Array.isArray(o)) { const q = this.osc[this.osc.length - 1]; q.sm = o.sm || null; q.si = o.si || null; q.sw = o.sw || null; this.sq += q.lv * q.lv }
+        else { this.osc.push(mkO(o[0], o[1], o[2], o[3], o[0] === 'fm' ? 0 : o[4] || 0, 1, o[3], o[4], o[5], o[6], undefined, undefined, undefined, undefined, PH0(o[0], o[3]), this.pl, this.pr)); this.sq += o[1] * o[1] }
       }
       // filter state: SVF (ic1, ic2) or ladder (s1..s4)
       for (const o of this.osc) if (o.type === 'fm') { o.ie = 1; o.ik = Math.exp(-1 / (Math.max(.001, o.fall) * sr)) }   // an FM index falls from i0 to i1: kept as a running value
@@ -144,7 +156,7 @@ function dsp() {
       this.gi = 0; this.gh = 0;   // (Build 65) grit: the held sample
       this.fs = [0, 0, 0, 0]; this.G = 0; this.k = 0; this.ft = P.f ? P.f[0] : '';
       this.noise = (P.n || []).map(n => { const w = Math.tan(Math.PI * clamp(n[0], 30, sr * .45) / sr), k = 1 / n[1], a1 = 1 / (1 + w * (w + k)), a2 = w * a1;   // (Build 68) a noise band never moves: its filter is worked out once here (it was worked out again every 16 samples, to the same numbers)
-        return {hz: n[0], q: n[1], lv: n[2] * Math.sqrt(sr / 48000), a: n[3], d: n[4], post: n[5], pre: n[6], ic1: 0, ic2: 0, dv: 1, dk: n[4] ? Math.exp(-1 / (n[4] * sr)) : 1, a1, a2, a3: w * a2, k} });
+        return {hz: n[0], q: n[1], lv: n[2] * Math.sqrt(sr / 48000), a: n[3], d: n[4], post: n[5], pre: n[6], ic1: 0, ic2: 0, dv: 1, dk: n[4] ? Math.exp(-1 / (n[4] * sr)) : 1, a1, a2, a3: w * a2, k, sm: n[7] || null, g: 1} });
       this.bv = 1; this.bk = Math.exp(-1 / (.012 * sr)); this.dcz = 0; this.dcz2 = 0; this.dcc = 1 - Math.exp(-TAU * 10 / sr);   // the bite's decay · a 10 Hz DC blocker for a lopsided drive
       this.pb = (ev.pb || 0) * .12; this.hph = 0; this.f0inc = ev.f / sr; this.hk = this.hkOf(ev.f); this.hkStep = 1 / (sr * .015);   // the four overtones start at the first one a small speaker plays (~260 Hz): 2–5 for an A2, 7–10 for an E1
       this.ch = ev.ch; this.gv = ev.ch && ev.ch[2] && !ev.ch[2][0] ? 0 : 1; this.gk = 1 - Math.exp(-1 / (sr * .004));   // CHOP (LAB): a gate in time with the tempo, its edges softened (4 ms)
@@ -206,7 +218,7 @@ function dsp() {
     reshape(sh, E) { const sr = this.sr, s0 = SEED[0], tone = (sh[0] - 5) / 5, punch = (sh[1] - 5) / 5, tail = (sh[3] - 5) / 5, P = this.P;   // (Build 68) a dial turned while it sounds: the voice takes the new shape at once, levels gliding (control) — the attack and PUNCH belong to the next note
       const P2 = Object.assign({}, PATCH0, patchFor(Object.assign({}, this.ev, {sh: sh.slice(), E}), tone, punch, tail)); SEED[0] = s0;   // (the noise numbers are put back: no later note is changed by it)
       { const a = P.f, b = P2.f, t = this.t; if (a && b && a[0] !== 'formant' && b[0] === a[0]) { const cOf = f => f[2] * Math.pow(f[1] / f[2], Math.exp(-t / f[3])); this.fcG = clamp(this.fcG * cOf(a) / cOf(b), .05, 20) } }
-      P.f = P2.f; P.kt = P2.kt; P.fl = P2.fl; P.d = P2.d; P.b = P2.b; P.grit = P2.grit; P.dust = P2.dust; P.tilt = P2.tilt; P.warm = P2.warm; if (P.f) this.ft = P.f[0];
+      P.f = P2.f; P.kt = P2.kt; P.fl = P2.fl; P.d = P2.d; P.b = P2.b; P.grit = P2.grit; P.dust = P2.dust; P.tilt = P2.tilt; P.warm = P2.warm; P.sl = P2.sl; if (P.f) this.ft = P.f[0];
       for (let i = 0; i < this.osc.length && i < P2.o.length; i++) { const o = this.osc[i], q = P2.o[i], arr = Array.isArray(q), ty = arr ? q[0] : q.t; if (ty !== o.type) continue;
         o.lvT = arr ? q[1] : q.lv; if (ty === 'pulse') o.w = arr ? q[3] : q.w; if (ty === 'fm') { o.i0 = arr ? q[4] : q.i0; o.i1 = arr ? q[5] : q.i1 } if (ty === 'ks' && !arr && q.ks) { o.kd = clamp(q.ks[0], .05, 1); o.kt = q.ks[1] } }
       if (P2.n) for (let k = 0; k < this.noise.length && k < P2.n.length; k++) this.noise[k].lv = P2.n[k][2] * Math.sqrt(sr / 48000);
@@ -228,15 +240,22 @@ function dsp() {
         if (Math.abs(this.tkT - this.tk) + Math.abs(this.tnT - this.tn) + Math.abs(this.warmT - this.warm) + Math.abs(this.vibT - this.vib) < 1e-6) { this.tk = this.tkT; this.tn = this.tnT; this.warm = this.warmT; this.vib = this.vibT; this.tkT = undefined } }
       for (let i = 0; i < this.osc.length; i++) { const o = this.osc[i]; if (o.lvT !== undefined) { o.lv += (o.lvT - o.lv) * .15; if (Math.abs(o.lvT - o.lv) < 1e-7) { o.lv = o.lvT; o.lvT = undefined } } o.inc = (ev.f * o.mul * g * Math.pow(2, (cents + o.det) / 1200) + (o.hz || 0)) / sr; o.lvNow = o.ae ? o.lv * (o.ae[1] + (o.ae[0] - o.ae[1]) * Math.exp(-t / o.ae[2])) : o.lv; if (o.type === 'fm') o.minc = o.inc * o.ratio;
         if (o.am) o.lvNow *= 1 - o.am[1] * (.5 + .5 * Math.sin(TAU * o.am[0] * t + o.amp));   // (Build 65) BREATHING: this partial swells and fades on its own slow cycle — a resynthesised sound that keeps evolving
+        if (o.sm) o.lvNow *= 1 - o.sm[1] * slow(o.sm, t + this.t0, this.sp); if (o.si) o.ig = 1 - o.si[1] * slow(o.si, t + this.t0, this.sp); if (o.sw) o.wv = o.sw[1] * (2 * slow(o.sw, t + this.t0, this.sp) - 1);   // (THE SLOW LIFE)
         if (o.type === 'pno' && o.pi !== o.inc && (!o.pi || !(o.pk++ & 3))) this.pnTurn(o);   // (a bend, a wow: the pointers' speeds are worked out again every 64 samples, and only while the pitch moves)
         if (o.type === 'ks') { const hz = Math.max(20, o.inc * sr); o.kg = Math.pow(10, -3 / (o.kt * Math.pow(110 / hz, .4) * hz)); const w = TAU * o.inc, c = 1 - o.kd; o.kpd = Math.atan2(c * Math.sin(w), 1 - c * Math.cos(w)) / w /* (Build 67 audit) the damping filter's own delay AT THE NOTE, not at 0 Hz: the string ran up to 7 cents sharp at the top of its range */ } }
+      let slf = 1; if (P.sl) { const S = P.sl, T = t + this.t0; let g = 1;   // (THE SLOW LIFE) the note as a whole
+        if (S.h) { let e = 0; for (let i = 0; i < this.osc.length; i++) { const x = this.osc[i].lvNow; e += x * x } g = Math.min(3, Math.sqrt(this.sq / (e + 1e-9))) }
+        if (S.v) g *= 1 - S.v[1] * slow(S.v, T, this.sp);
+        this.sg = g; for (let i = 0; i < this.noise.length; i++) { const z = this.noise[i]; if (z.sm) z.g = 1 - z.sm[1] * slow(z.sm, T, this.sp) }
+        if (S.w) { const x = clamp(ev.pan + S.w[1] * (2 * slow(S.w, T, this.sp) - 1), -1, 1); this.pl = Math.cos((x + 1) * Math.PI / 4); this.pr = Math.sin((x + 1) * Math.PI / 4) }
+        if (S.f) { let c = 0; for (let i = 0; i < S.f.length; i++) c += S.f[i][1] * (2 * slow(S.f[i], T, this.sp * .25) - 1); slf = Math.pow(2, c) } }
       this.fdt = this.osc.length ? this.osc[0].inc : ev.f / sr;
       this.f0inc = ev.f * g * Math.pow(2, cents / 1200) / sr;   // the note's own fundamental, for the phone-bass overtones (osc 0 may sit an octave off)
       /* the cutoff tops out at 16 kHz, and resonance eases off as it climbs past 8 kHz (as the circuit's does): no whine singing up near the top of
          hearing on bright, high notes */
       /* LIFE (2.36): a pad's filter (or a voice's vowels) drifts very slowly — each voice at its own speed and from its own point, so a held chord keeps
          breathing. fl = [Hz, depth in octaves]. */
-      const kt = (P.kt ? Math.pow(ev.f / P.kt[0], P.kt[1]) : 1) * (P.fl ? Math.pow(2, P.fl[1] * Math.sin(TAU * P.fl[0] * this.flr * t + this.flp)) : 1);   // KEY TRACKING (2.34): the filter follows the note, so a sound keeps its character from the bottom of the range to the top
+      const kt = (P.kt ? Math.pow(ev.f / P.kt[0], P.kt[1]) : 1) * (P.fl ? Math.pow(2, P.fl[1] * Math.sin(TAU * P.fl[0] * this.flr * t + this.flp)) : 1) * slf;   // KEY TRACKING (2.34): the filter follows the note, so a sound keeps its character from the bottom of the range to the top
       if (P.f) { const pf = P.f, type = pf[0];
         // (vowels follow high notes up, never down onto a low note's fundamental)
         if (type === 'formant') { const kv = Math.max(kt, P.fl ? .85 : 1), F1 = pf[1], F2 = pf[2], q1 = pf[3], q2 = pf[4], g2 = pf[5], f1 = F1 * kv, f2 = F2 * kv; this.fm1 = this.bp(f1, q1, this.fm1); this.fm2 = this.bp(f2, q2, this.fm2);   // (Build 68) the two bands' numbers are written into the same small lists every time: nothing new is made on the audio thread
@@ -257,17 +276,18 @@ function dsp() {
       const ft = this.ft === 'ladder' ? 1 : this.ft === 'formant' ? 2 : this.ft === 'svf' ? 3 : 0, Es = this.E.s, dK = this.dK, rK = this.rK, aInc = this.aInc, aw = this.aw, off = this.off;
       const b0 = P.b || 0, sdb = drive ? sat(drive * b0) : 0, sd = drive ? sat(drive) : 0, grit = P.grit, lab = !!this.ev.lab, dust = P.dust, tr = P.tr, trh = tr ? tr[1] * .5 : 0, trw = tr ? TAU * tr[0] : 0;
       const warm = this.warm, wD = warm > 1 ? sat(warm * .35) : 0, udr = this.udr, uD = udr ? sat(udr * .35) : 0, dpc = this.dpc, tilt = P.tilt, tc = this.tc, tk = this.tk, tn = this.tn, pb = this.pb;
-      const ch = this.ch, ch0 = ch ? ch[0] : 0, ch1 = ch ? ch[1] : 0, ch2 = ch ? ch[2] : null, ch3 = ch ? (ch[3] || 0) : 0, gk = this.gk, bite = this.bite, bk = this.bk, lv = this.lv, pl = this.pl, pr = this.pr, dcc = this.dcc, f5 = ft === 2 ? P.f[5] : 0;
+      const ch = this.ch, ch0 = ch ? ch[0] : 0, ch1 = ch ? ch[1] : 0, ch2 = ch ? ch[2] : null, ch3 = ch ? (ch[3] || 0) : 0, gk = this.gk, bite = this.bite, bk = this.bk, dcc = this.dcc, f5 = ft === 2 ? P.f[5] : 0;
       const d9 = 9 / sr, dkMax = 60 * sr / 48000, dkTau = 12 * sr / 48000, T2500 = TAU * 2500;
       let n = this.n, stage = this.stage, env = this.env, au = this.au, fade = this.fade, fw = this.fw, bv = this.bv, gv = this.gv, tl = this.tl, dpi = this.dpi, dpo = this.dpo, dcz = this.dcz, dcz2 = this.dcz2;
       for (let i = from; i < to;) {
         const c0 = this.ctl & 15; if (c0 === 0) { this.n = n; this.t = n / sr; this.control() }
+        const pl = this.pl, pr = this.pr, lv = this.lv * this.sg;
         const seg = Math.min(to - i, 16 - c0); this.ctl += seg;
         // the oscillators, one at a time across this stretch: each sample's value is added into MO (the filtered sum) or RA (the part that skips the filter)
         for (let j = 0; j < seg; j++) { MO[j] = 0; RA[j] = 0 }
         for (let k = 0; k < no; k++) { const o = osc[k], dt = o.inc, ol = o.lvNow === undefined ? o.lv : o.lvNow, A = o.raw ? RA : MO, ty = o.type; let ph = o.ph;
           if (ty === 'saw') for (let j = 0; j < seg; j++) { const y = 2 * ph - 1 - blep(ph, dt); ph += dt; if (ph >= 1) ph -= 1; A[j] += y * ol }
-          else if (ty === 'pulse' || ty === 'sq') { const w = ty === 'sq' ? .5 : o.w, wc = 2 * w - 1; for (let j = 0; j < seg; j++) { let q = ph - w; if (q < 0) q += 1; const y = (ph < w ? 1 : -1) + blep(ph, dt) - blep(q, dt) - wc; ph += dt; if (ph >= 1) ph -= 1; A[j] += y * ol } }
+          else if (ty === 'pulse' || ty === 'sq') { const w = ty === 'sq' ? .5 : o.w + o.wv, wc = 2 * w - 1; for (let j = 0; j < seg; j++) { let q = ph - w; if (q < 0) q += 1; const y = (ph < w ? 1 : -1) + blep(ph, dt) - blep(q, dt) - wc; ph += dt; if (ph >= 1) ph -= 1; A[j] += y * ol } }
           else if (ty === 'tri') for (let j = 0; j < seg; j++) { const y = 1 - 4 * Math.abs(ph - .5); ph += dt; if (ph >= 1) ph -= 1; A[j] += y * ol }
           else if (ty === 'ks') { const b = o.kb, sz = b.length, back = Math.max(2, 1 / dt - o.kpd), kd = o.kd, kg = o.kg, kc = o.kc; let kw = o.kw, klp = o.klp;   // (the loop's own delay taken off, so it plays in tune)
             for (let j = 0; j < seg; j++) { let r = kw - back; while (r < 0) r += sz; const ri = r | 0, i1 = ri + 1 === sz ? 0 : ri + 1;
@@ -275,7 +295,7 @@ function dsp() {
             o.kw = kw; o.klp = klp }
           else if (ty === 'pno') { const pa = o.pa; for (let u = 0; u < pa.length; u++) { const q = pa[u], cs = q[4], sn = q[5]; let x = q[2], y = q[3]; if (y > -1e-6 && y < 1e-6 && x > -1e-6 && x < 1e-6) { pa.splice(u--, 1); continue }   // (x: what is heard; it starts at rest, so the strike never clicks; an overtone that has died is let go)
               for (let j = 0; j < seg; j++) { A[j] += x * ol; const z = x * cs + y * sn; y = y * cs - x * sn; x = z } q[2] = x; q[3] = y } }
-          else if (ty === 'fm') { const i0 = o.i0, i1 = o.i1, ik = o.ik, minc = o.minc; let ie = o.ie, mph = o.mph;
+          else if (ty === 'fm') { const i0 = o.i0 * o.ig, i1 = o.i1 * o.ig, ik = o.ik, minc = o.minc; let ie = o.ie, mph = o.mph;
             for (let j = 0; j < seg; j++) { const I = i1 + (i0 - i1) * ie; ie *= ik; const y = Math.sin(TAU * ph + I * Math.sin(TAU * mph)); mph += minc; if (mph >= 1) mph -= 1; ph += dt; if (ph >= 1) ph -= 1; A[j] += y * ol }
             o.ie = ie; o.mph = mph }
           else for (let j = 0; j < seg; j++) { const y = Math.sin(TAU * ph); ph += dt; if (ph >= 1) ph -= 1; A[j] += y * ol }
@@ -292,7 +312,7 @@ function dsp() {
           if (this.fading) { if (fw > 0) fw--; else { fade -= this.fading; if (fade <= 0) { this.done = true; return } } }
           let mono = MO[j], pre = 0, post = 0; const rawSum = RA[j];
           // noise layers: white noise through a band-pass; some go into the filter, some (air, chiff) sit on top of it
-          for (let k = 0; k < nn; k++) { const z = noise[k]; let lvT; if (t < z.a) lvT = t / z.a; else { lvT = z.dv; z.dv *= z.dk } const w = (rnd() * 2 - 1) * z.lv * lvT;
+          for (let k = 0; k < nn; k++) { const z = noise[k]; let lvT; if (t < z.a) lvT = t / z.a; else { lvT = z.dv; z.dv *= z.dk } const w = (rnd() * 2 - 1) * z.lv * lvT * z.g;
             const v3 = w - z.ic2, v1 = z.a1 * z.ic1 + z.a2 * v3, v2 = z.ic2 + z.a2 * z.ic1 + z.a3 * v3; z.ic1 = 2 * v1 - z.ic1; z.ic2 = 2 * v2 - z.ic2; if (z.pre) pre += v1; else post += v1 }
           /* one sample through the filter. LADDER: four one-pole stages with the resonance fed back through a soft saturator, solved without the usual
              one-sample delay (zero-delay feedback), so it tunes and resonates like the circuit. SVF: the state-variable form. FORMANT: two vowel bands */
@@ -509,13 +529,14 @@ function dsp() {
      new across the stereo field. Never louder than the dry sound (equal-power panning, centre = unity). */
   class ArpTrem extends AudioWorkletProcessor {
     static get parameterDescriptors() { return [{name: 'rate', defaultValue: 4, minValue: .1, maxValue: 40, automationRate: 'k-rate'}, {name: 'anchor', defaultValue: 0, automationRate: 'k-rate'}, {name: 'depth', defaultValue: 0, minValue: 0, maxValue: 1, automationRate: 'k-rate'}] }
-    constructor(opt) { super(); const po = (opt && opt.processorOptions) || {}; this.end = po.endFrame || 0; this.d = 0; this.gl = 1; this.gr = 1 }
+    constructor(opt) { super(); const po = (opt && opt.processorOptions) || {}; this.end = po.endFrame || 0; this.d = 0; this.gl = 1; this.gr = 1; this.r0 = 0; this.xf = 1 }
     process(ins, outs, P) {
       const inp = ins[0], out = outs[0], L = out[0], R = out[1] || out[0], N = L.length, iL = inp && inp[0], iR = inp && (inp[1] || inp[0]), sr = sampleRate;
-      const rate = P.rate[0], anc = P.anchor[0], target = P.depth[0];
+      const rate = P.rate[0], anc = P.anchor[0], target = P.depth[0], xs = 1 / (.04 * sr);
+      if (rate !== this.r1) { if (this.r1 && this.d > 1e-4) { this.r0 = this.r1; this.xf = 0 } this.r1 = rate }   // (Build 72) a new SPEED: the old chop and the new one, both on the grid, crossfade over 40 ms
       for (let i = 0; i < N; i++) { this.d += (target - this.d) * .0008 * (48000 / sr);   // the dial glides, so turning it never clicks
         const t = (currentFrame + i) / sr - anc, ph = t * rate, d = this.d, trem = Math.min(1, d * 2), pan = Math.max(0, d * 2 - 1);
-        const amp = 1 - .75 * trem * (.5 - .5 * Math.cos(TAU * ph)), pp = Math.sin(TAU * ph / 4) * pan;   // (Build 72, Zac 12-21: "I'm not necessarily hearing the changes") past half the chop stays whole and the pan comes on top (it eased to a third: on one speaker 70 % chopped less than 50 %; eased to 4/5, measured, it still did)
+        let amp = 1 - .75 * trem * (.5 - .5 * Math.cos(TAU * ph)), pp = Math.sin(TAU * ph / 4) * pan; if (this.xf < 1) { const p0 = t * this.r0, q = this.xf; amp = amp * q + (1 - .75 * trem * (.5 - .5 * Math.cos(TAU * p0))) * (1 - q); pp = pp * q + Math.sin(TAU * p0 / 4) * pan * (1 - q); this.xf += xs }   // (Build 72, Zac 12-21: "I'm not necessarily hearing the changes") past half the chop stays whole and the pan comes on top (it eased to a third: on one speaker 70 % chopped less than 50 %; eased to 4/5, measured, it still did)
         const gl = Math.cos((pp + 1) * Math.PI / 4) * Math.SQRT2, gr = Math.sin((pp + 1) * Math.PI / 4) * Math.SQRT2;
         this.gl += (amp * Math.min(1, gl) - this.gl) * .004 * (48000 / sr); this.gr += (amp * Math.min(1, gr) - this.gr) * .004 * (48000 / sr); L[i] = (iL ? iL[i] : 0) * this.gl; R[i] = (iL ? iR[i] : 0) * this.gr }
       return !this.end || currentFrame + N < this.end }

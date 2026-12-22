@@ -177,6 +177,7 @@ public class MainActivity extends Activity {
             @Override public void onChange(boolean self) { sorted.clear(); lastPad = Integer.MIN_VALUE; for (int i = 0; i < 4; i++) js("ARP.native.button(" + i + ",false)"); }   // the player flipped the device's Xbox / Nintendo switch
         };
         for (String k : new String[]{"flip_button_layout", "abxy_mode"}) try { getContentResolver().registerContentObserver(android.provider.Settings.System.getUriFor(k), false, flip); } catch (Exception e) { Log.i("ARPCADE", "no " + k); }
+        alive = true; HomeActivity.sync(this, ownerOn() && isHandheld());   // ARPCADE MODE (HomeActivity): only the owner's build, only on a handheld, only where it was asked for
         web.postDelayed(this::applyPad, 2500);   // (Build 62) a phone launched with a controller already connected: console mode once the page is up
     }
 
@@ -234,7 +235,9 @@ public class MainActivity extends Activity {
             | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN);
     }
     @Override public void onWindowFocusChanged(boolean f) { super.onWindowFocusChanged(f); if (f) hideBars(); }
-    @Override protected void onPause() { super.onPause(); js("(ARP.native.away?ARP.native.away():ARP.native.reset())");   // (Build 65) silent at once, nothing held
+    static boolean alive = false;   // a game is open in this process
+    @Override protected void onDestroy() { alive = false; super.onDestroy(); }
+    @Override protected void onPause() { super.onPause(); HomeActivity.leftAt = android.os.SystemClock.uptimeMillis(); js("(ARP.native.away?ARP.native.away():ARP.native.reset())");   // (Build 65) silent at once, nothing held
         hatX = 0; hatY = 0; trigL = false; trigR = false; web.onPause(); }   // nothing stays held while the game is in the background
     @Override protected void onResume() { super.onResume(); web.onResume(); js("ARP.native.back&&ARP.native.back()"); hideBars(); new Thread(this::liveUpdate).start(); }   // back from the background: look for a new release again
 
@@ -266,7 +269,23 @@ public class MainActivity extends Activity {
     }
     private void js(String code) { web.evaluateJavascript("window.ARP&&ARP.native&&" + code, null); }
 
+    /* (Build 72) THE VOLUME KEYS ARE HANDLED HERE. Left to the system, every press opens its volume panel over the game: work for the processor that, on a handheld busy with
+       something else, starved the sound. The volume moves the same step; the game says it in its own line. Where the system has something to say itself (a fixed
+       volume, the warning before headphones go loud) the key goes to the system as before */
+    private boolean volumeKey(KeyEvent e) {
+        int k = e.getKeyCode(); if (k != KeyEvent.KEYCODE_VOLUME_UP && k != KeyEvent.KEYCODE_VOLUME_DOWN) return false;
+        android.media.AudioManager am = (android.media.AudioManager) getSystemService(AUDIO_SERVICE); int st = android.media.AudioManager.STREAM_MUSIC;
+        if (am == null || am.isVolumeFixed()) return false;
+        if (e.getAction() != KeyEvent.ACTION_DOWN) return !volSystem;
+        boolean up = k == KeyEvent.KEYCODE_VOLUME_UP; int max = am.getStreamMaxVolume(st), was = am.getStreamVolume(st);
+        try { am.adjustStreamVolume(st, up ? android.media.AudioManager.ADJUST_RAISE : android.media.AudioManager.ADJUST_LOWER, 0); } catch (SecurityException x) { volSystem = true; return false; }   // (do not disturb can refuse it)
+        int now = am.getStreamVolume(st); volSystem = up && now == was && was < max; if (volSystem) return false;
+        js("ARP.native.volume&&ARP.native.volume(" + Math.round(now * 100f / Math.max(1, max)) + ")"); return true;
+    }
+    private boolean volSystem = false;   // this press went to the system, so its release does too
+
     @Override public boolean dispatchKeyEvent(KeyEvent e) {
+        if (volumeKey(e)) return true;
         int s = slot(e.getKeyCode());
         if (s < 0) {
             /* a handheld's extra buttons (the KONKR Pocket BLOCK's AYA, 1, 2, = …): ARPCADE keeps them and does nothing with them, so no press
@@ -313,7 +332,7 @@ public class MainActivity extends Activity {
     }
 
     class Bridge {
-        @JavascriptInterface public void quit() { runOnUiThread(() -> finishAndRemoveTask()); }
+        @JavascriptInterface public void quit() { runOnUiThread(() -> { HomeActivity.quitAt = android.os.SystemClock.uptimeMillis(); finishAndRemoveTask(); }); }
         @JavascriptInterface public boolean owner() { return ownerOn(); }   // (Build 69) the owner's tools: only an owner build (build.sh with no word), which is always a test build with its connection
         @JavascriptInterface public void view(String v) { final boolean f = "full".equals(v); runOnUiThread(() -> { if (f != viewFull) { viewFull = f; orient(); } }); }   // (Build 65) THE HANDHELD or FULL SCREEN
         /* EXPORT: a file made in the game (an audio loop, a MIDI file) is written to Downloads/ARPCADE, where the Files app and any computer the device
