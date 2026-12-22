@@ -8,7 +8,7 @@
       const off = z.notes.filter(q => !pcs.has(pc(q.m))).length; if (off) bad.push(name + ' LENGTH ' + L + ': ' + off + ' notes off the chord') } S.plen = 1 };
   G.factory.forEach(f => { S.key = 9; S.mode = 1; G.applyFactory(f); check(f.name) });
   TA.tests().forEach((row, e) => row.forEach((t, s) => { S.key = 9; S.mode = 1; TA.applyShowcase(t); check('TEST ' + e + ':' + s) }));
-  for (const pat of ['triplet', 'odd']) for (let rate = 0; rate < 3; rate++) for (const dir of ['up', 'random', 'shuffle', 'once', 'chord', 'turing', 'acid', 'loops', 'phase', 'glass']) { S.key = 9; S.mode = 1; G.applyFactory(G.factory[0]);
+  for (const pat of ['triplet', 'odd']) for (let rate = 0; rate < 3; rate++) for (const dir of ['up', 'converge', 'shuffle', 'thumb', 'chord', 'turing', 'acid', 'loops', 'phase', 'glass']) { S.key = 9; S.mode = 1; G.applyFactory(G.factory[0]);
     Object.assign(S, {pattern: R.PATTERNS.findIndex(p => p.id === pat), rate, dir: R.DIRECTIONS.findIndex(d => d.id === dir), cx: 5, poly: rate === 1 ? 2 : 0, chance: 2, ghost: 1}); check(pat + ' ' + R.RATES[rate].name + ' ' + dir) }
   /* EXPORT: a 1-bar choice writes the whole 4-bar phrase */
   S.key = 9; S.mode = 1; G.applyFactory(G.factory[3]); S.plen = 4; S.exportBars = 0; const sec0 = 60 / S.bpm / 4 * R.RATES[S.rate].mul, bar0 = Math.round(R.lanesFor(S.pattern, S.cx, S.poly).grid / R.RATES[S.rate].mul) * sec0, x0 = await G.exportLoop();

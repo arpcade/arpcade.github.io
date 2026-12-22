@@ -1,5 +1,5 @@
 /* ARPCADE · the arpeggiator: directions, grooves (pattern), complexity. Pure logic, no audio, no drawing.
-   Complexity = HOW MUCH happens (density, extra lanes, octave leaps; Build 71: no ratchets).
+   Complexity = HOW MUCH happens: (Build 72, Zac 12-21) a clean ladder of notes, steady 8ths at 4 and steady 16ths at 8, extra lanes only at 7 and 8 (no octave leaps, no ratchets).
    Pattern    = WHICH GROOVE it happens in (straight, swing, triplet, gallop...). Two knobs, two jobs. */
 (function (A) {
 'use strict';
@@ -14,22 +14,17 @@ function euclid(k, n, rot) {
 }
 
 /* ── directions ── */
+/* (Build 72, Zac 12-21, approved: "DIRECTIONS 16 -> 9"): the nine that sound most different from one another, measured on one and two keyboards. The seven gone
+   sounded like one of these (DIR_ALIAS: where each one goes — a save, a preset or a share that names one plays its nearest) */
 const DIRECTIONS = [
   {id:'up',       name:'UP'},
   {id:'down',     name:'DOWN'},
   {id:'updown',   name:'UP DOWN'},
-  {id:'downup',   name:'DOWN UP'},
   {id:'updownin', name:'UP DOWN INCL'},
   {id:'converge', name:'CONVERGE'},
-  {id:'diverge',  name:'DIVERGE'},
-  {id:'condiv',   name:'CON DIVERGE'},
   {id:'pinky',    name:'PINKY UP'},
   {id:'thumb',    name:'THUMB UP'},
-  {id:'order',    name:'AS DRAWN'},
-  {id:'random',   name:'RANDOM'},
   {id:'shuffle',  name:'SHUFFLE'},       // every note once, in a new order each pass
-  {id:'once',     name:'RANDOM ONCE'},   // one random pattern that loops until the chord changes
-  {id:'walk',     name:'RANDOM WALK'},
   {id:'chord',    name:'CHORD'},
   {id:'turing',   name:'TURING'},    // (Build 51) the MACHINES: sequencer brains with one big knob, DRIFT (js/main.js machStep)
   {id:'berlin',   name:'BERLIN'},
@@ -54,8 +49,17 @@ const DIRECTIONS = [
   {id:'lights',   name:'LIGHTS'},
   {id:'rule',     name:'RULE'},
   {id:'shapes',   name:'SHAPES'},
-  {id:'tangle',   name:'TANGLE'}
+  {id:'tangle',   name:'TANGLE'},
+  {id:'tune',     name:'TUNE'}       // (Build 72) phrases written by hand (js/main.js BASS_TUNES, TUNES)
 ];
+/* (Build 72) the directions taken out, and the one each now plays: AS DRAWN = UP (on every chord a progression writes, note for note) · DOWN UP = UP DOWN (the
+   same loop, begun at the top) · DIVERGE = UP and CON DIVERGE = PINKY UP (on a chord in one keyboard, note for note) · RANDOM, RANDOM ONCE = SHUFFLE · RANDOM WALK =
+   UP DOWN (its nearest by ear: step by step) */
+const DIR_ALIAS = {order: 'up', downup: 'updown', diverge: 'up', condiv: 'pinky', random: 'shuffle', once: 'shuffle', walk: 'updown'};
+/* the list as Build 72 began it: a save that kept only a position (before saves named the direction) is read against this, never against the new list */
+const OLD_DIR_IDS = ['up', 'down', 'updown', 'downup', 'updownin', 'converge', 'diverge', 'condiv', 'pinky', 'thumb', 'order', 'random', 'shuffle', 'once', 'walk', 'chord',
+  'turing', 'berlin', 'phase', 'acid', 'euclid', 'glass', 'cells', 'loops', 'climb', 'stages', 'dejavu', 'trigs', 'munich', 'tonnetz', 'permute', 'infinity', 'grid', 'fugue', 'bounce', 'interlock', 'lights', 'rule', 'shapes', 'tangle'];
+const dirIndex = id => { const a = DIR_ALIAS[id] || id; return DIRECTIONS.findIndex(d => d.id === a) };   // a direction's place by name, a retired name by its alias (-1: none)
 /* One full cycle of note indices for n notes (stateless directions). */
 function cycle(id, n) {
   const up = [...Array(n).keys()], down = up.slice().reverse();
@@ -106,6 +110,13 @@ const METRIC = {
   1: [0], 2: [0, 1], 4: [0, 2, 1, 3],
 };
 const LANES = {};   // worked out once per groove and level, then reused: the clock and every frame ask for this
+/* nested order: the most even step first, then the next most even... so a level only ever ADDS hits to the one below */
+const NESTED = {};
+function nested(len) { return METRIC[len] || NESTED[len] || (NESTED[len] = (() => { const o = []; for (let kk = 1; kk <= len; kk++) euclid(kk, len, 0).forEach((h, i) => { if (h && !o.includes(i)) o.push(i) });
+  for (let i = 0; i < len; i++) if (!o.includes(i)) o.push(i); return o })()) }
+/* (Build 72, Zac 12-21: "I'm clicking changes but I'm not hearing them") the order CHANCE rests a figure's steps in: the weakest place first (the last of the
+   nested order), the bar's strongest last — the same weights the grooves are built from */
+const restOrder = len => nested(len).slice().reverse();
 function lanesFor(patternIndex, level /*1..8*/, poly /*0..3*/) { poly = poly | 0; const key = (patternIndex * 16 + level) * 4 + poly; return LANES[key] || (LANES[key] = buildLanes(patternIndex, level, poly)) }
 /* POLYMETER (Build 50, Zac 12-16): the main lane's figure cycles every 3/4, 5/8 or 7/8 of the bar while the bar, the drums and the chords keep
    theirs — the figure slides against the groove and only comes home after several bars (16 steps against 12: every 3 bars; against 10: every 5;
@@ -113,11 +124,11 @@ function lanesFor(patternIndex, level /*1..8*/, poly /*0..3*/) { poly = poly | 0
 const POLY_FRAC = [0, .75, .625, .875];
 function buildLanes(patternIndex, level, poly) {
   const P = PATTERNS[patternIndex], n = P.grid;
-  const K = {16: [2,4,6,7,9,10,11,12], 14: [2,4,5,6,8,9,10,11], 12: [2,3,4,5,6,7,8,9]}[n];   // never full: every groove keeps its own rests
-  const k = K[level - 1];
-  // nested order: the most even step first, then the next most even... so a level only ever ADDS hits to the one below
-  const nested = len => METRIC[len] || (() => { const o = []; for (let kk = 1; kk <= len; kk++) euclid(kk, len, 0).forEach((h, i) => { if (h && !o.includes(i)) o.push(i) });
-    for (let i = 0; i < len; i++) if (!o.includes(i)) o.push(i); return o })();
+  /* (Build 72, Zac 12-21: "I feel like I'm making these junk arpeggios" — approved: "each level adds notes evenly up to steady 8ths, then steady 16ths") the notes a
+     bar holds at each level, the most even first: STRAIGHT and SWING reach steady 8ths at 4 and steady 16ths at 8 (7/8: its seven 8ths at 4, all fourteen at 8;
+     TRIPLET: every other triplet at 4, all twelve at 8). A groove with a figure of its own (SYNCOPATE, DOTTED, GALLOP, BROKEN) keeps two of its rests at the
+     top, so it stays itself. It used to stop short of both: 7 notes at RUN, a stray 16th at LEAP, never a steady stream */
+  const K = {16: [2,4,6,8,10,12,14,16], 14: [2,4,5,7,9,10,12,14], 12: [2,3,5,6,8,9,11,12]}[n], own = !!(P.motif || P.rot), k = Math.min(K[level - 1], own ? n - 2 : n);
   const order = nested(n);
   let pick;
   if (P.motif) { // a fixed groove: its own figure first, phrase by phrase (most even phrase first), then the fills
@@ -126,11 +137,11 @@ function buildLanes(patternIndex, level, poly) {
     pick = first.concat(order.filter(i => !first.includes(i))).slice(0, k);
   } else pick = order.slice(0, k).map(i => (i + (P.rot || 0)) % n);
   const hits = Array.from({length: n}, (_, i) => pick.includes(i) ? 1 : 0);
-  const lanes = [{n, hits, ratchet: level >= 6 ? 3 : 0, leap: level >= 5}];
+  const lanes = [{n, hits}];   // (Build 72) no octave leaps: the lift on steps 2, 8 and 14 jumped an octave and back at fixed places (RANGE sets the octaves)
   if (poly) { const m = Math.max(3, Math.round(n * POLY_FRAC[poly])), km = Math.max(2, Math.min(m - 1, Math.round(k * m / n))), ph = nested(m).slice(0, km);
-    lanes[0] = {n: m, hits: Array.from({length: m}, (_, i) => ph.includes(i) ? 1 : 0), ratchet: lanes[0].ratchet, leap: lanes[0].leap, poly: true} }
-  if (level >= 4) { let n1 = P.odd ? 7 : (n === 12 ? 16 : 12); if (n1 === lanes[0].n) n1 += 4; lanes.push({n: n1, hits: euclid(level >= 6 ? 4 : 3, n1, 0), lane: 1}) }   // (never the same length as the main lane: two cycles that drift)
-  if (level >= 7) lanes.push({n: 5, hits: euclid(2, 5, 1), lane: 2});
+    lanes[0] = {n: m, hits: Array.from({length: m}, (_, i) => ph.includes(i) ? 1 : 0), poly: true} }
+  if (level >= 7) { let n1 = P.odd ? 7 : (n === 12 ? 16 : 12); if (n1 === lanes[0].n) n1 += 4; lanes.push({n: n1, hits: euclid(4, n1, 0), lane: 1}) }   // (never the same length as the main lane: two cycles that drift) · (Build 72) only at the top two levels (it came in at 4, on every beat)
+  if (level >= 8) lanes.push({n: 5, hits: euclid(2, 5, 1), lane: 2});
   return {grid: n, swing: P.swing, lanes};
 }
 
@@ -169,5 +180,5 @@ function meterName(patternIndex, poly, rate) { if (!poly) return 'OFF'; const P 
   let num = n * mul * 2, den = P.grid === 12 ? 24 : 32; const d = g(num, den); num /= d; den /= d;   // the figure in whole notes: a step is a sixteenth (a triplet eighth on TRIPLET), twice as long at HALF, half at DOUBLE
   return (den & (den - 1)) === 0 ? num + '/' + den : n + '/' + Math.round(P.grid / mul) }
 
-A.arp = { euclid, DIRECTIONS, cycle, PATTERNS, LEVEL_NAMES, lanesFor, Picker, spread, accent, RATES, GATES, SWINGS, meterName };
+A.arp = { euclid, DIRECTIONS, DIR_ALIAS, OLD_DIR_IDS, dirIndex, cycle, PATTERNS, LEVEL_NAMES, lanesFor, Picker, spread, accent, RATES, GATES, SWINGS, meterName, restOrder };
 })(typeof window !== 'undefined' ? (window.ARP = window.ARP || {}) : (globalThis.ARP = globalThis.ARP || {}));

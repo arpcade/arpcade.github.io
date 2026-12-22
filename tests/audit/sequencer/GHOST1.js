@@ -2,9 +2,9 @@
   /* (Build 69) GHOSTS on a phrase: a note lifted, answered or hopped out of the pool gets its own note's ghosts moved by the same octaves, never a plain octave instead; every ghost a chord tone at its interval (CANON two chord tones up, HALO an octave, two and one up, MIRROR across the chord, RIPPLE one, two and three down, CHOIR one and two up), at the top of a pool of two octaves too */
   if (S.screen === 'boot') G.enterPlay(); if (S.playing) { G.press('select'); G.release('select') } keep = G.capture(); const bad = []; let checked = 0, outside = 0;
   const pc = m => ((m % 12) + 12) % 12, N = {2: 1, 3: 3, 5: 1, 7: 3, 9: 2}, HOW = {2: ['up2'], 3: ['oct', 'up2', 'up1'], 5: ['mir'], 7: ['dn1', 'dn2', 'dn3'], 9: ['up1', 'up2']}; let steps0 = 0;
-  for (const dir of ['up', 'converge', 'turing']) for (const plen of [4, 8]) for (const evo of [0, 6]) for (const gh of [2, 3, 5, 7, 9]) {
+  for (const dir of ['up', 'converge', 'turing']) for (const plen of [4, 8]) for (const evo of [0, 10]) for (const gh of [2, 3, 5, 7, 9]) {   /* (Build 72: LENGTH no longer lifts or answers a bar — LIFE 10's octave hops and 4 phrases take their place, so as many notes leave the pool) */
     Object.assign(S, {engine: 2, dir: R.DIRECTIONS.findIndex(d => d.id === dir), cx: 3, pattern: 0, rate: 1, poly: 0, chance: 0, ghost: gh, drift: 0, swing: 0, slots: [[57, 60, 64, 67]], orders: [[]], slot: 0, auto: false, octs: [0, 1, null], src: 0, lab: -1, machSeed: 3, plen, evo}); G.mach.state().key = '';
-    const r = G.simNotes(2 * plen), P = r.P, pcs = new Set(P.map(pc)), by = {}, own = {}; r.notes.forEach(q => { const o = by[q.k] = by[q.k] || {line: [], gh: []}; if (q.g) o.gh.push(q.m); else if (!o.line.includes(q.m)) o.line.push(q.m) });
+    const r = G.simNotes(4 * plen), P = r.P, pcs = new Set(P.map(pc)), by = {}, own = {}; r.notes.forEach(q => { const o = by[q.k] = by[q.k] || {line: [], gh: []}; if (q.g) o.gh.push(q.m); else if (!o.line.includes(q.m)) o.line.push(q.m) });
     const steps = Object.values(by).filter(o => o.line.length === 1 && o.gh.length === N[gh]);
     steps.forEach(o => { if (P.includes(o.line[0])) own[o.line[0]] = o.gh });   // the ghosts each pool note gets
     const tones = (a, b) => { let c = 0; for (let x = Math.min(a, b) + 1; x < Math.max(a, b); x++) if (pcs.has(pc(x))) c++; return c + 1 };   // chord-tone steps from a to b

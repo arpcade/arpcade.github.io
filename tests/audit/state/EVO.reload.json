@@ -3,12 +3,12 @@
   "wait": 800
  },
  {
-  "eval": "(()=>{const G=ARP.game,S=G.S;if(S.screen==='boot')G.enterPlay();if(S.playing){G.press('select');G.release('select')}S.evo=6;S.plen=8;return 'ok'+' EVO step 1: EVOLUTION 6 and LENGTH 8 set (Build 69)'})()"
+  "eval": "(()=>{const G=ARP.game,S=G.S;if(S.screen==='boot')G.enterPlay();if(S.playing){G.press('select');G.release('select')}S.life=6;S.plen=8;return 'ok'+' EVO step 1: LIFE 6 and LENGTH 8 set (Build 69; Build 72: EVOLUTION is part of LIFE)'})()"
  },
  {
   "reload": true
  },
  {
-  "eval": "(()=>{const S=ARP.game.S;return (S.evo===6&&S.plen===8?'ok ':'FAIL ')+'EVO EVOLUTION and LENGTH come back after a restart (Build 69): '+S.evo+' · '+S.plen})()"
+  "eval": "(()=>{const S=ARP.game.S;return (S.life===6&&S.plen===8?'ok ':'FAIL ')+'EVO LIFE and LENGTH come back after a restart (Build 69; Build 72: LIFE): '+S.life+' · '+S.plen})()"
  }
 ]
