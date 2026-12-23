@@ -183,9 +183,10 @@ function dsp() {
      played, a little faster or slower, so it lands exactly on the note. A recording cut into pieces (a sung line) has a row of pieces at every pitch, and the note says which it wants:
      ev.cut = [piece, backwards 0/1, where in it to begin 0..1, octaves up or down]. Backwards, a piece is timed to arrive at its own beginning just as the note ends. */
   const SMP = {};
+  const UQ = [1.93185, 1.41421, .51764];   // six poles, flat up to the corner (the bass under an arp)
   class Voice {
     constructor(ev, sr) {
-      this.at = 0; this.gNow = 1; this.fdt = 0; this.fm1 = null; this.fm2 = null; this.fnorm = 1; this.a1 = 0; this.a2 = 0; this.a3 = 0; this.sk = 0; this.bank = 0; this.lgFrom = 0; this.lgT = undefined; this.lgDur = 0; this.hkTo = undefined; this.hkx = 0; this.dk = undefined; this.da = 0; this.tkT = undefined; this.tnT = 1; this.warmT = 0; this.vibT = 0; this.fcG = 1;   // (Build 67 audit) every field a voice may ever carry, from the start
+      this.at = 0; this.gNow = 1; this.fdt = 0; this.fm1 = null; this.fm2 = null; this.fnorm = 1; this.a1 = 0; this.a2 = 0; this.a3 = 0; this.sk = 0; this.bank = 0; this.lgFrom = 0; this.lgT = undefined; this.lgDur = 0; this.hkTo = undefined; this.hkx = 0; this.dk = undefined; this.da = 0; this.tkT = undefined; this.tnT = 1; this.warmT = 0; this.vibT = 0; this.fcG = 1; this.un = ev.under ? 1 : 0; this.us = [0, 0, 0, 0, 0, 0]; this.uc = [0, 0, 0, 0, 0, 0, 0, 0, 0];   // (Build 67 audit) every field a voice may ever carry, from the start
       this.ev = ev; this.sr = sr; this.t = 0; this.n = 0; this.lv = ev.lv; this.done = false; this.fade = 1; this.fading = 0; this.fw = 0;
       const sh = ev.sh, tone = (sh[0] - 5) / 5, punch = (sh[1] - 5) / 5, tail = (sh[3] - 5) / 5, P = Object.assign({}, PATCH0, patchFor(ev, tone, punch, tail));
       this.P = P; this.drift = 0; this.wander = rnd() * 100; this.vv = P.v ? (Array.isArray(P.v[0]) ? P.v : [P.v]) : null;   // (the vibratos, listed once)
@@ -199,6 +200,12 @@ function dsp() {
         if (!Array.isArray(o)) { const q = this.osc[this.osc.length - 1]; q.sm = o.sm || null; q.si = o.si || null; q.sw = o.sw || null; this.sq += q.lv * q.lv }
         else { this.osc.push(mkO(o[0], o[1], o[2], o[3], o[0] === 'fm' ? 0 : o[4] || 0, 1, o[3], o[4], o[5], o[6], undefined, undefined, undefined, undefined, PH0(o[0], o[3]), this.pl, this.pr)); this.sq += o[1] * o[1] }
       }
+      /* THE BASS UNDER AN ARP KEEPS OUT OF ITS CHORD (Build 73, Zac 12-22, FAT ANALOG under SEA GLASS: "this one actually sounds bad and out of tune"). The notes were in tune: it was the
+         overtones. The fifth overtone of a low A is a C sharp and the seventh a G a third of a semitone flat, and a bright bass lays both right beside the arp's own C and G. So a bass that plays
+         UNDER BEDS or LEAD keeps its first three overtones (itself, its octave, its fifth) and lets the rest go (six poles, just above the third), and a layer an octave below is a pure tone, as its
+         own fifth and seventh overtones fall there too. Played on its own on the BASS engine, every sound is exactly as it was. */
+      if (this.un) for (const o of this.osc) { const c = 1200 * Math.round(o.det / 1200), x = o.det - c; if (x > 7 && x < 50) o.det = c + 7; else if (x < -7 && x > -50) o.det = c - 7;   // (two layers spread wide apart are drawn in to a gentle seven cents)
+        if (o.mul * Math.pow(2, o.det / 1200) < .6 && (o.type === 'sq' || o.type === 'saw' || o.type === 'pulse')) { o.lv *= o.type === 'saw' ? .64 : 1.2; o.type = 'sine' } }
       // filter state: SVF (ic1, ic2) or ladder (s1..s4)
       for (const o of this.osc) if (o.type === 'fm') { o.ie = 1; o.ik = Math.exp(-1 / (Math.max(.001, o.fall) * sr)) }   // an FM index falls from i0 to i1: kept as a running value
       for (const o of this.osc) { if (o.am) o.amp = rnd() * TAU; if (o.type === 'ks') this.ksInit(o, ev.f, sr); if (o.type === 'pno') this.pnInit(o, ev.f, ev.vel || .8, sr); if (o.type === 'smp') this.smpInit(o, ev, sr); if (o.type === 'bank') { this.bankInit(o); this.bank = 1 } }   // (Build 65) a breathing partial starts from its own point · a string is plucked
@@ -318,6 +325,7 @@ function dsp() {
         if (S.w) { const x = clamp(ev.pan + S.w[1] * (2 * slow(S.w, T, this.sp) - 1), -1, 1); this.pl = Math.cos((x + 1) * Math.PI / 4); this.pr = Math.sin((x + 1) * Math.PI / 4) }
         if (S.f) { let c = 0; for (let i = 0; i < S.f.length; i++) c += S.f[i][1] * (2 * slow(S.f[i], T, this.sp * .25) - 1); slf = Math.pow(2, c) } }
       this.fdt = this.osc.length ? this.osc[0].inc : ev.f / sr;
+      if (this.un) for (let q = 0; q < 3; q++) { const w = Math.tan(Math.PI * Math.min(3.15 * ev.f * g, sr * .4) / sr), a1 = 1 / (1 + w * (w + UQ[q])); this.uc[3 * q] = a1; this.uc[3 * q + 1] = w * a1; this.uc[3 * q + 2] = w * w * a1 }
       this.f0inc = ev.f * g * Math.pow(2, cents / 1200) / sr;   // the note's own fundamental, for the phone-bass overtones (osc 0 may sit an octave off)
       /* the cutoff tops out at 16 kHz, and resonance eases off as it climbs past 8 kHz (as the circuit's does): no whine singing up near the top of
          hearing on bright, high notes */
@@ -343,7 +351,7 @@ function dsp() {
       const P = this.P, sr = this.sr, drive = P.d || 0, osc = this.osc, no = osc.length, noise = this.noise, nn = noise.length, fs = this.fs;
       const ft = this.ft === 'ladder' ? 1 : this.ft === 'formant' ? 2 : this.ft === 'svf' ? 3 : 0, Es = this.E.s, dK = this.dK, rK = this.rK, aInc = this.aInc, aw = this.aw, off = this.off;
       const b0 = P.b || 0, sdb = drive ? sat(drive * b0) : 0, sd = drive ? sat(drive) : 0, grit = P.grit, lab = !!this.ev.lab, dust = P.dust, tr = P.tr, trh = tr ? tr[1] * .5 : 0, trw = tr ? TAU * tr[0] : 0;
-      const warm = this.warm, wD = warm > 1 ? sat(warm * .35) : 0, udr = this.udr, uD = udr ? sat(udr * .35) : 0, dpc = this.dpc, tilt = P.tilt, tc = this.tc, tk = this.tk, tn = this.tn, pb = this.pb;
+      const warm = this.warm, wD = warm > 1 ? sat(warm * .35) : 0, udr = this.udr, uD = udr ? sat(udr * .35) : 0, dpc = this.dpc, tilt = P.tilt, tc = this.tc, tk = this.tk, tn = this.tn, pb = this.pb, un = this.un, us = this.us, uc = this.uc;
       const ch = this.ch, ch0 = ch ? ch[0] : 0, ch1 = ch ? ch[1] : 0, ch2 = ch ? ch[2] : null, ch3 = ch ? (ch[3] || 0) : 0, gk = this.gk, bite = this.bite, bk = this.bk, dcc = this.dcc, f5 = ft === 2 ? P.f[5] : 0;
       const d9 = 9 / sr, dkMax = 60 * sr / 48000, dkTau = 12 * sr / 48000, T2500 = TAU * 2500;
       let n = this.n, stage = this.stage, env = this.env, au = this.au, fade = this.fade, fw = this.fw, bv = this.bv, gv = this.gv, tl = this.tl, dpi = this.dpi, dpo = this.dpo, dcz = this.dcz, dcz2 = this.dcz2;
@@ -406,6 +414,7 @@ function dsp() {
           if (warm > 1) ym = sat(ym * warm) / wD * .35;
           if (udr) { const x0 = ym; ym = sat(ym * udr) / uD * .35; dpi += (x0 * x0 - dpi) * dpc; dpo += (ym * ym - dpo) * dpc; ym *= Math.sqrt((dpi + 1e-9) / (dpo + 1e-9)) }   /* (Build 67 audit) the level really is held: the driven sound is brought back to the power it had going in (it moved from -6 to +8 dB, sound by sound) */   // (Build 66) DRIVE   // unity at the voice's working level (about 0.35), so warmth adds harmonics, not loss
           if (tilt) { const xt = ym + post; tl += (xt - tl) * tc; ym = (tl + (xt - tl) * tk) * tn; post = 0 }
+          if (un) { ym += post; post = 0; for (let q = 0; q < 6; q += 2) { const c = q * 1.5, v3 = ym - us[q + 1], v1 = uc[c] * us[q] + uc[c + 1] * v3, v2 = us[q + 1] + uc[c + 1] * us[q] + uc[c + 2] * v3; us[q] = 2 * v1 - us[q]; us[q + 1] = 2 * v2 - us[q + 1]; ym = v2 } }
           if (pb) { this.hph += this.f0inc; if (this.hph >= 1) this.hph -= 1; const q = TAU * this.hph;   // PHONE BASS (2.41): four quiet overtones of the note (see js/audio.js)
             let o = this.ot(this.hk, q); if (this.hkTo !== undefined && this.hkTo !== this.hk && t >= this.lgT) { this.hkx = Math.min(1, this.hkx + this.hkStep); o += (this.ot(this.hkTo, q) - o) * this.hkx; if (this.hkx >= 1) { this.hk = this.hkTo; this.hkx = 0 } }
             ym += pb * o }
