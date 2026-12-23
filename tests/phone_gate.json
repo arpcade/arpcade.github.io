@@ -108,25 +108,31 @@
   "touch": "[data-k=a]"
  },
  {
-  "touch": "[data-k=right]"
+  "touch": "[data-k=down]"
  },
  {
   "wait": 80
  },
  {
-  "eval": "(()=>{const S=ARP.game.S,d=(S.engine-window.__c+3)%3;window.__c=S.engine;return (d===1?'ok':'FAIL')+' phone menu: A grabs the box, ▶ changes it ('+d+')'})()"
+  "eval": "(()=>{const S=ARP.game.S,d=(S.engine-window.__c+3)%3;window.__c=S.engine;return (d===1&&S.mlv===1?'ok':'FAIL')+' phone menu: A grabs the ENGINE box, ▼ changes it ('+d+')'})()"
  },
  {
-  "touch": "[data-k=left]"
+  "touch": "[data-k=up]"
  },
  {
   "wait": 80
  },
  {
-  "eval": "(()=>{const S=ARP.game.S,d=(S.engine-window.__c+3)%3;return (d===2?'ok':'FAIL')+' phone menu: ◀ changes it back ('+d+')'})()"
+  "eval": "(()=>{const S=ARP.game.S,d=(S.engine-window.__c+3)%3;window.__c=S.engine;return (d===2&&S.mlv===1?'ok':'FAIL')+' phone menu: ▲ changes it back ('+d+')'})()"
  },
  {
   "touch": "[data-k=a]"
+ },
+ {
+  "wait": 80
+ },
+ {
+  "eval": "(()=>{const S=ARP.game.S,ok=S.screen==='menu'&&S.mlv===1&&!S.editing&&S.ctl>0;return (ok?'ok':'FAIL')+' phone menu: A on an engine goes over to its sounds (box '+S.ctl+', engine '+S.engine+')'})()"
  },
  {
   "touch": "[data-k=b]"

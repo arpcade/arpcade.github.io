@@ -41,6 +41,6 @@ const names = T.PROGRESSIONS.map(p => p.name); if (new Set(names).size !== names
 { const src = require('fs').readFileSync(__dirname + '/../js/main.js', 'utf8'), has = (m, n) => T.progsFor(m).some(p => p.name === n); let seen = 0;
   for (const x of src.matchAll(/\bmaj: (['"])([^'"]+)\1, min: (['"])([^'"]+)\3/g)) { seen++; if (!has(0, x[2]) || !has(1, x[4])) { fail++; console.log('FAIL a preset names a progression the list does not have:', x[2], '/', x[4]) } }
   for (const x of src.matchAll(/\bmaj: \[([^\]]*)\], min: \[([^\]]*)\]/g)) { seen++; [x[1], x[2]].forEach((l, m) => l.split(',').map(s => s.trim().replace(/^'|'$/g, '')).forEach(n => { if (!has(m, n)) { fail++; console.log('FAIL a recipe names', n) } })) }
-  if (seen < 36 + 99 + 39 + 19) { fail++; console.log('FAIL only', seen, 'presets read: the check no longer finds them') } }
+  if (seen < 39 + 99 + 39 + 19) { fail++; console.log('FAIL only', seen, 'presets read: the check no longer finds them') } }
 console.log(T.PROGRESSIONS.length + ' progressions × 12 keys, ' + n + ' chords checked · fails ' + fail + (fail ? '' : ' · progressions ok')); if (fail) process.exitCode = 1;   // (Build 67 audit) the exit code says what the line says
 console.log('G♯ minor, i VI III VII:', T.buildProgression(8, T.PROGRESSIONS.find(p => p.name === 'i VI III VII')).map(c => T.nameChord(c).name).join(' '));

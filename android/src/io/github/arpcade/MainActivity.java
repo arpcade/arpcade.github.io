@@ -237,9 +237,14 @@ public class MainActivity extends Activity {
     @Override public void onWindowFocusChanged(boolean f) { super.onWindowFocusChanged(f); if (f) hideBars(); }
     static boolean alive = false;   // a game is open in this process
     @Override protected void onDestroy() { alive = false; super.onDestroy(); }
-    @Override protected void onPause() { super.onPause(); HomeActivity.leftAt = android.os.SystemClock.uptimeMillis(); js("(ARP.native.away?ARP.native.away():ARP.native.reset())");   // (Build 65) silent at once, nothing held
+    /* (Build 73) was it a CABLE that woke the device? What it is plugged into is read when the game goes away and when it comes back: if a cable has arrived meanwhile, the
+       music stays stopped (Zac 12-22: plugging in his handheld woke it, and the music began again while the device was busy: "big crunchy glitch sounds"). */
+    private int plugAway = -1;
+    private int plugged() { try { android.content.Intent i = registerReceiver(null, new android.content.IntentFilter(android.content.Intent.ACTION_BATTERY_CHANGED));
+        return i == null ? -1 : i.getIntExtra(android.os.BatteryManager.EXTRA_PLUGGED, -1); } catch (Exception e) { return -1; } }
+    @Override protected void onPause() { super.onPause(); plugAway = plugged(); HomeActivity.leftAt = android.os.SystemClock.uptimeMillis(); js("(ARP.native.away?ARP.native.away():ARP.native.reset())");   // (Build 65) silent at once, nothing held
         hatX = 0; hatY = 0; trigL = false; trigR = false; web.onPause(); }   // nothing stays held while the game is in the background
-    @Override protected void onResume() { super.onResume(); web.onResume(); js("ARP.native.back&&ARP.native.back()"); hideBars(); new Thread(this::liveUpdate).start(); }   // back from the background: look for a new release again
+    @Override protected void onResume() { super.onResume(); web.onResume(); boolean cable = plugAway == 0 && plugged() > 0; plugAway = -1; js("ARP.native.back&&ARP.native.back(" + (cable ? "'cable'" : "") + ")"); hideBars(); new Thread(this::liveUpdate).start(); }   // back from the background: look for a new release again
 
     /* Android button codes → the game's standard pad positions (0 bottom, 1 right, 2 left, 3 top face buttons). */
     private static int slot(int code) {

@@ -7,7 +7,7 @@ const errs=()=>ARP.logText().split('\n').filter(l=>/ERROR/.test(l)).length,slots
 const page=i=>{S.screen='menu';S.menuIdx=G.menu.findIndex(m=>m.k==='SAVES');S.mlv=1;S.ctl=0;S.bank=0;S.saveSel=i;S.replaceUntil=0;S.naming=null},save=async i=>{page(i);await frame();tap('a');await frame();if(S.naming)tap('b');await frame()},load=async i=>{page(i);await frame();tap('a');await frame();S.screen='play';await frame()};
 const play=async ms=>{S.screen='play';const n0=G.clock().steps.length;tap('select');await w(ms);const n=G.clock().steps.length-n0;tap('select');await frame();return n};
 /* a · a grown memory comes back exactly */
-S.screen='play';G.loadFactory(F.findIndex(f=>f.dir==='berlin'));S.drift=0;await play(500);await save(slots[0]);const saved=G.saves()[slots[0]].patch.mach;if(!saved)bad.push('a played machine saved no memory');
+S.screen='play';G.loadFactory(F.findIndex(f=>f.dir==='turing'));S.dir=R.DIRECTIONS.findIndex(d=>d.id==='berlin');S.drift=0;await play(500);await save(slots[0]);const saved=G.saves()[slots[0]].patch.mach;if(!saved)bad.push('a played machine saved no memory');
 G.loadFactory(F.findIndex(f=>f.dir==='turing'));await load(slots[0]);if(saved&&(G.mach.state().key!==saved.key||JSON.stringify(G.mach.state().r)!==JSON.stringify(saved.r)))bad.push('a good memory was not taken back as saved');
 /* b · a memory without its fields starts fresh instead of failing every step */
 if(saved){G.saves()[slots[0]].patch.mach.r={};const e0=errs();await load(slots[0]);if(G.mach.state().key!=='')bad.push('a memory with no fields was accepted');const n=await play(700);if(errs()>e0)bad.push('playing it logged '+(errs()-e0)+' errors');if(n<2)bad.push('it did not play')}

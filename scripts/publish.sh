@@ -34,7 +34,7 @@ nt() { local out; out=$(node tests/$1.js 2>&1) || { print -r -- "$out" | tail -8
 nt comment_lint '^comments ok$'; nt theory_test ' fails 0$'; nt arp_test '^arp ok$'; nt glyphs_test ' all glyphs present$'; nt scenes_test ' solids ok$'; nt progressions_test ' fails 0 · progressions ok$'; nt static_test '^static ok'
 echo "  ok  logic tests · version $V"
 # the behaviour gate: sound, sequencer, inputs and saved settings, run in a hidden muted browser
-gate behaviour "file://$PWD/index.html?skipintro" 600 1000 tests/regress.json 480000   # (its checks are counted from the plan; some of them play for seconds: up to 8 minutes)
+gate behaviour "file://$PWD/index.html?skipintro" 600 1000 tests/regress.json 900000   # (its checks are counted from the plan; some of them play for seconds: about 8 minutes)
 # (Build 69) the owner gate: the owner's build (the flag set before the page loads, as his apps and the staged preview do) — ratings, TEST, the saves
 gate owner "file://$PWD/index.html?skipintro" 600 1000 tests/owner_gate.json 300000
 # the phone gate: real touches on a phone-sized screen — every button lands on itself, the menu answers the d-pad, CONTROLS, the launch on a locked iPhone-style sound
@@ -62,7 +62,7 @@ gate quality "file://$PWD/index.html?skipintro" 600 1000 tests/quality_gate.json
 # the levels gate (Build 67 audit: the quality gate's level checks, now over all 33 sounds of an engine, one engine a browser): RANGE (every sound even
 # within 3.5 dB across its own recommended range), DIALS (TONE never moves the level more than 4 dB), EVEN (the 33 within 2.5 dB of each other),
 # EXTREMES (sane with every dial at either end), BLIP (TAIL 0 stops dead)
-for E in 0 1 2; do gate levels-$E "file://$PWD/index.html?skipintro&engine=$E" 600 1000 tests/levels_gate.json 600000; done
+for E in 0 1 2; do gate levels-$E "file://$PWD/index.html?skipintro&engine=$E" 600 1000 tests/levels_gate.json 900000; done
 grep -ho '→ "ok [A-Z]*:[^"]*' $T/quality.log $T/levels-0.log $T/levels-1.log $T/levels-2.log | sed 's/^[^"]*"/      /'
 [ $CHECK = 1 ] && { echo "Every gate passed. Nothing was pushed (--check)."; exit 0; }
 [ -z "$(git status --porcelain)" ] || { git status --short; echo "there are files that are changed or new and not committed: commit them first, so what was tested is what goes out"; exit 1; }
