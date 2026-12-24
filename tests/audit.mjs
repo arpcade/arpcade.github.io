@@ -13,10 +13,11 @@ const js = (d, only) => fs.readdirSync(path.join(A, d)).filter(f => f.endsWith('
 const evs = (d, files) => files.map(f => ({eval: fs.readFileSync(path.join(A, d, f), 'utf8')}));
 const plan = (d, f) => JSON.parse(fs.readFileSync(path.join(A, d, f), 'utf8'));
 const runs = [], add = (name, url, w, h, steps) => runs.push({name, url, w, h, steps});
-const std = (d, last) => { let f = js(d); if (last) f = f.filter(x => x !== last).concat([last]); add(d, PAGE + '?skipintro', 600, 1000, [{wait: 900}, ...evs(d, f), ...(NOLOG.has(d) ? [] : [{eval: LOG}])]) };
+const OWNONLY = new Set(['SAME75.js']);   // (Build 75) A SAVE is only ever offered in the owner's build
+const std = (d, last) => { let f = js(d, x => !OWNONLY.has(x)); if (last) f = f.filter(x => x !== last).concat([last]); add(d, PAGE + '?skipintro', 600, 1000, [{wait: 900}, ...evs(d, f), ...(NOLOG.has(d) ? [] : [{eval: LOG}])]) };
 for (const d of ['theory', 'copy', 'state', 'controls', 'sequencer', 'audiograph', 'synth']) std(d);
 // (Build 69) the guards of the owner's tools run a second time in the owner's build (the flag set before the page loads, as his apps and the staged preview do)
-const OWN = {state: ['L1.js', 'L2.js', 'L6.js', 'L9.js'], controls: ['L7.js', 'M5.js', 'M8.js']};
+const OWN = {state: ['L1.js', 'L2.js', 'L6.js', 'L9.js', 'S2.js', 'SAME75.js'], controls: ['L7.js', 'M5.js', 'M8.js']};
 for (const d in OWN) add(d + '-owner', PAGE + '?skipintro', 600, 1000, [{owner: true}, {wait: 900}, ...evs(d, OWN[d]), {eval: LOG}]);
 std('arcade', 'L4.js');   // L4 marks an app controller as connected for the rest of its page: last
 add('worlds', PAGE + '?skipintro', 600, 1000, [{wait: 900}, ...evs('worlds', ['4c.js']), ...evs('worlds', js('worlds', f => !/^4/.test(f))), {eval: LOG}]);   // 4c on the title, first
