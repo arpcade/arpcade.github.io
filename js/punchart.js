@@ -29,7 +29,8 @@ const tailOf = (au, f) => f === 'wash' ? 2.6 : f === 'echo' ? Math.min(6, echoOf
 const isLive = (au, f, at) => { const p = au.pkS && au.pkS[f]; return !!p && (p.held || at < p.end + tailOf(au, f)) };
 const live = (au, at) => { if (!au.pkS) return false; for (const f of KEYS) if (isLive(au, f, at)) return true; return false };
 /* the tape's speed and how far it has fallen behind (as audio.js tapeAt) */
-const tape = (P, t) => { if (!P) return {v: 1, d: 0}; if (t <= P.tE) { const u = Math.max(0, t - P.t0); return {v: P.v0 + P.sl * u, d: P.d0 + (1 - P.v0) * u - P.sl * u * u / 2} } const u = t - P.tE;
+const tape = (P, t) => { if (!P) return {v: 1, d: 0}; if (P.rev && t < P.tE) { const L = P.tE - P.t0, u = Math.max(0, (t - P.t0) / L); return {v: P.v0 + (1 - P.v0) * u * u * (3 - 2 * u), d: Math.min(P.cap, P.d0 + L * (1 - P.v0) * (u - u * u * u + u * u * u * u / 2))} }
+  if (t <= P.tE) { const u = Math.max(0, t - P.t0); return {v: P.v0 + P.sl * u, d: P.d0 + (1 - P.v0) * u - P.sl * u * u / 2} } const u = t - P.tE;
   if (!(P.vE > 0)) return {v: 0, d: P.dE}; const d = Math.min(P.cap, P.dE + (1 - P.vE) * u); return P.A ? {v: P.vE - P.A * Math.sin(P.w * u), d: d + P.A / P.w * (1 - Math.cos(P.w * u))} : {v: P.vE, d} };
 
 /* how far the tape had slowed, from now (0) back over sp seconds (n), its corners rounded */

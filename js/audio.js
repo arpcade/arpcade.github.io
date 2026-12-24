@@ -529,7 +529,9 @@ Audio.prototype.punchOn = function (k, from) { const ac = this.ac, s = this.pk &
   else if (k === 'tape') { const live = s.joined && was && was.tp && t < was.end + .015, v = live ? tapeAt(was.tp, t).v : 0;   // TAPE STOP: it slows to a stop over a beat (its way in is the sound itself, so the change is silent)
     /* (Build 72) pressed again before it has let go: still turning, it brakes on from where it is; stopped, the music comes up again in 20 ms and is braked afresh (it used to jump back to now, full on, in one sample) */
     if (v > .05) { this.pkJoin(s); p.tp = was.tp; if (s.lfo) { try { s.lfo.stop(t + 3600) } catch (e) {} } fadeTo(s.dry.gain, t, 0, .015); fadeTo(s.wet.gain, t, 1, .015); this.tapeGo(s, p, t + .004, 0, beat, 0) }
-    else { const T = live ? t + .02 : t + .004; if (s.lfo) { try { s.lfo.disconnect() } catch (e) {} s.lfo = null } for (const q of [s.dl.delayTime, s.amp.gain]) { holdAt(q, t); q.setValueAtTime(q === s.amp.gain && !live ? 1 : 0, t) } if (live) s.amp.gain.linearRampToValueAtTime(1, T);
+    else { const T = live ? t + .02 : t + .004; if (s.lfo) { try { s.lfo.disconnect() } catch (e) {} s.lfo = null } const dt = s.dl.delayTime, am = s.amp.gain;
+      if (live) { const q = Math.min(1, v / .12), z = t + .006; am.cancelScheduledValues(t); am.linearRampToValueAtTime(q * q * (3 - 2 * q), t); am.linearRampToValueAtTime(0, z); am.setValueAtTime(0, z + .002); am.linearRampToValueAtTime(1, T); dt.cancelScheduledValues(z); dt.setValueAtTime(0, z + .001) }   // (Build 75) barely turning again: what is left of it goes out in 6 ms before the line is set back (it was cut dead)
+      else for (const q of [dt, am]) { holdAt(q, t); q.setValueAtTime(q === am ? 1 : 0, t) }
       this.pkJoin(s); fadeTo(s.dry.gain, t, 0, live ? .015 : .004); fadeTo(s.wet.gain, t, 1, live ? .015 : .004); p.tp = null; this.tapeGo(s, p, T, 0, beat, 0) } }
   else if (k === 'repeat') { const r = this.fx.rpt, u = this.pk.sub, q = this.pk.rtone; if (!r) return; clearTimeout(r.pkTm); route(r, true, t); if (was) p.subs = was.subs; this.rptHeld = true; this.rptLast = 0; p.ri = RPT_MID;   // REPEAT: played by hand, a beat going round while held
     if (u && !u.joined) wire([[u.gate.gain, 1], [u.fbk.gain, 0], [u.wet.gain, 0], [u.dry.gain, 1]], t); if (u) this.pkJoin(u);
@@ -606,7 +608,8 @@ Audio.prototype.gateTo = function (s, p, per) { const ac = this.ac, P = this.pla
   if (p.sw > t && p.prev) { s.osc.frequency.cancelScheduledValues(p.sw); [p.sw, p.per] = p.prev }
   for (let k = Math.ceil((t + .015 - p.sw) / p.per - 1e-6), n = 0; n < 400; k++, n++) { const a = p.sw + k * p.per, q = (a - t0) / per; if (Math.abs(q - Math.round(q)) * per < 2e-5) { p.prev = [p.sw, p.per]; s.osc.frequency.setValueAtTime(1 / per, a); p.sw = a; p.per = per; return } } };
 /* (Build 70) TAPE STOP: where the tape is at t (its speed v, and how far behind it reads, d), from the plan it is on (Build 71: any speed it settles at, and a wobble) */
-const tapeAt = (P, t) => { if (!P) return {v: 1, d: 0}; if (t <= P.tE) { const u = Math.max(0, t - P.t0); return {v: P.v0 + P.sl * u, d: P.d0 + (1 - P.v0) * u - P.sl * u * u / 2} } const u = t - P.tE;
+const tapeAt = (P, t) => { if (!P) return {v: 1, d: 0}; if (P.rev && t < P.tE) { const L = P.tE - P.t0, u = Math.max(0, (t - P.t0) / L); return {v: P.v0 + (1 - P.v0) * u * u * (3 - 2 * u), d: Math.min(P.cap, P.d0 + L * (1 - P.v0) * (u - u * u * u + u * u * u * u / 2))} }   // (Build 75) spinning back up (tapeRev): its own curve, so TAPE STOP pressed again brakes on from exactly where the tape is
+  if (t <= P.tE) { const u = Math.max(0, t - P.t0); return {v: P.v0 + P.sl * u, d: P.d0 + (1 - P.v0) * u - P.sl * u * u / 2} } const u = t - P.tE;
   if (!(P.vE > 0)) return {v: 0, d: P.dE}; const d = Math.min(P.cap, P.dE + (1 - P.vE) * u); return {v: P.vE, d} };
 /* (Build 71) the tape from wherever it is to a speed vE (0 = stopped and silent), gliding at 1/T a second, then held there — wobbling by A, once a beat, if A — drawn in steps of at least 5 ms · (Build 72) each ending in the middle of the browser's own block of 128 samples: one that ended on its edge now and then left a sample out of place, a faint tick */
 Audio.prototype.tapeGo = function (s, p, t, vE, T, A) { const ac = this.ac, beat = 60 / (this.bpm > 0 ? this.bpm : 120), at = tapeAt(p.tp, t), v0 = fin(at.v, 1), d0 = fin(at.d, 0); vE = Math.max(0, Math.min(.9, fin(vE, 0))); T = Math.max(.02, fin(T, beat)); A = Math.max(0, Math.min(vE * .9, fin(A, 0)));
@@ -628,7 +631,7 @@ Audio.prototype.tapeGo = function (s, p, t, vE, T, A) { const ac = this.ac, beat
 Audio.prototype.tapeRev = function (s, p, t, tE) { const ac = this.ac, at = tapeAt(p.tp, t), v0 = Math.max(0, Math.min(1, fin(at.v, 0))), d0 = fin(at.d, 0), len = Math.max(.03, tE - t), cap = TAPE_MAX - .05,
     amp = v => { const q = Math.min(1, Math.max(0, v) / .12); return q * q * (3 - 2 * q) }, dt = s.dl.delayTime, am = s.amp.gain,
     Sg = u => u * u * (3 - 2 * u), Ig = u => u * u * u - u * u * u * u / 2, vAt = u => v0 + (1 - v0) * Sg(u), dAt = u => Math.min(cap, d0 + len * (1 - v0) * (u - Ig(u)));   // the speed's rise (an S) and the lag it gathers
-  dt.cancelScheduledValues(t); dt.linearRampToValueAtTime(Math.min(cap, d0), t); am.cancelScheduledValues(t); am.linearRampToValueAtTime(amp(v0), t);
+  const out = d0 >= cap; dt.cancelScheduledValues(t); dt.linearRampToValueAtTime(Math.min(cap, d0), t); if (out) { holdAt(am, t); am.setValueAtTime(0, t) } else { am.cancelScheduledValues(t); am.linearRampToValueAtTime(amp(v0), t) }   // (a tape that had run out was already quiet: it comes up from there)
   const n = Math.ceil(len / Math.max(.005, len / 120));
   for (let i = 1; i <= n; i++) { const q = i === n ? tE : (Math.round(((t + len * i / n) * ac.sampleRate - 64) / 128) * 128 + 64.5) / ac.sampleRate, u = Math.min(1, Math.max(0, (q - t) / len));
     dt.linearRampToValueAtTime(fin(dAt(u), d0), q); am.linearRampToValueAtTime(fin(amp(vAt(u)), 1), q) }
