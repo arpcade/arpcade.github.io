@@ -13,7 +13,7 @@ S.octs=[0,null,null];page('RANGE','KEYBOARD 1');h=await H();if(/ Y /.test(' '+h)
 S.ctl=1;h=await H();if(!/Y ON/.test(h))bad.push('RANGE, a keyboard that is off, reads "'+h+'" (want Y ON)');tap('y');if(S.octs[1]===null)bad.push('Y ON did not switch it on');
 S.ctl=0;h=await H();if(!/Y OFF/.test(h))bad.push('RANGE, one of two keyboards, reads "'+h+'" (want Y OFF)');tap('y');if(S.octs[0]!==null)bad.push('Y OFF did not switch it off');S.octs=[0,null,null];
 /* CHANGES: the chord cards' own line, and Y HEAR told on the boxes */
-page('CHORDS','EDIT');h=await H();if(h!=='◀▶ CHORD · A EDIT · Y HEAR · ▲▼ MOVE')bad.push('the chord cards read "'+h+'"');page('CHORDS','KEY');h=await H();if(!/Y HEAR/.test(h)||!/LB KEY/.test(h)||!/RB MAJOR/.test(h)||!/RT MINOR/.test(h))bad.push('CHANGES › KEY reads "'+h+'"');
+page('CHORDS','EDIT');h=await H();if(h!==(S.slots.length>1?'◀▶ CHORD · A EDIT · X BARS · Y HEAR · ▲▼ MOVE':'◀▶ CHORD · A EDIT · Y HEAR · ▲▼ MOVE'))bad.push('the chord cards read "'+h+'"');   /* (Build 74) X BARS: straight to the bars of the chord you are on, when there is more than one */page('CHORDS','KEY');h=await H();if(!/Y HEAR/.test(h)||!/LB KEY/.test(h)||!/RB MAJOR/.test(h)||!/RT MINOR/.test(h))bad.push('CHANGES › KEY reads "'+h+'"');
 /* ENGINE: ▶ SOUNDS is true on all three engines */
 for(const e of [0,1,2]){page('ENGINE','ENGINE');S.engine=e;h=await H();tap('right');if(/▶ SOUNDS/.test(h)&&G.ctls('ENGINE')[S.ctl].n!=='SOUND')bad.push('ENGINE '+(e+1)+' says ▶ SOUNDS and ▶ goes to '+G.ctls('ENGINE')[S.ctl].n)}
 /* on every page, from every box: Y does something only where the line tells it, and where the line tells it, it does */

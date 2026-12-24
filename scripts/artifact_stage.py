@@ -52,7 +52,8 @@ def main(out):
              # FACTORY presets, LAB patches — is written to this artifact's database, to be read back; and on opening, the ones kept
              # there come back to a browser that lacks them (a new phone, cleared storage). The game itself keeps them in the browser as always.
              ' const R = () => window.ARP && window.ARP.ratings ? window.ARP.ratings() : null; let tm = 0, ready = false;'
-             ' const push = () => { const r = R(); if (!r || !ready) return; db.doc("ratings/zac").set({sounds: r.sounds, factory: r.factory, tests: r.tests || {}, lab: r.lab, at: new Date().toISOString()}).catch(() => {}) };'
+             ' const push = () => { const r = R(); if (!r || !ready) return; db.doc("ratings/zac").set({sounds: r.sounds, factory: r.factory, tests: r.tests || {}, lab: r.lab, dash74: true, at: new Date().toISOString()}).catch(() => {}) };'
+             # (Build 74) dash74: written by a page that has made the dashes of Build 74, so its numbers are all his own (see DASH74 in js/main.js)
              ' addEventListener("arp-rate", () => { clearTimeout(tm); tm = setTimeout(push, 1200) });'
              ' db.doc("ratings/zac").get().then(s => { if (s && s.exists && window.ARP && window.ARP.ratingsMerge) window.ARP.ratingsMerge(s.data()); ready = true }, () => { ready = true });'
              # FACTORY EDITS (Build 66, developer: so that every deal of the randomizer ends up fully dialled in): a FACTORY preset saved over
