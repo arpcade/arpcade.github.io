@@ -15,7 +15,7 @@ Three engines (BASS, BEDS, LEAD) with 33 sounds each, 99 in all, played by an ar
 - `tests/` — logic tests: `node tests/theory_test.js`, `arp_test.js`, `glyphs_test.js`, `scenes_test.js`, `progressions_test.js`, `comment_lint.js`; `drive.mjs` drives headless Chrome through the gate plans (`regress.json`, `phone_gate.json`, `layout_gate.json`, `launch_noskip.json`, `monkey.json`, `fx_audit.json`, `quality_gate.json`)
 - `tests/regress.json` — the behaviour gate (sound, sequencer, inputs, saved settings): `node tests/drive.mjs "file://$PWD/index.html?skipintro" /tmp/gate 600 1000 tests/regress.json` must print only `ok` lines
 - `scripts/publish.sh` — release: runs every gate (behaviour, phone, layout, launch, monkey, sound audit, quality), then pushes. `scripts/publish.sh --check` runs the gates only. Bump the version first (below).
-- `scripts/lockin.sh` — a whole release: publish, tag, snapshot, then the test devices. Which devices, which signing team and where the snapshots go are read from `scripts/local.env`, which is never committed.
+- `scripts/lockin.sh` — a whole release: publish, tag, the public APK on the GitHub release (the page's DOWNLOAD THE APK), snapshot, then the test devices. Which devices, which signing team and where the snapshots go are read from `scripts/local.env`, which is never committed.
 - `scripts/artifact_stage.py` — stages a copy of the page for a hosted preview
 
 © 2026 Bazooka Zac. All rights reserved.

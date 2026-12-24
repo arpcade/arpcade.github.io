@@ -547,7 +547,11 @@ Audio.prototype.punchOff = function (k) { const ac = this.ac, p = this.pkS && th
   else if (k === 'gate') { fadeTo(s.dry.gain, te, 1, .003); fadeTo(s.wet.gain, te, 0, .003); if (s.osc) { try { s.osc.stop(te + .05) } catch (e) {} s.oEnd = te } { const q = s.hp.frequency; holdAt(q, te + .006); q.setValueAtTime(20, te + .006); q.pk = null } this.pkPart(s, te + .06) }   // let go on a step, where the gate is open · (Build 72) its high-pass goes home once nothing of it is heard (left up, it fell from there as the next GATE opened: a thump 10 dB over the music)
   else if (k === 'wash') { const ring = this.lite ? PK_LITE : WASH_RING; fadeTo(s.send.gain, te, 0, .03); fadeTo(s.dry.gain, te, 1, .03); fadeTo(s.wet.gain, te + ring, 0, .2); s.drain = s.pre.delayTime.value + WASH_WIDE + .05; this.pkPart(s, te + ring + .2) }   // the hall rings out, then its return closes (Build 71: sooner, while the audio thread is full)
   else if (k === 'freeze') { fadeTo(s.fin.gain, te, 0, .02); fadeTo(s.dry.gain, te, 1, .05); fadeTo(s.wet.gain, te, 0, .5); for (const f of s.fbs) { holdAt(f.gain, te + .5); f.gain.setTargetAtTime(0, te + .5, .012) } this.pkPart(s, te + .52) }   // the music comes back on the grid as the cloud melts away · (Build 72) the melted cloud then goes out in the lines too: cut off in them, its edge was a click in the next FREEZE pressed within a sixth of a second
-  else if (k === 'tape') { fadeTo(s.dry.gain, te, 1, .015); fadeTo(s.wet.gain, te, 0, .015); if (s.lfo) { try { s.lfo.stop(te + .02) } catch (e) {} } this.pkPart(s, te + .02) } };   // the music drops back in on the grid, at its own speed
+  else if (k === 'tape') { /* (Build 75, Zac 12-24: "when you release the tape stop effect, it should rev back into the beat, right? Like we should hear that tape stop effect basically
+       in reverse to bring it back in") let go, the tape starts again at once and spins up to full speed on a beat line at least half a beat on (tapeRev), where the music drops back in */
+    const tE = p.end = Math.max(te, this.plan ? this.pkGrid(Math.max(t + .45 * beat, p.t0 + PK_TAP * beat), beat) : t + .45 * beat);
+    if (s.lfo) { fadeTo(s.lg.gain, t, 0, .05); try { s.lfo.stop(t + .08) } catch (e) {} s.lfo = null } this.tapeRev(s, p, t + .004, tE);
+    fadeTo(s.dry.gain, tE, 1, .015); fadeTo(s.wet.gain, tE, 0, .015); this.pkPart(s, tE + .02) } };   // the music drops back in on the grid, at its own speed, as the tape reaches it
 Audio.prototype.punchLive = function (k) { const p = this.pkS && this.pkS[k]; return !!p && (p.held || (!!this.ac && this.ac.currentTime < p.end)) };   // (Build 69) held, or still sounding its let-go
 Audio.prototype.pkEcho = function () { const P = this.plan; if (!P) return Math.min(1.9, 45 / this.bpm); const u = P.tick || P.unit, tri = Math.abs(u * this.bpm - 20) < .05; return Math.min(1.9, (tri || P.swing ? 2 : 3) * u) };   // (Build 69) the throw's echo: a dotted eighth, an eighth when swung, two triplet steps on TRIPLET
 /* (Build 71) ECHO THROW to a new time: the send moves to the other voice, the echoes already ringing keep theirs.
@@ -617,6 +621,18 @@ Audio.prototype.tapeGo = function (s, p, t, vE, T, A) { const ac = this.ac, beat
   if (s.lfo) fadeTo(s.lg.gain, t, A / w, .15);
   if (!(vE > 0)) { dt.setValueAtTime(P.dE, tE); return }   // stopped and silent: it waits there
   const H = (cap - P.dE) / (1 - vE); dt.linearRampToValueAtTime(cap, tE + H); am.setValueAtTime(fin(amp(vE), 1), tE + H); am.linearRampToValueAtTime(0, tE + H + .05) };   // at that speed until the tape runs out of lag (eight seconds behind), then quiet
+/* (Build 75) THE TAPE STARTS AGAIN (TAPE STOP let go): from wherever it is (stopped and silent, or still braking) it spins back up — slow, then catching, the way a motor
+   gathers — and reaches full speed at tE, the beat line where the music drops back in. Its level comes up with its speed, as on the way down. (A tape gathering speed
+   falls further behind as it goes, so it cannot land on the beat by itself: the music takes over there, on the grid, as the tape reaches its own speed.) Drawn in the
+   same steps as tapeGo, each ending in the middle of a 128-sample block */
+Audio.prototype.tapeRev = function (s, p, t, tE) { const ac = this.ac, at = tapeAt(p.tp, t), v0 = Math.max(0, Math.min(1, fin(at.v, 0))), d0 = fin(at.d, 0), len = Math.max(.03, tE - t), cap = TAPE_MAX - .05,
+    amp = v => { const q = Math.min(1, Math.max(0, v) / .12); return q * q * (3 - 2 * q) }, dt = s.dl.delayTime, am = s.amp.gain,
+    Sg = u => u * u * (3 - 2 * u), Ig = u => u * u * u - u * u * u * u / 2, vAt = u => v0 + (1 - v0) * Sg(u), dAt = u => Math.min(cap, d0 + len * (1 - v0) * (u - Ig(u)));   // the speed's rise (an S) and the lag it gathers
+  dt.cancelScheduledValues(t); dt.linearRampToValueAtTime(Math.min(cap, d0), t); am.cancelScheduledValues(t); am.linearRampToValueAtTime(amp(v0), t);
+  const n = Math.ceil(len / Math.max(.005, len / 120));
+  for (let i = 1; i <= n; i++) { const q = i === n ? tE : (Math.round(((t + len * i / n) * ac.sampleRate - 64) / 128) * 128 + 64.5) / ac.sampleRate, u = Math.min(1, Math.max(0, (q - t) / len));
+    dt.linearRampToValueAtTime(fin(dAt(u), d0), q); am.linearRampToValueAtTime(fin(amp(vAt(u)), 1), q) }
+  p.tp = {t0: t, v0, d0, sl: (1 - v0) / len, tE, vE: 1, cap, dE: dAt(1), rev: true} };
 /* (Build 70) THE LAST GUARD: a punch can never throw into the game or leave a half-set graph unreported — a failure is counted (pkErr) and the punch let go */
 for (const nm of ['punchOn', 'punchOff', 'punchShape']) { const f = Audio.prototype[nm]; Audio.prototype[nm] = function (k, ...a) { try { return f.call(this, k, ...a) } catch (e) { this.pkErr = {n: ((this.pkErr || {}).n || 0) + 1, what: nm + ' ' + k + ': ' + (e && e.message || e)}; if (nm !== 'punchOff') { try { const p = this.pkS && this.pkS[k]; if (p && p.held) this.punchOff(k) } catch (x) {} } } } }
 Audio.prototype.pkLevel = function (k) { if (k === 'repeat') { const r = this.fx.rpt; return r && this.punchLive('repeat') ? r.wet.gain.value : 0 } const s = this.pk && this.pk[k]; return s && s.joined ? (s.send ? s.send.gain.value / (k === 'wash' ? WASH_SEND : PK_SEND) : s.wet.gain.value) : 0 };   // (Build 69) how far a punch is in, for the pictures

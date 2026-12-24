@@ -76,6 +76,35 @@ const chop = q => { const per = q.lay.a, sw = q.lay.b; return {per, sw, j: Math.
 
 const back = [{}, {}, {}], front = [{}, {}, {}];
 
+/* (Build 75, Zac 12-24: "every effect is adding layers. We're adding. But I think sometimes it's okay to replace or subtract" · "play within the lines")
+   WHAT A PUNCH TAKES AWAY, AND THE WORLD'S SMALL TURNING THINGS. The worlds read c.pres (js/scenes.js) every frame:
+     calm   PADS: the sea's swells lie down — FREEZE's ice and TAPE STOP's sinking surface are never crossed by a wave ("it looks accidental")
+     stage  PADS: the sign over the sun is only out while a punch sounds (Zac: "removed it until there's punch-in effects, and then you can express a lot of
+            your ideas there")
+     still  LEAD: the solid and its figure step back while FREEZE cuts its crystal or TAPE STOP winds its spring ("eliminate the central geometry for a bit")
+     wings  LEAD: the two small solids beside the ring are only out while a punch sounds (Zac: "those just come in with effects")
+   and the stage and the wings TURN WITH THE MUSIC, so each punch does to them what it does to the sound: TAPE STOP slows them to a stop and revs them back
+   in, FREEZE holds them dead still, REPEAT loops their motion (back to where the slice began, each time it comes round), OCTAVE makes them smaller an octave up
+   (smaller again two up) and larger an octave down, GATE lets them be seen only while the gate is open. warp(bars) is their clock.
+   Every value eases in and out; nothing snaps. */
+const pres = {calm: 0, stage: 0, still: 0, wings: 0, scale: 1, open: 1, warp: b => b};
+let wb = null, wbAt = null;
+function presence(c, au, at, eng) { const e = 1 - Math.pow(.86, c.steps || 1), bars = c.bars || 0, bs = 4 * beatOf(au); let calm = 0, any = 0, rate = 1, loop = null, sc = 1, open = 1;
+  for (const q of now) { any = Math.max(any, q.k); if (q.f === 'freeze' || q.f === 'tape') calm = Math.max(calm, q.k);
+    if (q.f === 'tape') rate = Math.min(rate, cl(tape(q.p.tp, at).v, 0, 1));
+    if (q.f === 'freeze') rate = Math.min(rate, 1 - q.k);
+    if (q.f === 'repeat' && q.p.held && q.s.ls > .01) loop = [q.s.ls, q.s.la];
+    if (q.f === 'octave') { const sp = q.s.sp || 1, dn = q.s.dn || 0, to = (1 - dn) * (1 - .38 * Math.min(1, sp) - .2 * cl(sp - 1, 0, 1)) + dn * 1.45; sc *= 1 + (to - 1) * q.k }
+    if (q.f === 'gate' && q.s.lay && q.s.lay.length) { const l = q.s.lay[q.s.lay.length - 1], u = mod1((at - l.b) / l.a); open = Math.min(open, 1 - q.k * (u < .5 ? 0 : .78)) } }
+  /* the clock: real bars while nothing sounds; slower (or stopped) under TAPE STOP and FREEZE; looping under REPEAT; and once they let go, a quick spin forward
+     into its place (no more than a bar of it) — the rev back into the beat */
+  if (wb === null || wbAt === null || bars < wbAt - .01 || bars - wbAt > 2) wb = bars; else if (loop) { const [ls, la] = loop; wb = bars - Math.floor(Math.max(0, at - la) / ls) * ls / bs }
+  else if (any) wb += (bars - wbAt) * rate; else { if (bars - wb > 1) wb = bars - 1; wb += (bars - wb) * Math.min(1, e * 1.5); if (Math.abs(bars - wb) < .002) wb = bars }
+  wbAt = bars; const lag = wb - bars; pres.warp = b => b + lag;
+  const T = {calm: eng === 1 ? calm : 0, stage: eng === 1 ? any : 0, still: eng === 2 ? calm : 0, wings: eng === 2 ? any : 0, scale: sc, open};
+  for (const k in T) { pres[k] += (T[k] - pres[k]) * (k === 'open' ? Math.min(1, e * 3) : e); if (Math.abs(T[k] - pres[k]) < .003) pres[k] = T[k] }
+  c.pres = pres }
+
 /* ═════════ BASS · Saturn: the plane its orbits lie in ═════════ */
 { const D = back[0], F = front[0];
   D.filter = (v, q) => { const x = v.ctx, hi = B.R + 6 + cutoff(q.y) * (B.out - B.R - 6), lo = B.R + up(q.x) * (hi - B.R) * .82, rs = pos(q.x);   // the rings filled in, groove by groove, as far out as the filter lets through
@@ -101,9 +130,12 @@ const back = [{}, {}, {}], front = [{}, {}, {}];
     for (let n = j; n > j - 34; n--) { const t0 = sw + n * per; if (t0 + per * .5 < q.p.t0) break; const r1 = B.R + (q.at - t0) * V, r0 = r1 - per * .5 * V; if (r0 > B.out) break; const a = Math.max(B.R, r0), b = Math.min(B.out, r1), f = 1 - .55 * (a - B.R) / (B.out - B.R);
       band(x, oval, a, b, OR, q.k * f * .62 * (1 - .8 * thin)); if (r1 <= B.out) { pen(v, tint(sm((f - .68) / .28)), 1.5, q.k * f); x.beginPath(); oval(x, r1); x.stroke() } if (thin > .005 && r0 > B.R) { pen(v, OR, 1, q.k * f * thin); x.beginPath(); oval(x, r0); x.stroke() } }
     if (l > .02) band(x, oval, B.R, B.out, OR, q.k * .2 * l) };
-  D.wash = (v, q, c) => { const x = v.ctx, u = up(q.y), d = pos(q.y), big = pos(q.x), R = 74 + 20 * big - 12 * d, m = c.m ? Math.min(1, c.m.rms * 1.6) : 0, g = x.createRadialGradient(B.cx, B.cy, 26, B.cx, B.cy, R);   // the hall round the planet: a soft glow and slow wide fronts, the only true circles in this world
-    const a = q.k * (.3 + .25 * m); g.addColorStop(0, glow(d, 0, a * (1 - .75 * u))); g.addColorStop(.45, glow(d, .45, a * (.42 + .3 * u))); g.addColorStop(1, glow(d, 1, 0)); x.globalAlpha = 1; x.fillStyle = g; x.beginPath(); x.arc(B.cx, B.cy, R, 0, TAU); x.fill();
-    const ph = mod1(q.at / (q.beat * 4)), more = sm(u); for (let n = 0; n < 10; n++) { const w = mod1(n / 10 + ph), r = 34 + w * (R - 34), al = q.k * .6 * Math.sin(PI * w) * (1 - .3 * d) * (n % 2 ? more : 1); if (al < .004) continue; pen(v, tint(1 - heat(d, w)), .9, al); x.beginPath(); circ(x, B.cx, B.cy, r); x.stroke() } };
+  /* (Build 75, Zac 12-24: "You're currently washing out those effects in a circular outward pattern, but we need to copy that elliptical orbital outward pattern")
+     the hall spreads through the plane the orbits lie in: a soft glow lying in it, and slow wide fronts travelling out along it, one oval after another */
+  D.wash = (v, q, c) => { const x = v.ctx, u = up(q.y), d = pos(q.y), big = pos(q.x), R = 112 + 26 * big - 18 * d, m = c.m ? Math.min(1, c.m.rms * 1.6) : 0, a = q.k * (.3 + .25 * m);
+    x.save(); x.translate(B.cx, B.cy); x.scale(1, B.k); const g = x.createRadialGradient(0, 0, 30, 0, 0, R); g.addColorStop(0, glow(d, 0, a * (1 - .75 * u))); g.addColorStop(.45, glow(d, .45, a * (.42 + .3 * u))); g.addColorStop(1, glow(d, 1, 0));
+    x.globalAlpha = 1; x.fillStyle = g; x.beginPath(); x.arc(0, 0, R, 0, TAU); x.fill(); x.restore();
+    const ph = mod1(q.at / (q.beat * 4)), more = sm(u); for (let n = 0; n < 10; n++) { const w = mod1(n / 10 + ph), r = 36 + w * (R - 36), al = q.k * .6 * Math.sin(PI * w) * (1 - .3 * d) * (n % 2 ? more : 1); if (al < .004) continue; pen(v, tint(1 - heat(d, w)), .9, al); x.beginPath(); oval(x, r); x.stroke() } };
   const FR = [40, 76, 102, 128, 141];
   D.freeze = (v, q) => { const x = v.ctx, cap = q.p.capEnd ? cl((q.at - q.p.t0) / Math.max(.05, q.p.capEnd - q.p.t0), 0, 1) : 1, loose = pos(q.y), hard = up(q.y), br = q.x, lim = 1 + 3 * sm(cap), N = 12;   // the plane sets into facets while the beat is caught, then nothing moves
     const P = (i, k) => { const a = PI / 2 + (k + (i % 2 ? .5 : 0)) / N * TAU, r = FR[i]; return [B.cx + Math.cos(a) * r, B.cy + Math.sin(a) * r * B.k] };
@@ -120,11 +152,19 @@ const back = [{}, {}, {}], front = [{}, {}, {}];
   D.filter = (v, q) => { const x = v.ctx, top = 1.5 + cutoff(q.y) * 19.2, lo = up(q.x) * top * .8, rs = pos(q.x), y1 = HZ - ridge(top), y0 = HZ - ridge(lo);   // the sea's own ridges climb the sky, as high as the filter lets through
     x.globalAlpha = q.k * (.16 + .1 * rs); x.fillStyle = OR; x.fillRect(0, y1, W, y0 - y1); pen(v, OR, .9, q.k * .55); x.beginPath(); let a = lo + 1.4; for (; a < top - 1.4; a += 1.4) row(x, HZ - ridge(a)); x.stroke(); if (a < top) { x.globalAlpha = cl(q.k * .55 * (top - a) / 1.4, 0, 1); x.beginPath(); row(x, HZ - ridge(a)); x.stroke() }
     const col = tint(sm(rs)); pen(v, col, 2 + rs, q.k); x.beginPath(); for (let s = 0; s <= 80; s++) { const X = s * 4, d = Math.abs(X - 160) - 100, y = y1 - 15 * rs * Math.exp(-d * d / 160); if (s) x.lineTo(X, y); else x.moveTo(X, y) } x.stroke(); edge(v, row, y0, 2 + rs, col, q.k * cl(lo / 2, 0, 1)) };
-  F.echo = (v, q, c, au) => { const x = v.ctx, {eT: T, eF: fb} = q.s, w = PI / 2 * Math.sqrt(cl(T / (1.125 * q.beat), .16, 1));   // the sun's echo on the water: one ripple per repeat, further out and fainter
-    x.save(); x.beginPath(); x.rect(0, HZ + 1, W, SEA - HZ - 1); x.clip(); for (let n = 0; n < 5; n++) { const e = echoHit(q, fb, n + 1), r = 48 + n * 25, ry = 14 + n * 10.6, go = () => { x.beginPath(); x.ellipse(160, HZ, r, ry, 0, PI / 2 - w, PI / 2 + w); x.stroke() };
-      pen(v, OR, 1.3, q.k * .75 * Math.pow(fb, n)); go(); if (e > .03) { pen(v, OR, 8, q.k * e * .4); go(); pen(v, tint(sm((e - .5) / .45)), 1.8 + 2.4 * e, q.k * e); go() } } x.restore() };
-  F.repeat = (v, q, c, au) => { const x = v.ctx, {u, n} = slice(q), g = 1 - Math.pow(1 - u, 2.2);   // light on the water, cut into the slices of the bar: every glint opens again each time the slice goes round
-    for (let i = 0; i < 6; i++) { const y = HZ + 5 + i * 5.2 + i * i * .92, wd = 92 + i * 42, sl = wd / n, half = sl * .42 * g; pen(v, OR, 1.6 + i * .42, q.k * tone(q.x, i / 5) * (1 - .5 * u)); x.beginPath(); for (let k = 0; k < n; k++) { const X = 160 + (k - (n - 1) / 2) * sl; x.moveTo(X - half, y); x.lineTo(X + half, y) } x.stroke() } };
+  /* (Build 75, Zac 12-24: ECHO THROW "is okay, but again, it's like cutting through the wave patterns, which isn't great in the ocean") the sun's ring thrown out
+     into the sky, once per repeat — further out and fainter each time — a pair of arcs either side, open at the top where the sign stands, never down into the
+     water; the longer the echo, the further round. Each lands with its repeat */
+  D.echo = (v, q, c, au) => { const x = v.ctx, {eT: T, eF: fb} = q.s, sy = sunY(c), w = (PI / 2 - .3) * Math.sqrt(cl(T / (1.125 * q.beat), .16, 1));
+    x.save(); x.beginPath(); x.rect(0, 0, W, HZ - 1); x.clip();
+    for (let n = 0; n < 5; n++) { const e = echoHit(q, fb, n + 1), r = 64 + n * 13, go = () => { x.beginPath(); for (const sg of [-1, 1]) { const a0 = -PI / 2 + sg * .3; x.moveTo(160 + Math.cos(a0) * r, sy + Math.sin(a0) * r); x.arc(160, sy, r, a0, a0 + sg * w, sg < 0) } x.stroke() };
+      pen(v, OR, 1, q.k * .62 * Math.pow(fb, n)); go(); if (e > .03) { pen(v, OR, 5.5, q.k * e * .32); go(); pen(v, tint(sm((e - .5) / .45)), 1.2 + 2 * e, q.k * e); go() } } x.restore() };
+  /* (Build 75, Zac 12-24: REPEAT "too noisy, it's cutting through the waves, it's not working for me") the sun's own clock — its band of ticks, the time of the bar —
+     lit in the slices of the bar: every slice fills again each time it goes round, as the sound does. Nothing on the water */
+  F.repeat = (v, q, c, au) => { const x = v.ctx, {u, n} = slice(q), g = 1 - Math.pow(1 - u, 2.2), sy = sunY(c), half = PI / n * .84 * g;
+    x.save(); x.beginPath(); x.rect(0, 0, W, HZ - 1); x.clip();
+    for (const [r, wd, f] of [[53.5, 3.4, 1], [61, 1, .5]]) { pen(v, OR, wd, q.k * f * tone(q.x, r > 55 ? 1 : 0) * (1 - .45 * u)); x.beginPath(); for (let k = 0; k < n; k++) { const a = -PI / 2 + k / n * TAU - half; x.moveTo(160 + Math.cos(a) * r, sy + Math.sin(a) * r); x.arc(160, sy, r, a, a + 2 * half) } x.stroke() }
+    x.restore() };
   /* THE HORIZON IS A STRING (Build 73, Zac 12-22: "we need a whole new rework of octave jump ... reimagine that"; the small suns beside the sun are gone). Half a
      string sounds an octave higher: held, the horizon swings in two bows, one either side of the sun; two octaves up in four; an octave down in one, shore to
      shore under the water. Every note is a light that leaves the sun and leaps along the bows, both ways at once. On the way from one octave to the next the
@@ -170,15 +210,15 @@ const back = [{}, {}, {}], front = [{}, {}, {}];
   D.echo = (v, q, c, au) => { const x = v.ctx, {eT: T, eF: fb} = q.s, m = 6 * Math.sqrt(cl(T / (1.125 * q.beat), .16, 1));   // the twelve notes joined into one figure, and that figure again further in for every repeat
     for (let n = 0; n < 5; n++) { const e = echoHit(q, fb, n + 1), r = 82 - n * 10.5, go = () => { x.beginPath(); for (const sg of [1, -1]) for (let k = 0; k <= Math.ceil(m); k++) { const a = Math.min(k, m), i = Math.floor(a), f = a - i, p0 = pt(r, i * TAU / 12), p1 = pt(r, (i + 1) * TAU / 12), X = sg * (p0[0] + (p1[0] - p0[0]) * f - 160), Y = p0[1] + (p1[1] - p0[1]) * f; if (k) x.lineTo(160 + X, Y); else x.moveTo(160 + X, Y) } x.stroke() };
       pen(v, OR, 1, q.k * .65 * Math.pow(fb, n)); go(); if (e > .03) { pen(v, OR, 6, q.k * e * .3); go(); pen(v, tint(sm((e - .5) / .45)), 1.3 + 2 * e, q.k * e); go() } } };
-  D.repeat = (v, q, c, au) => { const x = v.ctx, {u, n} = slice(q), g = 1 - Math.pow(1 - u, 2.2), wd = Math.min(7, 150 / n);   // a tooth for every slice of the bar, driven in from the ring each time the slice goes round
-    for (let i = 0; i < 3; i++) { const r1 = 84 - i * 11, r0 = 84 - (i + 1) * 11 + 1.6, len = cl(g * 3 - i, 0, 1); if (len <= 0) continue; pen(v, OR, wd, q.k * tone(q.x, 1 - i / 2) * (1 - .5 * u)); x.beginPath(); for (let k = 0; k < n; k++) { const a = k / n * TAU, p = pt(r1, a), e = pt(r1 + (r0 - r1) * len, a); x.moveTo(p[0], p[1]); x.lineTo(e[0], e[1]) } x.stroke() }
-    pen(v, OR, 1.6, q.k); x.beginPath(); ringL(x, 84 - 33 * g); x.stroke() };
+  D.repeat = (v, q, c, au) => { const x = v.ctx, {u, n} = slice(q), g = 1 - Math.pow(1 - u, 2.2), wd = Math.min(4.5, 110 / n);   /* (Build 75, Zac 12-24: "just make sure nothing's overlapping in an ugly way") two tiers, slimmer, clear of the solid */   // a tooth for every slice of the bar, driven in from the ring each time the slice goes round
+    for (let i = 0; i < 2; i++) { const r1 = 84 - i * 11, r0 = 84 - (i + 1) * 11 + 1.6, len = cl(g * 2 - i, 0, 1); if (len <= 0) continue; pen(v, OR, wd, q.k * tone(q.x, 1 - i / 2) * (1 - .5 * u)); x.beginPath(); for (let k = 0; k < n; k++) { const a = k / n * TAU, p = pt(r1, a), e = pt(r1 + (r0 - r1) * len, a); x.moveTo(p[0], p[1]); x.lineTo(e[0], e[1]) } x.stroke() }
+    pen(v, OR, 1.6, q.k); x.beginPath(); ringL(x, 84 - 22 * g); x.stroke() };
   F.octave = (v, q) => { const x = v.ctx, {sp: lv, dn, hv} = q.s, al = q.k * (q.x < 0 ? 1 + .5 * q.x : 1), col = tint(sm(q.x)), last = q.s.notes.length ? Math.exp(-(q.at - q.s.notes[q.s.notes.length - 1].t) / .16) : 0;   // the same ring at half its size, a quarter two octaves up: every note leaps straight in to its own place on it (out to the wheel, an octave down)
     for (const [RR, wt, out] of [[[86, 43, 21.5], 1 - dn, 0], [[86, 94], dn, 1]]) if (wt > .01) for (let i = 1; i < RR.length; i++) { const g = out ? 1 : cl(lv - i + 1, 0, 1), ag = al * g * wt; if (g < .02) continue; const r = RR[i - 1] + (RR[i] - RR[i - 1]) * g * (out ? wt : 1) * q.k; if (!out) band(x, ringL, Math.max(.1, r - 5), r, col, ag * (.16 + .3 * last)); pen(v, col, 1.8 + 1.4 * last, ag); x.beginPath(); ringL(x, r); x.stroke();
       for (let odd = 0; odd < 2; odd++) { const sw = odd ? 1 - hv : 1; if (sw < .01) continue; pen(v, col, 1.2, ag * sw); x.beginPath(); for (let k = odd; k < 12; k += 2) { const a = k * TAU / 12, p = pt(r, a), e = pt(r + (out ? -4 : 4), a); x.moveTo(p[0], p[1]); x.lineTo(e[0], e[1]) } x.stroke() } }
     const up1 = 43 - 21.5 * cl(lv - 1, 0, 1), r1 = up1 + (94 - up1) * dn;
     for (const o of q.s.notes) { const a = q.at - o.t; if (a > .4 || o.pc == null) continue; const f = Math.exp(-a / .14) * (1 - sm((a - .28) / .12)); for (const sg of [1, -1]) { const p = pt(86, sg * o.pc * TAU / 12), e = pt(86 + (r1 - 86) * cl(a / .06, .2, 1), sg * o.pc * TAU / 12); pen(v, OR, 4.5, al * f * .4); x.beginPath(); x.moveTo(p[0], p[1]); x.lineTo(e[0], e[1]); x.stroke(); pen(v, INK, 1.4, al * f); x.stroke(); v.disc(e[0], e[1], 2.2, INK) } } };
-  D.gate = (v, q) => { const x = v.ctx, {per, j, u} = chop(q), n = cl(Math.round(4 * q.beat / per), 4, 32), l = up(q.x), thin = pos(q.x), hw = PI / n * .5, i0 = 47 + 22 * thin;   // the bar round the ring, one door for every chop: the door that is open is lit, and shuts with the sound
+  D.gate = (v, q) => { const x = v.ctx, {per, j, u} = chop(q), n = cl(Math.round(4 * q.beat / per), 4, 32), l = up(q.x), thin = pos(q.x), hw = PI / n * .5, i0 = 62 + 14 * thin;   /* (Build 75, Zac 12-24: "those innermost edges ... do overlap into the shape quite a bit") the doors stay in the ring's band */   // the bar round the ring, one door for every chop: the door that is open is lit, and shuts with the sound
     x.fillStyle = OR; x.globalAlpha = q.k * (.12 + .2 * l); x.beginPath(); for (let k = 0; k < n; k++) { const a = -PI / 2 + k / n * TAU; x.moveTo(L.cx + Math.cos(a - hw) * 86, L.cy + Math.sin(a - hw) * 86); x.arc(L.cx, L.cy, 86, a - hw, a + hw); x.arc(L.cx, L.cy, i0, a + hw, a - hw, true); x.closePath() } x.fill();
     for (let b = 0; b < 4; b++) { const f = b ? Math.pow(.45, b + (u > .5 ? .5 : 0)) : u < .5 ? 1 : .45; x.globalAlpha = q.k * f * .85; x.beginPath(); const ks = ((j - b) % n + n) % n; for (const k of [ks, -ks]) { const a = -PI / 2 + k / n * TAU; x.moveTo(L.cx + Math.cos(a - hw) * 86, L.cy + Math.sin(a - hw) * 86); x.arc(L.cx, L.cy, 86, a - hw, a + hw); x.arc(L.cx, L.cy, i0, a + hw, a - hw, true); x.closePath(); if (!ks || ks * 2 === n) break } x.fill(); if (!b && u < .5) { pen(v, INK, 1.4, q.k); x.stroke() } } };
   D.wash = (v, q, c, au, w) => { const x = v.ctx, u = up(q.y), d = pos(q.y), big = pos(q.x), m = c.m ? Math.min(1, c.m.rms * 1.6) : 0, R = 84, a = q.k * (.3 + .25 * m) * (1 + .4 * big), g = x.createRadialGradient(L.cx, L.cy, 8, L.cx, L.cy, R);   // the hall inside the ring: its glow, and the chord's own wave again and again, one behind the other
@@ -201,6 +241,6 @@ const hush = v => { let k = 0; for (const q of now) k = Math.max(k, q.k); const 
 /* WASH pushed left: the music itself sinks away into the hall */
 const sink = v => { for (const q of now) if (q.f === 'wash' && q.x < 0) { const x = v.ctx; x.save(); x.globalAlpha = .5 * -q.x * q.k; x.fillStyle = '#000'; x.fillRect(0, 0, W, 240); x.restore() } };
 A.punchArt = {stick, live, KEYS, state: now,
-  back(v, c, au, at, eng, w) { read(au, c, at); if (!now.length) return; pass(back, v, c, au, eng, w); hush(v) },
+  back(v, c, au, at, eng, w) { read(au, c, at); presence(c, au, at, eng); if (!now.length) return; pass(back, v, c, au, eng, w); hush(v) },
   front(v, c, au, at, eng, w) { if (!now.length) return; sink(v); pass(front, v, c, au, eng, w); if (eng === 2) hush(v) } };
 })(typeof window !== 'undefined' ? (window.ARP = window.ARP || {}) : (globalThis.ARP = globalThis.ARP || {}));

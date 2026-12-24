@@ -2,6 +2,7 @@
 # LOCK IN ARP ("run all the tests, backups, verifications, updates etc. for ARPCADE"). One release, made safe and put everywhere:
 #   1. every gate, then the push to https://arpcade.github.io (scripts/publish.sh — it refuses a dirty tree or an unchanged version)
 #   2. the release tagged v<version> on GitHub (a fixed point to come back to)
+#      and the public APK attached to that version's GitHub release (the page's DOWNLOAD THE APK)
 #   3. the website checked: it must serve the new version
 #   4. a snapshot in <release folder>/Releases/<M:D:YY>/<version>/: the source as a zip, the whole history as a git bundle, the Android APK,
 #      and WHAT CHANGED.txt (every commit since the last LOCK IN)
@@ -36,6 +37,15 @@ fi
 git push -q origin main
 git push -q origin "v$V" || { echo "  !!  the tag v$V did not reach GitHub — run LOCK IN ARP again (it picks up here)"; exit 1; }
 echo "  ok  tagged v$V"
+# 2b: the public Android download (Build 75): the store build (no owner's tools, no internet permission, inspection off) attached to this version's GitHub
+# release as ARPCADE.apk — always that name, so the page's DOWNLOAD THE APK button (releases/latest/download/ARPCADE.apk) is always the newest one.
+# Signed with the same key as every ARPCADE APK: a phone only takes an update signed with the key it was installed with, so that key must never be lost.
+PUB=$(mktemp -d); REPO=arpcade/arpcade.github.io
+if android/build.sh store >/dev/null 2>&1 && cp android/out/ARPCADE-$V-store.apk "$PUB/ARPCADE.apk"; then
+  if gh release view "v$V" -R $REPO >/dev/null 2>&1; then gh release upload "v$V" "$PUB/ARPCADE.apk" -R $REPO --clobber >/dev/null 2>&1 && ok=1 || ok=0
+  else gh release create "v$V" "$PUB/ARPCADE.apk" -R $REPO --verify-tag --latest --title "ARPCADE Build $V" --notes "Phones and Android handhelds: download ARPCADE.apk and open it to install." >/dev/null 2>&1 && ok=1 || ok=0; fi
+  [ $ok = 1 ] && echo "  ok  the APK is on the GitHub release v$V" || echo "  !!  the GitHub release did not go through — the page's download still gives the last one (run LOCK IN ARP again: it picks up here)"
+else echo "  !!  the store APK did not build — no GitHub release was made (run android/build.sh store to see why)"; fi
 # 3: the website serves it (GitHub Pages takes a minute or two)
 for i in {1..40}; do curl -fsS "https://arpcade.github.io/sw.js?lock=$RANDOM" 2>/dev/null | grep -q "arpcade-$V'" && { echo "  ok  arpcade.github.io serves $V"; break; }; sleep 15
   [ $i = 40 ] && echo "  !!  the website did not show $V after 10 minutes — check GitHub Pages"; done

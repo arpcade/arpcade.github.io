@@ -128,7 +128,10 @@ function buildLanes(patternIndex, level, poly) {
      bar holds at each level, the most even first: STRAIGHT and SWING reach steady 8ths at 4 and steady 16ths at 8 (7/8: its seven 8ths at 4, all fourteen at 8;
      TRIPLET: every other triplet at 4, all twelve at 8). A groove with a figure of its own (SYNCOPATE, DOTTED, GALLOP, BROKEN) keeps two of its rests at the
      top, so it stays itself. It used to stop short of both: 7 notes at RUN, a stray 16th at LEAP, never a steady stream */
-  const K = {16: [2,4,6,8,10,12,14,16], 14: [2,4,5,7,9,10,12,14], 12: [2,3,5,6,8,9,11,12]}[n], own = !!(P.motif || P.rot), k = Math.min(K[level - 1], own ? n - 2 : n);
+  /* (Build 75, Zac 12-24: "any kind of change in any kind of menu should be modular. It should all work under any condition") ...and at SUPERNOVA those two rests
+     come in too, as GHOSTS (soft): every step sounds, the groove's own shape still heard in its accents. 7 and 8 used to be the same notes on such a groove
+     under a MONO line (whose extra lanes stay off). */
+  const K = {16: [2,4,6,8,10,12,14,16], 14: [2,4,5,7,9,10,12,14], 12: [2,3,5,6,8,9,11,12]}[n], own = !!(P.motif || P.rot), k = Math.min(K[level - 1], own && level < 8 ? n - 2 : n);
   const order = nested(n);
   let pick;
   if (P.motif) { // a fixed groove: its own figure first, phrase by phrase (most even phrase first), then the fills
@@ -136,10 +139,15 @@ function buildLanes(patternIndex, level, poly) {
     nested(groups).forEach(g => { for (let off = 0; off < L; off++) if (m[off]) first.push(g * L + off) });
     pick = first.concat(order.filter(i => !first.includes(i))).slice(0, k);
   } else pick = order.slice(0, k).map(i => (i + (P.rot || 0)) % n);
-  const hits = Array.from({length: n}, (_, i) => pick.includes(i) ? 1 : 0);
-  const lanes = [{n, hits}];   // (Build 72) no octave leaps: the lift on steps 2, 8 and 14 jumped an octave and back at fixed places (RANGE sets the octaves)
-  if (poly) { const m = Math.max(3, Math.round(n * POLY_FRAC[poly])), km = Math.max(2, Math.min(m - 1, Math.round(k * m / n))), ph = nested(m).slice(0, km);
-    lanes[0] = {n: m, hits: Array.from({length: m}, (_, i) => ph.includes(i) ? 1 : 0), poly: true} }
+  const hits = Array.from({length: n}, (_, i) => pick.includes(i) ? 1 : 0), soft = own && level >= 8 ? Array.from({length: n}, (_, i) => pick.indexOf(i) >= n - 2 ? 1 : 0) : null;
+  const lanes = [soft ? {n, hits, soft} : {n, hits}];   // (Build 72) no octave leaps: the lift on steps 2, 8 and 14 jumped an octave and back at fixed places (RANGE sets the octaves)
+  /* (Build 75, Zac 12-24: "any kind of change in any kind of menu should be modular") THE POLYMETER CARRIES THE GROOVE: the shorter cycle is laid out with the groove's own
+     figure — DOTTED's long-short, GALLOP's gallop, BROKEN's break, SYNCOPATE's push — so it is that figure that slides against the bar. It used to be laid out evenly
+     whatever the groove: under POLYMETER every groove of sixteenths sounded the same. STRAIGHT and SWING lie as before */
+  if (poly) { const m = Math.max(3, Math.round(n * POLY_FRAC[poly])), km = Math.max(2, Math.min(m - 1, Math.round(k * m / n))), ev = nested(m);
+    let ord = ev; if (P.motif) { const mo = P.motif, Lm = mo.length, first = []; nested(Math.ceil(m / Lm)).forEach(g => { for (let off = 0; off < Lm; off++) if (mo[off] && g * Lm + off < m) first.push(g * Lm + off) }); ord = first.concat(ev.filter(i => !first.includes(i))) }   // its figure first, phrase by phrase, as on the full bar
+    else if (P.rot) ord = ev.map(i => (i + P.rot) % m);
+    const ph = ord.slice(0, km); lanes[0] = {n: m, hits: Array.from({length: m}, (_, i) => ph.includes(i) ? 1 : 0), poly: true} }
   if (level >= 7) { let n1 = P.odd ? 7 : (n === 12 ? 16 : 12); if (n1 === lanes[0].n) n1 += 4; lanes.push({n: n1, hits: euclid(4, n1, 0), lane: 1}) }   // (never the same length as the main lane: two cycles that drift) · (Build 72) only at the top two levels (it came in at 4, on every beat)
   if (level >= 8) lanes.push({n: 5, hits: euclid(2, 5, 1), lane: 2});
   return {grid: n, swing: P.swing, lanes};
