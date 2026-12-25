@@ -2674,7 +2674,6 @@ const hintWords = it => { const cs = ctlsOf(it), c = cs[S.ctl];
   if (it.k === 'ENGINE' && (c.n === 'SOUND' || c.n === 'ENGINE')) { const y = S.playing ? '' : ' · Y HEAR', x = OWNER ? ' · X ' + (testX(it) ? 'SAVE TEST' : S.test ? 'TEST OFF' : 'TEST') : '';   // (Build 69) the ENGINE's words, as its buttons work: A LOAD, Y HEAR while stopped; the owner's ◀▶ RATE, X TEST (X SAVE when changed), A KEEP while TEST is on
     if (c.n === 'ENGINE') return '▲▼ ENGINE · ▶ SOUNDS' + x + y;
     return OWNER ? '▲▼ ' + (S.test ? 'TEST' : 'SOUND') + ' · ◀▶ RATE · A ' + (S.test ? 'KEEP' : 'LOAD') + x + y : '▲▼ SOUND · A LOAD' + y }
-  if (it.k === 'ENGINE') return mv + 'A EDIT · LB ENGINE · RB MONO · RT POLY';   // (Build 66) LT · LB step the engine, RB MONO, RT POLY
   if (it.k === 'CHORDS' && !S.src) return 'A EDIT · Y HEAR · LB KEY · RB MAJOR · RT MINOR';   // (Build 67 audit) Y HEAR is told here too; the arrows' own word makes room for it   // (Build 66) LT · LB step the key, RB MAJOR, RT MINOR
   if (it.k === 'DIRECTION' && !S.editing) return mv + (c.dead && c.dead() ? '' : 'A EDIT · ') + 'X LIST · B BACK';   // (Build 66) X opens the whole list
   if (bassBox(it)) return 'A EDIT · X SOUND' + hear + ' · B BACK';   // (Build 73)
@@ -3619,7 +3618,7 @@ function pgEngine(L, t) {
     if (S.test) candLine() }
   /* VOICE: MONO | POLY for this sound — the one in use lit orange */
   const mo = monoNow(), y = PY + VOICE_Y, h = VOICE_H, x = PX + SND_X, w = SND_W / 2;
-  [['MONO', mo], ['POLY', !mo]].forEach(([nm, on], k) => { const xx = x + k * (w - .5); if (on) hi.rect(xx, y, w + .5, h, TINT); hi.frame(xx, y, w + .5, h, on ? EMB : HD); hi.text(nm, xx + w / 2, y + h / 2 - 2.5, TX(on ? EMB : LIGHT, {align: 'c'})) });
+  [['MONO', mo], ['POLY', !mo]].forEach(([nm, on], k) => { const xx = x + k * (w - .5); if (on) hi.rect(xx, y, w + .5, h, TINT); hi.frame(xx, y, w + .5, h, on ? EMB : HD); hi.text(nm, xx + w / 2, y + h / 2 - 2.5, TX(on ? EMB : LIGHT, {align: 'c'})); btnGlyph(k ? 'RT' : 'RB', xx + 4, y + h / 2) });   // (Build 77) each half wears the bumper that picks it from anywhere on the page: with 33 sounds in the list the arrows reach this row only past the last one, and the bottom line has no room left to name RB and RT (the line that did could no longer be reached)
 }
 /* DRUMS: the beat as four rows of sixteen steps, its name between its neighbours, and its level: simple, layered, full */
 function pgDrums(L) { const B = S.drums ? BEATS[S.drums].lv[S.drumLv] : null, sx = i => PX + 42 + Math.floor(i / 4) * 38.4 + (i % 4) * 8, cw = 7.2, has = (a, i) => !!B && a.includes(i);   // (Build 62, the menu law · 11-Drums) steps in fours
