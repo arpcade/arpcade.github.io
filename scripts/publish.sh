@@ -43,6 +43,9 @@ gate phone "file://$PWD/index.html?nopreset" 390 844 tests/phone_gate.json   # (
 gate layout-short "file://$PWD/index.html?skipintro" 375 548 tests/layout_gate.json
 gate layout-side "file://$PWD/index.html?skipintro" 844 390 tests/layout_gate.json
 gate layout-ipad "file://$PWD/index.html?skipintro&ios" 820 1180 tests/layout_gate.json
+# the text gate (Build 76, Zac 12-24: "make sure that all of our text fits"): every groove × direction, every sound, every preset and every menu page — no two words may touch, cross a frame or leave the screen, on a computer and on a phone
+gate text-desk "file://$PWD/index.html?skipintro" 600 1000 tests/text_gate.json 400000
+gate text-phone "file://$PWD/index.html?skipintro" 390 844 tests/text_gate.json 400000
 # the launch cannot be skipped (the real page, no ?skipintro)
 gate launch "file://$PWD/index.html" 600 1000 tests/launch_noskip.json
 # the monkey: thousands of random presses, clicks, drags, wheel turns and focus losses across every screen — the instrument must stay in a valid state, with no errors

@@ -24,12 +24,14 @@ const ST = f => st[f] || (st[f] = {t0: null, x: 0, y: 0, tx: 0, ty: 0, notes: []
 const stick = (f, x, y) => { const s = ST(f); s.tx = Number.isFinite(x) ? cl(x, -1, 1) : 0; s.ty = Number.isFinite(y) ? cl(y, -1, 1) : 0 };
 const beatOf = au => 60 / (au.bpm > 0 ? au.bpm : 120);
 const echoOf = au => { const s = au.pk && au.pk.echo, v = s && s.vs && s.vs[s.av]; return {D: v && v.D > .02 ? v.D : .75 * beatOf(au), fb: s && s.fb || .55} };
-/* how long a figure outlives its punch: as long as the sound does */
-const tailOf = (au, f) => f === 'wash' ? 2.6 : f === 'echo' ? Math.min(6, echoOf(au).D * 6 + .3) : TAIL[f];
+/* how long a figure outlives its punch: as long as the sound does — but ECHO THROW's (Build 76, Zac 12-24: "I was holding B for quite a while ... the art like stayed on screen for a
+   very long time ... When I release an effect, it's okay for it to just start fading out right then"): it used to stand at full strength until the last repeat had died away, up to six
+   seconds; now it starts to fade the moment B is let go, the first repeats still landing on it */
+const tailOf = (au, f) => f === 'wash' ? 2.6 : f === 'echo' ? 1.8 : TAIL[f];
 const isLive = (au, f, at) => { const p = au.pkS && au.pkS[f]; return !!p && (p.held || at < p.end + tailOf(au, f)) };
 const live = (au, at) => { if (!au.pkS) return false; for (const f of KEYS) if (isLive(au, f, at)) return true; return false };
 /* the tape's speed and how far it has fallen behind (as audio.js tapeAt) */
-const tape = (P, t) => { if (!P) return {v: 1, d: 0}; if (P.rev && t < P.tE) { const L = P.tE - P.t0, u = Math.max(0, (t - P.t0) / L); return {v: P.v0 + (1 - P.v0) * u * u * (3 - 2 * u), d: Math.min(P.cap, P.d0 + L * (1 - P.v0) * (u - u * u * u + u * u * u * u / 2))} }
+const tape = (P, t) => { if (!P) return {v: 1, d: 0}; if (P.wob) return A.audio.tapeWob(P, t); if (P.rev && t < P.tE) { const L = P.tE - P.t0, u = Math.max(0, (t - P.t0) / L); return {v: P.v0 + (1 - P.v0) * u * u * (3 - 2 * u), d: Math.min(P.cap, P.d0 + L * (1 - P.v0) * (u - u * u * u + u * u * u * u / 2))} }
   if (t <= P.tE) { const u = Math.max(0, t - P.t0); return {v: P.v0 + P.sl * u, d: P.d0 + (1 - P.v0) * u - P.sl * u * u / 2} } const u = t - P.tE;
   if (!(P.vE > 0)) return {v: 0, d: P.dE}; const d = Math.min(P.cap, P.dE + (1 - P.vE) * u); return P.A ? {v: P.vE - P.A * Math.sin(P.w * u), d: d + P.A / P.w * (1 - Math.cos(P.w * u))} : {v: P.vE, d} };
 
@@ -44,16 +46,16 @@ const soft = (s, k, to, e) => { const m = s.mid || (s.mid = {}); if (s[k] == nul
 const now = [];
 function read(au, c, at) { now.length = 0; if (!au.pkS) { many = 0; return now } const beat = beatOf(au), ez = 1 - Math.pow(.62, c.steps || 1), es = 1 - Math.pow(.72, c.steps || 1), h0 = c.hits && c.hits[0];
   for (const f of KEYS) { const p = au.pkS[f], s = ST(f); if (!isLive(au, f, at)) { if (s.t0 != null) { s.t0 = null; s.notes.length = 0 } continue }
-    if (s.t0 !== p.t0) { s.t0 = p.t0; s.notes.length = 0; s.x = s.y = s.ls = s.la = 0; if (p.held) s.tx = s.ty = 0; s.ri = null; s.sp = 0; s.dn = s.hv = s.eT = s.eF = s.mid = null; s.lay = [] }
+    if (s.t0 !== p.t0) { s.t0 = p.t0; s.notes.length = 0; s.x = s.y = s.ls = s.la = 0; if (p.held) s.tx = s.ty = 0; s.ri = null; s.sp = 0; s.dn = s.hv = s.eT = s.eF = s.mid = null; s.lay = []; s.rel = null }
     s.x += (s.tx - s.x) * ez; s.y += (s.ty - s.y) * ez; if (Math.abs(s.tx - s.x) < .002) s.x = s.tx; if (Math.abs(s.ty - s.y) < .002) s.y = s.ty;
     if (f === 'octave') { const ri = octRung(s), dn = ri === 3 ? 1 : 0, hv = ri === 2 ? 1 : 0; soft(s, 'sp', ri === 0 ? 2 : 1, es); soft(s, 'dn', dn, es); soft(s, 'hv', hv, es) }   // one octave melts into the next
     /* the speeds go in steps, on the grid, but the picture does not jump with them: GATE and REPEAT fade from the old pattern into the new one, ECHO's arcs grow and shrink */
     if (f === 'gate' || f === 'repeat') { const [a, b] = f === 'gate' ? [p.per > .01 ? p.per : beat / 4, p.sw != null ? p.sw : p.t0] : cut(au, p, s, beat, at), L = s.lay, top = L[L.length - 1]; if (top && Math.abs(top.a - a) < 1e-4) top.b = b; else L.push({a, b, m: top ? 0 : 1, w: top ? 0 : 1});
       for (let i = L.length - 1; i >= 0; i--) { const l = L[i], nw = i === L.length - 1; l.m += ((nw ? 1 : 0) - l.m) * es; l.w += (l.m - l.w) * es; if (!nw && l.m < .02 && l.w < .02) L.splice(i, 1) } }
     if (f === 'echo') { const E = echoOf(au); soft(s, 'eT', E.D, es); soft(s, 'eF', E.fb, es) }
-    const off = p.held ? 0 : Math.max(0, at - p.end), T = tailOf(au, f), age = at - p.t0, on = age <= 0 ? 0 : 1 - Math.pow(1 - cl(age / .12, 0, 1), 3), fade = f === 'wash' ? Math.pow(1 - cl(off / T, 0, 1), 2.4) : f === 'echo' ? 1 - sm((off - T + .3) / .3) : 1 - sm(off / T);
+    if (p.held) s.rel = null; else if (s.rel == null) s.rel = at; const off = p.held ? 0 : Math.max(0, at - (f === 'echo' ? Math.min(s.rel, p.end) : p.end)), T = tailOf(au, f), age = at - p.t0, on = age <= 0 ? 0 : 1 - Math.pow(1 - cl(age / .12, 0, 1), 3), fade = f === 'wash' ? Math.pow(1 - cl(off / T, 0, 1), 2.4) : f === 'echo' ? Math.pow(1 - cl(off / T, 0, 1), 1.8) : 1 - sm(off / T);
     if (h0 && h0.fresh && off === 0 && age >= 0 && (f === 'echo' || f === 'octave')) { s.notes.push({t: at, pc: h0.pc, D: f === 'echo' ? echoOf(au).D : 0}); if (s.notes.length > 48) s.notes.shift() }
-    now.push({f, p, s, k: on * fade, x: s.x, y: s.y, at, beat, off, age}) }
+    if (off > 0 && fade <= 0) continue; now.push({f, p, s, k: on * fade, x: s.x, y: s.y, at, beat, off, age}) }
   many = now.length ? many + ((now.length > 1 ? 1 : 0) - many) * ez : 0; return now }
 
 /* ── shared strokes ── */
@@ -234,14 +236,10 @@ function presence(c, au, at, eng) { const e = 1 - Math.pow(.86, c.steps || 1), b
     for (const sg of [1, -1]) for (let odd = 0; odd < 2; odd++) { const sw = odd ? 1 - many : 1; if (sw < .01) continue; pen(v, OR, 1.5 + 1.1 * (1 - sp), q.k * .95 * sw); x.beginPath(); for (let k = odd; k < 12; k += 2) for (let i = 0; i <= 10; i++) { const u = i / 10, r = 84 - u * 62, a = k * TAU / 12 - tw * u * u, X = Math.sin(a) * r, Y = -Math.cos(a) * r; if (i) x.lineTo(L.cx + sg * X, L.cy + Y); else x.moveTo(L.cx + sg * X, L.cy + Y) } x.stroke() } };
 }
 
-const ONE = [{w: 1}], pass = (set, v, c, au, eng, w) => { if (!now.length) return; const x = v.ctx, two = 1 - .2 * many; for (const q of now) { const f = set[eng][q.f]; if (!f || q.k < .004) continue; const k = q.k, L = q.f === 'gate' || q.f === 'repeat' ? q.s.lay : ONE; for (const l of L) { q.lay = l; q.k = k * two * l.w; x.save(); try { f(v, q, c, au, w) } finally { x.restore(); q.k = k } } } };
-/* the punch's name stands at the top of the picture: the figure thins out to nothing around it */
-let hushG = null;
-const hush = v => { let k = 0; for (const q of now) k = Math.max(k, q.k); const x = v.ctx, w = 52 + 30 * many; if (!hushG) { hushG = x.createRadialGradient(0, 0, 0, 0, 0, 1); hushG.addColorStop(0, '#000'); hushG.addColorStop(.62, '#000'); hushG.addColorStop(1, 'rgba(0,0,0,0)') }
-  x.save(); x.globalAlpha = k; x.translate(160, 43); x.scale(w, 9.5); x.fillStyle = hushG; x.fillRect(-1, -1, 2, 2); x.restore() };
+const ONE = [{w: 1}], pass = (set, v, c, au, eng, w) => { if (!now.length) return; const x = v.ctx, two = 1 - .2 * many; for (const q of now) { const f = set[eng][q.f]; if (!f || q.k < .004) continue; const k = q.k, L = q.f === 'gate' || q.f === 'repeat' ? q.s.lay : ONE; for (const l of L) { q.lay = l; q.k = k * two * l.w; if (eng === 2) A.leadIn(x); else x.save(); try { f(v, q, c, au, w) } finally { x.restore(); q.k = k } } } };
 /* WASH pushed left: the music itself sinks away into the hall */
 const sink = v => { for (const q of now) if (q.f === 'wash' && q.x < 0) { const x = v.ctx; x.save(); x.globalAlpha = .5 * -q.x * q.k; x.fillStyle = '#000'; x.fillRect(0, 0, W, 240); x.restore() } };
 A.punchArt = {stick, live, KEYS, state: now,
-  back(v, c, au, at, eng, w) { read(au, c, at); presence(c, au, at, eng); if (!now.length) return; pass(back, v, c, au, eng, w); hush(v) },
-  front(v, c, au, at, eng, w) { if (!now.length) return; sink(v); pass(front, v, c, au, eng, w); if (eng === 2) hush(v) } };
+  back(v, c, au, at, eng, w) { read(au, c, at); presence(c, au, at, eng); if (!now.length) return; pass(back, v, c, au, eng, w) },
+  front(v, c, au, at, eng, w) { if (!now.length) return; sink(v); pass(front, v, c, au, eng, w) } };   // (Build 76, Zac 12-24: "I see the black box where the effect name being played used to sit ... Remove that black box. I want to see my artwork") the black patch that made room for the punch's name is gone with the name
 })(typeof window !== 'undefined' ? (window.ARP = window.ARP || {}) : (globalThis.ARP = globalThis.ARP || {}));

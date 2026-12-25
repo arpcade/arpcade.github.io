@@ -35,6 +35,7 @@ au.latency = LAT_STEPS[latStep];
 /* every effect's level as the picture sees it (0..1): present() bends the worlds with these, and the worlds read them too */
 const fxPost = {crush: 0, fold: 0, drive: 0, lp: 0, hp: 0, wah: 0, flang: 0, phase: 0, chor: 0, trem: 0, delay: 0, ping: 0, verb: 0, t: 0, beat: 0};
 addEventListener('resize', () => { vec.fit(); hi.fit() });
+let artOpen = true, artAt = '';   // (Build 76) see S.I in the frame loop
 const worlds = [new SC.Saturn(), new SC.Ocean(), new SC.Sculpture()], boot = new SC.Boot(), sky = new SC.Sky();
 
 /* ───────── state ───────── */
@@ -305,7 +306,7 @@ const memFits = (f, g) => { if (f === null) return true; if (g === null || g ===
   return typeof g === typeof f && (typeof g !== 'number' || Number.isFinite(g)) };
 function machFits(m) { try { const [id, sd, L] = String(m.key).split(':'), M = MM[id], f = {}; if (!M || m.key !== id + ':' + +sd + ':' + +L || !(Number.isInteger(+sd) && +sd >= 1 && +sd <= 2e9) || !(Number.isInteger(+L) && +L >= 1 && +L <= 64) || !isObj(m.r)) return false;
   M.init(f, +sd, +L); return memFits(JSON.parse(JSON.stringify(f)), m.r) } catch (e) { return false } }
-function loadPatch(p) { try { applySettings(p, true) } catch (e) {} { const m = p && p.mach, ok = !!m && machFits(m); for (const k in mst) delete mst[k]; mst.key = ok ? m.key : ''; if (ok) { mst.r = JSON.parse(JSON.stringify(m.r)); mst.h = JSON.stringify(m.h && machFits({key: m.key, r: m.h}) ? m.h : m.r) } } figRestart(); cxSettle(); if (p && p.src === undefined) S.src = 0; S.lab = -1; S.field = 0; S.octSel = 0; while (S.octSel < 2 && S.octs[S.octSel] === null) S.octSel++; if (!S.playing) preview() }   // the loop exactly as it was when saved, not regrown from its pattern number
+function loadPatch(p) { artOpen = true; try { applySettings(p, true) } catch (e) {} { const m = p && p.mach, ok = !!m && machFits(m); for (const k in mst) delete mst[k]; mst.key = ok ? m.key : ''; if (ok) { mst.r = JSON.parse(JSON.stringify(m.r)); mst.h = JSON.stringify(m.h && machFits({key: m.key, r: m.h}) ? m.h : m.r) } } figRestart(); cxSettle(); if (p && p.src === undefined) S.src = 0; S.lab = -1; S.field = 0; S.octSel = 0; while (S.octSel < 2 && S.octs[S.octSel] === null) S.octSel++; if (!S.playing) preview() }   // the loop exactly as it was when saved, not regrown from its pattern number
 /* (Build 67 audit) A on a kept slot loads it. A on an empty slot, or X on any slot, saves what is playing now; replacing a kept slot asks for
    X twice. Y plays or stops (on FACTORY: hears the preset). */
 const FAC_ROWS = OWNER ? 8 : 9;   // (Build 69) nine rows when the owner's RATE bar is not there   // (Build 65, Zac 12-18: the rating bar "looks crammed. Put it under the synth box") FACTORY shows eight rows; its RATE bar takes the ninth's place, level with ENGINE's
@@ -513,8 +514,8 @@ const FACTORY = [
     bpm: 104, key: 1, mode: 1, eng: 2, snd: 'L98', shape: [5, 6, 5, 6], mono: true, octs: [-2, -1], dir: 'cells', drift: 3, seed: 1, cx: 5, pat: 'triplet', rate: 1, gate: 4, swing: 0, maj: 'I IV V IV', min: 'i VI III VII', plen: 8, evo: 1, poly: 0, chance: 0, ghost: 0, lv: 0, fx: [['verb', 16], ['delay', 8]]},
   {name: 'TERRACE DUSK', tech: 'SHAPE WALK', why: "A flute that phrases like a player: its notes sit on the corners of a shape and each lasts as long as the road to the next, one to four steps, so long and short notes fall like breath over a light 58% swing. Under it is the Balearic sunset float, a major seven sharp-eleven moving to a six-nine on the major second degree, two bars each: pure Lydian, bright but never resolving.",
     bpm: 108, key: 6, mode: 0, eng: 2, snd: 'L72', shape: [4, 3, 6, 6], mono: true, octs: [-1, 0], dir: 'shapes', drift: 2, seed: 7, cx: 3, pat: 'swing', rate: 1, gate: 5, swing: 3, maj: 'Imaj7 IVmaj7', min: 'i VI III VII', plen: 8, evo: 2, poly: 0, chance: 0, ghost: 0, lv: 0, fx: [['ping', 16], ['verb', 22]]},
-  {name: 'SHIFTING SAND', tech: 'SHIFT REGISTER', why: "A shift-register loop that recirculates its bits: the found melody repeats, and at a slip setting of 1 one note changes now and then and often comes back. Seven eighths long against the 4/4 bar, with a CANON ghost answering two chord tones up a dotted eighth later, it floats over a minor-ninth tonic that blooms into VI7, heard as a German augmented sixth spreading outward to the dominant.",
-    bpm: 118, key: 5, mode: 1, eng: 2, snd: 'L93', shape: [5, 5, 4, 5], mono: false, octs: [-1, 0], dir: 'turing', drift: 1, seed: 20, cx: 3, pat: 'straight', rate: 1, gate: 4, swing: 0, maj: 'DOO-WOP', min: 'MINOR BLUES', plen: 8, evo: 1, poly: 3, chance: 0, ghost: 2, lv: 0, fx: [['ping', 10], ['verb', 18]]},
+  {name: 'SHIFTING SAND', tech: 'SHIFT REGISTER', why: "A shift-register loop that recirculates its bits: the found melody repeats, and at a slip setting of 1 one note changes now and then and often comes back. Seven eighths long against the 4/4 bar, with a CANON ghost answering two chord tones up a dotted eighth later, it floats over a minor seventh on the tonic, and with AUTO on it rocks to the minor seventh a fourth above and back, four bars each.",
+    bpm: 118, key: 5, mode: 1, eng: 2, snd: 'L93', shape: [5, 5, 4, 5], mono: false, octs: [-1, 0], dir: 'turing', drift: 1, seed: 20, cx: 3, pat: 'straight', rate: 1, gate: 4, swing: 0, maj: 'BLUES VAMP', min: 'MINOR VAMP', plen: 8, evo: 1, poly: 3, chance: 0, ghost: 2, lv: 0, fx: [['ping', 10], ['verb', 18]]},
   {name: 'PLAIN HUNT', tech: 'CHANGE RINGING', why: "The bell ringers' plain hunt: four bells swap places in neighbouring pairs, change after change, so every note passes through every position before the rounds return, always changing yet never random. Rung in steady eighths over chromatic-mediant shifts of light (Imaj9 to flat-VI and flat-III major sevenths with a sharp eleven, all keeping the tonic's ninth), the long glassy decays overlap like a tower ringing.",
     bpm: 100, key: 6, mode: 0, eng: 2, snd: 'L91', shape: [5, 5, 5, 7], mono: false, octs: [0, 1], dir: 'permute', drift: 5, seed: 3, cx: 3, pat: 'straight', rate: 0, gate: 5, swing: 0, maj: 'Imaj7 IVmaj7', min: 'ANDALUSIAN', plen: 8, evo: 1, poly: 0, chance: 0, ghost: 0, lv: -1, fx: [['verb', 28], ['ping', 8]]},
   {name: 'STITCHWORK', tech: 'HOCKET', why: "The hocket, the old trick of splitting one line between two players who sound only in each other's gaps, turned organic house: two figures 16 and 12 steps long share the line, so it only realigns every three bars and the ear hears melodies neither part plays. A light 58% swing and a warm backdoor loop (Imaj9, flat-VI major seven, the borrowed iv9 and flat-VII13 slipping home) keep the tiny sine pings human.",
@@ -585,7 +586,7 @@ const SHOWCASE = [
 /* a FACTORY preset, exactly, at its own tempo (Build 67 audit: a roll no longer keeps yours) */
 const lvTxt = v => (v > 0 ? '+' : '') + v + ' DB';
 /* (Build 72, Zac 12-21: "all the keys that I just rated, I want those keys to stay") a preset plays in ITS OWN key and scale, whatever was played before: a TEST kept with A used to leave its key behind for every preset after it */
-function applyFactory(f) { if (Number.isInteger(f.key)) S.key = f.key; if (f.mode === 0 || f.mode === 1) S.mode = f.mode; S.src = 0; S.lab = -1; S.drums = 0; S.presetName = f.name; S.userLoaded = -1;   // (Build 66, Zac 12-18: "I don't want drums on any of this stuff" — FACTORY, RANDOM and TEST play with the drums off)
+function applyFactory(f) { artOpen = true; if (Number.isInteger(f.key)) S.key = f.key; if (f.mode === 0 || f.mode === 1) S.mode = f.mode; S.src = 0; S.lab = -1; S.drums = 0; S.presetName = f.name; S.userLoaded = -1;   // (Build 66, Zac 12-18: "I don't want drums on any of this stuff" — FACTORY, RANDOM and TEST play with the drums off)
   setBpm(f.bpm); S.level = f.lv || 0; au.setLevel(S.level);   // its own tempo (Build 58)
   const ps = T.progsFor(S.mode), nm = S.mode ? f.min : f.maj,   pi = T.progIndex(S.mode, nm); stashOwn(); S.progIdx = pi >= 0 ? pi : 0; applyProg();
   S.engine = f.eng; S.sound[S.engine] = f.snd; S.shape[S.engine][S.sound[S.engine]] = (f.shape || [5, 5, 5, 5]).slice(); S.cx = f.cx; S.cxOld = !(f.cxv >= 75); S.accLock = f.accLock === true; S.rate = f.rate; S.gate = f.gate; S.swing = f.swing || 0;
@@ -819,7 +820,7 @@ let deck = [], lastCard = -1;
 A.dealReset = () => { deck = []; lastCard = -1 };   // (for the tests: a fresh deck)
 /* SUMMON (the randomizer) (Build 67 audit: the tempo rule and the weighting described here had gone): the next card of the deck above — any FACTORY
    preset, each as likely as the next and at its own tempo, never the one you are on. No glitch, no name: the new world arrives */
-function roll(rnd, force) { rnd = rnd || Math.random; hearDone(); testOff(); S.testKept = null; /* (Build 67 audit) a preview still on when the deal arrives ends first: it used to end a frame later and take the deal back with it */ try { if (S.screen === 'play' || S.screen === 'menu') S.undo = capture() } catch (e) {}   // (Build 67 audit) what you had before the roll is kept in S.undo; no screen reads it back (X on PRESETS opens THE RECIPE)
+function roll(rnd, force) { artOpen = true; rnd = rnd || Math.random; hearDone(); testOff(); S.testKept = null; /* (Build 67 audit) a preview still on when the deal arrives ends first: it used to end a frame later and take the deal back with it */ try { if (S.screen === 'play' || S.screen === 'menu') S.undo = capture() } catch (e) {}   // (Build 67 audit) what you had before the roll is kept in S.undo; no screen reads it back (X on PRESETS opens THE RECIPE)
   const NF = FACTORY.length, cards = NF + (DECK_TESTS ? TESTS.reduce((a, r) => a + r.length, 0) : 0);
   let ci = force != null ? force : -1;
   if (ci < 0) { if (!deck.length) { deck = [...Array(cards).keys()]; for (let i = deck.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [deck[i], deck[j]] = [deck[j], deck[i]] } if (deck.length > 1 && deck[deck.length - 1] === lastCard) [deck[0], deck[deck.length - 1]] = [deck[deck.length - 1], deck[0]] } ci = deck.pop();
@@ -2558,7 +2559,7 @@ const hintWords = it => { const cs = ctlsOf(it), c = cs[S.ctl];
 /* RESET (Zac 12-15: "takes everything back to 0 baseline"): every effect and stick blend off, the drum knobs to 0, the drums OFF, complexity 1, the
    groove, direction, rate, gate and swing to default, every sound's dials home (5), RANGE to its default keyboards — and (Build 67 audit) METER, CHANCE, GHOSTS, DRIFT, VARIATION and LEVEL home, every sound's VOICE as designed. What you WROTE stays: the
    chords, the key, the tempo and the sound you are on. */
-function resetAll() { A.log('RESET'); testDrop(); S.resetFrom = resetAngles(); S.cx = 1; for (const r in AU.RACKS) AU.RACKS[r].fx.forEach(f => au.setWet(f.id, 0)); fxDefaults();
+function resetAll() { artOpen = true; A.log('RESET'); testDrop(); S.resetFrom = resetAngles(); S.cx = 1; for (const r in AU.RACKS) AU.RACKS[r].fx.forEach(f => au.setWet(f.id, 0)); fxDefaults();
   S.dfx = [0, 0, 0, 0]; DRUM_KNOBS.forEach((n, i) => au.setDrumFx(i, 0)); S.drums = 0; S.drumLv = 1; S.drumMute = false; S.pattern = 0; S.user = false; S.ustep = null; S.ubase = 0; S.dir = 0; S.rate = 1; S.gate = 5; S.swing = 0;
   S.bass = 0; S.bassSnd = 11; S.poly = 0; S.chance = 0; S.ghost = 0; S.drift = 0; S.life = 0; S.machSeed = 1; S.take = 1; S.was = 0; S.wasD = 0; S.wasE = 0; S.wasW = 0; mst.key = ''; S.evo = 0; S.plen = 1; S.level = 0; au.setLevel(0);   // (Build 67 audit) METER, CHANCE, GHOSTS, DRIFT, VARIATION and LEVEL go home too: RESET is everything back to the baseline
   S.shape = [0, 1, 2].map(() => NSOUND.map(() => [5, 5, 5, 5])); loadRange(); S.rackSel = {a: 0, b: 0, x: 0, y: 0}; S.mono = monoDefaults();
@@ -2799,8 +2800,6 @@ const tapKey = k => { press(k); release(k) }, screenPoint = e => { const r = hiC
   if (b.contains('turnR')) return [(e.clientY - r.top) / r.height * W, (r.right - e.clientX) / r.width * H];
   if (b.contains('turnU')) return [(r.right - e.clientX) / r.width * W, (r.bottom - e.clientY) / r.height * H];   // turned a half
   return [(e.clientX - r.left) / r.width * W, (e.clientY - r.top) / r.height * H] };
-/* (Build 69) a click or a tap on the A B X Y lights opens EFFECTS on the kind of effect that button punches, its first dial */
-function openEffects(k) { if (S.screen === 'play') tapKey('start'); if (S.screen !== 'menu') return; S.menuIdx = MENU.findIndex(m => m.k === 'EFFECTS'); S.mlv = 0; S.fxCat = Math.max(0, FXC.findIndex(c => c.pk.includes(pkOf(k)))); enterPage(); S.ctl = 1 }
 /* a click or tap on the BPM opens the TEMPO page (Zac 12-15: "if I click on the BPM ... it should just open the TEMPO") */
 function openTempo(k) { if (S.screen === 'play') tapKey('start'); if (S.screen !== 'menu') return; if (S.naming) nameDone(true); /* (Build 67 audit) a name being typed is kept, not left behind unseen */ S.menuIdx = MENU.findIndex(m => m.k === (k || 'TEMPO')); S.mlv = 0; enterPage() }
 function screenClick(e) { const [x, y] = screenPoint(e), s = S.screen, now = nowS();
@@ -2811,7 +2810,7 @@ function screenClick(e) { const [x, y] = screenPoint(e), s = S.screen, now = now
       if (i < S.slots.length) { if (i !== S.slot) { S.slot = i; S.cursor = S.slots[i][0]; preview() } } else if (i === S.slots.length && S.slots.length < 8) { press('y'); release('y') } return }
     return pianoClick(e) }
   if (s === 'play') {
-    if (y < 20) { if (x < 112) return nextEngine(); if (x > 232) return openTempo(y < 13 && S.presetName ? 'SAVES' : 'TEMPO'); /* (Build 67 audit) the preset's name opens PRESETS, the tempo under it TEMPO */ const i = Math.round((x - (W / 2 - 15)) / 10); if (i >= 0 && i < 4) openEffects(RACKKEYS[i]); return }   // top bar: the engine's name = next engine · A B X Y = that rack on EFFECTS (Build 69) · the tempo = the menu
+    if (y < 20) { if (x < 112) return nextEngine(); if (x > 232) return openTempo(y < 13 && S.presetName ? 'SAVES' : 'TEMPO'); /* (Build 67 audit) the preset's name opens PRESETS, the tempo under it TEMPO */ if (x > LIVE[0] - 4 && x < LIVE[0] + LIVE[2] + 4) openTempo('SOUND'); return }   // top bar: the engine's name = next engine · the wave = SOUND (Build 76) · the tempo = the menu
     if (y > 208) { if (x < 110) { if (y < 220 && S.slots.length > 1 && !notesOn() && !notesRest()) { S.auto = !S.auto; chordBars = 0; return } return chordStep(1) }   // the small line = AUTO, the chord under it = the next chord
       if (x > 190) { if (y < 220) { stepDir(1); S.cfD = nowS() } else S.cx = S.cx % 8 + 1 } return }   // (Build 70: by themselves — the shoulders and the d-pad do other things on this screen now)   // (Build 62) the direction on top, the level under it   // bottom strip: the chord = next chord · the level = one more (round again after 8) · the direction = next
     return tapKey('select') }
@@ -3117,6 +3116,13 @@ function pianoClick(e) {
 }
 
 /* ───────── drawing ───────── */
+/* THE SOUND ON THE PLAY SCREENS (Build 76, Zac 12-24: "At the very top of the screen, center, you have the A, B, X, Y ... delete that ... in that same location,
+   in a perfect little white rectangle, is have the actual sound ... that top left sound wave visually is so reactive and perfect. That's the one I want on all 4
+   screens, just top center in the middle"): the SOUND page's own wave (scopeWave), as tall as the two lines of words either side of it. A tap opens SOUND. */
+const LIVE = [133.5, 5.5, 53, 16], STEPS_BOX = [115, 210, 90, 23.5], CORNER_W = 103;   // the frame at the foot, and how wide the words either side of it may run (they keep 4 clear of it)
+/* the note the wave locks to: the line's newest, for as long as it can still ring (a BEDS note lasts for bars, and live() lets go of it after a second) */
+let waveEv = null; const waveNote = () => { if (!S.playing) return waveEv = null; const at = au.heard(); for (let i = events.length - 1; i >= 0; i--) { const e = events[i]; if (e.t <= at && e.lane === 0) { waveEv = e; break } } return waveEv && at - waveEv.t < 16 ? waveEv : null };   // kept here: events forgets a note after two seconds
+function liveGlass() { const [x, y, w, h] = LIVE; hi.rect(x, y, w, h, INK); scopeWave(x, y, w, h, waveNote(), EMB, 1.6, true); hi.frame(x, y, w, h, WHITE) }   // (Zac 12-24: "make the one sound wave inside that new top center box orange, please, inside a white box")
 function drawPlay(t, c) {
   // top bar
   /* (Build 62, the Claude Design layout) TOP LEFT: the sound, big; under it its engine and the level, small. TOP RIGHT: the preset, big; under it ▶ and the tempo. */
@@ -3127,9 +3133,7 @@ function drawPlay(t, c) {
   { const bw = hi.text('BPM', W - 8, 18.2, {c: MID, sc: .45, track: .4, align: 'r'}), nw = hi.text(String(S.bpm), W - 10.5 - bw, 17.5, {c: WHITE, sc: .55, track: .4, align: 'r'});
     hi.text(S.playing ? '▶' : '❚', W - 14 - bw - nw, 17.9, {c: S.playing ? EMB : MID, sc: .45, align: 'r'}) }
   if (S.presetName) big(S.presetName, W - 8, 6, 'r', 120);   // (Build 52, Zac 12-16: "top right is reserved for a PRESET NAME DESIGN and BPM") the preset's name; its tempo sits under it (js/scenes.js hudMini), NOTE moved to the bottom right
-  // which racks are on: four small lights, centered in the top bar (Build 69: orange while that button's punch sounds, white while EFFECTS has something on in the kind of effect it punches)
-  ['a', 'b', 'x', 'y'].forEach((k, i) => { const on = fxCatOn(FXC.findIndex(c => c.pk.includes(pkOf(k)))), held = pkLive(pkOf(k)), x = W / 2 - 15 + i * 10, c = held ? EMB : on ? WHITE : DIM;   // (Build 62, the menu law) the menu's button glyphs
-    const R = btnR(); hi.udisc(x, 9.5, R, held ? EMB : INK); if (!held) hi.ucirc(x, 9.5, R, c); hi.text(k.toUpperCase(), x + .1, 7.75, {c: held ? INK : c, sc: .5, align: 'c'}) });
+  liveGlass();   // TOP CENTRE: the sound itself
   /* (Build 75, Zac 12-24: "underneath that base dial showing the volume, whatever punch in is happening should just display there, but no like placeholder stuff.
      Just if B is being held down, show a B. If up on the D-pad is being also pressed, show up on the D-pad and B ... max it out at 3 ... a D-pad with an orange
      light up on whichever direction is being pressed") THE PUNCHES SOUNDING, under the sound's name and its level: a lit button for each of A B X Y, ONE small
@@ -3143,7 +3147,7 @@ function drawPlay(t, c) {
     for (const it of show) {
       if (it.pad) { const cx = x + 1.5 * u; [['', 0, 0], ['up', 0, -1], ['down', 0, 1], ['left', -1, 0], ['right', 1, 0]].forEach(([d, dx, dy]) => { const px = cx + dx * u - u / 2, py = y + dy * u - u / 2;
           hi.rect(px - .4, py - .4, u + .8, u + .8, INK); hi.rect(px, py, u, u, d && it.k.includes(d) ? EMB : d ? MID : DIM) }); x += 3 * u }   // the cross: its middle dark, an arm orange while held
-      else { hi.udisc(x + R, y, R, EMB); hi.text(it.k[0].toUpperCase(), x + R + .1, y - 1.75, {c: INK, sc: .5, align: 'c'}); x += 2 * R }   // the same lit button as the four lights in the top bar
+      else { hi.udisc(x + R, y, R, EMB); hi.text(it.k[0].toUpperCase(), x + R + .1, y - 1.75, {c: INK, sc: .5, align: 'c'}); x += 2 * R }   // a lit button, as on the EFFECTS page
       if (named) x += 2.5 + hi.text(nameOf(it), x + 2.5, y - 1.6, {c: WHITE, sc, track: tr, shadow: INK}); x += 5 }
     if (sw) { x += hi.text('SWIRL', x, y - 1.6, {c: WHITE, sc, track: tr, shadow: INK}) + 2; const cx = x + 3.2; hi.ucirc(cx, y, 3.2, INK, 255); hi.ucirc(cx, y, 2.6, LIGHT); hi.udisc(cx + sw[0] * 2.6, y + sw[1] * 2.6, .9, EMB) } }   // (Build 69) the right stick leaning: SWIRL, and where it leans in a small ring
   if (!S.playing && Math.floor(t * 2) % 2 === 0) { const s = 'SELECT ▶ PLAY';   // (Build 63, Zac 12-17: "I miss our old VHS looking SELECT - PLAY") outlined in black all round, so it reads over the lit planet, the sun and the solid alike
@@ -3156,26 +3160,30 @@ function drawPlay(t, c) {
      direction small, the level big under it. BOTTOM CENTRE: the step and the note over the bar in eight cells — the one sounding orange, the ones played grey. */
   if (notesOn()) { const nn = T.spellNotes(chordNow()), wOf = (s, sc) => hi.textW(s, sc) + Math.max(0, s.length - 1) * .5; let s = nn.join(' '), sc = .55, q = nn.length;
     /* (Build 67 audit) ten or more notes ran into STEP: the list keeps to its corner — smaller letters first, then as many notes as fit and a count of the rest */
-    while (sc > .42 && wOf(s, sc) > 101) sc -= .01; while (q > 1 && wOf(s, sc) > 101) s = nn.slice(0, --q).join(' ') + ' +' + (nn.length - q);
+    while (sc > .42 && wOf(s, sc) > CORNER_W) sc -= .01; while (q > 1 && wOf(s, sc) > CORNER_W) s = nn.slice(0, --q).join(' ') + ' +' + (nn.length - q);
     hi.text(s, 8, 213.6 + 3.5 * (.55 - sc), {c: EMB, sc, track: .5}) }   // your own NOTES playing: the notes themselves take the dots' place
   else if (!notesRest()) { for (let i = 0; i < S.slots.length; i++) hi.text(i === S.slot ? '●' : '○', 8 + i * 5.5, 213.2, {c: i === S.slot ? EMB : MID, sc: .6});
     { const ax = 10.5 + S.slots.length * 5.5, aw = hi.text('AUTO', ax, 213.8, {c: S.auto ? EMB : DIM, sc: .5, track: .5});
       /* (Build 75, Zac 12-24: "after the word auto on the home screen, you'll need to say hold RT or whatever it is in parentheses next to it") how to turn it on, while it is off
          and there are chords to walk (on a phone the shoulders are the top corners of the screen, named the same) */
-      if (!S.auto && S.slots.length > 1) { const hw = '(HOLD ' + (SHOULDERS.r2[0] === 'chord' ? 'RT' : 'RB') + ')'; if (ax + aw + 2.5 + hi.textW(hw, .5) + (hw.length - 1) * .5 < 102) hi.text(hw, ax + aw + 2.5, 213.8, {c: DIM, sc: .5, track: .5}) } } }
+      if (!S.auto && S.slots.length > 1) { const hw = '(HOLD ' + (SHOULDERS.r2[0] === 'chord' ? 'RT' : 'RB') + ')'; const tr = hi.scOf(.5) > .5 ? 0 : .5; if (ax + aw + 2.5 + hi.textW(hw, .5) + (hw.length - 1) * tr <= 8 + CORNER_W) hi.text(hw, ax + aw + 2.5, 213.8, {c: DIM, sc: .5, track: tr}) } } }
   big(notesRest() ? '--' : chordName(), 8, 222.5, undefined, 100);   // (Build 69) NOTES with nothing lit rests: no chord is named
-  { const LN = lanesNow(), g = LN.grid, on = !!c && c.stepF >= 0, c8 = on ? Math.min(7, Math.floor((c.stepF % g) / g * 8)) : -1, x0 = W / 2 - 46.2;
-    hi.text('STEP ' + String(c8 + 1).padStart(2, '0') + '/08', x0, 213.8, {c: on ? LIGHT : DIM, sc: .5, track: .5});
-    hi.text('NOTE ' + ((c && c.note) || '--'), W / 2 + 46.2, 213.8, {c: c && c.note ? LIGHT : DIM, sc: .5, track: .5, align: 'r'});
-    for (let i = 0; i < 8; i++) { const h = i % 2 ? 2.5 : 4; hi.rect(x0 + i * 11.7, 229.5 - h, 10.5, h, i === c8 ? EMB : i < c8 ? [87, 87, 87] : [42, 42, 42]) } }
+  /* (Build 76, Zac 12-24: "that whole thing should be in its own little white rectangle, just to visually separate it from its surrounding information") the step, the note
+     and the eight cells in a frame of their own, the twin of the sound's at the top */
+  { const LN = lanesNow(), g = LN.grid, on = !!c && c.stepF >= 0, c8 = on ? Math.min(7, Math.floor((c.stepF % g) / g * 8)) : -1, [bx, by, bw, bh] = STEPS_BOX, x0 = bx + 4, iw = bw - 8, st = String(c8 + 1).padStart(2, '0') + '/08', nt = (c && c.note) || '--';
+    const tr = hi.scOf(.5) > .5 ? 0 : .5, wOf = q => hi.textW(q, .5) + Math.max(0, q.length - 1) * tr, full = wOf('STEP ' + st) + wOf('NOTE ' + nt) + 3 <= iw;   // where letters are drawn larger they close up; if they still can't fit, the two numbers speak for themselves
+    hi.rect(bx, by, bw, bh, INK); hi.frame(bx, by, bw, bh, WHITE);
+    hi.text((full ? 'STEP ' : '') + st, x0, by + 4, {c: on ? LIGHT : DIM, sc: .5, track: tr});
+    hi.text((full ? 'NOTE ' : '') + nt, x0 + iw, by + 4, {c: c && c.note ? LIGHT : DIM, sc: .5, track: tr, align: 'r'});
+    const pw = (iw + 1.2) / 8; for (let i = 0; i < 8; i++) { const h = i % 2 ? 2.5 : 4; hi.rect(x0 + i * pw, by + bh - 4 - h, pw - 1.2, h, i === c8 ? EMB : i < c8 ? [87, 87, 87] : [42, 42, 42]) } }
   /* THE CORNER SHOWS BOTH LAYERS (Build 66, Zac 12-18: "I'm pressing left and right bumper and I'm not seeing that happening. Are those competing
      things?"): they are not — the GROOVE is the rhythm (LT · RT) and the DIRECTION or MACHINE the notes (◀▶), and both always play. So the corner
      always names both, GROOVE · DIRECTION (a machine in orange, as since Build 60, with its DRIFT when there is room), and whichever you just changed
      flashes white */
   { const m = machOn(), tn = nowS(), fl = t0 => tn - (t0 || -9) < .8, gN = S.user ? 'USER' : R.PATTERNS[S.pattern].name, dN = m ? machName(m) : R.DIRECTIONS[S.dir].name, dr = S.life ? 'LIFE ' + S.life : m ? 'LOCKED' : '';
     let tr = .5; const sc = .55, wOf = s => hi.textW(s, sc) + Math.max(0, s.length - 1) * tr, parts = [[gN, fl(S.cfG) ? WHITE : LIGHT], [' · ', MID], [dN, fl(S.cfD) ? WHITE : m ? EMB : LIGHT]];
-    if (dr && parts.reduce((a, [s]) => a + wOf(s) + tr, 0) + wOf(' · ' + dr) + tr <= 98) parts.push([' · ', MID], [dr, m ? EMB : LIGHT]);
-    { const over = () => parts.reduce((a, [s]) => a + wOf(s) + tr, 0) - tr > W / 2 - 57.2; if (over()) tr = 0; if (over()) parts[1][0] = '·' }   // (Build 67 audit) where the letters are drawn larger the two names could reach NOTE: they close up first
+    if (dr && parts.reduce((a, [s]) => a + wOf(s) + tr, 0) + wOf(' · ' + dr) + tr <= CORNER_W) parts.push([' · ', MID], [dr, m ? EMB : LIGHT]);
+    { const over = () => parts.reduce((a, [s]) => a + wOf(s) + tr, 0) - tr > CORNER_W; if (over()) tr = 0; if (over()) parts[1][0] = '·' }   // (Build 67 audit) where the letters are drawn larger the two names could reach NOTE: they close up first
     let x = W - 8 - parts.reduce((a, [s]) => a + wOf(s) + tr, 0) + tr; for (const [s, col] of parts) { hi.text(s, x, 213.8, {c: col, sc, track: tr}); x += wOf(s) + tr } }
   big('CX' + S.cx + ' · ' + R.LEVEL_NAMES[S.cx - 1], W - 8, 222.5, 'r', 92);   // (Zac 12-17: CX8 with no space, clear of the step meter)   // (Build 62) as the PATTERN page writes it
 }
@@ -3516,7 +3524,21 @@ function pgExport() {   // (Build 62, the menu law · 12-Export)
 /* SOUND: two instruments and four dials. Every dial has a home on the page, and its home lights orange while that dial is the one in focus:
    TONE the wave on the scope · PUNCH the peak of the envelope · ATTACK its rise · TAIL its fall.
    (Zac 12-15: "the SCOPE and ENVELOPE boxes in SOUNDS could have a good deal more sophistication and fine design") */
-let scopeBuf = null, scopePk = 0;   // the scope reads the output into scopeBuf; scopePk = the level reading, held a moment so the number is calm
+let scopeBuf = null, scopePk = 0, glassPk = 0;   // the scope reads the output into scopeBuf; scopePk = the level reading, held a moment so the number is calm
+const hzOf = ev => 440 * Math.pow(2, (ev.midi - 69) / 12) * au.tapeSpeed();
+/* THE WAVE of what you hear, in the box given: two whole waves of the note sounding (ev), locked to a rising edge so it stands still; pad = the air above and below
+   it. Drawn on the SOUND page and, since Build 76, at the top of every play screen. It hands back the pitch it is locked to (0 = none). */
+function scopeWave(bx, by, bw, bh, ev, col, pad, fit) { const my = by + bh / 2, g = hi.ctx; if (!au.analyser || !au.ac) { hi.uline(bx, my, bx + bw - .5, my, col); return 0 }
+  const N = au.analyser.fftSize, sr = au.ac.sampleRate; if (!scopeBuf || scopeBuf.length !== N) scopeBuf = new Float32Array(N); au.analyser.getFloatTimeDomainData(scopeBuf);
+  let peak = 0, z = 0, z2 = 0; for (let i = 0; i < N; i++) { const a = Math.abs(scopeBuf[i]); if (a > peak) peak = a } scopePk = Math.max(peak, scopePk * .94);
+  for (let i = 1; i < N / 2; i++) if (scopeBuf[i - 1] < 0 && scopeBuf[i] >= 0) { if (!z) z = i; else if (i - z > 8) { z2 = i; break } }
+  const hz = ev ? hzOf(ev) : (peak > .004 && z2 ? sr / (z2 - z) : 0), per = hz ? sr / hz : 0, room = N - z - 2, span = per ? (per * 2 <= room ? per * 2 : per <= room ? per : room) : Math.min(room, 528);
+  /* (Build 76, Zac 12-24: the wave "needs to work on every artwork") fit = the small glass over the pictures: a soft pad reached a fifth of its height and read as a flat line. There
+     every sound fills at least two thirds of the glass and louder ones more, by the loudest of the last moments; silence is still a still line. The SOUND page keeps the true level */
+  let amp = 2.2; if (fit) { glassPk = Math.max(peak, glassPk * .97); const lv = Math.min(1, glassPk / .4), on = Math.min(1, Math.max(0, (glassPk - .0008) / .004)); amp = on * (.66 + .32 * Math.sqrt(lv)) / Math.max(glassPk, .0008) }
+  const p = hi.pen(col, 255, hi.lw * 1.15); g.save(); g.beginPath(); g.rect(bx + .5, by + .5, bw - 1, bh - 1); g.clip(); p.beginPath();
+  for (let q = 0; q <= 176; q++) { const f = z + q / 176 * span, i0 = Math.floor(f), v = scopeBuf[i0] + (scopeBuf[Math.min(N - 1, i0 + 1)] - scopeBuf[i0]) * (f - i0), x = bx + .25 + q / 176 * bw, y = my + .25 - Math.max(-1, Math.min(1, v * amp)) * (bh / 2 - pad); if (q) p.lineTo(x, y); else p.moveTo(x, y) }
+  p.stroke(); g.restore(); return hz }
 const fmtT = x => x < .0995 ? Math.round(x * 1000) + ' MS' : (x < .995 ? x.toFixed(2) : x.toFixed(1)) + ' S';
 /* the recording on the glass: its pieces side by side, the one sounding lit, orange as far as it has come; under it the eleven settings of CHOPS */
 function chopGlass(Lb, bx, by, bw, bh, on) { const W0 = AU.smpWave(Lb, 176); if (!W0) return; const n = W0.length, C = au.ac ? au.cutNow(Lb, au.heard()) : null, x0 = bx + 4, ww = bw - 8, cw = ww / n, my = by + 25.5, hh = 12.5, v = shv(shapeNow(), 9), g = hi.ctx;
@@ -3535,15 +3557,7 @@ function pgSound(L) {   // (Build 62, the menu law · 06-Sound)
      glass, locked to a rising edge — so the wave stands still and you see its SHAPE (what TONE turns). Two readings: its pitch and its level. */
   const my = by + bh / 2, mx = bx + bw / 2;
   const CL = cutLab(); hi.frame(bx, by, bw, bh, HD); dots(bx, by, bw, bh); if (CL) chopGlass(CL, bx, by, bw, bh, fd === SND_ROWS.length + 1); else { hi.uline(bx, my, bx + bw - .5, my, HAIR); hi.uline(mx, by, mx, by + bh - .5, HAIR) }
-  let hz = L.ev && CL ? 440 * Math.pow(2, (L.ev.midi - 69) / 12) * au.tapeSpeed() : 0;
-  if (!CL && au.analyser && au.ac) { const N = au.analyser.fftSize, sr = au.ac.sampleRate; if (!scopeBuf || scopeBuf.length !== N) scopeBuf = new Float32Array(N); au.analyser.getFloatTimeDomainData(scopeBuf);
-    let peak = 0, z = 0, z2 = 0; for (let i = 0; i < N; i++) { const a = Math.abs(scopeBuf[i]); if (a > peak) peak = a } scopePk = Math.max(peak, scopePk * .94);
-    for (let i = 1; i < N / 2; i++) if (scopeBuf[i - 1] < 0 && scopeBuf[i] >= 0) { if (!z) z = i; else if (i - z > 8) { z2 = i; break } }
-    hz = L.ev ? 440 * Math.pow(2, (L.ev.midi - 69) / 12) * au.tapeSpeed() : (peak > .004 && z2 ? sr / (z2 - z) : 0);
-    const per = hz ? sr / hz : 0, room = N - z - 2, span = per ? (per * 2 <= room ? per * 2 : per <= room ? per : room) : Math.min(room, 528);
-    const p = hi.pen(fd === 1 ? EMB : HL, 255, hi.lw * 1.15); g.save(); g.beginPath(); g.rect(bx + .5, by + .5, bw - 1, bh - 1); g.clip(); p.beginPath();
-    for (let q = 0; q <= 176; q++) { const f = z + q / 176 * span, i0 = Math.floor(f), v = scopeBuf[i0] + (scopeBuf[Math.min(N - 1, i0 + 1)] - scopeBuf[i0]) * (f - i0), x = bx + .25 + q / 176 * bw, y = my + .25 - Math.max(-1, Math.min(1, v * 2.2)) * (bh / 2 - 5); if (q) p.lineTo(x, y); else p.moveTo(x, y) }
-    p.stroke(); g.restore() }
+  const hz = CL ? L.ev ? hzOf(L.ev) : 0 : scopeWave(bx, by, bw, bh, L.ev, fd === 1 ? EMB : HL, 5);
   if (!CL) hi.text(hz ? Math.round(hz) + ' HZ' : '-- HZ', bx + 4, by + 3.5, {c: hz ? HG : HD, sc: .5, track: .5}); if (!CL) hi.text(scopePk > .0015 ? Math.round(20 * Math.log10(scopePk)) + ' DB' : '-- DB', bx + bw - 4, by + 3.5, {c: scopePk > .0015 ? HG : HD, sc: .5, track: .5, align: 'r'});
   /* THE ENVELOPE. Its four stages — attack, decay, sustain, release — each drawn in its true shape (a straight rise, then curves that settle), each
      as wide as its time allows on a gentle scale, so a 4 ms attack and a 2 s tail share one drawing. The dashed line is the level the note
@@ -3584,7 +3598,7 @@ function pgEffects() { const C = FXC[S.fxCat], fd = S.field, n = C.d.length, R0 
   PUNCHKEYS.forEach((k, i) => { const [bx, by, bw, bh] = FX_PUNCH[i].box(), x = PX + bx, y = PY + by, cx = x + bw / 2, gy = y + 6.5, f = S.punchMap[k], on = fd === n + 1 + i, nm = PUNCH_NAME[f] || '--', lc = C.pk.includes(f) ? WHITE : LIGHT;
     hi.frame(x, y, bw, bh, HD);
     if (k.length === 1) { if (k === 'a') hi.udisc(cx, gy, R0, EMB); else hi.ucirc(cx, gy, R0, lc); hi.text(PK_GLYPH[k], cx + .1, gy - 1.75, {c: k === 'a' ? INK : lc, sc: .5, align: 'c'}) }
-    else hi.text(PK_GLYPH[k], cx, gy - 2, {c: lc, sc: .55, align: 'c'});
+    else hi.text(PK_GLYPH[k], cx, gy - 3.5 * 1.4, {c: lc, sc: 1.4, align: 'c'});   // (Build 76, Zac 12-24: "those arrows are all too small") each arrow as big as the A B X Y rings above it
     const nc = on && S.editing ? EMB : lc, aw = bw - 4, wOf = (q, sc) => hi.textW(q, sc) + Math.max(0, q.length - 1) * .4, ws = nm.split(' ');
     let sc = .55; if (wOf(nm, sc) > aw && ws.length > 1) { while (sc > .42 && Math.max(...ws.map(q => wOf(q, sc))) > aw) sc -= .01; ws.forEach((q, r) => hi.text(q, cx, y + 11.6 + r * 6, TX(nc, {sc, track: .4, align: 'c'}))) }   // (a long name: on two lines)
     else { while (sc > .42 && wOf(nm, sc) > aw) sc -= .01; hi.text(nm, cx, y + 14.2, TX(nc, {sc, track: .4, align: 'c'})) }
@@ -3771,8 +3785,8 @@ function pgChords(L) { const ps = T.progsFor(S.mode), pv = S.progIdx >= 0 && ps[
     if (i && chordRect(i - 1)[1] === ry) hi.text('▶', x - 4.5, y + h / 2 - 1.2, {c: MID, sc: .4, align: 'c'});
     hi.frame(x, y, w, h, mine ? EMB : sel && fd === 4 ? LIGHT : HD); if (i === playing) hi.uline(x + 4, y + h - 1.5, x + w - 4, y + h - 1.5, EMB);
     if (cbShown) { if (two) hi.frame(x + w - 8 - wd, y, 8 + wd, 7.5, mine ? EMB : HD);   /* (Build 67 audit) on the small cards the bars number sits in its own corner tab: beside the name it read as part of the chord (Cm11 7) */ hi.text(String(barsOf(i)), x + w - (two ? 4 + wd / 2 : 2.5), y + (two ? 1.8 : 2), {c: mine ? WHITE : S.auto ? EMB : DIM, sc: .55, align: two ? 'c' : 'r'})   /* (Build 74) orange while AUTO steps the chords, grey while they hold (the bars they would get); the grabbed one white in its orange frame */ }
-    const nm = T.chordBase(c, keyCtx()), k = Math.min(.96, (w - (cbShown ? (two ? 18 : 14) + wd : 5)) / hi.textW(nm)), rn = T.romanOf(c, S.key, S.mode);   // (the root chord: a bass note or an added note is shown in the editor)
-    const av = w - (cbShown ? (two ? 18 : 14) + wd : 5), col = sel ? WHITE : LIGHT, num = yy => { if (rn !== '—' && hi.textW(rn, .55) <= w - 3) hi.text(rn, x + w / 2, y + yy, {c: MID, sc: .55, align: 'c'}) };
+    const nm = T.chordBase(c, keyCtx()), k = Math.min(.96, (w - (cbShown ? (two ? 18 : 16) + wd : 5)) / hi.textW(nm)), rn = T.romanOf(c, S.key, S.mode);   // (the root chord: a bass note or an added note is shown in the editor)
+    const av = w - (cbShown ? (two ? 18 : 16) + wd : 5), col = sel ? WHITE : LIGHT, num = yy => { if (rn !== '—' && hi.textW(rn, .55) <= w - 3) hi.text(rn, x + w / 2, y + yy, {c: MID, sc: .55, align: 'c'}) };
     if (k >= .45 && hi.textW(nm, k) <= av + .5) { hi.text(nm, x + w / 2, y + (two ? 2.8 : 5.5) + 3.4 * (1 - k / .96), {c: col, sc: k, align: 'c'}); num(two ? 11.2 : 16.5) }
     else {   // (Build 67 audit) a name too long to fit at a readable size (it would shrink below .45, or a small screen cannot draw it smaller) is written on two lines, its bracket under it — on the small cards the bracket takes the numeral's line, and beside the bars tab the name takes the lower line
       const cut = nm.indexOf('('), a = cut > 0 ? nm.slice(0, cut) : nm, b = cut > 0 ? nm.slice(cut) : '', fl = Math.max(.5, hi.scOf(.01)), ln = (s, yy) => hi.text(fitW(s, w - .3, fl, 0), x + w / 2, y + yy, {c: col, sc: fl, align: 'c'}), d = cbShown ? 4.7 : 0;
@@ -4194,7 +4208,7 @@ function drawArcade(t) { const now = arNow(), T = nowS(), g = hi.ctx, TAU = Math
       for (let s = 0; s < 12; s++) { const an = hashU(f.t * 97 + s * 13) * TAU, d = AR.GR + 3 + 16 * e * (.5 + .5 * hashU(s * 7 + f.L)); hi.uline(x + Math.cos(an) * d, y + Math.sin(an) * d, x + Math.cos(an) * (d + 2.2 * k), y + Math.sin(an) * (d + 2.2 * k), c, 200 * k) } }
     if (!(said >> f.L & 1)) { said |= 1 << f.L; pxText(AR_TAGS[f.j], x, y - AR.GR - 8 - 6 * e, .5, f.j === 0 ? EMB : f.j === 3 ? AR_OFF : WHITE, 'c', 255 * Math.min(1, k * 1.6)) } }   // (Build 67 audit) one judgement over a gate at a time, the newest: two used to print over each other
   g.restore();
-  /* the HUD. Top left: this session's total, the big chunky number, then the streak and the accuracy (pixels). Top centre: START and SELECT. Top right:
+  /* the HUD. Top left: this session's total, the big chunky number, then the streak and the accuracy (pixels). Top centre: the live wave, START and SELECT under it. Top right:
      what is playing. Bottom left: the level — your buttons as a sky. Bottom right: the minute — its clock, its score, the best minute. Thin corner brackets. */
   for (const [cx0, cy0, sx, sy] of [[5, 5, 1, 1], [315, 5, -1, 1], [5, 235, 1, -1], [315, 235, -1, -1]]) { hi.uline(cx0, cy0, cx0 + 6 * sx, cy0, MID); hi.uline(cx0, cy0, cx0, cy0 + 6 * sy, MID) }
   { const s = arDigits(arc.ses.total, 8), sz = Math.min(1.15, 82 / (s.length * 6)); pxText(s, 14, 10 + (1.15 - sz) * 3.5, sz, WHITE);
@@ -4202,13 +4216,13 @@ function drawArcade(t) { const now = arNow(), T = nowS(), g = hi.ctx, TAU = Math
     pxText((arc.judged ? arc.acc / arc.judged * 100 : 100).toFixed(1) + '%', 14 + 4 * 4.8 + 6, 22.5, .8, LIGHT);
     const sx2 = arStreakX(arc.streak), y = 32.5; let x = 14; const seg = (s2, c) => { hi.text(s2, x, y, {c, sc: .42, track: .3}); x += hi.textW(s2, .42) + .3 * (s2.length - 1) + 2.2 };
     seg('STREAK', MID); seg('×' + sx2, sx2 > 1 ? EMB : LIGHT); seg('BEST', MID); seg(String(arc.ses.bestStreak), arc.streak && arc.streak >= arc.ses.bestStreak ? EMB : LIGHT); arc.ui.tl = [12, 8, Math.max(s.length * 6 * sz, 55, x - 14) + 4, 30] }
-  { const tw = s => hi.textW(s, .45) + .3 * (s.length - 1), box = (lbl, act, x) => { const w = 8 + tw(lbl) + 4 + tw(act); hi.rect(x, 9, w, 12, BG, 200); hi.frame(x, 9, w, 12, LIGHT);
-      hi.text(lbl, x + 4, 12.6, {c: MID, sc: .45, track: .3}); hi.text(act, x + w - 4, 12.6, {c: WHITE, sc: .45, track: .3, align: 'r'}); return [x, 9, w, 12] };
+  { const tw = s => hi.textW(s, .45) + .3 * (s.length - 1), box = (lbl, act, x) => { const w = 8 + tw(lbl) + 4 + tw(act); hi.rect(x, 24, w, 11.5, BG, 200); hi.frame(x, 24, w, 11.5, LIGHT);
+      hi.text(lbl, x + 4, 27.4, {c: MID, sc: .45, track: .3}); hi.text(act, x + w - 4, 27.4, {c: WHITE, sc: .45, track: .3, align: 'r'}); return [x, 24, w, 11.5] };
     const w1 = 8 + tw('START') + 4 + tw('QUIT'), w2 = 8 + tw('SELECT') + 4 + tw('BUTTONS'), x1 = 160 - (w1 + 4 + w2) / 2;
     arc.ui.start = box('START', 'QUIT', x1); arc.ui.set = box('SELECT', 'BUTTONS', x1 + w1 + 4);   // (Zac 12-18: no colours up here — it just says what SELECT does)
-    arc.ui.top = [x1 - 1, 8, w1 + 4 + w2 + 2, 14];
-    { const say = !arc.settings && T - arc.toastT < 2.6 && arc.toast, big = hi.scOf(.42) > .42, ty = big ? 28.2 : 25, sw = say ? hi.textW(say, .42) + .3 * (say.length - 1) : 0;   // (Build 67 audit) not under SETTINGS, which shows its own · where captions are drawn bigger (a small screen) it sits under the sound's line, clear of it and of the streak
-      if (say) hi.text(say, big ? 306 : 160, ty, {c: LIGHT, sc: .42, track: .3, align: big ? 'r' : 'c'}); arc.ui.say = say ? [(big ? 306 - sw : 160 - sw / 2) - 3, ty - 2.2, sw + 6, 7.6] : null } }
+    arc.ui.top = [x1 - 1, 23, w1 + 4 + w2 + 2, 13.5]; liveGlass();   // (Build 76, Zac 12-24: the live wave "on all 4 screens, just top center in the middle") START and SELECT sit under it
+    { const say = !arc.settings && T - arc.toastT < 2.6 && arc.toast, sw = say ? hi.textW(say, .42) + .3 * (say.length - 1) : 0;   // (Build 67 audit) not under SETTINGS, which shows its own · under the sound's line at the right, clear of the boxes and of the streak
+      if (say) hi.text(say, 306, 28.2, {c: LIGHT, sc: .42, track: .3, align: 'r'}); arc.ui.say = say ? [303 - sw, 26, sw + 6, 7.6] : null } }
   { const nm = slotName(S.engine, S.sound[S.engine]) || '', sc = Math.min(1.05, 80 / Math.max(1, hi.textW(nm, 1) + .9 * nm.length)); hi.text(nm, 306, 9.5, {c: WHITE, sc, track: .9, align: 'r'});
     const sub = S.bpm + ' BPM · ' + A.theory.keyName(S.key, S.mode) + ' · ' + AU.ENGINES[S.engine].name; hi.text(sub, 306, 21.5, {c: LIGHT, sc: .42, track: .3, align: 'r'}); hi.text('▶', 306 - hi.textW(sub, .42) - .3 * (sub.length - 1) - 4, 21.5, {c: S.playing ? EMB : MID, sc: .42}); { const tw = Math.max(hi.textW(nm, sc) + .9 * nm.length, hi.textW(sub, .42) + .3 * sub.length + 9); arc.ui.tr = [304 - tw, 7, tw + 4, 20] } }
   { const n = arOn().length; { const P = arWorthS(), one = P.join(' · '), nm = AR_LEVELS[n], o = {c: MID, sc: .42, track: .3}, tw = s => hi.textW(s, .42) + .3 * s.length, fits = tw(one) <= 131, r1 = fits ? one : arFit([P[0]].concat(P.slice(2)), 131, .42, .3);   // (Build 67 audit) beside the ship, never under it: where captions are drawn bigger the worth takes two lines
@@ -4322,12 +4336,6 @@ function drawBoot(t) {
   if (t >= SC.HOME_T.start) { hi.text('BUILD ' + VERSION, W / 2, 230, {c: MID, sc: .6, align: 'c', track: 1}) }
 }
 
-/* THE WAVE the BASS world floats (Build 63): two cycles of what you hear, locked to a rising edge so it stands still; flat while nothing sounds */
-let waveBuf = null; const WAVE = new Float32Array(96);
-function waveShot() { const an = au.analyser; if (!an || !au.ac || !S.playing) { WAVE.fill(0); return WAVE } const N = an.fftSize; if (!waveBuf || waveBuf.length !== N) waveBuf = new Float32Array(N); an.getFloatTimeDomainData(waveBuf);
-  let z = 0, z2 = 0; for (let i = 1; i < N / 2; i++) if (waveBuf[i - 1] < 0 && waveBuf[i] >= 0) { if (!z) z = i; else if (i - z > 8) { z2 = i; break } }
-  const per = z2 ? z2 - z : 0, span = per ? Math.min(N - z - 2, per * 2) : Math.min(N - z - 2, 512);
-  for (let q = 0; q < 96; q++) { const f = z + q / 95 * span, i0 = Math.floor(f), a = waveBuf[i0] || 0, b = waveBuf[Math.min(N - 1, i0 + 1)] || 0; WAVE[q] = a + (b - a) * (f - i0) } return WAVE }
 /* ───────── the loop ───────── */
 let barsAcc = 4, lastStepF = -1;   // starts on a phrase line: the flock a full rosette, the moons on the centre line, the solid square-on
 let lastT = nowS(), seen = 0, seenArt = 0, lastBar = 0, chordKey = '', chordPcs = [0], chordRoot = 0, noteHeld = null;
@@ -4345,7 +4353,10 @@ function drawFrame() {
   pollPad(); repeats();
   const t = nowS(), at = au.heard();   // visuals follow what you hear, not what's scheduled
   const fs = stepsSince(ftLast); ftLast = frameTs;
-  S.I += ((S.cx - 1) / 7 - S.I) * (fs === 1 ? .04 : 1 - Math.pow(.96, fs));
+  /* (Build 76, Zac 12-24: "when you press random, just have the sun already in whatever position it's going to be in. Whatever complexity any of the artwork is in, please
+     make sure that it opens at that complexity") a picture that OPENS — the play screen entered, a preset, a save or a roll loaded, another engine — is drawn at its level from its
+     first frame (artOpen, handed to the worlds as c.open). Only turning COMPLEXITY on the play screen glides */
+  { const at0 = S.screen === 'play' ? 'p' + S.engine : ''; if (at0 !== artAt) { artAt = at0; artOpen = true } if (artOpen || !at0) S.I = (S.cx - 1) / 7; else S.I += ((S.cx - 1) / 7 - S.I) * (fs === 1 ? .04 : 1 - Math.pow(.96, fs)) }
   // what just played, per lane
   const hits = [{h: 0, idx: 0, vel: 0}, {h: 0, idx: 0, vel: 0}, {h: 0, idx: 0, vel: 0}];
   for (const e of events) if (e.t > seen && e.t <= at) { const m = stepMem[e.lane]; if (m) m[e.pos] = {idx: e.idx, t, vel: e.vel}; poolN = e.n }   // what each step last played: the gulls fly it
@@ -4376,10 +4387,12 @@ function drawFrame() {
   /* (Build 71, the handheld's fan) where nothing moves fast — the PADS world playing, any world stopped — every other frame is not drawn at all (both layers keep
      their picture, so the screen has nothing new to show): 30 pictures a second. A note, a bar line, a press, a glitch or a message is drawn on its own frame,
      at once, so nothing that answers the music or a button ever waits. ARCADE, the menus and BASS and LEAD playing stay at 60 */
-  { const calm = S.screen === 'play' && (S.engine === 1 || !S.playing), now = hits[0].fresh || hits[1].fresh || hits[2].fresh || barFresh || inN !== inSeen || t - S.glitchT0 < S.glitchLen || t < S.toastUntil;
+  /* (Build 76, Zac 12-24: the pads' waves "look a little bit stuttered or sluggish") not the PADS world any more: its sea never stops moving, and at 30 a second, with an extra picture on
+     every note, it moved unevenly. It is drawn on every frame now, and its sea costs a third of what it did. BASS and LEAD at rest keep to 30 */
+  { const calm = S.screen === 'play' && S.engine !== 1 && !S.playing, now = hits[0].fresh || hits[1].fresh || hits[2].fresh || barFresh || inN !== inSeen || t - S.glitchT0 < S.glitchLen || t < S.toastUntil;
     restN ^= 1; if (calm && !now && restN && !A.punchArt.live(au, at)) return; inSeen = inN }
   const E0 = AU.shaped(S.engine, sndB(), shapeNow(), ((labPage() || slotLab(S.engine, S.sound[S.engine])) || {}).env), energy = clamp(1 - (E0.a - .01) / .3, .35, 1);
-  const ctx = {energy, hi, vx: vec, wave: S.engine === 0 ? waveShot() : null, held: S.screen === 'play' ? PUNCHKEYS.find(k => pkLive(pkOf(k))) || null : null, bars: barsAcc, barN: heardBars, hud: S.screen === 'play', bpmTxt: (S.playing ? '▶ ' : '❚ ') + S.bpm, playingNow: S.playing, stepMem, poolN, stepNow, stepF, stepDur: stepSeconds(LN.grid), slot: S.slot, dir: S.dir, pcs, note: S.playing ? noteNow : '', bpm: S.bpm, t, beat, phase: stepF >= 0 ? (barsAcc * 4) % 1 : ph, grid: LN.grid, bar: bar % 1, cx: S.cx, I: S.I, tier: tierOf(S.cx), hits, m, barFresh, lanes: LN.lanes};
+  const ctx = {energy, hi, vx: vec, ft: frameTs / 1000, held: S.screen === 'play' ? PUNCHKEYS.find(k => pkLive(pkOf(k))) || null : null, bars: barsAcc, barN: heardBars, hud: S.screen === 'play', bpmTxt: (S.playing ? '▶ ' : '❚ ') + S.bpm, playingNow: S.playing, stepMem, poolN, stepNow, stepF, stepDur: stepSeconds(LN.grid), slot: S.slot, dir: S.dir, pcs, note: S.playing ? noteNow : '', bpm: S.bpm, t, beat, phase: stepF >= 0 ? (barsAcc * 4) % 1 : ph, grid: LN.grid, bar: bar % 1, cx: S.cx, I: S.I, tier: tierOf(S.cx), hits, m, barFresh, lanes: LN.lanes};
   const P = fxPost; P.t = t; P.beat = beat; P.bars = barsAcc; P.play = S.playing; ctx.fx = P;   // the worlds see the effects too (WAH breathes elements inside them)
   const wet = id => au.wets[id] / 100;
   const live = S.screen === 'play' || S.screen === 'menu' || S.screen === 'chords' || S.screen === 'lib';
@@ -4404,7 +4417,7 @@ function drawFrame() {
     if (draw) { const a0 = performance.now(); artCover = 0;
       vec.begin(0, P.crush > .004);   // (Build 53: the echoes show as shooting stars now, not as trails smeared behind everything) · (Build 71) straight onto the screen unless BITCRUSH is on
       { const rp0 = au.fx && au.fx.rpt; ctx.stutter = !!(live && rp0 && rp0.fbk.gain.value > .5 && !au.punchLive('repeat')) }
-      ctx.steps = stepsSince(artTs); artTs = frameTs; ctx.echo = au.echoTimes(); ctx.playing = S.playing; if (live) sky.back(vec, ctx); const pa = S.screen === 'play'; if (pa) A.punchArt.back(vec, ctx, au, at, S.engine, worlds[S.engine]); else ctx.pres = null; if (S.screen !== 'arcade') worlds[S.engine].draw(null, ctx); if (pa) A.punchArt.front(vec, ctx, au, at, S.engine, worlds[S.engine]); if (live) sky.front(vec, ctx); seenArt = at; if (gl > 0) vec.glitch(gl, t);
+      ctx.steps = stepsSince(artTs); artTs = frameTs; ctx.echo = au.echoTimes(); ctx.playing = S.playing; ctx.open = artOpen; artOpen = false; if (live) sky.back(vec, ctx); const pa = S.screen === 'play'; if (pa) A.punchArt.back(vec, ctx, au, at, S.engine, worlds[S.engine]); else ctx.pres = null; if (S.screen !== 'arcade') worlds[S.engine].draw(null, ctx); if (pa) A.punchArt.front(vec, ctx, au, at, S.engine, worlds[S.engine]); if (live) sky.front(vec, ctx); seenArt = at; if (gl > 0) vec.glitch(gl, t);
       artMs = artMs * .9 + (performance.now() - a0) * .1 }   // a held frame simply leaves the world's canvas as it is
     const rp = au.fx && au.fx.rpt, stutter = !!(live && rp && rp.fbk.gain.value > .5);   // REPEAT is stuttering right now
     if (draw || (!cover && P.crush > .004)) vec.present(live ? P : {}, m, t, beat, false); ctx.stutter = stutter;   // (Build 56) REPEAT no longer glitches the picture: the sky's rings pulse with it   // REPEAT: the worlds keep moving; the stutter shows as a quick clean glitch in time with it (2.25.1)

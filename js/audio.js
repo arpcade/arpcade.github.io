@@ -344,7 +344,7 @@ Audio.prototype.wire = function (offline) {   // offline: an OfflineAudioContext
      closest match — it catches the +13.7 dB sub boom cleanly instead of letting it slam the synth's soft-clipper. */
   this.sfxBus = g(Math.pow(10, -3 / 20));
   const hard = ac.createDynamicsCompressor(); hard.threshold.value = -0.5; hard.knee.value = 0; hard.ratio.value = 20; hard.attack.value = 0; hard.release.value = .12;
-  this.sfxBus.connect(hard); hard.connect(this.dest); hard.connect(this.analyser); this.sfxLimiter = hard;
+  this.sfxBus.connect(hard); this.sfxLimiter = hard; this.sfxIn = 0; this.sfxTill = 0; if (offline) this.sfxOpen(1e9);   // (Build 76) live, this limiter joins the path with the first sound effect and leaves once they have rung out: idle it was worked on every block
   this.abuf = new Float32Array(this.analyser.fftSize); this.fbuf = new Uint8Array(this.analyser.frequencyBinCount);
   for (const id in this.wets) this.setWet(id, this.wets[id]);
   this.fxAll();
@@ -551,6 +551,7 @@ Audio.prototype.punchOff = function (k) { const ac = this.ac, p = this.pkS && th
   else if (k === 'freeze') { fadeTo(s.fin.gain, te, 0, .02); fadeTo(s.dry.gain, te, 1, .05); fadeTo(s.wet.gain, te, 0, .5); for (const f of s.fbs) { holdAt(f.gain, te + .5); f.gain.setTargetAtTime(0, te + .5, .012) } this.pkPart(s, te + .52) }   // the music comes back on the grid as the cloud melts away · (Build 72) the melted cloud then goes out in the lines too: cut off in them, its edge was a click in the next FREEZE pressed within a sixth of a second
   else if (k === 'tape') { /* (Build 75, Zac 12-24: "when you release the tape stop effect, it should rev back into the beat, right? Like we should hear that tape stop effect basically
        in reverse to bring it back in") let go, the tape starts again at once and spins up to full speed on a beat line at least half a beat on (tapeRev), where the music drops back in */
+    if (t - p.t0 < TAPE_TAP && p.tp) { if (s.lfo) { fadeTo(s.lg.gain, t, 0, .05); try { s.lfo.stop(t + .08) } catch (e) {} s.lfo = null } const tE = p.end = this.tapeNudge(s, p, t + .004); fadeTo(s.dry.gain, tE, 1, .01); fadeTo(s.wet.gain, tE, 0, .01); this.pkPart(s, tE + .02); return }   // (Build 76) a tap: a wobble, and the beat goes on
     const tE = p.end = Math.max(te, this.plan ? this.pkGrid(Math.max(t + .45 * beat, p.t0 + PK_TAP * beat), beat) : t + .45 * beat);
     if (s.lfo) { fadeTo(s.lg.gain, t, 0, .05); try { s.lfo.stop(t + .08) } catch (e) {} s.lfo = null } this.tapeRev(s, p, t + .004, tE);
     fadeTo(s.dry.gain, tE, 1, .015); fadeTo(s.wet.gain, tE, 0, .015); this.pkPart(s, tE + .02) } };   // the music drops back in on the grid, at its own speed, as the tape reaches it
@@ -608,7 +609,14 @@ Audio.prototype.gateTo = function (s, p, per) { const ac = this.ac, P = this.pla
   if (p.sw > t && p.prev) { s.osc.frequency.cancelScheduledValues(p.sw); [p.sw, p.per] = p.prev }
   for (let k = Math.ceil((t + .015 - p.sw) / p.per - 1e-6), n = 0; n < 400; k++, n++) { const a = p.sw + k * p.per, q = (a - t0) / per; if (Math.abs(q - Math.round(q)) * per < 2e-5) { p.prev = [p.sw, p.per]; s.osc.frequency.setValueAtTime(1 / per, a); p.sw = a; p.per = per; return } } };
 /* (Build 70) TAPE STOP: where the tape is at t (its speed v, and how far behind it reads, d), from the plan it is on (Build 71: any speed it settles at, and a wobble) */
-const tapeAt = (P, t) => { if (!P) return {v: 1, d: 0}; if (P.rev && t < P.tE) { const L = P.tE - P.t0, u = Math.max(0, (t - P.t0) / L); return {v: P.v0 + (1 - P.v0) * u * u * (3 - 2 * u), d: Math.min(P.cap, P.d0 + L * (1 - P.v0) * (u - u * u * u + u * u * u * u / 2))} }   // (Build 75) spinning back up (tapeRev): its own curve, so TAPE STOP pressed again brakes on from exactly where the tape is
+/* (Build 76, Zac 12-24: "if you just click, instant click, as fast as you can on tape stop, it should just do a wobble ... Keep the beat going") A TAP ON TAPE STOP:
+   let go within TAPE_TAP of the press, the tape is only nudged. Its lag swells a few hundredths of a second and comes back to nothing, twice, the second time smaller:
+   the pitch dips, swings a little over, dips again and is home. The lag ends at exactly 0, so the music is where it always was: no stop, no rev, no beat lost.
+   P.wob: the swells as knots [time, lag, how fast the lag grows], a smooth curve through them (cubic Hermite), so the speed never jumps */
+const TAPE_TAP = .18, tapeWob = (P, t) => { const K = P.wob, z = K.length - 1; if (t >= K[z][0]) return {v: 1, d: 0}; let i = 0; while (i < z - 1 && t >= K[i + 1][0]) i++;
+  const [t0, a, ra] = K[i], [t1, b, rb] = K[i + 1], L = t1 - t0, u = Math.max(0, Math.min(1, (t - t0) / L)), w = u * u, q = w * u, d = a * (2 * q - 3 * w + 1) + ra * L * (q - 2 * w + u) + b * (3 * w - 2 * q) + rb * L * (q - w);
+  return d <= 0 ? {v: 1, d: 0} : {v: 1 - (a * (6 * w - 6 * u) + b * (6 * u - 6 * w)) / L - ra * (3 * w - 4 * u + 1) - rb * (3 * w - 2 * u), d} };
+const tapeAt = (P, t) => { if (!P) return {v: 1, d: 0}; if (P.wob) return tapeWob(P, t); if (P.rev && t < P.tE) { const L = P.tE - P.t0, u = Math.max(0, (t - P.t0) / L); return {v: P.v0 + (1 - P.v0) * u * u * (3 - 2 * u), d: Math.min(P.cap, P.d0 + L * (1 - P.v0) * (u - u * u * u + u * u * u * u / 2))} }   // (Build 75) spinning back up (tapeRev): its own curve, so TAPE STOP pressed again brakes on from exactly where the tape is
   if (t <= P.tE) { const u = Math.max(0, t - P.t0); return {v: P.v0 + P.sl * u, d: P.d0 + (1 - P.v0) * u - P.sl * u * u / 2} } const u = t - P.tE;
   if (!(P.vE > 0)) return {v: 0, d: P.dE}; const d = Math.min(P.cap, P.dE + (1 - P.vE) * u); return {v: P.vE, d} };
 /* (Build 71) the tape from wherever it is to a speed vE (0 = stopped and silent), gliding at 1/T a second, then held there — wobbling by A, once a beat, if A — drawn in steps of at least 5 ms · (Build 72) each ending in the middle of the browser's own block of 128 samples: one that ended on its edge now and then left a sample out of place, a faint tick */
@@ -636,6 +644,15 @@ Audio.prototype.tapeRev = function (s, p, t, tE) { const ac = this.ac, at = tape
   for (let i = 1; i <= n; i++) { const q = i === n ? tE : (Math.round(((t + len * i / n) * ac.sampleRate - 64) / 128) * 128 + 64.5) / ac.sampleRate, u = Math.min(1, Math.max(0, (q - t) / len));
     dt.linearRampToValueAtTime(fin(dAt(u), d0), q); am.linearRampToValueAtTime(fin(amp(vAt(u)), 1), q) }
   p.tp = {t0: t, v0, d0, sl: (1 - v0) / len, tE, vE: 1, cap, dE: dAt(1), rev: true} };
+/* (Build 76) the nudge, from wherever the tap left the tape (speed v0, lag d0): on down to a clear dip (at least TAPE_DIP slow, at any tempo), back over, a third of
+   that again, and home. Returns when it is over. Drawn like tapeGo and tapeRev */
+const TAPE_DIP = .15, TAPE_OVER = .13;
+Audio.prototype.tapeNudge = function (s, p, t) { const ac = this.ac, at = tapeAt(p.tp, t), v0 = Math.max(0, fin(at.v, 1)), d0 = Math.max(0, fin(at.d, 0)), r0 = 1 - v0, dt = s.dl.delayTime, am = s.amp.gain, amp = v => { const q = Math.min(1, Math.max(0, v) / .12); return q * q * (3 - 2 * q) },
+    a = .07, D = Math.max(d0 + r0 * a / 2, d0 + TAPE_DIP * a / 1.5), b = Math.max(.1, Math.min(.3, 1.5 * D / TAPE_OVER)), c = .085, D2 = TAPE_DIP / 2 * c / 1.5,
+    K = [[t, d0, r0], [t + a, D, 0], [t + a + b, 0, 0], [t + a + b + c, D2, 0], [t + a + b + 2.2 * c, 0, 0]], tE = K[4][0], P = {t0: t, tE, wob: K}, len = tE - t, n = Math.ceil(len / .004);
+  dt.cancelScheduledValues(t); dt.linearRampToValueAtTime(d0, t); am.cancelScheduledValues(t); am.linearRampToValueAtTime(amp(v0), t);
+  for (let i = 1; i <= n; i++) { const q = i === n ? tE : (Math.round(((t + len * i / n) * ac.sampleRate - 64) / 128) * 128 + 64.5) / ac.sampleRate, x = tapeAt(P, q); dt.linearRampToValueAtTime(fin(x.d, 0), q); am.linearRampToValueAtTime(fin(amp(x.v), 1), q) }
+  p.tp = P; return tE };
 /* (Build 70) THE LAST GUARD: a punch can never throw into the game or leave a half-set graph unreported — a failure is counted (pkErr) and the punch let go */
 for (const nm of ['punchOn', 'punchOff', 'punchShape']) { const f = Audio.prototype[nm]; Audio.prototype[nm] = function (k, ...a) { try { return f.call(this, k, ...a) } catch (e) { this.pkErr = {n: ((this.pkErr || {}).n || 0) + 1, what: nm + ' ' + k + ': ' + (e && e.message || e)}; if (nm !== 'punchOff') { try { const p = this.pkS && this.pkS[k]; if (p && p.held) this.punchOff(k) } catch (x) {} } } } }
 Audio.prototype.pkLevel = function (k) { if (k === 'repeat') { const r = this.fx.rpt; return r && this.punchLive('repeat') ? r.wet.gain.value : 0 } const s = this.pk && this.pk[k]; return s && s.joined ? (s.send ? s.send.gain.value / (k === 'wash' ? WASH_SEND : PK_SEND) : s.wet.gain.value) : 0 };   // (Build 69) how far a punch is in, for the pictures
@@ -804,11 +821,13 @@ const LOUD_DB = 4, LIMITER_SRC = `class ArpLimiter extends AudioWorkletProcessor
     if (dt >= 4 || dt < 0) { if (this.bn >= 8) { this.bs += this.be - this.bb; this.bq += this.bn - 1 } this.bb = now; this.bn = 1 } else this.bn++;
     this.be = now; if (this.bq >= 90) { this.port.postMessage(this.bs / this.bq * sampleRate / 128000); this.bs = 0; this.bq = 0 }
     const a = ins[0], o = outs[0]; if (!a || !a.length) return true; const l = a[0], r = a[1] || a[0], ol = o[0], or = o[1], L = this.L, C = this.C;
-    for (let n = 0; n < l.length; n++) { const p = Math.max(Math.abs(l[n]), Math.abs(r[n])), t = p > C ? C / p : 1;
-      if (t <= this.m) { this.m = t; this.hold = L } else if (this.hold > 0) this.hold--; else this.m += (1 - this.m) * this.rel;
-      this.g += (this.m - this.g) * (this.m < this.g ? this.att : this.rel);
-      const x = this.bl[this.i] * this.g, y = this.br[this.i] * this.g; this.bl[this.i] = l[n]; this.br[this.i] = r[n]; this.i = (this.i + 1) % L;
+    const N = l.length, bl = this.bl, br = this.br, att = this.att, rel = this.rel; let m = this.m, g = this.g, hold = this.hold, i = this.i;   // (Build 76) the same sums on numbers at hand: half the work on a handheld
+    for (let n = 0; n < N; n++) { const v = l[n], w = r[n], p = Math.max(Math.abs(v), Math.abs(w)), t = p > C ? C / p : 1;
+      if (t <= m) { m = t; hold = L } else if (hold > 0) hold--; else m += (1 - m) * rel;
+      g += (m - g) * (m < g ? att : rel);
+      const x = bl[i] * g, y = br[i] * g; bl[i] = v; br[i] = w; if (++i === L) i = 0;
       ol[n] = x > C ? C : x < -C ? -C : x; if (or) or[n] = y > C ? C : y < -C ? -C : y }
+    this.m = m; this.g = g; this.hold = hold; this.i = i;
     return true } }
 registerProcessor('arp-limiter', ArpLimiter);`;
 Audio.prototype.enableLimiter = async function () { const ac = this.ac; if (!ac || !this.tail || this.limOn) return !!this.limOn; if (!ac.audioWorklet || typeof AudioWorkletNode === 'undefined') return false;
@@ -911,7 +930,7 @@ Audio.prototype.synthNodeFor = function (ac, events, offline, eng) { const smp =
 // (Build 68) with nothing playing, a budget handheld spent half a core working silence: an engine that has rung out and whose ensemble is asleep is parked, and its next note puts it back first
 Audio.prototype.park = function (n) { if (n && this.ac === n.context) parkNode(n) };
 Audio.prototype.unpark = function (n) { unparkNode(n) };
-Audio.prototype.parkEngine = function (eng) { const sn = this.synthNodes && this.synthNodes[eng], ch = this.wide && this.wide[eng] && this.wide[eng].ch; if (sn && sn.idle && ch && ch.asleep) { this.park(sn); this.park(ch); sn.nv = 0 } };
+Audio.prototype.parkEngine = function (eng) { const sn = this.synthNodes && this.synthNodes[eng], ch = this.wide && this.wide[eng] && this.wide[eng].ch; if (sn && sn.idle && ch && ch.asleep) { this.park(sn); this.park(ch); sn.nv = 0 } };   // (its native width stage stays wired: measured on the Mangmi, taking it out and back in on a change of engine left holes in the sound of up to a quarter of a second)
 Audio.prototype.wakeEngine = function (eng) { const sn = this.synthNodes && this.synthNodes[eng], ch = this.wide && this.wide[eng] && this.wide[eng].ch; if (sn) { sn.idle = false; this.unpark(sn) } if (ch) { ch.asleep = false; this.unpark(ch) } };   // (it is awake from here on: only a fresh word that it has fallen asleep again lets it be parked)
 // (Build 68) a SOUND-page dial turned: the notes of this sound that ring now (and those already handed over) take it at once, and WIDTH's stereo stage moves with it
 Audio.prototype.liveShape = function (eng, snd, shape, o) { const ac = this.ac; if (!ac || !this.synthOn) return; o = o || {};
@@ -1297,9 +1316,12 @@ Audio.prototype.loadSfx = function () {
 Audio.prototype.playSfx = function (name, when) {
   const ac = this.ac, buf = this.sfx && this.sfx[name]; if (!ac || !buf) return null;
   const src = ac.createBufferSource(), g = ac.createGain(); src.buffer = buf; g.gain.value = Math.pow(10, (SFX_DB[name] || 0) / 20);
-  src.connect(g); g.connect(this.sfxBus || this.master); src.start(Math.max(ac.currentTime, when || 0));
+  const at = Math.max(ac.currentTime, when || 0); this.sfxOpen(at + buf.duration + 1); src.connect(g); g.connect(this.sfxBus || this.master); src.start(at);
   return {src, g};
 };
+/* (Build 76) the sound effects' limiter is in the path until `till` (audio time), then out of it again */
+Audio.prototype.sfxOpen = function (till) { const h = this.sfxLimiter, ac = this.ac; if (!h) return; this.sfxTill = Math.max(this.sfxTill || 0, till); if (!this.sfxIn) { h.connect(this.dest); h.connect(this.analyser); this.sfxIn = 1 } if (till > 1e8) return;
+  clearTimeout(this.sfxTm); const off = () => { if (ac !== this.ac) return; const left = this.sfxTill - ac.currentTime; if (left > .05 && ac.state === 'running') { this.sfxTm = setTimeout(off, left * 1000 + 100); return } if (left > .05) { this.sfxTm = setTimeout(off, 2000); return } try { h.disconnect() } catch (e) {} this.sfxIn = 0 }; this.sfxTm = setTimeout(off, Math.max(100, (this.sfxTill - ac.currentTime) * 1000 + 100)) };
 /* THE INTRO, PRE-MIXED: the 81/81 sounds at their exact times and dials, through Cosmic Creatures' own chain — the -3 dB master
    trim, then a true look-ahead hard limiter (ceiling -0.5 dB, release 0.12 s, like Godot's AudioEffectHardLimiter) done sample
    by sample here. Nothing reaches a clipper, so the +13.7 dB sub boom stays whole. Played back as one finished buffer. */
@@ -1349,5 +1371,5 @@ Audio.prototype.meter = function () {
   return {rms: Math.min(1, Math.sqrt(s / this.abuf.length) * 3.2), low: band(1, 8), mid: band(8, 60), high: band(60, 260), wave: this.abuf};
 };
 
-A.audio = { ENGINES, RACKS, CHAIN, SLICE, Audio, pkRung, RPT_EDGES, RPT_LAD, GATE_EDGES, ECHO_EDGES, OCT_EDGES, ENV, shaped, holdFor, DEF_SHAPE, TRIM, PHONE_BASS, FXP_DEF, FXP_MAX, SLICE, smpWave, loopExtra: () => LOOP_EXTRA };
+A.audio = { ENGINES, RACKS, CHAIN, SLICE, Audio, pkRung, tapeWob, RPT_EDGES, RPT_LAD, GATE_EDGES, ECHO_EDGES, OCT_EDGES, ENV, shaped, holdFor, DEF_SHAPE, TRIM, PHONE_BASS, FXP_DEF, FXP_MAX, SLICE, smpWave, loopExtra: () => LOOP_EXTRA };
 })(typeof window !== 'undefined' ? (window.ARP = window.ARP || {}) : (globalThis.ARP = globalThis.ARP || {}));

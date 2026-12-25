@@ -212,6 +212,7 @@ const PROGRESSIONS = [
   {name: 'ii V I', mode: 0, roman: 'ii7 V7 Imaj7 Imaj7', rate: 1, scale: 'major'},          // the jazz cadence
   {name: 'ROYAL ROAD', mode: 0, roman: 'IVmaj7 V7 iii7 vi7', rate: 1, scale: 'major'},      // the J-pop and city-pop progression
   {name: 'Imaj7 IVmaj7', mode: 0, roman: 'Imaj7 IVmaj7', rate: 2, scale: 'major'},          // two chords, deep house
+  {name: 'BLUES VAMP', mode: 0, roman: 'I7 IV7', rate: 4, scale: 'twelveBar'},               // (Build 76) the blues' first two chords, back and forth
   // MINOR KEYS (Build 69: each in the place of its major partner, so switching the scale keeps the place)
   {name: 'i VI III VII', mode: 1, roman: 'i VI III VII', rate: 1, scale: 'minor'},          // the same four chords as I V vi IV, from the relative minor
   {name: 'i iv v i', mode: 1, roman: 'i iv v i', rate: 1, scale: 'minor'},                  // natural minor's own tonic, subdominant and dominant
@@ -221,6 +222,7 @@ const PROGRESSIONS = [
   {name: 'ii V i', mode: 1, roman: 'iiø7 V7 i i', rate: 1, scale: 'harmonic'},              // the jazz cadence in minor
   {name: 'AEOLIAN CADENCE', mode: 1, roman: 'VI VII i i', rate: 1, scale: 'minor'},         // the climb home through VI and VII
   {name: 'DORIAN VAMP', mode: 1, roman: 'i7 IV7', rate: 2, scale: 'dorian'},                // the dorian vamp: minor i, major IV
+  {name: 'MINOR VAMP', mode: 1, roman: 'i7 iv7', rate: 4, scale: 'minor'},                  // (Build 76, Zac 12-24, of the minor blues' first two chords: "that actually works ... I figure 2 is often a very good choice") back and forth, all in the key
 ].map(p => Object.assign(p, {chords: p.roman.split(' ').map(r => NUMERALS[p.mode][r])})).filter(p => {   // (Build 66 audit) checked at load
   const ok = typeof p.roman === 'string' && Array.isArray(p.chords) && p.chords.length > 0 && p.chords.every(c => Array.isArray(c) && Number.isInteger(c[0]) && QUALITIES.some(q => q.sym === c[1])) && (!p.bars || (p.bars.length === p.chords.length && p.bars.every(b => Number.isInteger(b) && b >= 1 && b <= 8)));
   if (!ok && typeof console !== 'undefined') console.warn('ARPCADE: progression left out (unknown chord):', p.name); return ok });   // (Build 69) bars: each chord's own bars, where the form sets them
