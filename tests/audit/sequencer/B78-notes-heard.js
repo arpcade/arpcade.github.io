@@ -1,0 +1,18 @@
+(() => { const G = ARP.game, S = G.S; let keep = null; const t0 = {toast: S.toast, toastUntil: S.toastUntil}; try {
+  /* (Build 78, Zac 12-25: "all dials need to do something and be heard right when you start turning. just like any hardware") NOTES ON A MACHINE: neighbouring
+     chords in NOTES that differ only in a tone the machine never reaches played the same notes (31 = 32 on 8 FACTORY presets), and lighting a key it never reaches
+     changed nothing (the 22nd key on 13). Now a key the machine leaves out sounds once a bar as one note, so every chord and every key is heard (16 bars). A key
+     whose note the line already plays (TUNE plays passing notes beyond the chord) adds nothing new to hear: it is counted apart, not as a failure */
+  if (S.screen === 'boot') G.enterPlay(); if (S.playing) { G.press('select'); G.release('select') } keep = G.capture(); const bad = []; let nc = 0, nk = 0, dc = 0, dk = 0;
+  const N = G.ctls('NOTES'), src = N.find(c => c.n === 'ARP PLAYS'), CH = N.find(c => c.n === 'CHORD'), K = N.find(c => c.n === 'KEYS');
+  if (!src || !CH || !K) return 'FAIL B78 NOTES: the NOTES controls are not there';
+  const pitches = () => new Set(G.simNotes(16).notes.map(q => q.m)), poolOf = () => { const d = S.dir, c = S.cx, l = S.life, p = S.plen; Object.assign(S, {dir: ARP.arp.dirIndex('up'), cx: 8, life: 0, plen: 1}); const o = new Set(G.simNotes(4).notes.map(q => q.m)); Object.assign(S, {dir: d, cx: c, life: l, plen: p}); return o };
+  let ha = 0; const sig = () => { G.mach.state().key = ''; return G.simNotes(16).notes.map(q => q.t + ':' + q.m + ':' + q.v.toFixed(3) + ':' + q.d.toFixed(3) + ':' + q.g).join(' ') };
+  const load = name => { const f = G.factory.find(x => x.name === name); if (!f) { bad.push('no preset ' + name); return false } G.applyFactory(f); S.playing = false; S.notes = []; src.put(0); return S.src === 1 };   // (NOTES lit from the preset's own chord)
+  for (const name of ['COPPER COIL', 'LOCKED ORBIT', 'FULL CIRCLE', 'GLITTER ENGINE', 'COLD MAGMA', 'EVENING STATION', 'SEARCHLIGHT', 'STITCHWORK', 'LOW CLOUD', 'HARMATTAN']) { if (!load(name)) continue;
+    const n = CH.count(), sg = []; for (let i = 0; i < n; i++) { CH.put(i); sg.push(sig()); nc++ } const d = []; for (let i = 1; i < n; i++) if (sg[i] === sg[i - 1]) d.push(i + '=' + (i + 1)); dc += d.length; if (d.length) bad.push(name + ' chords ' + d.slice(0, 4).join(' ')) }
+  for (const name of ['SIX CORNERS', 'CELL GARDEN', 'HOMEWARD', 'MALLET WHEEL', 'DAPPLED', 'SLIPPING HANDS', 'DUST AND STRINGS', 'TERRACE DUSK', 'SEARCHLIGHT', 'PLAIN HUNT', 'MIDNIGHT SEQUENCE', 'NOIR STAIRCASE', 'BACK BOOTH', 'EVENING STATION', 'SOLAR NOON', 'FULL CIRCLE', 'STITCHWORK', 'LOCKED ORBIT']) { if (!load(name)) continue;
+    const s0 = sig(), lit0 = S.notes.slice(), d = [], pl0 = pitches(), po0 = poolOf(); for (let i = 0; i < 24; i++) { const m = 60 + i; if (!lit0.includes(m) && lit0.length >= 12) continue; K.toggle(i); S.toast = ''; if (S.notes.length === lit0.length) continue; nk++; if (sig() === s0) { const nw = [...poolOf()].filter(m => !po0.has(m)); if (nw.every(m => pl0.has(m))) ha++; else d.push(i + 1) } S.notes = lit0.slice() }
+    dk += d.length; if (d.length) bad.push(name + ' keys ' + d.join(',')) }
+  return (bad.length ? 'FAIL ' : 'ok ') + 'B78 NOTES on machines: ' + nc + ' chords on 10 FACTORY presets (' + dc + ' like the one before), ' + nk + ' keys on 18 (' + dk + ' changed nothing, ' + ha + ' only lit a note already playing)' + (bad.length ? ' — ' + bad.slice(0, 6).join(' · ') : '')
+} catch (e) { return 'FAIL B78-notes-heard threw: ' + String(e && e.message || e).slice(0, 160) } finally { if (keep) G.loadPatch(keep); Object.assign(S, t0) } })()
