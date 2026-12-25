@@ -24,4 +24,9 @@ grep -q 'return Owner.ON && (getApplicationInfo().flags & android.content.pm.App
 [ "$(grep -c 'ARP_OWNER = NO;' $R/ios/Arpcade.xcodeproj/project.pbxproj)" = 1 ] && [ "$(grep -c 'ARP_OWNER = YES;' $R/ios/Arpcade.xcodeproj/project.pbxproj)" = 1 ] && grep -q '<key>ArpOwner</key><string>$(ARP_OWNER)</string>' $R/ios/Arpcade/Info.plist && grep -q 'if LiveUpdate.enabled && (Bundle.main.infoDictionary?\["ArpOwner"\]' $R/ios/Arpcade/App.swift && say ok "iOS: Release (the store archive) says ARP_OWNER = NO, and the app needs live updates too" || say FAIL "iOS: the owner setting is not as designed"
 grep -q 'ARP_LIVE_UPDATE=YES ARP_OWNER=YES build' $R/scripts/lockin.sh && say ok "LOCK IN: the iPhone test build is the owner's" || say FAIL "LOCK IN does not build the iPhone as the owner's"
 python3 $R/scripts/artifact_stage.py $T/own >/dev/null 2>&1 && grep -q 'window.ARP_OWNER = true' $T/own/index.html && say ok "the staged preview is the owner's" || say FAIL "the staged preview does not set the owner flag"
+# (Build 77) QUIT ENDS THE GAME: what onCreate sets up, onDestroy takes down (the page closed, both watchers let go), and nothing asks a closed page for anything
+J=$R/android/src/io/github/arpcade/MainActivity.java; D=$(sed -n '/protected void onDestroy()/,/super.onDestroy()/p' $J)
+miss=; for w in unregisterInputDeviceListener unregisterContentObserver 'removeView(' '.destroy()' 'web = null'; do print -r -- "$D" | grep -qF -- "$w" || miss="$miss $w"; done
+grep -qF 'private void js(String code) { if (web == null) return;' $J || miss="$miss js()"; grep -qF 'private void hideBars() { if (web == null) return;' $J || miss="$miss hideBars()"
+[ -z "$miss" ] && say ok "Android: QUIT closes the page and lets go of both watchers; nothing is left running beside the next open" || say FAIL "Android: QUIT leaves the game running (MainActivity.onDestroy lacks:$miss)"
 rm -rf $T; exit $bad

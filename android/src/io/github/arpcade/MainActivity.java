@@ -168,12 +168,12 @@ public class MainActivity extends Activity {
         hideBars();
         // a handheld: the screen alone (?nova). a phone: the drawn handheld fitted to the screen (the same page mode the iPhone app uses, ?ios)
         web.loadUrl("file:///android_asset/www/index.html?" + (phone ? "native&ios" : "nova&native"));
-        ((android.hardware.input.InputManager) getSystemService(INPUT_SERVICE)).registerInputDeviceListener(new android.hardware.input.InputManager.InputDeviceListener() {
+        ((android.hardware.input.InputManager) getSystemService(INPUT_SERVICE)).registerInputDeviceListener(padWatch = new android.hardware.input.InputManager.InputDeviceListener() {
             @Override public void onInputDeviceAdded(int id) { sorted.delete(id); applyPad(); }
             @Override public void onInputDeviceRemoved(int id) { sorted.delete(id); applyPad(); }
             @Override public void onInputDeviceChanged(int id) { sorted.delete(id); lastPad = Integer.MIN_VALUE; applyPad(); }
         }, null);
-        android.database.ContentObserver flip = new android.database.ContentObserver(new android.os.Handler(android.os.Looper.getMainLooper())) {
+        final android.database.ContentObserver flip = flipWatch = new android.database.ContentObserver(new android.os.Handler(android.os.Looper.getMainLooper())) {
             @Override public void onChange(boolean self) { sorted.clear(); lastPad = Integer.MIN_VALUE; for (int i = 0; i < 4; i++) js("ARP.native.button(" + i + ",false)"); }   // the player flipped the device's Xbox / Nintendo switch
         };
         for (String k : new String[]{"flip_button_layout", "abxy_mode"}) try { getContentResolver().registerContentObserver(android.provider.Settings.System.getUriFor(k), false, flip); } catch (Exception e) { Log.i("ARPCADE", "no " + k); }
@@ -224,19 +224,28 @@ public class MainActivity extends Activity {
             if (stage.renameTo(live)) { p.edit().putString("version", version).apply(); Log.i("ARPCADE", "live update ready: " + version);
                 // still waiting for the first press? reload into the new release now; otherwise it waits for the next open
                 // (only while it still waits for the first press — never once the launch animation has started, never on the title, never while playing)
-                runOnUiThread(() -> web.evaluateJavascript("(!window.ARP||!ARP.game)?'idle':(ARP.game.S.screen==='boot'&&ARP.game.S.boot.phase==='wait'?'idle':'busy')", v -> { if ("\"idle\"".equals(v)) web.reload(); })); }
+                runOnUiThread(() -> { if (web != null) web.evaluateJavascript("(!window.ARP||!ARP.game)?'idle':(ARP.game.S.screen==='boot'&&ARP.game.S.boot.phase==='wait'?'idle':'busy')", v -> { if ("\"idle\"".equals(v) && web != null) web.reload(); }); }); }   // (Build 77) a download that ends after QUIT finds no page and leaves it at that
         } catch (Exception e) { Log.i("ARPCADE", "live update skipped: " + e); }
         finally { checking.set(false); }
     }
 
-    private void hideBars() {
+    private void hideBars() { if (web == null) return;
         web.setSystemUiVisibility(View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY | View.SYSTEM_UI_FLAG_FULLSCREEN
             | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_LAYOUT_STABLE
             | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN);
     }
     @Override public void onWindowFocusChanged(boolean f) { super.onWindowFocusChanged(f); if (f) hideBars(); }
     static boolean alive = false;   // a game is open in this process
-    @Override protected void onDestroy() { alive = false; super.onDestroy(); }
+    /* (Build 77) QUIT ENDS THE GAME. Android keeps this app's process after QUIT, and the page went on living in it: its timers ran, its sound system stayed
+       allocated, and the next open started a second game beside it (one more with every QUIT). Now what onCreate set up is taken down here: both watchers are
+       let go and the page is closed. Everything that talks to the page asks first whether it is still there */
+    private android.hardware.input.InputManager.InputDeviceListener padWatch; private android.database.ContentObserver flipWatch;
+    @Override protected void onDestroy() { alive = false;
+        try { if (padWatch != null) ((android.hardware.input.InputManager) getSystemService(INPUT_SERVICE)).unregisterInputDeviceListener(padWatch); } catch (Exception e) { }
+        try { if (flipWatch != null) getContentResolver().unregisterContentObserver(flipWatch); } catch (Exception e) { }
+        final WebView w = web; web = null;
+        if (w != null) try { if (w.getParent() instanceof android.view.ViewGroup) ((android.view.ViewGroup) w.getParent()).removeView(w); w.destroy(); } catch (Exception e) { }
+        super.onDestroy(); }
     /* (Build 73) was it a CABLE that woke the device? What it is plugged into is read when the game goes away and when it comes back: if a cable has arrived meanwhile, the
        music stays stopped (Zac 12-22: plugging in his handheld woke it, and the music began again while the device was busy: "big crunchy glitch sounds"). */
     private int plugAway = -1;
@@ -272,7 +281,7 @@ public class MainActivity extends Activity {
             default: return -1;
         }
     }
-    private void js(String code) { web.evaluateJavascript("window.ARP&&ARP.native&&" + code, null); }
+    private void js(String code) { if (web == null) return; web.evaluateJavascript("window.ARP&&ARP.native&&" + code, null); }
 
     /* (Build 72) THE VOLUME KEYS ARE HANDLED HERE. Left to the system, every press opens its volume panel over the game: work for the processor that, on a handheld busy with
        something else, starved the sound. The volume moves the same step; the game says it in its own line. Where the system has something to say itself (a fixed
@@ -297,7 +306,7 @@ public class MainActivity extends Activity {
                ever throws the player out of the game. Each one is written to the game log the first time, so it can be given a job later. */
             if (KeyEvent.isGamepadButton(e.getKeyCode())) {
                 if (e.getAction() == KeyEvent.ACTION_DOWN && e.getRepeatCount() == 0) { Log.i("ARPCADE", "unmapped button " + e.getKeyCode() + " " + KeyEvent.keyCodeToString(e.getKeyCode()));
-                    web.evaluateJavascript("window.ARP&&ARP.log&&ARP.log('button (unmapped)','" + KeyEvent.keyCodeToString(e.getKeyCode()) + "')", null); }
+                    if (web != null) web.evaluateJavascript("window.ARP&&ARP.log&&ARP.log('button (unmapped)','" + KeyEvent.keyCodeToString(e.getKeyCode()) + "')", null); }
                 return true;
             }
             return super.dispatchKeyEvent(e);
