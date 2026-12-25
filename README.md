@@ -14,7 +14,7 @@ Three engines (BASS, BEDS, LEAD) with 33 sounds each, 99 in all, played by an ar
 - `sw.js` — the website's offline copy and its updates · `manifest.webmanifest` · `privacy.html`
 - `tests/` — logic tests: `node tests/theory_test.js`, `arp_test.js`, `glyphs_test.js`, `scenes_test.js`, `progressions_test.js`, `comment_lint.js`; `drive.mjs` drives headless Chrome through the gate plans (`regress.json`, `phone_gate.json`, `layout_gate.json`, `launch_noskip.json`, `monkey.json`, `fx_audit.json`, `quality_gate.json`)
 - `tests/regress.json` — the behaviour gate (sound, sequencer, inputs, saved settings): `node tests/drive.mjs "file://$PWD/index.html?skipintro" /tmp/gate 600 1000 tests/regress.json` must print only `ok` lines
-- `scripts/publish.sh` — release: runs every gate (behaviour, phone, layout, launch, monkey, sound audit, quality), then pushes. `scripts/publish.sh --check` runs the gates only. Bump the version first (below).
+- `scripts/publish.sh` — release: runs every gate (the logic tests, then behaviour, owner, phone, layout, text, launch, monkey, audit, sound audit, quality, levels), then pushes. `scripts/publish.sh --check` runs the gates only. Bump the version first (below).
 - `scripts/lockin.sh` — a whole release: publish, tag, the public APK on the GitHub release (the page's DOWNLOAD THE APK), snapshot, then the test devices. Which devices, which signing team and where the snapshots go are read from `scripts/local.env`, which is never committed.
 - `scripts/artifact_stage.py` — stages a copy of the page for a hosted preview
 
@@ -27,8 +27,10 @@ Android's `versionCode` goes with it: the build × 1000, and it may only ever go
 ## Android handhelds (Retroid Pocket Nova and friends)
 `android/build.sh` packs the game into a small Android app (`android/out/ARPCADE-<version>.apk`) that runs offline, full-screen,
 and reads the handheld's buttons and sticks directly. Install with `adb install -r android/out/ARPCADE-<version>.apk`.
-- `./build.sh` makes a test build: it can be inspected over USB, and it has the internet permission so that it can look for a newer release on the website.
-- `./build.sh store` makes a store build: no internet permission at all, inspection off. Sign it with the store key before uploading. Google Play needs an App Bundle (.aab), which this script does not make yet.
+- `./build.sh plain` makes a test build (`ARPCADE-<version>-plain.apk`): it can be inspected over USB, and it has the internet permission so that it can look for a newer release on the website.
+- `./build.sh` with no word makes the owner's build: a test build with his own tools and, where his machine has one, his private pack of saves (never in this repository). It is not for handing out.
+- `./build.sh store` makes a store build (`ARPCADE-<version>-store.apk`): no internet permission at all, inspection off. It is the public download: `scripts/lockin.sh` attaches it to the GitHub release as `ARPCADE.apk`, signed with the same key as every other build, because a device only takes an update signed with the key it was installed with. Google Play needs an App Bundle (.aab), which this script does not make yet.
+- Any other word is refused.
 
 ## iPhone and iPad
 `ios/Arpcade.xcodeproj` wraps the same game files in a small native app (controller support, plays with the ring switch off, no internet needed).

@@ -92,4 +92,10 @@ grep -qF 'private var held = [ObjectIdentifier: [Int: Bool]]()' $I && grep -qF '
 grep -qF 'selector: #selector(padLost), name: .GCControllerDidDisconnect' $I && grep -qF '@objc private func padLost() { letGo(); padsChanged() }' $I || miss="$miss a-lost-controller-lets-go"
 grep -qF 'let id = ObjectIdentifier(c)' $I && grep -qF 's.lean(id, [l.xAxis.value, -l.yAxis.value, r.xAxis.value, -r.yAxis.value])' $I || miss="$miss sticks-per-controller"
 [ -z "$miss" ] && say ok "iPhone: each controller lets go of only its own buttons, and a controller that leaves lets go of everything" || say FAIL "iPhone: one controller lets go of another's buttons, or a lost one leaves its buttons held ($miss )"
+# (Build 78) THE README AND THE TESTS' OWN WORDS DESCRIBE THE RELEASE AS IT IS: every gate publish.sh runs is named, the three Android builds are told apart, and no test names a file that is not there
+miss=; L=$(grep '^- `scripts/publish.sh`' $R/README.md)
+for g in $(grep -oE '(^|do |\( )gate [a-z]+' $R/scripts/publish.sh | awk '{print $NF}' | sort -u) audit; do print -r -- "$L" | grep -qw -- "$g" || miss="$miss README:the-$g-gate"; done
+grep -qF '`./build.sh plain`' $R/README.md || miss="$miss README:build.sh-plain"; grep -q 'store key' $R/README.md && miss="$miss README:a-store-key-that-is-not-used"
+for f in $(grep -o "tests/[A-Za-z0-9_/.-]*\.mjs" $R/tests/static_test.js | sort -u); do [ -f $R/$f ] || miss="$miss static_test.js:$f"; done
+[ -z "$miss" ] && say ok "README names every gate of a release and the three Android builds as they are; static_test.js names only files that exist" || say FAIL "the release is described as it was ($miss )"
 rm -rf $T; exit $bad

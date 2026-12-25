@@ -45,7 +45,7 @@ say(/rel="icon"/.test(rd('privacy.html')), 'privacy.html names its icon', 'priva
 { const cfg = (rd('android/AndroidManifest.xml').match(/configChanges="([^"]*)"/) || [])[1] || '', miss = ['fontScale', 'locale', 'layoutDirection', 'colorMode', 'assetsPaths'].filter(k => !cfg.split('|').includes(k));
   say(!miss.length, 'the Android screen rides out a font size, language, colour mode or theme change', 'AndroidManifest.xml: configChanges lacks ' + miss.join(', ') + ' (the game would be restarted and the session lost)') }
 say(rd('android/src/io/github/arpcade/MainActivity.java').includes('return "ok-app"') && rd('js/main.js').includes("'ok-app'"), 'EXPORT before Android 10: the app answers ok-app and the game knows the word', 'EXPORT before Android 10 is announced as Downloads again');
-say(sw.includes("h.set('Cache-Control', 'no-cache')") && sw.includes('const ask = ') && sw.includes("cache: 'no-cache'})))"), 'sw.js keeps its one-release-per-load parts (tests/offline_probe.mjs proves the behaviour)', 'sw.js lost a part of the one-release-per-load rule');
+say(sw.includes("h.set('Cache-Control', 'no-cache')") && sw.includes('const ask = ') && sw.includes("cache: 'no-cache'})))"), 'sw.js keeps its one-release-per-load parts (tests/audit/platform/M2_sw_probe.mjs proves the behaviour)', 'sw.js lost a part of the one-release-per-load rule');
 say(has('.nojekyll'), '.nojekyll is present', '.nojekyll is missing');
 { const T = fs.mkdtempSync(path.join(os.tmpdir(), 'arpcade-static-')), py = path.join(ROOT, 'scripts/artifact_stage.py'), run = d => cp.spawnSync('python3', [py, d], {encoding: 'utf8'}).status;
   fs.mkdirSync(path.join(T, 'real')); fs.writeFileSync(path.join(T, 'real', 'notes.txt'), 'keep');
