@@ -1,0 +1,8 @@
+(() => { try { const G = ARP.game, i = G.factory.findIndex(f => f.eng === 2), f = G.factory[i], old = {bass: f.bass, bmv: f.bmv, bln: f.bln, bsnd: f.bsnd}, bad = []; let n = 0, longest = '';
+  /* (Build 77) the recipe of a preset that carries a bass: every line can be read whole on the smallest screen, the bass sound's name too (mode, MOVES or LINE and the name shared one line: 'BASS ARP OCTAVES · DEEP HO') */
+  const tw = s => s.length * 6 * .74 - .74 + (s.length - 1) * .45, room = 186 - Math.max(54, 19.4 + 9 * 6 * .74 - .74);   // a line's width and its room at the smallest letters (as the recipe guard of the Build 67 audit measures them)
+  try { for (const [bass, k, v] of [[2, 'bln', 1], [2, 'bln', 0], [1, 'bmv', 5], [1, 'bmv', 0], [3, 'bmv', 0]]) for (const bsnd of G.sndOrder[0]) { Object.assign(f, {bass, bmv: undefined, bln: undefined, bsnd}); f[k] = v; const L = G.recipeLines(i).filter(l => l[0] === 'RANGE' && /BASS/.test(l[1])); n++;
+      if (L.length < 2) bad.push('one line for mode and sound: ' + L.map(l => l[1]).join(' / ')); for (const l of L) { if (l[1].length > longest.length) longest = l[1]; if (tw(l[1]) > room) bad.push('"' + l[1] + '" is ' + tw(l[1]).toFixed(0) + ' wide, room ' + room.toFixed(0)) } }
+  } finally { for (const q in old) { if (old[q] === undefined) delete f[q]; else f[q] = old[q] } }
+  return (bad.length ? 'FAIL ' : 'ok ') + 'B77 the recipe names the bass in lines that fit (' + n + ' rows, the longest "' + longest + '")' + (bad.length ? ': ' + bad.length + ' · ' + bad.slice(0, 4).join(' · ') : '')
+} catch (e) { return 'FAIL B77 recipe-bass-lines threw: ' + String(e && e.stack || e).slice(0, 260) } })()
