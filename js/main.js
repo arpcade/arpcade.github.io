@@ -2830,8 +2830,10 @@ function pkMapOf(o) { const m = {}, four = !('up' in o);   // a map of four is f
   for (const k of PUNCHKEYS) { const f = o[k] === 'sweep' ? 'filter' : o[k] === 'jet' ? 'freeze' : four && o[k] === 'crush' ? '' : o[k]; m[k] = PK_FLAV.includes(f) ? f : PK_DEF[k] } return m }
 const pkTwin = (k, f) => PUNCHKEYS.some(q => q !== k && S.punch[q] && pkOf(q) === f);   // (Build 76) another button holding the same punch: the two are one, from the first pressed to the last let go
 function punchOn(k) { const f = S.punchMap[k]; S.punch[k] = true; S.punchF[k] = f; S.held = k; S.pressT = nowS(); pkLatch[k] = stickNow.map(a => Math.hypot(a[0], a[1]) > DEAD); if (pkTwin(k, f)) return; if (f === 'octave') octOn(); else au.punchOn(f) }   // (Build 70) a stick already leaning waits until it is let go to the middle
-function punchOff(k) { if (!S.punch[k]) return; S.punch[k] = false; const f = pkOf(k); if (!pkTwin(k, f)) { if (f === 'octave') octOff(); else au.punchOff(f) } delete S.punchF[k]; if (S.held === k) S.held = PUNCHKEYS.find(q => S.punch[q]) || null }   // (Build 69) another still held takes over the sticks
+function punchOff(k) { if (!S.punch[k]) return; S.punch[k] = false; const f = pkOf(k); if (!pkTwin(k, f)) { pkTail[f] = k; if (f === 'octave') octOff(); else au.punchOff(f) } delete S.punchF[k]; if (S.held === k) S.held = PUNCHKEYS.find(q => S.punch[q]) || null }   // (Build 69) another still held takes over the sticks
 const pkLive = f => au.punchLive(f);   // (Build 70) held, or still sounding its let-go (OCTAVE JUMP keeps its own times there too)
+/* (Build 77) the punch list shows the BUTTON held, not every button that carries the punch ("if B is being held down, show a B"): a button is shown while it is down, and the one that let a punch go keeps its place while the let-go still sounds, unless another button holds that punch now */
+const pkTail = {}, pkShown = k => !!S.punch[k] || (pkTail[pkOf(k)] === k && pkLive(pkOf(k)) && !PUNCHKEYS.some(q => S.punch[q] && pkOf(q) === pkOf(k)));
 /* (Build 70) OCTAVE JUMP: while it is held the arp's notes leap an octave, from the first step not yet heard to the step it lets go on. The notes after it
    are the same notes as ever. (Build 71) The stick is a pad: y the leap, on a ladder (up two octaves, the middle one, down every other note, further down an
    octave below) · x the leaping notes' tone, gliding (left darker, right brighter), for every note handed over from then on */
@@ -3263,7 +3265,7 @@ function drawPlay(t, c) {
      light up on whichever direction is being pressed") THE PUNCHES SOUNDING, under the sound's name and its level: a lit button for each of A B X Y, ONE small
      D-pad with its pressed arms lit for the four directions (a diagonal lights two), at most three of them, each with its punch's name beside it while the
      names fit; nothing at all while none sounds. They used to float over the middle of the picture (his 12-24 note: "that text is interfering with the artwork") */
-  { const face = ['a', 'b', 'x', 'y'].filter(k => pkLive(pkOf(k))), pad = ['up', 'down', 'left', 'right'].filter(k => pkLive(pkOf(k))), items = face.map(k => ({k: [k]}));
+  { const face = ['a', 'b', 'x', 'y'].filter(pkShown), pad = ['up', 'down', 'left', 'right'].filter(pkShown), items = face.map(k => ({k: [k]}));
     if (pad.length) items.push({k: pad, pad: true});
     const show = items.slice(0, 3), sw = S.swirlXY, sc = .5, tr = .6, R = btnR(), y = 28.5, u = 2.3, nameOf = it => it.k.map(k => PUNCH_NAME[pkOf(k)] || '--').join(' · '),
       wOf = s => hi.textW(s, sc) + Math.max(0, s.length - 1) * tr, named = show.reduce((a, it) => a + (it.pad ? 3 * u : 2 * R) + 2.5 + wOf(nameOf(it)) + 5, 0) <= 190;   // three long names: the buttons alone
