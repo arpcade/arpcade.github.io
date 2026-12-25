@@ -4508,16 +4508,17 @@ function drawChords(t) {
 function drawLib() {
   hi.veil(0, 0, W, H, true);
   const F = T.FAMILIES, fi = Math.max(0, F.findIndex(f => f.q.includes(S.libQ))), fam = F[fi], q = T.QUALITIES[S.libQ], col = S.libCol, fit = (s, w) => { while (hi.textW(s) > w && s.length > 1) s = s.slice(0, -1); return s };
-  hi.text('CHORD LIBRARY', 12, 9, {c: WHITE, track: 2}); hi.text(T.rootName(S.libRoot, q) + q.sym, W - 12, 9, {c: EMB, align: 'r'}); hi.uline(8, 21, W - 8, 21, HD);
+  const nmOf = qi => T.nameChord(T.buildChord(S.libRoot, qi, S.libRoot > 6 ? 36 : 48), keyCtx()).name;   // (Build 78) spelled by the key, as the editor spells it (B♭♭maj9 in E♭ minor): the name no longer changes after A USE. ROOT keeps both names
+  hi.text('CHORD LIBRARY', 12, 9, {c: WHITE, track: 2}); hi.text(nmOf(S.libQ), W - 12, 9, {c: EMB, align: 'r'}); hi.uline(8, 21, W - 8, 21, HD);
   const row = (c, x0, w, y, sel) => { if (!sel) return; hi.rect(x0, y - 3, w, 13, col === c ? [36, 33, 31] : [20, 19, 18]); if (col === c) hi.rect(x0, y - 3, .5, 13, EMB) };
   [['ROOT', 14], ['FAMILY', 92], ['CHORD', 186]].forEach(([s, x], c) => hi.text(s, x, 27, {c: col === c ? WHITE : MID, sc: .5, track: 1}));
   for (let r = 0; r < 12; r++) { const y = 39 + r * 14.5, sel = r === S.libRoot, black = T.BOTH[r].length > 1; row(0, 8, 72, y, sel); hi.text(T.BOTH[r], 14, y, {c: sel ? WHITE : black ? DIM : LIGHT}) }   // white keys bright, black keys quiet: the column reads like a keyboard
   F.forEach((f, k) => { const y = 39 + k * 14.5, sel = k === fi; row(1, 86, 88, y, sel); hi.text(f.name, 92, y, {c: sel ? WHITE : MID}) });
-  fam.q.forEach((qi, k) => { const y = 39 + k * 14.5, sel = qi === S.libQ; row(2, 180, 132, y, sel); hi.text(T.rootName(S.libRoot, T.QUALITIES[qi]) + T.QUALITIES[qi].sym, 186, y, {c: sel ? WHITE : LIGHT}) });
+  fam.q.forEach((qi, k) => { const y = 39 + k * 14.5, sel = qi === S.libQ; row(2, 180, 132, y, sel); hi.text(nmOf(qi), 186, y, {c: sel ? WHITE : LIGHT}) });
   hi.uline(180, 161, 312, 161, HD);
   hi.text(fit(q.name.toUpperCase(), 126), 186, 168, {c: LIGHT});
   hi.text(fit(q.deg.join(q.deg.length > 5 ? ' ' : '  '), 126), 186, 182, {c: MID});
-  hi.text(fit(T.spell(S.libRoot, q).join(q.iv.length > 5 ? ' ' : '  '), 126), 186, 196, {c: WHITE});
+  { const sp = T.spellNotes(T.buildChord(S.libRoot, S.libQ, S.libRoot > 6 ? 36 : 48), keyCtx()); let ln = sp.join(q.iv.length > 5 ? ' ' : '  '); if (hi.textW(ln) > 126) ln = sp.join(' '); hi.text(ln, 186, 196, {c: WHITE, sc: Math.min(1, 126 / hi.textW(ln))}) }   // (a key's double flats take more room: one space between them where two do not fit, then a little smaller, never a sign cut off)
   hint('◀▶ COLUMN · ▲▼ CHOOSE · A USE · B CANCEL', W / 2, 226, {c: MID, align: 'c'});
 }
 function drawBoot(t) {
