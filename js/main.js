@@ -1836,7 +1836,7 @@ function chanceRests(ln, own, id) { const ch = S.chance || 0; if (!ch) return no
 const PLENS = [1, 2, 4, 8];
 const barSteps = L => Math.round(L.grid / R.RATES[S.rate].mul), phraseSteps = L => S.plen > 1 ? barSteps(L) * S.plen : 0;   // (Build 69) the arp's steps in a bar, in a phrase (0: no phrase)
 const stepIn = (s, len) => { const ph = phraseSteps(lanesNow()); return (ph ? s % ph : s) % len };   // (Build 69) where step s stands in a figure of len steps
-const phraseHome = pk => { pk.i = 0; pk.walk = 0; pk.seed = 1234567; pk.bag = null; pk.onceKey = null };   // (Build 69) the note picker as on a fresh start
+const phraseHome = pk => { pk.i = 0; pk.walk = 0; pk.seed = 1234567; pk.bag = null; pk.onceKey = null; pk.tw = undefined };   // (Build 69) the note picker as on a fresh start · (Build 77) the turn's mark too (see phraseXf): the last run's stayed, and the first phrase after it could lose its turn
 /* (Build 72) THE FIGURE FROM ITS BEGINNING (see figPend): the note picker as PLAY starts it, DRIFT's morphs of a plain direction undone, the machine back to
    the loop it started from — its pattern number's, or the loop a save brought back */
 function figHome() { phraseHome(picker); picker.root = bassRoot(); LEAK.leak = Array(64).fill(0); LEAK.at = -1;
