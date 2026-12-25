@@ -2160,7 +2160,7 @@ function bassStep(n, t, L, mul, perBar, tick, st, alive, send) { const ck = chor
   if (S.bass === 3) m = bassHome(); else if (!N) m = C.root;
   else if (!same) m = C.root; else { m = st.m; if (st.mk !== ck && !(autoRun() && !notesOn())) { j = 0; mb = bar; mk = ck; m = C.root } else if (n % perBar === 0 && bar % N === 0 && bar !== mb) { j = st.mk !== ck ? 0 : (j + 1) % 8; mb = bar; mk = ck; m = bassAt(C, C.mv[j]) } }
   if (st && st.id && st.m === m && st.snd === S.bassSnd && alive(st) && !(n % perBar === 0 && (bassFades() || t - st.t > 400))) return same && st.mb === mb && st.mk === mk ? st : Object.assign({}, st, {kk, j, mb, mk});
-  const id = ++holdId; send(m, .62, 600, id); return {id, t, m, snd: S.bassSnd, c: au.cutsN, ck, kk, j, mb, mk} }
+  const id = ++holdId; send(m, .62, 600, id); return {id, t, m, snd: S.bassSnd, c: au.cutsN, ck, kk, j, mb, mk, fb: !au.synthOn} }   // (Build 77) fb: struck while the synth engine was away
 let bassSt = null, bassLog = [];   // bassLog: what it struck lately, for the lit key on RANGE
 const bassRest = () => { if (bassSt && bassSt.id && bassSt.c === au.cutsN) au.releaseHeld(0, bassSt.id); bassSt = null };
 const bassHear = () => { if (!S.playing || !bassOn()) return -1; const t = au.heard(); let m = -1; for (const q of bassLog) { if (q.t > t) break; m = t < q.t + q.d ? q.m : -1 } return m };
@@ -2195,7 +2195,7 @@ function schedule() {
   let P = pool(), order = drawnOrder(); const shape = shapeNow();
   if (strAt !== chordSig() || strAu !== au.ac) tuneStr(au.now());   // (Build 76) STRINGS rings the chord there is
   au.earSet(PUNCHKEYS.some(k => { const f = S.punchMap[k]; return f !== 'rpt' && AU.KIND[f] === 'stt' }));   // (Build 76) a button that turns the last beats round has to have heard them
-  const bassNow = bassOn() && !notesRest(); if (bassSt && (!bassNow || (bassSt.id && S.bass === 2))) bassRest();   // (Build 73) switched off, or PAD to ARP: the held note is let go
+  const bassNow = bassOn() && !notesRest(); if (bassSt && (!bassNow || (bassSt.id && (S.bass === 2 || (bassSt.fb && au.synthOn))))) bassRest();   // (Build 73) switched off, or PAD to ARP: the held note is let go · (Build 77) or struck while the synth engine was away (a rebuilt sound system): let go, and struck again in its own sound
   if (picker.gq) for (const g of picker.gq) if (!g.done && g.at < now - .03) g.done = true;   // (Build 77) a ghost whose moment has passed is let go, as a stalled step is (after a stall, or a preset loaded while playing, the next step planned sent every waiting ghost at once, late)
   while (nextT < horizon) {
     const snap = {nt: nextT, pi: picker.i, pw: picker.walk, ps: picker.seed, pb: picker.bag && picker.bag.slice(), pr: picker.root, bar: barNo, slot: S.slot, cb: chordBars, bh: bassSt};   // (Build 49) where this step began: a new sound can play it again

@@ -961,7 +961,9 @@ Audio.prototype.loadNow = function () { return this.loadAt && performance.now() 
 Audio.prototype.synthVoices = function () { let s = 0; for (const e in this.synthNodes || {}) { const n = this.synthNodes[e]; if (n && n.nv) s += n.nv } return s };
 /* let go of the notes that were started with o.hold = id (Y TO HEAR, held): they end now, as a key lifted would end them */
 Audio.prototype.releaseHeld = function (eng, id) { const sn = this.synthNodes && this.synthNodes[eng]; if (sn) sn.port.postMessage({cmd: 'release', hold: id});
-  const pend = this.synthPend && this.synthPend[eng]; if (pend) for (const q of pend) if (q.hold === id) q.off = Math.min(q.off, q.t + .25) };
+  const pend = this.synthPend && this.synthPend[eng]; if (pend) for (const q of pend) if (q.hold === id) q.off = Math.min(q.off, q.t + .25);
+  if (this.ac) for (const v of this.voices || []) if (v.hold === id && v.eng === eng && !v.let) { v.let = true; const at = Math.max(this.ac.currentTime, v.start + .25), p = v.amp.gain;   // (Build 77) the older voices too: a held note struck while the synth engine is away (a rebuilt sound system, a device without it) rang on for ten minutes, past STOP
+    if (p.cancelAndHoldAtTime) p.cancelAndHoldAtTime(at); else p.cancelScheduledValues(at); p.setTargetAtTime(0, at, .05); v.end = at + .5; v.oscs.forEach(x => { try { x.stop(at + .5) } catch (e) {} }) } };
 /* A NEW SOUND AT ONCE (Build 49): the old sound's notes fade in ~12 ms, the ones not yet begun are dropped; a new sound never glides in from the old one's last note */
 /* HUSH (Build 59): the last volume to silence in 20 ms (on = true) or back up in 30 ms — so leaving the page never ends on a cut, a click or a buzz */
 /* LEVEL (Build 60): the preset's volume in dB, -12 … +6, glided so a change never clicks */
@@ -1481,7 +1483,7 @@ Audio.prototype.note = function (time, midi, vel, dur, eng, snd, o) {
   const now = ac.currentTime; this.voices = this.voices.filter(v => v.end > now);
   if (o.mono) this.voices.forEach(v => { if (v.eng !== eng || v.choked || Math.abs(v.start - time) < .003) return; v.choked = true; const at = Math.max(now, time), p = v.amp.gain, mf = .008 + .072 * Math.max(0, tail);   // MONO: the note before it stops as this one starts
     if (p.cancelAndHoldAtTime) p.cancelAndHoldAtTime(at); else p.cancelScheduledValues(at); p.setTargetAtTime(0, at, mf / 3); v.oscs.forEach(x => { try { x.stop(at + mf * 2 + .05) } catch (e) {} }) });
-  this.voices.push({amp, oscs, end, start: time, eng});
+  this.voices.push({amp, oscs, end, start: time, eng, hold: o.hold});   // (Build 77) hold: releaseHeld finds it
   while (this.voices.length > MAX_VOICES) { const v = this.voices.shift(), at = Math.max(now, v.start);
     const p = v.amp.gain; if (p.cancelAndHoldAtTime) p.cancelAndHoldAtTime(at); else p.cancelScheduledValues(at);   // hold the level it has reached (cancelling alone would snap a note still fading in to silence: a click)
     p.setTargetAtTime(0, at, .01); v.oscs.forEach(x => { try { x.stop(at + .08) } catch (e) {} }) }
