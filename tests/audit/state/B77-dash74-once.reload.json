@@ -1,0 +1,20 @@
+[
+ {
+  "wait": 800
+ },
+ {
+  "eval": "(()=>{localStorage.setItem('arpcade.ratings','{\"snd\":{},\"fac\":{\"FULL CIRCLE\":9,\"GLITTER ENGINE\":5},\"tst\":{\"DOORSTEP\":8}}');localStorage.setItem('arpcade.ratings.before74','{\"snd\":{\"BASS \u00b7 OLD COPY\":3},\"fac\":{\"FULL CIRCLE\":3},\"tst\":{}}');localStorage.removeItem('arpcade.dash74');Storage.prototype.setItem=function(){};return 'ok B77 dash74 step 1: ratings and the copy from before Build 74 are there, the mark that the dashes were given is lost'})()"
+ },
+ {
+  "reload": true
+ },
+ {
+  "eval": "(()=>{if(!window.ARP||!ARP.game)return 'FAIL B77 the game did not start';const bad=[],b=localStorage.getItem('arpcade.ratings.before74'),r=ARP.ratings();\n/* (Build 77) the dashes are given again (the mark was lost), but the one copy of the ratings as they stood before Build 74 is never written over */\nif(b!=='{\"snd\":{\"BASS \u00b7 OLD COPY\":3},\"fac\":{\"FULL CIRCLE\":3},\"tst\":{}}')bad.push('the copy from before Build 74 was replaced: '+String(b).slice(0,90));if(!localStorage.getItem('arpcade.dash74'))bad.push('the step did not finish (no mark)');\nif(r.factory['FULL CIRCLE']!==9||r.tests['DOORSTEP']!==8)bad.push('a rating given since was lost: '+JSON.stringify([r.factory,r.tests]).slice(0,90));if(r.factory['GLITTER ENGINE']!=null)bad.push('the step did not run (GLITTER ENGINE still '+r.factory['GLITTER ENGINE']+')');\nfor(const k of ['arpcade.ratings','arpcade.ratings.before74'])localStorage.removeItem(k);\nreturn (bad.length?'FAIL '+bad.join('; '):'ok')+' B77 the Build 74 dash step run a second time leaves the pre-74 copy of the ratings as it was (follow with a reload: this step empties the rating stores)'})()"
+ },
+ {
+  "eval": "Storage.prototype.setItem=function(){};'ok B77 dash74 step 3: nothing written on leaving'"
+ },
+ {
+  "reload": true
+ }
+]

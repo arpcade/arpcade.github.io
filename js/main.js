@@ -2574,7 +2574,7 @@ const DASH74 = {fac: {"GLITTER ENGINE": [5], "COLD MAGMA": [5], "MIDNIGHT SEQUEN
 const dash74Stale = (kind, k, v, R) => { const e = DASH74[kind][k]; return !!e && v != null && (v === e[0] || (!!e[1] && R[e[1]][k] === v)) };
 (() => { try { if (localStorage.getItem('arpcade.dash74')) return; const R = JSON.parse(JSON.stringify(rates)), gone = [];
   for (const kind of ['fac', 'tst']) for (const k in DASH74[kind]) if (dash74Stale(kind, k, R[kind][k], R)) gone.push([kind, k]);
-  const before = localStorage.getItem(RATE_KEY); if (before) localStorage.setItem('arpcade.ratings.before74', before);   // (a full store throws here: nothing is cleared, and the next start tries again)
+  const before = localStorage.getItem(RATE_KEY); if (before && !localStorage.getItem('arpcade.ratings.before74')) localStorage.setItem('arpcade.ratings.before74', before);   // (a full store throws here: nothing is cleared, and the next start tries again) · (Build 77) the copy is written once: a start that had lost the mark wrote today's ratings over it
   for (const [kind, k] of gone) delete rates[kind][k]; localStorage.setItem(RATE_KEY, JSON.stringify(rates)); localStorage.setItem('arpcade.dash74', JSON.stringify({at: new Date().toISOString(), n: gone.length, gone}));
   try { console.log('ARPCADE DASH74 ' + gone.length + ' ' + JSON.stringify(gone)) } catch (e) {} } catch (e) {} })();
 function rateBy(kind, key, d) { if (!key) return; const r = rates[kind][key]; if (r == null && d < 0) return;   /* (Build 72) ◀ on something not rated yet does nothing: one stray press used to make it a 0 */ rates[kind][key] = clamp((r == null ? (d > 0 ? 0 : 1) : r) + d, 0, 10); rateStore() }

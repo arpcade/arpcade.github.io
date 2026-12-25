@@ -1,0 +1,26 @@
+[
+ {
+  "wait": 800
+ },
+ {
+  "eval": "(()=>{localStorage.removeItem('arpcade.ratings');localStorage.setItem('arpcade.lab.ratings','[9,\\\"x\\\",null,7,8,9,6,5,4,3,2,9,9,9,9,9,9,9,9,9]');Storage.prototype.setItem=function(){};return 'ok B77 lab ratings step 1: the LAB ratings are a list, no sound is rated'})()"
+ },
+ {
+  "reload": true
+ },
+ {
+  "eval": "(()=>{if(!window.ARP||!ARP.game)return 'FAIL B77 the game did not start';const bad=[];let r;try{r=ARP.ratings()}catch(e){return 'FAIL B77 ARP.ratings threw '+String(e).slice(0,80)}\n/* (Build 77) a LAB rating store that is not a plain table of numbers is not read: nothing of it is copied onto a sound */\nif(Object.keys(r.sounds).length)bad.push('a list was read as LAB ratings and copied onto '+Object.keys(r.sounds).length+' sounds: '+JSON.stringify(r.sounds).slice(0,80));if(Object.keys(r.lab).length)bad.push('LAB ratings read from a list: '+JSON.stringify(r.lab).slice(0,60));\nlocalStorage.removeItem('arpcade.ratings');localStorage.setItem('arpcade.lab.ratings','{\\\"length\\\":5,\\\"0\\\":99,\\\"1\\\":\\\"x\\\",\\\"-1\\\":4,\\\"2.5\\\":3,\\\"99999\\\":6,\\\"3\\\":-4}');Storage.prototype.setItem=function(){};\nreturn (bad.length?'FAIL '+bad.join('; '):'ok')+' B77 LAB ratings kept as a list are not read (next: a table with a key named length, numbers out of range, ids that are no patch)'})()"
+ },
+ {
+  "reload": true
+ },
+ {
+  "eval": "(()=>{if(!window.ARP||!ARP.game)return 'FAIL B77 the game did not start';const bad=[];let r;try{r=ARP.ratings()}catch(e){return 'FAIL B77 ARP.ratings threw: '+String(e).slice(0,90)}\n/* only whole-number ids of LAB patches with a number 0 to 10 are taken, each brought into range */\nconst lv=Object.values(r.lab),sv=Object.values(r.sounds);if(lv.length>2)bad.push('LAB ratings taken: '+JSON.stringify(r.lab).slice(0,90));if(lv.concat(sv).some(v=>typeof v!=='number'||v<0||v>10))bad.push('a rating out of range: '+JSON.stringify([r.lab,r.sounds]).slice(0,90));if(sv.length>2)bad.push(sv.length+' sounds were given ratings');\nlocalStorage.removeItem('arpcade.ratings');localStorage.removeItem('arpcade.lab.ratings');\nreturn (bad.length?'FAIL '+bad.join('; '):'ok')+' B77 damaged LAB ratings: the game starts, ARP.ratings() answers, only patch ids with a number 0 to 10 are read (follow with a reload: this step empties both rating stores)'})()"
+ },
+ {
+  "eval": "Storage.prototype.setItem=function(){};'ok B77 lab ratings step 5: nothing written on leaving'"
+ },
+ {
+  "reload": true
+ }
+]
