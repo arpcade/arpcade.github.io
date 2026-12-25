@@ -19,13 +19,16 @@ function fxdsp() {
   const clamp = (v, a, b) => v < a ? a : v > b ? b : v, root = v => Math.sqrt(1 + v * v);
   /* THE CURVE every drive here is built on: x / sqrt(1 + x^2), averaged across the step from the last sample to this one (which takes away most of the harsh fold-back a
      plain curve makes). Its average is simply (x + p) / (root(x) + root(p)): one square root a sample, and no division that can go wrong */
-  /* asleep when nothing has come in for longer than the tail; 'close' ends it for good (the same as js/synth.js, sleepy) */
-  const sleepy = (C, tail) => { const run = C.prototype.process; C.prototype.process = function (ins, outs, P) { if (this.closed) return false; if (!this.pm) { this.pm = 1; this.port.onmessage = e => { if (e.data && e.data.cmd === 'close') this.closed = true } }
+  /* asleep when nothing has come in for longer than the tail; 'close' ends it for good (the same as js/synth.js, sleepy) · (Build 77) rings: an echo or a hall counts its own sound too, so it
+     rests only once what it holds has died away (it was cut dead 6 s after the last note, in the middle of an echo, and went on from there with the next note); 'wipe' empties one that was taken
+     out of the line before it had come to rest (js/audio.js, slotUnhook), so nothing of an earlier phrase is ever heard again */
+  const sleepy = (C, tail, rings) => { const run = C.prototype.process; C.prototype.process = function (ins, outs, P) { if (this.closed) return false; if (!this.pm) { this.pm = 1; this.port.onmessage = e => { const c = e.data && e.data.cmd; if (c === 'close') this.closed = true; else if (c === 'wipe' && rings && this.ql.some(q => q < 5.5)) { this.wipe(); this.ql = [9, 9, 9] } } }
     const a = ins[0], l = a && a[0], N = outs[0][0].length; let quiet = true; if (l) { const r = a[1] || l; for (let i = 0; i < N; i++) if (l[i] !== 0 || r[i] !== 0) { quiet = false; break } }
     if (quiet) { if (this.q0 > (typeof tail === 'function' ? tail(this) : tail) * SR) { if (!this.zz && !this.end) { this.zz = 1; this.port.postMessage({cmd: 'zz', t: currentTime}) } return !this.end || currentFrame + N < this.end } this.q0 = (this.q0 || 0) + N }
     else { if (this.zz) { this.zz = 0; this.port.postMessage({cmd: 'up'}) } this.q0 = 0 }
     if (!l) { ins = [[this.nul || (this.nul = new Float32Array(N)), this.nul]] } run.call(this, ins, outs, P);
     const L = outs[0][0], R = outs[0][1] || L; if (!(Math.abs(L[N - 1]) < 1e3 && Math.abs(R[N - 1]) < 1e3)) { L.fill(0); R.fill(0); this.wipe() }   // one bad sample never silences an effect for good
+    if (rings && quiet) for (let i = 0; i < N; i++) if (Math.abs(L[i]) > 2e-5 || Math.abs(R[i]) > 2e-5) { this.q0 = 0; break }   // (Build 77) still ringing: the wait begins when its own tail has gone
     return !this.end || currentFrame + N < this.end } };
   /* AS LOUD AS IT CAME IN. The effect's own loudness and the sound's are both followed slowly (a second and a half, quick at first), and the effect is turned to meet
      it: the shape of a note is left alone. It waits while nothing sounds */
@@ -234,7 +237,7 @@ function fxdsp() {
       this.nx -= N; if (this.nx <= 0) { const s = this.gr.find(q => !q.on); this.nx = (.032 + .035 * this.rnd()) * SR * Math.pow(tm, .35); if (s) { const o = this.rnd(), up = clamp(.32 + .55 * c, 0, 1), dn = clamp(.18 - .6 * c, 0, 1); s.sp = o < up ? 2 : o > 1 - dn ? .5 : 1; s.n = Math.round((.14 + .24 * this.rnd()) * SR * Math.pow(tm, .5)); s.n = Math.min(s.n, .42 * SR); s.t = 0; const need = s.n * (s.sp - 1) + 256, lag = Math.max(need, .03 * SR) + this.rnd() * Math.min(1.35 * SR, Math.max(.06 * SR, age - need)); s.at = w0 - Math.min(lag, m - s.n * 2 - 512) + 0x40000000; const p = this.rnd() * 1.35 + .11; s.l = Math.cos(p); s.r = Math.sin(p); s.on = 1; s.g = s.sp === 2 ? .5 : s.sp === .5 ? .85 : .72 } }
       const X = this.xl, Y = this.xr; X.fill(0); Y.fill(0); for (const s of this.gr) if (s.on) { const w = TAU / s.n, cs = Math.cos(w), sn = Math.sin(w); let cr = Math.cos(w * s.t), sr = Math.sin(w * s.t); const e = Math.min(N, s.n - s.t); for (let i = 0; i < e; i++) { const p = s.at + (s.t + i) * s.sp, j = p | 0, f = p - j, h = (.5 - .5 * cr) * s.g; X[i] += (bl[j & m] + (bl[j + 1 & m] - bl[j & m]) * f) * h * s.l; Y[i] += (br[j & m] + (br[j + 1 & m] - br[j & m]) * f) * h * s.r; const k = cr * cs - sr * sn; sr = sr * cs + cr * sn; cr = k } s.t += N; if (s.t >= s.n) s.on = 0 }
       for (let i = 0; i < N; i++) { z[0] += (X[i] - z[0]) * lp; z[1] += (Y[i] - z[1]) * lp; z[2] += (z[0] - z[2]) * hp; z[3] += (z[1] - z[3]) * hp; F[i] = z[0] - z[2]; F[i + 128] = z[1] - z[3]; const l = X[i] * .9, r = Y[i] * .9; oL[i] += l; oR[i] += r; const q = Math.abs(l) + Math.abs(r); if (q > pk) pk = q } rest(this, 2, pk, N) } }
-  sleepy(ArpDly, 6); registerProcessor('arp-dly', ArpDly);
+  sleepy(ArpDly, 6, true); registerProcessor('arp-dly', ArpDly);
 
   /* ---------------------------------------------------------------- REVERB: SHIMMER + BLOOM in one great hall, SPRING in its own tank */
   class ArpRvb extends AudioWorkletProcessor {
@@ -271,7 +274,7 @@ function fxdsp() {
         for (const st of s.st) { let q0 = st[0], q1 = st[1], q2 = st[2]; for (let i = 0; i < n2; i++) { const v = U[i] - a * q0; U[i] = a * v + q0; q0 = q1; q1 = q2; q2 = v } st[0] = q0; st[1] = q1; st[2] = q2 }
         for (let i = 0; i < n2; i++) b[s.w + i & m] = U[i]; s.w = s.w + n2 & 0x3fffffff; let p = this.up[k], l1 = z[9 + k * 2], l2 = z[10 + k * 2]; const gl = k ? .36 : .84, gr = k ? .84 : .36; for (let i = 0; i < n2; i++) { const v = U[i]; for (let q = 0; q < 2; q++) { l1 += ((q ? v : (p + v) * .5) - l1) * f1; l2 += (l1 - l2) * f1; oL[i * 2 + q] += l2 * gl; oR[i * 2 + q] += l2 * gr } p = v; const y = Math.abs(v); if (y > pk) pk = y } this.up[k] = p; z[9 + k * 2] = l1; z[10 + k * 2] = l2 }
       rest(this, 1, pk, N) } }
-  const one300 = one(300); sleepy(ArpRvb, 6); registerProcessor('arp-rvb', ArpRvb);
+  const one300 = one(300); sleepy(ArpRvb, 6, true); registerProcessor('arp-rvb', ArpRvb);
 }
 A.FX_SRC = '(' + fxdsp.toString() + ')()';
 })(typeof window !== 'undefined' ? (window.ARP = window.ARP || {}) : (globalThis.ARP = globalThis.ARP || {}));

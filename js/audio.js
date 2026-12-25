@@ -304,7 +304,7 @@ Audio.prototype.wire = function (offline) { this.lv = {}; this.dl = {}; this.hel
   { const dl = ac.createDelay(TAPE_MAX), amp = g(1); dl.delayTime.value = 0; dl.connect(amp); pk.tape = stage(dl, amp, {dl, amp}) }   // (Build 70) TAPE STOP, last: the sound read ever later, so it slows to a stop
   /* (Build 76) the new effects' places in the chain. DRIVE, FILTER, MOTION and STUTTER take the whole sound (their processors pass it untouched at 0); the echoes and
      the halls add to it, and ring out by themselves when they are turned down */
-  for (const u of PLUS_ALL) fx[u + '+'] = slot(g(1), g(1), PLUS_SEND[u] ? {tail: () => u === 'dly' ? 6 : 9} : {hold: u === 'flt' ? .5 : .3});
+  for (const u of PLUS_ALL) fx[u + '+'] = slot(g(1), g(1), PLUS_SEND[u] ? {tail: () => plusTail(this, u), rings: true} : {hold: u === 'flt' ? .5 : .3});   // (Build 77) the echoes' and halls' place is kept as long as their dials say (it was 6 and 9 s)
   this.pkS = {};
   // chain the racks in order; inside a rack its three effects run in series
   let node = this.voiceBus;
@@ -1037,7 +1037,7 @@ function unparkNode(n) { if (!n || !n.parked) return; n.parked = false; try { n.
 /* (Build 71) an effect that is off leaves the graph: its return (at 0) is unhooked once its lines have run dry, and hooked up again the moment it comes on */
 const slotUnhook = s => { if (s.fed || !s.hooked) return; const ac = s.wet.context, q = s.wet.gain, t = ac.currentTime;
   if (q.value > 1e-5) { holdAt(q, t); q.setValueAtTime(q.value, t); q.linearRampToValueAtTime(0, t + .02) }   // a ring-out's last trace (its fade is a curve that only nears 0) to exactly 0
-  clearTimeout(s.um); s.um = setTimeout(() => { if (s.on || !s.hooked) return; try { s.wet.disconnect(s.out) } catch (e) {} s.hooked = false }, ((s.drain || .1) + .03) * 1000) };
+  clearTimeout(s.um); s.um = setTimeout(() => { if (s.on || !s.hooked) return; try { s.wet.disconnect(s.out) } catch (e) {} s.hooked = false; if (s.rings && s.node) s.node.port.postMessage({cmd: 'wipe'}) }, ((s.drain || .1) + .03) * 1000) };   // (Build 77) a new echo or hall let go before it had come to rest is emptied (js/effects.js, sleepy): what it held never comes back
 function route(s, on, t) {
   if (on) { clearTimeout(s.off); clearTimeout(s.um); if (!s.hooked) { s.wet.connect(s.out); s.hooked = true } if (s.close) { s.close(); s.close = null } if (s.pk) { s.pk.asleep = false; unparkNode(s.pk) } if (!s.on) { s.inp.connect(s.wetIn); if (s.loop) s.loop.connect(s.loopTo); s.on = true }   // (Build 68) a parked effect is put back before anything reaches it
     if (s.send) { s.send.gain.cancelScheduledValues(t); s.send.gain.setTargetAtTime(1, t, .01) } }
@@ -1169,6 +1169,11 @@ const heldOn = (au, id, t) => Object.keys(au.held).some(k => au.held[k].q.id ===
 // the most an effect can reach as things stand: BITCRUSH's depth and an echo's return stay at that, and the level moves underneath
 Audio.prototype.lvTop = function (id, t) { const b = Math.abs(this.wets[id]), e = this.evo[KIND[id]] / 100; let X = b; if (e > 0 && this.plans.length) { const d0 = fxToDial(id, b); X = Math.max(X, fxToWet(id, d0 + (100 - d0) * EVO_TOP(e) * EVO_K[id])) } for (const k in this.held) { const h = this.held[k]; if (h.q.id === id && h.b > t) X = Math.max(X, Math.abs(h.q.w)) } return X };
 const plusPar = (au, u, n) => { const s = au.fx[u + '+'], q = s && s.node; return q ? q.parameters.get(n) : null };
+/* (Build 77) HOW LONG A NEW ECHO OR HALL GOES ON BY ITSELF once its level is down, in seconds: its place in the line is kept that long. It was 6 s for the echoes and 9 for the halls whatever the
+   dials said, so a long FEEDBACK, TIME or SIZE was cut off in the middle. Measured on the processors, from the level reaching 0 until nothing is left (-94 dB), plus the six seconds one then takes to
+   come to rest: TAPE ECHO falls a fixed share every time round its three heads, BACKWARD every piece, CLOUDS is always short; a hall follows SIZE. A minute at most */
+const plusTail = (au, u) => { const p = n => { const q = plusPar(au, u, n); return q ? q.value : 1 }, turns = g => 8.9 / -Math.log(Math.min(.97, g)); if (u === 'rvb') return 8.5 + 6.7 * p('size');
+  const b = p('beat'), tm = p('time'), fb = p('fb'); return Math.min(60, 6 + Math.max(9, 1.5 + 3 * lim(b * tm * .5, .03, 1.65) * turns(1.038 * (.12 + .78 * fb)), lim(tm, .125, 2) * b * (1 + turns(.08 + .66 * fb)))) };
 Audio.prototype.lvPars = function (id) { const s = this.fx[id], q = PLUS[id]; if (q) return [plusPar(this, q[0], 'a' + q[1])].filter(Boolean); const g = [s.wet.gain, s.dry.gain], n = m => s.node ? [s.node.parameters.get(m)] : [];
   return id === 'dist' || id === 'fold' ? [...n('drive'), ...g] : id === 'crush' ? [s.lp.frequency, ...g] : id === 'djf' ? [s.lp.frequency, s.hp.frequency] : id === 'flang' ? [s.dep.gain, s.fb.gain, ...g] : id === 'trem' ? n('depth') : id === 'verb' ? [s.send.gain, s.dry.gain] : id === 'delay' || id === 'ping' ? [s.send.gain] : g };
 Audio.prototype.lvSet = function (id, w, at, tc) { const x = Math.abs(w) / 100, s = this.fx[id], q = PLUS[id], to = (p, v, k) => { if (p) p.setTargetAtTime(v, at, k || tc) }; if (q) return to(plusPar(this, q[0], 'a' + q[1]), x);
