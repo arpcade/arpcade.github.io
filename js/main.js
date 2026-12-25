@@ -954,9 +954,9 @@ const recRange = () => { const LP = labPage(); if (LP && LP.rng) { const o = lab
 /* A NEW SOUND AT ONCE (Build 49, Zac 12-16: "when i click between sounds on instruments or lab - make the change instant, no hangover"): the old
    sound's notes fade in ~12 ms; the steps already handed to the sound engine but not yet heard are taken back and played again with the new sound
    (the drums run on untouched) */
-function soundSwitch() { if (!au.ready()) return; const now = au.now() - .002; S.switchAt = now; au.cutSynth(); { const Lb = labPage() || slotLab(S.engine, S.sound[S.engine]); if (Lb && Lb.cuts) au.smpReady(Lb, S.engine) }   // (Build 73) a sampled sound's recording is unpacked and handed over here, never on its first note
+function soundSwitch() { if (!au.ready()) return; const now = au.now() - .002, hb = S.playing && bassOn() && !!bassSt && !!bassSt.id && bassSt.c === au.cutsN; S.switchAt = now; au.cutSynth(hb ? 0 : undefined); {   /* (Build 77) hb: a DRONE or PAD is sounding under it: only the arp's sound is cut (the held bass was cut too and struck again on every change) */ const Lb = labPage() || slotLab(S.engine, S.sound[S.engine]); if (Lb && Lb.cuts) au.smpReady(Lb, S.engine) }   // (Build 73) a sampled sound's recording is unpacked and handed over here, never on its first note
   if (!S.playing) return;   // (switchAt: the exact moment it switched — the checks measure from it)
-  const i = stepLog.findIndex(e => e.t > now && e.nt !== undefined); if (i < 0) return; const e = stepLog[i];
+  const i = stepLog.findIndex(e => e.t > now && e.nt !== undefined); if (i < 0) return; const e = stepLog[i]; if (hb) au.dropFrom(e.t - 1e-4);   // (Build 77) the bass's own notes that were planned from this step on are taken back, as the arp's are: the steps are planned again
   stepBack(i); if (autoRun()) S.slot = clamp(e.slot, 0, S.slots.length - 1);   // (the chords may have changed since: the slot is clamped) · (Build 72) a chord you chose yourself stays chosen
   for (let k = events.length - 1; k >= 0; k--) if (events[k].t > now) events.splice(k, 1);
   for (let k = barTimes.length - 1; k >= 0; k--) if (barTimes[k] > now) barTimes.splice(k, 1);
