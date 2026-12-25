@@ -3266,12 +3266,15 @@ const layNow = () => padActive ? layOf(padActive, padProfile(padActive.id, padAc
 function setLay(v) { if (padActive) { S.padLay = Object.assign({}, S.padLay || {}, {[padKeyOf(padActive)]: v}) } S.layout = v }
 /* THE STICKS (Build 70): on the play screen, with no punch held, the RIGHT stick is SWIRL (with one stick, that one); while a punch is held SWIRL pauses where it is
    and every stick shapes the punch — the one leaned furthest. A stick already leaning when the punch began counts once it has been let go to the middle */
-const DEAD = .18; let stickScr = null, stickLock = false, padSticks = 2, stickNow = [], pkLatch = {};   // (Build 69) a brush of the thumb or a worn stick changes nothing · (Build 70) stickNow: the sticks as last read · pkLatch: per punch, the sticks that wait for the middle
+const DEAD = .18; let stickScr = null, stickLock = false, padSticks = 2, stickNow = [], pkLatch = {}, swLatch = false;   // (Build 69) a brush of the thumb or a worn stick changes nothing · (Build 70) stickNow: the sticks as last read · pkLatch: per punch, the sticks that wait for the middle
 function punchSticks(axes, n) { const st = n === 2 ? [[axes[0] || 0, axes[1] || 0], [axes[2] || 0, axes[3] || 0]] : n === 1 ? [[axes[0] || 0, axes[1] || 0]] : []; stickNow = st;
   if (stickScr !== S.screen) { if (stickScr !== null && st.length && Math.hypot(st[0][0], st[0][1]) > DEAD) stickLock = true; stickScr = S.screen }   // (Build 77) a left stick already leaning when the screen changes waits for the middle too, as after a punch: it stepped the menu the moment START opened it
   const lean = a => Math.min(1, Math.max(0, (Math.hypot(a[0], a[1]) - DEAD) / (1 - DEAD - .05)));
   if (!S.held && (!st.length || lean(st[0]) === 0)) stickLock = false;   // (the left stick turns back into the d-pad once it is let go)
-  if (S.screen !== 'play' || !S.held) { const a = st.length ? st[st.length - 1] : [0, 0]; swirlStick(a[0], a[1]); return }
+  if (S.screen !== 'play' || !S.held) { const a = st.length ? st[st.length - 1] : [0, 0]; if (swLatch && (S.screen !== 'play' || lean(a) === 0)) swLatch = false; if (!swLatch) swirlStick(a[0], a[1]); return }   // (Build 78) swLatch: see below
+  /* (Build 78) a punch let go while the SWIRL stick still leans from shaping it: SWIRL waits where it paused until that stick has been to the middle, as a punch waits for a stick
+     leaning when it begins (it jumped to the lean the moment the button was let go: a tone change nobody asked for) */
+  if (st.length && lean(st[st.length - 1]) > 0) swLatch = true;
   stickLock = true; const lean1 = {};   // (Build 76) two buttons with one punch: the stick leaning the most for either shapes it
   for (const k of PUNCHKEYS) if (S.punch[k]) { const L = pkLatch[k] || []; let best = null, bm = 0;
     st.forEach((a, i) => { const m = lean(a); if (m === 0) L[i] = false; if (!L[i] && m > bm) { bm = m; best = a } }); pkLatch[k] = L;
