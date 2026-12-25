@@ -404,12 +404,13 @@ if(!window.ARP||!ARP.game){var cant=document.getElementById('cant');if(/[?&](nat
 <script>
 /* CONTROLS opens one sheet over the page; ✕, a click outside it or Esc closes it. While it's open the keys belong to the sheet, not the game. */
 (function(){
-  const h = document.getElementById('help'), open = () => { h.hidden = false; h.scrollTop = 0 }, close = () => { h.hidden = true };
+  const letGo = () => { if (window.ARP && ARP.native) ARP.native.reset() };   // (Build 77) a sheet takes the keys: whatever is held is let go first, as when the window loses focus (a punch stayed on, an arrow kept repeating under the sheet)
+  const h = document.getElementById('help'), open = () => { letGo(); h.hidden = false; h.scrollTop = 0 }, close = () => { h.hidden = true };
   for (const id of ['ctl-open']) { const b = document.getElementById(id); if (b) b.addEventListener('click', open) }
   for (const id of ['ctl-close', 'ctl-title']) document.getElementById(id).addEventListener('click', close);
   /* the game log: opens over the controls; ?log in the address opens it straight away */
   const lv = document.getElementById('logv'), lt = document.getElementById('log-text');
-  const lopen = () => { lt.textContent = (window.ARP && ARP.logText ? ARP.logText() : '') || '(nothing logged yet)'; lv.hidden = false; lv.scrollTop = 1e9 }, lclose = () => { lv.hidden = true };
+  const lopen = () => { letGo(); lt.textContent = (window.ARP && ARP.logText ? ARP.logText() : '') || '(nothing logged yet)'; lv.hidden = false; lv.scrollTop = 1e9 }, lclose = () => { lv.hidden = true };
   document.getElementById('log-open').addEventListener('click', lopen);
   for (const id of ['log-close', 'log-title']) document.getElementById(id).addEventListener('click', lclose);
   document.getElementById('log-clear').addEventListener('click', () => { if (ARP.logClear) ARP.logClear(); lt.textContent = '(nothing logged yet)' });
@@ -418,7 +419,7 @@ if(!window.ARP||!ARP.game){var cant=document.getElementById('cant');if(/[?&](nat
     else { const r = document.createRange(); r.selectNodeContents(lt); const sel = getSelection(); sel.removeAllRanges(); sel.addRange(r) } });
   if (/[?&]log(&|=|$)/.test(location.search)) setTimeout(lopen, 600);
   /* (Build 75) DOWNLOADS: the same kind of sheet. GIVE: the donation link, shown only once there is one */
-  const dl = document.getElementById('dl'), dopen = () => { dl.hidden = false; dl.scrollTop = 0 }, dclose = () => { dl.hidden = true };
+  const dl = document.getElementById('dl'), dopen = () => { letGo(); dl.hidden = false; dl.scrollTop = 0 }, dclose = () => { dl.hidden = true };
   if (/[?&](native|ios)(&|=|$)/.test(location.search)) document.body.classList.add('inapp');
   document.getElementById('dl-open').addEventListener('click', dopen); for (const id of ['dl-close', 'dl-title']) document.getElementById(id).addEventListener('click', dclose);
   dl.addEventListener('click', e => { if (e.target === dl) dclose() });
