@@ -2196,6 +2196,7 @@ function schedule() {
   if (strAt !== chordSig() || strAu !== au.ac) tuneStr(au.now());   // (Build 76) STRINGS rings the chord there is
   au.earSet(PUNCHKEYS.some(k => { const f = S.punchMap[k]; return f !== 'rpt' && AU.KIND[f] === 'stt' }));   // (Build 76) a button that turns the last beats round has to have heard them
   const bassNow = bassOn() && !notesRest(); if (bassSt && (!bassNow || (bassSt.id && S.bass === 2))) bassRest();   // (Build 73) switched off, or PAD to ARP: the held note is let go
+  if (picker.gq) for (const g of picker.gq) if (!g.done && g.at < now - .03) g.done = true;   // (Build 77) a ghost whose moment has passed is let go, as a stalled step is (after a stall, or a preset loaded while playing, the next step planned sent every waiting ghost at once, late)
   while (nextT < horizon) {
     const snap = {nt: nextT, pi: picker.i, pw: picker.walk, ps: picker.seed, pb: picker.bag && picker.bag.slice(), pr: picker.root, bar: barNo, slot: S.slot, cb: chordBars, bh: bassSt};   // (Build 49) where this step began: a new sound can play it again
     const sw = arpSwing(stepNo * mul, swing, tick, L), t0 = nextT + sw;   // the arp's swing, read off the shared grid
