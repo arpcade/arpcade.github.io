@@ -64,6 +64,7 @@ public class MainActivity extends Activity {
     /* A STORE BUILD NEEDS NO CONNECTION (Zac 12-16: like Cosmic Creatures — nothing sent, nothing received; fixes come as new builds through the store).
        ./build.sh store leaves the internet permission out of the app altogether, so the system itself guarantees it; LIVE UPDATES below then never run. */
     private boolean ownerOn() { return Owner.ON && (getApplicationInfo().flags & android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0 && live(); }   // (Build 69) a store build is neither inspectable nor connected: it can never be the owner's
+    private boolean handheldBuild() { return (getApplicationInfo().flags & android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0 && live(); }   // (Build 78) the owner's or the plain build: inspectable and connected, as no store build is
     private boolean live() { return getPackageManager().checkPermission(android.Manifest.permission.INTERNET, getPackageName()) == android.content.pm.PackageManager.PERMISSION_GRANTED; }
     /* (Build 65: the view is something you select, and a phone starts on the drawn handheld): on a phone the
        view is picked, never tilted — THE HANDHELD holds the phone upright, VISUAL's FULL SCREEN holds it on its side (the horizontal mode, its controls
@@ -180,7 +181,7 @@ public class MainActivity extends Activity {
             @Override public void onChange(boolean self) { sorted.clear(); lastPad = Integer.MIN_VALUE; for (int i = 0; i < 4; i++) js("ARP.native.button(" + i + ",false)"); }   // the player flipped the device's Xbox / Nintendo switch
         };
         for (String k : new String[]{"flip_button_layout", "abxy_mode"}) try { getContentResolver().registerContentObserver(android.provider.Settings.System.getUriFor(k), false, flip); } catch (Exception e) { Log.i("ARPCADE", "no " + k); }
-        alive = true; HomeActivity.sync(this, ownerOn() && isHandheld());   // ARPCADE MODE (HomeActivity): only the owner's build, only on a handheld, only where it was asked for
+        alive = true; HomeActivity.sync(this, handheldBuild() && isHandheld());   // ARPCADE MODE (HomeActivity): only a handheld build (the owner's or plain, never a store build), only on a handheld, only where it was asked for
         web.postDelayed(this::applyPad, 2500);   // (Build 62) a phone launched with a controller already connected: console mode once the page is up
     }
 

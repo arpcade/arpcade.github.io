@@ -28,7 +28,7 @@
                 <category android:name="android.intent.category.GAME" />
             </intent-filter>
         </activity>
-        <!-- HANDHELD: ARPCADE MODE (HomeActivity.java). Off until a computer asks for it; build.sh leaves these lines out of store and plain builds -->
+        <!-- HANDHELD: ARPCADE MODE (HomeActivity.java). Off until a computer asks for it; build.sh leaves these lines out of a store build -->
         <activity
             android:name=".HomeActivity"
             android:enabled="false"

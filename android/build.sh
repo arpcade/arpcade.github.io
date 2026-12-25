@@ -17,8 +17,9 @@ rm -rf build out; mkdir -p build/assets/www build/res build/gen build/classes bu
 # a STORE build has no internet permission at all: it needs no connection and can make none (updates then come only as new builds through the store);
 # a test build keeps it, so the handheld on the desk can pick up each website release by itself
 if [ "$1" = store ]; then sed '/android.permission.INTERNET/d' AndroidManifest.xml > build/AndroidManifest.xml; else cp AndroidManifest.xml build/AndroidManifest.xml; fi
-# ARPCADE MODE (the home screen that opens the game) is in the owner's build alone
-[ $OWN = true ] || sed -i '' '/<!-- HANDHELD/,/<!-- \/HANDHELD/d' build/AndroidManifest.xml
+# ARPCADE MODE (the home screen that opens the game) is in the two handheld builds, the owner's and plain, never a store build:
+# (Build 78, Zac 12-25) a handheld lent to a player is a perfect copy of his without the ratings: the plain build, still starting in ARPCADE
+if [ "$1" = store ]; then sed -i '' '/<!-- HANDHELD/,/<!-- \/HANDHELD/d' build/AndroidManifest.xml; fi
 # the game, exactly as the website ships it (minus web-only extras)
 cp ../index.html ../manifest.webmanifest build/assets/www/
 cp -R ../js build/assets/www/js

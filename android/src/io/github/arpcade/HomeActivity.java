@@ -12,7 +12,7 @@ import android.provider.Settings;
 import android.util.Log;
 
 /* ARPCADE MODE: a handheld that starts in ARPCADE, and comes back to it with Home.
-   It exists only in the owner's build (build.sh leaves it out of the store and plain ones), it is switched off in the manifest, and it is switched on only
+   It exists in the handheld builds, the owner's and plain (build.sh leaves it out of a store build; Build 78: plain is the handheld lent to a player), it is switched off in the manifest, and it is switched on only
    on a gaming handheld where a computer has written the setting:
        adb shell settings put global arpcade_mode <package of a second game, or 1>
    ARPCADE is then opened once, and this screen made the home screen (cmd package set-home-activity). It draws nothing and only decides where Home goes:
