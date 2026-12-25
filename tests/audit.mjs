@@ -43,8 +43,8 @@ for (const r of sel) {
   console.log((pass ? '  ok  ' : '  FAIL ') + 'audit ' + r.name + ' (' + got + ' of ' + want + ' ok)' + (pass ? '' : ' — log: ' + path.join(OUT, r.name + '.log')));
   if (!pass) { bad++; for (const l of fails.slice(0, 6)) console.log('        ' + l.slice(0, 600)); if (!clean) console.log('        ' + out.trim().split('\n').slice(-2).join(' / ').slice(0, 600)) }
 }
-// the platform guards that need no page of the game: the staging script, the Android shell, the offline worker on a local server
-for (const [name, cmd, args] of [['platform-static', 'zsh', [path.join(A, 'platform', 'static.sh'), ROOT]], ['platform-sw', 'node', [path.join(A, 'platform', 'M2_sw_probe.mjs')]]]) {
+// the platform guards that need no page of the game: the staging script, the Android shell, the offline worker on a local server, (Build 77) the private pack by its content
+for (const [name, cmd, args] of [['platform-static', 'zsh', [path.join(A, 'platform', 'static.sh'), ROOT]], ['platform-sw', 'node', [path.join(A, 'platform', 'M2_sw_probe.mjs')]], ['platform-pack', 'node', [path.join(A, 'platform', 'B77-pack-content.mjs')]]]) {
   if (only && !name.startsWith(only)) continue;
   const res = spawnSync(cmd, args, {encoding: 'utf8', env: {...process.env, ARP_ROOT: ROOT}, maxBuffer: 1 << 26, timeout: 300000}), out = (res.stdout || '') + (res.stderr || '');
   const oks = out.split('\n').filter(l => /^ok /.test(l)).length, fl = out.split('\n').filter(l => /^FAIL/.test(l)), pass = res.status === 0 && oks > 0 && !fl.length;
