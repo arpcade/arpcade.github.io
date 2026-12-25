@@ -2888,7 +2888,9 @@ addEventListener('keydown', e => { if (e.metaKey || e.ctrlKey || e.altKey || e.r
   else if ((c === 'KeyM' || k === 'm' || k === 'M') && !e.repeat) { if (play) pause(); else if (S.screen === 'menu') resume() }
   else did = false;
   if (did) { e.preventDefault(); e.stopImmediatePropagation() } });
-addEventListener('keydown', e => { if (e.metaKey || e.ctrlKey || e.altKey) return; const k = keyFor(e); if (!k) return; e.preventDefault();
+addEventListener('keydown', e => { if (e.metaKey || e.ctrlKey || e.altKey) return; const k = keyFor(e);
+  if (!k) { if (S.screen === 'boot' && S.boot.phase === 'wait' && !e.repeat && !/^(Shift|Control|Alt|Meta|CapsLock|Tab|F\d*|f)$/.test(e.key || '')) { au.unlock(); startIntro() } return }   // (Build 77) PRESS ANY BUTTON: every key of a keyboard starts the launch, as the SOUND button does (only the seventeen keys that are buttons did; F keeps its own job, the view)
+  e.preventDefault();
   if (e.repeat) return;   // (Build 62) a held key is one press — the game repeats held arrows itself; a held Esc no longer reopens the menu
   au.unlock(); keyHeld.set(e.code || e.key, k);
   if (down.has(k)) return; down.set(k, {t: nowS(), last: nowS(), scr: S.screen}); padAge = evAge(e); press(k); padAge = 0 });
