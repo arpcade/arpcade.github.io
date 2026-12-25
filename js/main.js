@@ -3159,6 +3159,7 @@ const hatDirs = v => { if (!(Math.abs(v) <= 1.05) || Math.abs((v + 1) * 3.5 - Ma
 let stickDir = null;
 let padAge = 0;   // (Build 66 audit) how long ago, in s, the press being handled really happened (a controller is read once a frame)
 const evAge = e => S.screen === 'arcade' && e && e.timeStamp > 0 ? clamp((performance.now() - e.timeStamp) / 1000, 0, .06) : 0;   // (Build 66) a key or a touch: its own time stamp
+let trig = {};   // (Build 77) the analog triggers as last judged
 const clickT = [-9, -9], clickOn = [false, false], clickBad = [false, false];   // (Build 72) per stick: when it was last played, its click as last read, and whether that click is spent
 function pollPad() {
   const p = nativePad.connected ? nativePad : pickPad();   // inside the apps: their buttons, not the browser's gamepad list
@@ -3192,7 +3193,9 @@ function pollPad() {
   const wide = stickDir === 'left' || stickDir === 'right' ? Math.abs(sx) * 1.25 > Math.abs(sy) : stickDir ? Math.abs(sx) > Math.abs(sy) * 1.25 : Math.abs(sx) > Math.abs(sy);   // (Build 67 audit) the arrow it is on keeps the stick until the other axis leads by a quarter: no flutter on a diagonal
   stickDir = !free || big < (stickDir ? .4 : .6) ? null : wide ? (sx < 0 ? 'left' : 'right') : (sy < 0 ? 'up' : 'down');
   const state = {};
-  for (const i in map) { const b = p.buttons[i]; if (b && (b.pressed || b.value > .5 || b.pending)) { state[map[i]] = true; b.pending = false } }
+  if (fresh) trig = {};
+  for (const i in map) { const b = p.buttons[i]; if (!b) continue; const an = (map[i] === 'l2' || map[i] === 'r2') && b.value > 0 && b.value < 1, on = an ? b.value > (trig[i] ? .3 : .6) : !!(b.pressed || b.value > .5 || b.pending); if (map[i] === 'l2' || map[i] === 'r2') trig[i] = on;   // (Build 77) an analog trigger is pressed past 0.6 and let go under 0.3, as in the Android app: resting part way it fluttered, and every flutter was a new press (a chord step, AUTO switched off)
+    if (on) { state[map[i]] = true; b.pending = false } }
   if (stickDir) state[stickDir] = true;
   if (pr.codes === 'raw') { const h = axes.length > 9 ? axes[9] : null; if (h != null) for (const d of hatDirs(h)) state[d] = true }   // a raw pad's d-pad is its hat (Build 67 audit: whoever made it)
   for (const k of ['up', 'down', 'left', 'right', 'a', 'b', 'x', 'y', 'l', 'r', 'l2', 'r2', 'select', 'start', 'home']) {
