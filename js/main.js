@@ -3688,7 +3688,7 @@ function chopGlass(Lb, bx, by, bw, bh, on) { const W0 = AU.smpWave(Lb, 176); if 
     if (lit) { const a = Math.min(C.from, C.at), b = Math.max(C.from, C.at); g.save(); g.beginPath(); g.rect(x + a * w - .3, my - hh - 2, (b - a) * w + .6, 2 * hh + 4); g.clip(); shape(P, x, w, EMB); g.restore(); hi.uline(x + C.at * w, my - hh - 2, x + C.at * w, my + hh + 2, EMB) } });
   hi.text(n > 1 ? (C ? 'PIECE ' + (C.i + 1) : n + ' PIECES') : !C ? 'RECORDING' : C.back ? 'BACKWARDS' : C.from > .02 ? 'FROM ' + C.sec.toFixed(1) + ' S' : 'WHOLE', bx + 4, by + 3.5, {c: C ? LIGHT : HG, sc: .5, track: .5});
   if (n > 1 && C && C.back) hi.text('BACKWARDS', bx + bw - 4, by + 3.5, {c: LIGHT, sc: .5, track: .5, align: 'r'});
-  const wx = hi.text('CHOPS', bx + 4, by + bh - 8.2, {c: on ? WHITE : LIGHT, sc: .6, track: .2}), a = bx + 9 + wx, z = bx + bw - 13, st = (z - a) / 10;
+  const wx = hi.text('CHOPS', bx + 4, by + bh - 8.2, {c: on ? WHITE : LIGHT, sc: .6, track: .2}), a = bx + 9 + wx, z = bx + bw - 8 - hi.textW('10', .6), st = (z - a) / 10;   // (Build 77) the scale ends clear of a two-digit value: at 10 its last tick stood against the number, which read as 110
   for (let k = 0; k <= 10; k++) { const h = k <= v ? 3.4 : 1.6, X = a + k * st; hi.rect(X - .4, by + bh - 6.6 - h / 2, .8, h, k === v ? EMB : k < v ? HL : HD) }
   hi.text(String(v), bx + bw - 4, by + bh - 8.2, {c: on && S.editing ? EMB : WHITE, sc: .6, track: .2, align: 'r'}) }
 function pgSound(L) {   // (Build 62, the menu law · 06-Sound)
