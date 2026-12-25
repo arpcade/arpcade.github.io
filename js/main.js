@@ -3463,16 +3463,17 @@ function btnGlyph(k, x, cy) {   // draws the button for key word k with its left
    stays inside x1 — on the list, under the list from its left edge; on a page, inside the page's frame from its left edge. When it is too long the gaps
    close up first, then MOVE goes (the arrows explain themselves), then the last words */
 function hintBar(s, cy, x0 = 6, x1 = 314) { let segs = s.split(' · ').map(seg => { const sp = seg.indexOf(' '), k = sp > 0 ? seg.slice(0, sp) : seg, w = sp > 0 ? seg.slice(sp + 1) : ''; return {k, w} }), keyed = q => /^([▲▼◀▶]+|A|B|X|Y|L|R|LB|RB|LT|RT|START|SELECT)$/.test(q.k);
+  segs.forEach(q => { const t = q.w.split(' '); if (t.length > 1 && keyed({k: t[0]})) { q.g2 = t[0]; q.w = t.slice(1).join(' ') } });   // (Build 78) a second button inside one hint, drawn as a button too: LB RB CHORD, HOLD Y DELETE (the chord editor's lines)
   const tw = q => hi.textW(q.w, .67) + (q.w.length - 1) * .5, gw = q => keyed(q) ? (/^[▲▼◀▶]+$/.test(q.k) ? 8.4 : /^[ABXY]$/.test(q.k) ? 2 * btnR() : hi.textW(q.k, .5) + 5) : hi.textW(q.k, .67) + (q.k.length - 1) * .5;
-  const wid = q => keyed(q) ? gw(q) + (q.w ? 4 + tw(q) : 0) : gw(q) + (q.w ? 3 + tw(q) : 0); let gap = 11, cut = 0; const total = () => segs.reduce((a, q) => a + wid(q), 0) + gap * (segs.length - 1);
+  const g2w = q => q.g2 ? (keyed(q) ? 2 : 3) + gw({k: q.g2}) : 0, wid = q => keyed(q) || q.g2 ? gw(q) + g2w(q) + (q.w ? 4 + tw(q) : 0) : gw(q) + (q.w ? 3 + tw(q) : 0); let gap = 11, cut = 0; const total = () => segs.reduce((a, q) => a + wid(q), 0) + gap * (segs.length - 1);
   while (total() > x1 - x0 && gap > 6) gap -= .5;
   while (total() > x1 - x0 && segs.length > 1) { const mv = segs.findIndex(q => q.k === '▲▼◀▶' && q.w === 'MOVE'); segs.splice(mv >= 0 ? mv : segs.length - 1, 1); cut++ }
   let x = x0; const h = {s, y: cy - 4, segs: [], cut};
-  for (const q of segs) { const x0 = x; if (keyed(q)) { x += btnGlyph(q.k, x, cy); if (q.w) { x += 4; x += hi.text(q.w, x, cy - 2.35, {c: LIGHT, sc: .67, track: .5}) } }
+  for (const q of segs) { const x0 = x; let xm; if (keyed(q) || q.g2) { x += keyed(q) ? btnGlyph(q.k, x, cy) : hi.text(q.k, x, cy - 2.35, {c: LIGHT, sc: .67, track: .5}); xm = x; if (q.g2) x += (keyed(q) ? 2 : 3) + btnGlyph(q.g2, x + (keyed(q) ? 2 : 3), cy); if (q.w) { x += 4; x += hi.text(q.w, x, cy - 2.35, {c: LIGHT, sc: .67, track: .5}) } }
     else { x += hi.text(q.k + (q.w ? ' ' + q.w : ''), x, cy - 2.35, {c: LIGHT, sc: .67, track: .5}) }
-    h.segs.push({x0, x1: x, k: q.k}); x += gap }
+    h.segs.push({x0, x1: x, k: q.k, k2: keyed(q) && q.g2 ? q.g2 : undefined, xm}); x += gap }
   hints.push(h) }
-function hintTap(x, y) { for (const h of hints) { if (h.segs) { if (y < h.y - 4 || y > h.y + 12) continue; for (const g of h.segs) { if (x < g.x0 - 3 || x > g.x1 + 3) continue; const k = g.k, mid = (g.x0 + g.x1) / 2;
+function hintTap(x, y) { for (const h of hints) { if (h.segs) { if (y < h.y - 4 || y > h.y + 12) continue; for (const g of h.segs) { if (x < g.x0 - 3 || x > g.x1 + 3) continue; const k = g.k2 && x > g.xm + 1 ? g.k2 : g.k, mid = (g.x0 + g.x1) / 2;
         if (k === '◀▶') tapKey(x < mid ? 'left' : 'right'); else if (k === '▲▼' || k === '▲▼◀▶') tapKey(y < h.y + 4 ? 'up' : 'down'); else { const key = {A: 'a', B: 'b', X: 'x', Y: 'y', SELECT: 'select', START: 'start', LB: 'l', RB: 'r', LT: 'l2', RT: 'r2', '◀': 'left', '▶': 'right', '▲': 'up', '▼': 'down'}[k]; if (key) tapKey(key) } return true } continue }
     if (y < h.y - 4 || y > h.y + 11) continue; let at = 0;
     for (const seg of h.s.split(' · ')) { const x0 = h.x0 + at * 6, wd = seg.length * 6; at += seg.length + 3; if (x < x0 - 3 || x > x0 + wd + 3) continue; const k = seg.split(' ')[0];
@@ -4504,8 +4505,7 @@ function drawChords(t) {
       if (L) { hi.uline(L.x + L.w, y, L.x + L.w, yk, EMB); hi.uline(x0, yk, L.x + L.w, yk, EMB) }
       if (Rb) { hi.uline(Rb.x, y, Rb.x, yk, EMB); hi.uline(Rb.x, yk, x1, yk, EMB) } }
     hi.uline(ck.x + ck.w / 2, y - 8, ck.x + ck.w / 2, y - 3, EMB) }
-  hint('◀▶ KEY · A NOTE · ▲▼ TRANSPOSE · X LIBRARY', W / 2, 215, {c: MID, align: 'c'});
-  hint('LB RB CHORD · Y ADD · HOLD Y DELETE · B BACK', W / 2, 227, {c: DIM, align: 'c'});
+  hintBar('◀▶ KEY · A NOTE · ▲▼ TRANSPOSE · X LIBRARY', 218.5, 12, W - 12); hintBar('LB RB CHORD · Y ADD · HOLD Y DELETE · B BACK', 230.5, 12, W - 12);   // (Build 78, the menu law) the hint bar, as on every page: the same words, the buttons drawn
 }
 /* THE CHORD LIBRARY, laid out the way chord books are: ROOT (the twelve keys in keyboard order, a black key under both of its names), FAMILY
    (triads → suspended → sixths and added notes → sevenths → ninths → elevenths → thirteenths → altered), CHORD (major first, then dominant,
@@ -4524,7 +4524,7 @@ function drawLib() {
   hi.text(fit(q.name.toUpperCase(), 126), 186, 168, {c: LIGHT});
   hi.text(fit(q.deg.join(q.deg.length > 5 ? ' ' : '  '), 126), 186, 182, {c: MID});
   { const sp = T.spellNotes(T.buildChord(S.libRoot, S.libQ, S.libRoot > 6 ? 36 : 48), keyCtx()); let ln = sp.join(q.iv.length > 5 ? ' ' : '  '); if (hi.textW(ln) > 126) ln = sp.join(' '); hi.text(ln, 186, 196, {c: WHITE, sc: Math.min(1, 126 / hi.textW(ln))}) }   // (a key's double flats take more room: one space between them where two do not fit, then a little smaller, never a sign cut off)
-  hint('◀▶ COLUMN · ▲▼ CHOOSE · A USE · B CANCEL', W / 2, 226, {c: MID, align: 'c'});
+  hintBar('◀▶ COLUMN · ▲▼ CHOOSE · A USE · B CANCEL', 229.5, 12, W - 12);   // (Build 78) the hint bar
 }
 function drawBoot(t) {
   const ph = S.boot.phase;
