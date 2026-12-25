@@ -53,4 +53,17 @@ mkdir -p $T/g/tests && cp $R/tests/audit.mjs $T/g/tests/ && cp -R $R/tests/audit
 whole=$(node $T/g/tests/audit.mjs --floors 2>&1); w=$?; rm -f $T/g/tests/audit/theory/*.js; empty=$(node $T/g/tests/audit.mjs --floors 2>&1); e=$?
 cp -R $R/tests/audit/theory/. $T/g/tests/audit/theory/; rm -f $T/g/tests/audit/state/M2.reload.json; gone=$(node $T/g/tests/audit.mjs --floors 2>&1); g=$?
 [ $w = 0 ] && print -r -- "$whole" | grep -q '^ok ' && [ $e = 1 ] && print -r -- "$empty" | grep -q 'theory (1 check' && [ $g = 1 ] && print -r -- "$gone" | grep -q 'state-M2 (the run is gone)' && say ok "the audit gate fails an area whose guards are gone and a run whose plan is gone (every run has a floor)" || say FAIL "the audit gate passes an area whose guards are gone (whole $w, emptied $e, a plan removed $g)"
+# (Build 78) THE APP'S OWN FILES WIN A TIE, on Android and on the iPhone: a downloaded copy is played only when it is strictly newer than the build, and one that is not is cleared away.
+# Where this machine has Java and Swift, each comparison itself is run, word for word as the app holds it
+miss=; grep -qF 'return newer(have, built); } catch (Exception e) { return false; } }' $J || miss="$miss liveIsNewer-is-not-strict"; grep -qF '{ if (!liveIsNewer()) wipe(new File(getFilesDir(), "www")); return; }' $J || miss="$miss an-equal-download-is-kept"
+JB=/opt/homebrew/opt/openjdk@17/bin; [ -x $JB/java ] || JB=${$(command -v java 2>/dev/null):h}; ran=
+if [ -z "$miss" ] && [ -n "$JB" ] && $JB/java -version >/dev/null 2>&1; then
+  { echo 'public class V {'; grep -F 'private static boolean newer(String x, String y)' $J; echo 'public static void main(String[] a) { String o = ""; for (String[] p : new String[][]{{"77","77"},{"78","77"},{"76","77"},{"","77"},{"77.1","77"},{"100","99"}}) o += newer(p[0], p[1]) ? "1" : "0"; System.out.print(o); } }'; } > $T/V.java
+  got=$($JB/java $T/V.java 2>/dev/null); [ "$got" = 010011 ] && ran=" (the comparison was run: the same number is not newer)" || miss="$miss newer()-answered-$got-not-010011"; fi
+I=$R/ios/Arpcade/App.swift; grep -qF '&& parts(built).lexicographicallyPrecedes(parts(have)) { return live.standardizedFileURL }' $I || miss="$miss iOS:root-is-not-strict"
+grep -qF '== version { if !parts(built).lexicographicallyPrecedes(parts(version)) { try? FileManager.default.removeItem(at: live) }; busy = false; return }' $I || miss="$miss iOS:an-equal-download-is-kept"
+if [ -z "$miss" ] && command -v swift >/dev/null 2>&1; then
+  { echo 'import Foundation'; echo 'enum L {'; grep -F 'static func parts(_ v: String) -> [Int]' $I; echo '}'; echo 'var o = ""; for (have, built) in [("arpcade-77","77"),("arpcade-78","77"),("arpcade-76","77"),("","77"),("arpcade-77.1","77"),("arpcade-100","99")] { o += L.parts(built).lexicographicallyPrecedes(L.parts(have)) ? "1" : "0" }; print(o, terminator: "")'; } > $T/P.swift
+  got=$(swift $T/P.swift 2>/dev/null); [ "$got" = 010011 ] && ran="$ran (and on the iPhone)" || miss="$miss iOS:parts()-answered-$got-not-010011"; fi
+[ -z "$miss" ] && say ok "Android and iPhone: an installed build plays its own files unless a strictly newer release was downloaded$ran" || say FAIL "a downloaded copy with the same build number hides the app's own files ($miss )"
 rm -rf $T; exit $bad

@@ -159,7 +159,7 @@ public class MainActivity extends Activity {
                 closePage(); if (soon) finishAndRemoveTask(); else if (front) recreate(); return true; }   // (Build 77) see THE PAGE'S OWN PROCESS TAKEN AWAY
             @Override public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest r) {
                 String u = r.getUrl().toString(), pre = "file:///android_asset/www/";
-                if (!liveOn || !liveMain.exists() || !u.startsWith(pre) || !liveIsNewer()) return null;   // the downloaded copy only if it is at least as new as the one built in
+                if (!liveOn || !liveMain.exists() || !u.startsWith(pre) || !liveIsNewer()) return null;   // the downloaded copy only if it is newer than the one built in
                 String rel = u.substring(pre.length()); int q = rel.indexOf('?'); if (q >= 0) rel = rel.substring(0, q); int h = rel.indexOf('#'); if (h >= 0) rel = rel.substring(0, h);
                 File f = new File(live, rel);
                 try { if (!f.getCanonicalPath().startsWith(live.getCanonicalPath()) || !f.isFile()) return null; return new WebResourceResponse(mime(rel), "utf-8", new FileInputStream(f)); } catch (Exception e) { return null; }
@@ -189,7 +189,7 @@ public class MainActivity extends Activity {
        (sw.js: VERSION + FILES); if it is newer than what this app last fetched, download every file into a fresh folder and swap it in
        only when ALL arrived. The next launch plays it. No internet or a half download: nothing changes. */
     private boolean liveIsNewer() { try { String have = getSharedPreferences("live", MODE_PRIVATE).getString("version", "").replace("arpcade-", ""), built = getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
-        String[] a = have.split("\\."), b = built.split("\\."); for (int i = 0; i < Math.max(a.length, b.length); i++) { int x = i < a.length && !a[i].isEmpty() ? Integer.parseInt(a[i]) : 0, y = i < b.length ? Integer.parseInt(b[i]) : 0; if (x != y) return x > y; } return true; } catch (Exception e) { return true; } }
+        return newer(have, built); } catch (Exception e) { return false; } }   // (Build 78) STRICTLY newer. The same number used to count as newer, so a download of release N went on hiding the files of an app N installed after it: a build put on the handheld for testing silently played the older files, and the owner's page never loaded
     private static String mime(String f) {
         f = f.toLowerCase();
         if (f.endsWith(".html")) return "text/html"; if (f.endsWith(".js")) return "text/javascript"; if (f.endsWith(".json") || f.endsWith(".webmanifest")) return "application/json";
@@ -212,7 +212,7 @@ public class MainActivity extends Activity {
             Matcher mv = Pattern.compile("VERSION = '([^']+)'").matcher(sw), mf = Pattern.compile("FILES = \\[([^\\]]+)\\]").matcher(sw);
             if (!mv.find() || !mf.find()) return;
             String version = mv.group(1); SharedPreferences p = getSharedPreferences("live", MODE_PRIVATE);
-            if (version.equals(p.getString("version", ""))) return;
+            if (version.equals(p.getString("version", ""))) { if (!liveIsNewer()) wipe(new File(getFilesDir(), "www")); return; }   // (Build 78) a download this build has caught up with is no longer played: cleared away
             // the website holds the release already built into this app (a fresh install): nothing to fetch — downloading it anyway cost the Nova
             // a 131 ms stall and an audio dropout in the middle of the launch animation (12-16, 2.39.0), and the reload after it restarted the intro
             try { String built = getPackageManager().getPackageInfo(getPackageName(), 0).versionName; if (!newer(version.replace("arpcade-", ""), built)) { p.edit().putString("version", version).apply(); wipe(new File(getFilesDir(), "www")); return; } } catch (Exception e) { }

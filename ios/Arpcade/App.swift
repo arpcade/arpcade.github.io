@@ -22,9 +22,10 @@ enum LiveUpdate {
     static var root: URL {
         if !enabled { return Bundle.main.resourceURL!.appendingPathComponent("www").standardizedFileURL }   // a store build plays only what is inside it
         let fm = FileManager.default, have = UserDefaults.standard.string(forKey: "liveVersion") ?? "", built = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0"
-        // the downloaded copy is used only if it is at least as new as the one built into the app (a fresh install never loses to an old download)
+        // the downloaded copy is used only if it is newer than the one built into the app (a fresh install never loses to an old download)
+        // (Build 78) STRICTLY newer, as on Android: the same number used to count, so a download of release N went on hiding the files of an app N installed after it
         if fm.fileExists(atPath: live.appendingPathComponent("index.html").path) && fm.fileExists(atPath: live.appendingPathComponent("js/main.js").path)
-            && !parts(have).lexicographicallyPrecedes(parts(built)) { return live.standardizedFileURL }
+            && parts(built).lexicographicallyPrecedes(parts(have)) { return live.standardizedFileURL }
         return Bundle.main.resourceURL!.appendingPathComponent("www").standardizedFileURL
     }
     static var busy = false
@@ -35,9 +36,9 @@ enum LiveUpdate {
         URLSession.shared.dataTask(with: req) { data, resp, _ in
             guard let data, (resp as? HTTPURLResponse)?.statusCode == 200, let text = String(data: data, encoding: .utf8),
                   let version = text.firstMatch(#"VERSION = '([^']+)'"#), let list = text.firstMatch(#"FILES = \[([^\]]+)\]"#) else { busy = false; return }
-            if UserDefaults.standard.string(forKey: "liveVersion") == version { busy = false; return }
-            // the website holds the release already built into this app (a fresh install): nothing to fetch (the Nova stalled mid-intro doing it, 12-16)
             let built = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0"
+            if UserDefaults.standard.string(forKey: "liveVersion") == version { if !parts(built).lexicographicallyPrecedes(parts(version)) { try? FileManager.default.removeItem(at: live) }; busy = false; return }   // (Build 78) a download this build has caught up with is cleared away
+            // the website holds the release already built into this app (a fresh install): nothing to fetch (the Nova stalled mid-intro doing it, 12-16)
             if !parts(built).lexicographicallyPrecedes(parts(version)) { UserDefaults.standard.set(version, forKey: "liveVersion"); try? FileManager.default.removeItem(at: live); busy = false; return }
             let files = list.matches(#"'([^']+)'"#).filter { $0 != "./" }
             // a file name is plain letters, digits, dots, dashes and folders — nothing that could climb out of the folder it is saved into
