@@ -1,0 +1,18 @@
+(async () => { try { const G = ARP.game, S = G.S, T = ARP.theory, tap = k => { G.press(k); G.release(k) }, keep = G.capture(), pc = m => ((m % 12) + 12) % 12; if (S.screen === 'boot') G.enterPlay(); if (S.playing) tap('select');
+  /* (Build 77) PAD with AUTO on: a floor that will be held past its chord is chosen against every chord it will meet (it sat a half step under a note of the later chords); a floor that stays under its own chord is the chord's own, as before */
+  const bad = []; let floors = 0, sets = 0, kept = ''; try { G.applyFactory(G.factory.find(f => f.eng === 2)); if (S.playing) tap('select'); Object.assign(S, {src: 0, user: false, pattern: 0, rate: 1, bass: 1});
+    const C = G.ctls('CHORDS'), cKey = C.find(c => c.n === 'KEY'), cMode = C.find(c => c.n === 'MODE'), cProg = C.find(c => c.n === 'PROGRESSION'), cBars = C.find(c => c.k === 'cbars'), set = (c, i) => { const old = c.get(); c.put(i); if (c.done) c.done(old) };
+    const walk = bars => { const L = G.bass.lanes(), mul = ARP.arp.RATES[S.rate].mul, perBar = Math.round(L.grid / mul), tick = 60 / S.bpm / (L.grid === 12 ? 3 : 4), step = tick * mul, rows = []; let st = null, cb = 0, cur = null; S.slot = 0;
+      for (let n = 0; n < bars * perBar; n++) { if (n % perBar === 0 && S.auto && S.slots.length > 1 && n > 0 && ++cb >= G.barsOf(S.slot)) { cb = 0; S.slot = (S.slot + 1) % S.slots.length }   // the chords stepped as schedule() steps them
+        st = G.bass.step(n, n * step, L, mul, perBar, tick, st, () => true, m => { cur = m }, S.auto && S.slots.length > 1 ? G.barsOf(S.slot) - cb : undefined); if (n % perBar === 0) rows.push({slot: S.slot, m: cur, j: st && st.j}) } S.slot = 0; return rows };
+    for (const mode of [0, 1]) { set(cMode, mode); const progs = T.progsFor(mode);
+      for (let pi = 0; pi < progs.length; pi++) for (const key of [0, 9, 4]) { set(cKey, key); set(cProg, pi + 1); const own = S.cbars.slice();
+        for (const h of [0, 1, 2, 3]) { if (h === 0) { S.cbars = own.slice(); S.auto = true } else cBars.put(h);
+          for (const mv of [1, 2, 3, 4, 5]) { S.bmv = mv; sets++; const rows = walk(64); let n = 0, ex = '', rt = -1;   // (rt: the root the round stands on; the root itself, or its octave, held under later chords is the written design, not this check)
+            rows.forEach((r, b) => { if (!r.j) rt = pc(r.m); if (r.m != null && r.j > 0 && pc(r.m) !== rt && new Set(S.slots[r.slot].map(pc)).has(pc(r.m + 1))) { n++; if (!ex) ex = 'bar ' + (b + 1) + ' bass ' + r.m + ' under ' + S.slots[r.slot].join(' ') } });
+            if (n) { floors += n; if (bad.length < 5) bad.push((mode ? 'minor ' : 'major ') + progs[pi].name + ' key ' + key + ' bars ' + (h ? [1, 2, 4][h - 1] : 'own') + ' MOVES ' + [0, 1, 2, 4, 8, 16][mv] + ': ' + n + ' bars a half step under (' + ex + ')') } } } } }
+    set(cMode, 0); set(cKey, 0); set(cProg, 1); cBars.put(2); S.bmv = 1; const r = walk(8), names = S.slots.map(s => s.map(pc).join('.')); kept = r.map(q => pc(q.m)).join(' ');   // I V vi IV, two bars a chord, MOVES 1 BAR: each floor stays under its own chord and is the chord's own (under G the sixth below, E)
+    if (pc(S.slots[1][0]) === 7 && pc(r[3].m) !== 4) bad.push('I V vi IV at 2 bars a chord, MOVES 1 BAR: under G the floor is ' + pc(r[3].m) + ', not its own sixth below E (4): ' + kept + ' / ' + names.join(' '))
+  } finally { G.loadPatch(keep) }
+  return (bad.length ? 'FAIL ' : 'ok ') + 'B77 PAD with AUTO on: no floor a half step under a chord it is held through (' + floors + ' bars in ' + sets + ' settings) · a floor under its own chord stays the chord\'s own (' + kept + ')' + (bad.length ? ': ' + bad.join(' · ') : '')
+} catch (e) { return 'FAIL B77 pad-floor-auto threw: ' + String(e && e.stack || e).slice(0, 260) } })()
