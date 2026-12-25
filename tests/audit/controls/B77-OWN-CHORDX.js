@@ -1,0 +1,16 @@
+(async()=>{try{const G=ARP.game,S=G.S,M=G.menu,bad=[],fr=n=>new Promise(r=>{let i=0;const f=()=>++i>=(n||2)?r():requestAnimationFrame(f);requestAnimationFrame(f)}),tap=k=>{G.press(k);G.release(k)},idx=k=>M.findIndex(m=>m.k===k);
+if(!ARP.owner)return 'ok X on the chord cards while a TEST is changed (Build 77): the owner\'s build only, nothing to check in this one (it answers FAIL there when X is named twice)';
+const page=(k,n)=>{S.naming=null;S.pickList=null;S.recipe=false;S.editing=false;S.held=null;S.screen='menu';S.menuIdx=idx(k);S.mlv=0;if(n!==undefined){tap('a');S.ctl=G.ctls(k).findIndex(c=>c.n===n)}},hint=async()=>{S.toastUntil=0;await fr(3);const h=ARP.hints();return h.length?h[h.length-1]:{s:'',cut:0}};
+if(S.screen==='boot')G.enterPlay();const was={screen:S.screen,menu:[S.menuIdx,S.mlv,S.ctl],playing:S.playing};if(S.test)return 'FAIL B77-OWN-CHORDX a TEST was left on by an earlier check';
+page('ENGINE','ENGINE');tap('x');await fr(3);if(!S.test)return 'FAIL B77-OWN-CHORDX could not switch a TEST on';
+/* the TEST changed (one more step of COMPLEXITY) and two chords under it: the chord cards' own X is BARS */
+const cx0=S.cx;S.cx=cx0%8+1;S.src=0;S.progIdx=-1;S.progSig='';S.slots=[[57,60,64],[53,57,60]];S.orders=[[],[]];S.cbars=[];S.slot=0;S.cfocus=null;S.tsUntil=0;
+page('CHORDS','EDIT');let h=await hint();if(h.s!=='◀▶ CHORD · A EDIT · X BARS · Y HEAR · ▲▼ MOVE')bad.push('the chord cards read "'+h.s+'"');if(h.cut)bad.push('the chord cards\' line is cut by '+h.cut+' words');if((h.s.match(/(^| )X /g)||[]).length>1)bad.push('the line names X twice');
+S.toast='';S.toastUntil=0;tap('x');if(!S.editing||(G.ctls('CHORDS')[S.ctl]||{}).k!=='cbars')bad.push('X on a chord card did not open its BARS (it said "'+S.toast+'")');if(S.editing)tap('b');S.editing=false;if(S.tsUntil>0){tap('b');S.tsUntil=0}
+/* every other box of the page still offers X SAVE TEST, and X asks */
+page('CHORDS','KEY');h=await hint();if(!/X SAVE TEST/.test(h.s))bad.push('CHANGES › KEY during a changed TEST reads "'+h.s+'" (X SAVE TEST is gone)');S.toast='';S.toastUntil=0;tap('x');if(!/X AGAIN TO SAVE/.test(S.toast))bad.push('X on KEY did not ask to save ("'+S.toast+'")');tap('b');
+/* one chord: no X BARS, so X is SAVE TEST on the card too */
+S.tsUntil=0;S.test.skip=null;S.slots=[[57,60,64]];S.orders=[[]];S.slot=0;S.cfocus=null;page('CHORDS','EDIT');h=await hint();if(/X BARS/.test(h.s)||!/X SAVE TEST/.test(h.s))bad.push('one chord: the card reads "'+h.s+'" (want X SAVE TEST, no X BARS)');
+S.cx=cx0;S.tsUntil=0;page('ENGINE','ENGINE');await fr(2);tap('x');await fr(2);if(S.test){tap('b');S.tsUntil=0;tap('x');await fr(2)}if(S.test)bad.push('the check could not switch the TEST off again');
+S.toast='';S.toastUntil=0;S.editing=false;[S.menuIdx,S.mlv,S.ctl]=was.menu;S.screen=was.screen==='boot'?'play':was.screen;if(S.playing!==was.playing){S.screen='play';tap('select');S.screen=was.screen==='boot'?'play':was.screen}
+return (bad.length?'FAIL '+bad.join('; '):'ok')+' X on the chord cards while a TEST is changed (Build 77, the owner\'s build): the line names X once (X BARS), X opens the chord\'s BARS, nothing is cut; the page\'s other boxes still offer X SAVE TEST'}catch(e){return 'FAIL B77-OWN-CHORDX the check itself broke: '+(e&&e.stack||e)}})()
