@@ -32,4 +32,9 @@ grep -qF 'private void js(String code) { if (web == null) return;' $J || miss="$
 # (Build 77) THE GAME ALONE ON THE SCREEN AFTER A SLEEP: Android's bars are hidden through the system's own controller, asked for again a moment after every return, and again whenever the system shows them
 miss=; grep -qF 'hide(android.view.WindowInsets.Type.systemBars())' $J || miss="$miss the-controller"; grep -q 'onResume().*postDelayed(this::hideBars' $J || miss="$miss again-after-the-return"; grep -q 'setOnSystemUiVisibilityChangeListener(.*postDelayed(this::hideBars' $J || miss="$miss again-when-the-system-shows-them"
 [ -z "$miss" ] && say ok "Android: the status icons and the navigation pill are hidden again after the handheld wakes" || say FAIL "Android: after a sleep and wake the system's bars can stay over the game (hideBars lacks:$miss)"
+# (Build 77) NOTHING STAYS HELD: a controller that drops out, or a window that loses the focus without a pause, lets go of sticks, hat and triggers as the pause does;
+# a Back swipe (a virtual device) is never announced as the controller
+miss=; grep -qF 'private void letGo() { hatX = 0; hatY = 0; trigL = false; trigR = false; js("ARP.native.reset()"); }' $J || miss="$miss letGo()"; grep -q 'onInputDeviceRemoved(int id) {.*letGo();' $J || miss="$miss a-controller-removed"
+grep -q 'onWindowFocusChanged(boolean f) {.*else letGo();' $J || miss="$miss the-focus-lost"; grep -qF 'if (e.getDevice() != null && !e.getDevice().isVirtual()) {' $J || miss="$miss a-virtual-device-announced"
+[ -z "$miss" ] && say ok "Android: a controller dropping out or a lost window focus lets go of everything held; a Back swipe is not taken for the controller" || say FAIL "Android: a stick, hat or trigger can stay held (MainActivity lacks:$miss)"
 rm -rf $T; exit $bad

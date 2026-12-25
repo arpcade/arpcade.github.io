@@ -171,7 +171,7 @@ public class MainActivity extends Activity {
         web.loadUrl("file:///android_asset/www/index.html?" + (phone ? "native&ios" : "nova&native"));
         ((android.hardware.input.InputManager) getSystemService(INPUT_SERVICE)).registerInputDeviceListener(padWatch = new android.hardware.input.InputManager.InputDeviceListener() {
             @Override public void onInputDeviceAdded(int id) { sorted.delete(id); applyPad(); }
-            @Override public void onInputDeviceRemoved(int id) { sorted.delete(id); applyPad(); }
+            @Override public void onInputDeviceRemoved(int id) { sorted.delete(id); letGo(); applyPad(); }
             @Override public void onInputDeviceChanged(int id) { sorted.delete(id); lastPad = Integer.MIN_VALUE; applyPad(); }
         }, null);
         final android.database.ContentObserver flip = flipWatch = new android.database.ContentObserver(new android.os.Handler(android.os.Looper.getMainLooper())) {
@@ -240,7 +240,11 @@ public class MainActivity extends Activity {
         if (android.os.Build.VERSION.SDK_INT >= 30) { android.view.WindowInsetsController c = getWindow().getInsetsController();
             if (c != null) { c.setSystemBarsBehavior(android.view.WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE); c.hide(android.view.WindowInsets.Type.systemBars()); } }
     }
-    @Override public void onWindowFocusChanged(boolean f) { super.onWindowFocusChanged(f); if (f) hideBars(); }
+    @Override public void onWindowFocusChanged(boolean f) { super.onWindowFocusChanged(f); if (f) hideBars(); else letGo(); }
+    /* (Build 77) NOTHING STAYS HELD. When a controller drops out, or a system panel takes the window's focus, Android sends key-ups for the held buttons but no
+       closing move for a stick, a hat d-pad or an analog trigger: the last lean stayed (SWIRL leaning by itself, an arrow repeating in the menu, a punch held on) until
+       the next movement of any pad. Both moments now let go of everything, as the pause always has (onPause) */
+    private void letGo() { hatX = 0; hatY = 0; trigL = false; trigR = false; js("ARP.native.reset()"); }
     static boolean alive = false;   // a game is open in this process
     /* (Build 77) QUIT ENDS THE GAME. Android keeps this app's process after QUIT, and the page went on living in it: its timers ran, its sound system stayed
        allocated, and the next open started a second game beside it (one more with every QUIT). Now what onCreate set up is taken down here: both watchers are
@@ -319,7 +323,7 @@ public class MainActivity extends Activity {
         }
         if (e.getRepeatCount() > 0) return true;           // the game does its own key repeat
         int dev = e.getDeviceId();
-        if (e.getDevice() != null) {   // (Build 62) a by-letter device is turned back into places; the game learns where this device prints A
+        if (e.getDevice() != null && !e.getDevice().isVirtual()) {   // (Build 62) a by-letter device is turned back into places; the game learns where this device prints A. (Build 77) Never a virtual device: a Back swipe was announced as the controller, and the layout changed until the next real press
             if (!sorted.get(dev, false)) sortPad(dev);
             if (s <= 3 && byLetter.get(dev, false)) s = new int[]{1, 0, 3, 2}[s];
             if (dev != lastPad) { lastPad = dev; js("ARP.native.pad&&ARP.native.pad('" + printOf.get(dev, "") + "','" + nameOf.get(dev, "") + "')"); }
