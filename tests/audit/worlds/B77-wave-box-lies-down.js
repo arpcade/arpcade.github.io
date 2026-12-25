@@ -1,0 +1,12 @@
+(async()=>{const G=ARP.game,S=G.S,au=G.au,bad=[],P=ARP.gfx.Hi.prototype,of=P.frame,fr=n=>new Promise(r=>{let i=0;const f=()=>++i>=(n||2)?r():requestAnimationFrame(f);requestAnimationFrame(f)}),tap=k=>{G.press(k);G.release(k)};if(S.screen==="boot")G.enterPlay();if(S.playing){S.screen="play";tap("select")}
+/* (Build 77) the wave box at the top of the play screen lies down with the level cells: a tail nobody hears (48 dB down and less) was lifted to most of the glass for 4 to 8 s after SELECT stopped the music. A soft sound still fills two thirds of it (his 12-24 ask) */
+let hi=null,ys=[],g=null,ol=null,own=false,amp=0,pts=0;const an=au.analyser,said=[];
+try{if(!an)bad.push('no analyser to read');else{P.frame=function(){hi=this;return of.apply(this,arguments)};S.screen='play';S.mlv=0;await fr(3);P.frame=of;if(!hi)bad.push('the play screen drew no frame');else{
+ g=hi.ctx;own=Object.prototype.hasOwnProperty.call(g,'lineTo');ol=g.lineTo;g.lineTo=function(x,y){if(S.screen==='play'&&x>133&&x<187&&y>5&&y<22){ys.push(y);pts++}return ol.apply(this,arguments)};
+ an.getFloatTimeDomainData=buf=>{for(let i=0;i<buf.length;i++)buf[i]=amp*Math.sin(i/64*2*Math.PI)};
+ const tall=async(a,n)=>{amp=a;const p0=pts;for(let i=0;i<1500&&pts<p0+176*n;i++)await fr(1);ys=[];await fr(3);return ys.length?Math.max(...ys)-Math.min(...ys):-1};   /* n: how many times the wave is drawn first (the glass holds its loudest moment and lets it fall 3 % a drawing) */
+ const loud=await tall(.5,3),soft=await tall(.05,95),tail=await tall(.004,105);said.push('soft '+soft.toFixed(1),'loud '+loud.toFixed(1),'a tail 48 dB down '+tail.toFixed(2));
+ if(soft<0)bad.push('no wave was drawn in the box (nothing measured)');else{if(soft<8)bad.push('a soft sound (26 dB down) stands '+soft.toFixed(1)+' units tall in the glass (want two thirds of it, 8.4)');if(!(loud>soft))bad.push('a loud sound stands no taller than a soft one');if(tail>.8)bad.push('a tail 48 dB down, which the level cells do not show, still stands '+tail.toFixed(1)+' units tall')}}}
+}catch(e){bad.push('threw '+(e&&e.message||e))}
+finally{P.frame=of;if(an)delete an.getFloatTimeDomainData;if(g){if(own)g.lineTo=ol;else delete g.lineTo}S.screen='play';S.mlv=0;await fr(40)}
+return (bad.length?'FAIL '+bad.join('; '):'ok')+' THE WAVE BOX LIES DOWN WITH THE LEVEL (Build 77): a tail 48 dB down is a still line, a soft sound still fills two thirds of the glass and a loud one more ('+said.join(', ')+')'})()
