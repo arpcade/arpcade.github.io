@@ -16,8 +16,8 @@ const HOME = (() => {
   const REF_W = 960, REF_H = 720;           // design reference; everything scales from here
   const C = {
     // (Build 65, Zac 12-18: the milky home background clashed with the flat worlds) bg: the worlds' own black
-    bg: '#000000', cream: '#EEEADC', orange: '#FB5701',
-    tagline: '#A19E92', byline: '#8E8B80', flash: '#FFF8EC',
+    bg: '#000000', cream: '#F2F2F2', orange: '#FB5701',
+    tagline: '#9A9A9A', byline: '#8A8A8A', flash: '#FFFFFF',   // (Build 78, Zac 12-25: "make it the game's white and grey") the letters and the flash white, the tagline and byline neutral grey (they were warm cream: #EEEADC, #A19E92, #8E8B80, #FFF8EC)
   };
   const CX = 0.5 * REF_W, CY = 0.5 * REF_H;
   const HALO = 184, K = 138, TICK_IN = HALO + 6;
@@ -203,7 +203,7 @@ const HOME = (() => {
     }
     if (live > 0) {
       ctx.globalAlpha = live;
-      ctx.fillStyle = C.bg; ctx.strokeStyle = 'rgba(238,234,220,0.6)'; ctx.lineWidth = LW(1);
+      ctx.fillStyle = C.bg; ctx.strokeStyle = 'rgba(242,242,242,0.6)'; ctx.lineWidth = LW(1);   // (Build 78) the cream written out here too, now the white
       ctx.beginPath(); ctx.arc(CX - HALO, CY, 6, 0, Math.PI * 2); ctx.moveTo(CX + HALO + 6, CY); ctx.arc(CX + HALO, CY, 6, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
       ctx.fillStyle = C.cream;
       ctx.beginPath(); ctx.arc(CX - HALO, CY, 2, 0, Math.PI * 2); ctx.moveTo(CX + HALO + 2, CY); ctx.arc(CX + HALO, CY, 2, 0, Math.PI * 2); ctx.fill();
