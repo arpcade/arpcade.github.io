@@ -2546,7 +2546,7 @@ function octToggle(r) { if (S.octLock && r >= 0 && r < 3) S.octLock[r] = null; i
 /* ── THE SOUND LAB (2.45) ── 99 experiments (js/lab.js), 33 per engine. Choosing one makes it the sound its engine plays (any other sound choice
    ends it); ◀▶ rates it 0–10; the ratings stay on the device (they are read back to pick the keepers). */
 const LAB_KEY = 'arpcade.lab.ratings';
-let labRate = (() => { try { const o = JSON.parse(localStorage.getItem(LAB_KEY) || '{}'); return o && typeof o === 'object' ? o : {} } catch (e) { return {} } })();
+let labRate = (() => { try { const o = JSON.parse(localStorage.getItem(LAB_KEY) || '{}'), r = {}; if (o && typeof o === 'object' && !Array.isArray(o)) for (const k in o) if (/^\d+$/.test(k) && typeof o[k] === 'number' && Number.isFinite(o[k])) r[k] = Math.max(0, Math.min(10, o[k])); return r } catch (e) { return {} } })();   // (Build 77) checked as the ratings below are: only a table of patch numbers with ratings 0–10 (a list was copied onto the sounds, a key that is no number could stop ARP.ratings)
 const labStore = () => { try { localStorage.setItem(LAB_KEY, JSON.stringify(labRate)) } catch (e) {} try { dispatchEvent(new CustomEvent('arp-rate')) } catch (e) {} };
 /* RATING EVERYTHING (Build 65: a rating right there in the app, as in the LAB, so that everything can be weighed, the fat trimmed and the
    engine sounds chosen): every ENGINE sound and every FACTORY
