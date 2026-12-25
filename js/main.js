@@ -4598,6 +4598,7 @@ function watchAc(ac) { if (!ac) return; A.log('audio ' + ac.state, {sr: ac.sampl
 let rebErr = '';
 function rebuildAudio(why, lead) { const was = au.ac && au.ac.state; A.log('SOUND REBUILT', {why, was}); logFlush();
   const bt = S.screen === 'boot' && (S.boot.phase === 'intro' || S.boot.phase === 'title') ? bootTime() : null;   // (Build 67 audit) the title's own time, carried over to the new clock (it fell back to zero: a black title, then the whole launch again)
+  punchesOff(); octP = null;   // (Build 77) every punch is let go first, and OCTAVE JUMP's times go with the old clock: A stayed lit with no button down, and when the new clock reached the old press time the notes leapt an octave by themselves
   try { au.rebuild() } catch (e) { A.log('ERROR rebuild', String(e)); if (rebErr !== String(e)) { rebErr = String(e); console.error('ARPCADE rebuild: ' + rebErr) } if (!au.dead) toast('PRESS ANY BUTTON FOR SOUND'); return }
   if (bt !== null) { S.boot.handles = []; S.boot.bed = null; S.boot.t0 = au.ac ? au.heard() - bt : 0; S.boot.wall0 = nowS() - bt }
   arc.notes.length = 0; arc.bars.length = 0; arc.ghosts.length = 0; arc.lastT = arc.dryT = -9; arc.mp = -1; /* (Build 67 audit) and all it remembered on the old clock: the road stayed empty until the new clock caught the old one up */   // (Build 66 audit) ARCADE's chart belonged to the old clock
