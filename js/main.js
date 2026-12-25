@@ -3123,6 +3123,7 @@ function pgPickList() { const P = S.pickList, ns = P.bass ? SND_ORDER[0].length 
 function plWatch() { if (S.pickList && !(S.screen === 'menu' && S.mlv === 1 && MENU[S.menuIdx] && (S.pickList.bass ? MENU[S.menuIdx].k === 'RANGE' && S.engine !== 0 : MENU[S.menuIdx].k === 'DIRECTION'))) S.pickList = null }
 function menuBumper(k, it) { const cs = ctlsOf(it), by = n => cs.find(q => q.n === n), left = k === 'l2' || k === 'l', d = k === 'l2' ? -1 : 1, pick = (c, v) => { if (c && c.get() !== v) applyStep(c, v - c.get()) };
   if (it.k === 'SAVES') { S.bank = 1 - S.bank; S.replaceUntil = 0; return }
+  if (it.k === 'EFFECTS') { if (left) applyStep(FX_TAB, d); return }   // (Build 78) LT · LB step the six kinds from anywhere on the page, the focus staying on the same dial
   if (it.k === 'ENGINE') { if (left) { const c = by('ENGINE'); if (c) applyStep(c, d) } else pick(by('VOICE'), k === 'r' ? 0 : 1); return }
   if (it.k === 'CHORDS' && !S.src) { if (left) { const c = by('KEY'); if (c) applyStep(c, d) } else pick(by('MODE'), k === 'r' ? 0 : 1) } }
 function applyStep(c, d) { if (c.dead && c.dead()) { toast(c.dead()); return } const n = c.count(), old = c.get(); let nx = c.stop ? clamp(old + d, 0, n - 1) : ((old < 0 ? 0 : old) + d + n) % n; if (nx === old && c.stop) return; let q = nx; for (let g = 0; c.skip && c.skip(q) && g < n; g++) { const z = c.stop ? clamp(q + d, 0, n - 1) : (q + d + n) % n; if (z === q) break; q = z } if (c.skip && q !== nx && !c.skip(q) && (!c.ok || c.ok(q))) nx = q;   // (Build 75) passed over: an octave another keyboard holds
