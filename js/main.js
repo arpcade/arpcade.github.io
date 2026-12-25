@@ -3843,7 +3843,11 @@ function pgRange(L) {   // (Build 62, the menu law · 09-Range) three keyboards 
     hi.text('BASS', PX + 13.5, y + ty, {c: on ? LIGHT : DIM, sc: .61, track: .65}); hi.text(BASS_MODES[S.bass], PX + 13.5, y + ty + 8.3, {c: on ? (grab ? EMB : WHITE) : DIM, sc: S.bass === 3 ? .84 : .96, track: .5});
     if (dial) { const w = S.bass === 1 ? BASS_MOVES[S.bmv] : BASS_LINES[S.bln]; hi.frame(PX + 48.5, y, 42, h, HD); hi.text(S.bass === 1 ? 'MOVES' : 'LINE', PX + 54, y + ty, {c: LIGHT, sc: .61, track: .65}); hi.text(w, PX + 54, y + ty + 8.8, {c: g2 ? EMB : WHITE, sc: Math.min(.8, .8 * 32 / hi.textW(w, .8)), track: .3}) }
     const x0 = dial ? 93.5 : 48.5; hi.frame(PX + x0, y, 193 - x0, h, HD); keyboard(PX + x0 + 4.5, y + ky, dial ? 5 : 8, kh, 24, new Set(pcs.map(m => 24 + pcOf(m))), bm < 0 ? -1 : 24 + pcOf(bm), on, 1);
-    const nm = slotName(0, S.bassSnd), sx = dial ? 138.5 : 116, sc = Math.min(.72, .72 * (189 - sx) / hi.textW(nm, .72)); hi.text('SOUND', PX + sx, y + ty, {c: on ? LIGHT : DIM, sc: .61, track: .65}); hi.text(nm, PX + sx, y + ty + 9, {c: on ? WHITE : DIM, sc, track: .3}) }
+    const nm = slotName(0, S.bassSnd), sx = dial ? 138.5 : 116, fit = w => Math.min(.72, .72 * (189 - sx) / hi.textW(w, .72)), sc = fit(nm), sp = nm.split(' '); let k = 0;
+    /* (Build 77) a name that does not fit its frame as it is really drawn (a small screen draws no caption under .74, and the letters' spacing counts) is written on two lines, in place of the word SOUND: eight of the 33 ran out of the frame beside MOVES or LINE */
+    if (sp.length > 1 && nm.length * (6 * hi.scOf(sc) + .3) - hi.scOf(sc) > 191.5 - sx) { const lg = i => Math.max(sp.slice(0, i).join(' ').length, sp.slice(i).join(' ').length); k = 1; for (let i = 2; i < sp.length; i++) if (lg(i) < lg(k)) k = i }
+    if (k) [sp.slice(0, k).join(' '), sp.slice(k).join(' ')].forEach((w, i) => hi.text(w, PX + sx, y + ty + i * 9, {c: on ? WHITE : DIM, sc: fit(w), track: .3}));
+    else { hi.text('SOUND', PX + sx, y + ty, {c: on ? LIGHT : DIM, sc: .61, track: .65}); hi.text(nm, PX + sx, y + ty + 9, {c: on ? WHITE : DIM, sc, track: .3}) } }
   /* how many notes the chord has | how many the arp is playing across the keyboards, mirrored about a hairline */
   const P = pool(), nc = String(new Set(chord.map(m => m % 12)).size), np = String(P.length), cy = PY + (four ? 127.5 : 122.5);
   hi.uline(PC, cy - 8.5, PC, cy + 8.5, HAIR);
