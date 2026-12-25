@@ -1364,7 +1364,9 @@ function shaped(eng, snd, sh, e0) { sh = sh || DEF_SHAPE; const e = e0 || ENV[en
    the NOTE ITSELF, not only the fade behind it: at 5 a note lasts as long as the pattern asks (GATE); turning down it shrinks, evenly, to a tiny blip
    at 0 — about 30 ms, a little longer on the lowest notes so that they still speak — with the 15 ms hard stop behind it. A slow ATTACK no longer
    stretches a note either (see the voice in synth.js): notes keep their place and their length whatever the dials say. */
-function holdFor(dur, sh, f) { const tail = ((sh || DEF_SHAPE)[3] - 5) / 5; if (tail >= 0) return dur; const tiny = Math.max(.03, Math.min(.055, 2.5 / Math.max(20, f || 440))); return dur <= tiny ? dur : dur * Math.pow(tiny / dur, -tail) }
+/* (Build 78, Zac 12-25: "all dials need to do something") at TAIL 0 the blip still follows GATE, as at TAIL 1 (a fifth of a power of the note's length), only shorter:
+   it was the same blip whatever GATE asked for. A note of a quarter second keeps the blip it had; shorter notes a shorter one, longer a longer one, never longer than the note */
+function holdFor(dur, sh, f) { const tail = ((sh || DEF_SHAPE)[3] - 5) / 5; if (tail >= 0) return dur; const tiny = Math.max(.03, Math.min(.055, 2.5 / Math.max(20, f || 440))); if (tail <= -1) return Math.min(dur, tiny * Math.pow(dur / .25, .2)); return dur <= tiny ? dur : dur * Math.pow(tiny / dur, -tail) }
 /* per-sound loudness trim (dB), measured so every sound sits at the same level */
 const TRIM = [[-4.72, -0.67, -5.4, -9.3, -7.4, -2.4, 0, -0.8, -4.1, 0, 0, 0, 0], [5.0, -0.76, 2.66, 3.0, -3.6, 1.4, .8, -2.6, .8, 0, 0, 0, 0], [14, 3.35, 6.9, 16.0, -0.1, 7.8, .8, 3.8, 2.9, 0, 0, 0, 0]].map(r => r.map(db => Math.pow(10, db / 20)));   // 2.21 + 2.26: each new sound measured (offline render, RMS of the middle) to sit level with the engine's originals; the two subs 2 dB over, as low sine reads quieter than it measures
 const VOWEL = [[300, 870], [460, 850], [620, 1000], [730, 1250], [560, 1800]];   // CHOIR HAZE: oo → oh → ah → eh as TONE turns up
