@@ -110,12 +110,15 @@ Audio.prototype.now = function () { return this.ac ? this.ac.currentTime : perfo
    the echoes stand on the new grid right away. A change asked for during a fade waits for its end (only the latest is kept). While nothing changes the
    second line is multiplied by exactly 0: the sound is the one it always was */
 const LINE_X = .04, EQP = [0, 1].map(up => Float32Array.from({length: 65}, (_, i) => { const u = i / 64, k = u * u * (3 - 2 * u) * Math.PI / 2; return up ? Math.sin(k) : i === 64 ? 0 : Math.cos(k) }));
-function echoLine(ac, max, v) { const i = ac.createGain(), o = ac.createGain(), d = [0, 1].map(() => ac.createDelay(max)), g = d.map((n, k) => { const q = ac.createGain(); q.gain.value = k ? 0 : 1; n.delayTime.value = v; i.connect(n); n.connect(q); q.connect(o); return q });
+/* (Build 78, Zac 12-25) long: a second pair of lines that long, fed the same all along, for a time the first pair cannot hold (DELAY's TIME x1.5 and x2 under 62 BPM).
+   The first pair is the very one it was, so every time it can hold is heard sample for sample as before; the pair not heard is multiplied by exactly 0 */
+function echoLine(ac, max, v, long) { const i = ac.createGain(), o = ac.createGain(), d = [0, 1].map(() => ac.createDelay(max)).concat(long ? [0, 1].map(() => ac.createDelay(long)) : []), g = d.map((n, k) => { const q = ac.createGain(); q.gain.value = k ? 0 : 1; n.delayTime.value = v; i.connect(n); n.connect(q); q.connect(o); return q });
   const L = {i, o, d, g, cur: 0, s: 0, e: 0, delayTime: {value: v},
-    set(v, t) { if (t < .05) { for (const n of d) { n.delayTime.cancelScheduledValues(0); n.delayTime.value = v } L.delayTime.value = v; return }   // (the very start of a render: simply set)
+    set(v, t) { const far = !!long && v > max - .1, w = far ? (L.cur > 1 ? L.cur : 2) : L.cur > 1 ? 0 : L.cur;   // (Build 78) far: only the long pair holds it
+      if (t < .05) { for (const n of d) { n.delayTime.cancelScheduledValues(0); n.delayTime.value = v } L.delayTime.value = v; if (w !== L.cur) { for (const [q, x] of [[L.cur, 0], [w, 1]]) { g[q].gain.cancelScheduledValues(0); g[q].gain.value = x } L.cur = w } return }   // (the very start of a render: simply set)
       if (Math.abs(v - L.delayTime.value) < 1e-7) return; L.delayTime.value = v;
-      if (t + .006 < L.s) { const p = d[L.cur].delayTime; p.cancelScheduledValues(L.s); p.setValueAtTime(v, L.s); return }   // its fade has not begun: only where it goes changes
-      const s = Math.max(t, L.e), a = L.cur, b = 1 - a; d[b].delayTime.setValueAtTime(v, s);
+      if (t + .006 < L.s && (L.cur > 1) === far) { const p = d[L.cur].delayTime; p.cancelScheduledValues(L.s); p.setValueAtTime(v, L.s); return }   // its fade has not begun: only where it goes changes
+      const s = Math.max(t, L.e), a = L.cur, b = far ? (a === 2 ? 3 : 2) : a === 0 ? 1 : 0; d[b].delayTime.setValueAtTime(v, s);
       /* the audio clock runs on while this is being asked (on a handheld in jumps of a whole buffer), and a fade asked for in the past begins at the clock's own
          "now": later than s. A next one planned 3 ms after s + 40 then stood inside it, and the browser refuses that with an error, which stopped a preset half-way
          through loading. So the end is counted from the clock as it reads AFTER the asking, plus a buffer; refused all the same: straight to the new line */
@@ -251,7 +254,7 @@ Audio.prototype.wire = function (offline) { this.lv = {}; this.dl = {}; this.hel
     DUCK_MONO = new Float32Array(1025).map((_, i) => -.96 * Math.tanh(14 * Math.max(0, i / 512 - 1)));   // (Build 64, Zac 12-18 on LOW TIDE DUB: "it says mono, but ... when I hear multiple octaves hit at the same time, it is mud") a mono bass: the echoes all but vanish while a note sounds and bloom in the gaps — one note at a time, the echo answering between
   const warm = hz => { const hp = ac.createBiquadFilter(), lp = ac.createBiquadFilter(), sh = ac.createWaveShaper(); hp.type = 'highpass'; hp.frequency.value = 250; hp.Q.value = .5; lp.type = 'lowpass'; lp.frequency.value = hz; lp.Q.value = .5; sh.curve = SOFT; hp.connect(lp); lp.connect(sh); return {i: hp, o: sh, lp} };
   const duck = () => { const ab = ac.createWaveShaper(), env = ac.createBiquadFilter(), dk = ac.createWaveShaper(), gn = g(1); ab.curve = ABS; env.type = 'lowpass'; env.frequency.value = 6; env.Q.value = .5; dk.curve = DUCK; ab.connect(env); env.connect(dk); dk.connect(gn.gain); return {key: ab, gn, dk} };   // the dry sound's level, smoothed, pulls the echoes' gain down
-  { const inp = g(1), d = echoLine(ac, 4, this.step() * 8), w = warm(3400), fb = g(.45), du = duck(), wide = ac.createDelay(.05), pl = ac.createStereoPanner(), pr = ac.createStereoPanner(), out = g(1);
+  { const inp = g(1), d = echoLine(ac, 4, this.step() * 8, 6.1 /* (Build 78) room for a half note times TIME's 2 at 40 BPM, 6 s */), w = warm(3400), fb = g(.45), du = duck(), wide = ac.createDelay(.05), pl = ac.createStereoPanner(), pr = ac.createStereoPanner(), out = g(1);
     inp.connect(d.i); d.o.connect(w.i); w.o.connect(fb); if (offline) fb.connect(d.i);
     w.o.connect(du.gn); du.gn.connect(pl); du.gn.connect(wide); wide.delayTime.value = .011; wide.connect(pr); pl.pan.value = -.35; pr.pan.value = .35; pl.connect(out); pr.connect(out);
     fx.delay = slot(inp, out, {d, fb, du, close: offline ? null : () => fb.connect(d.i)}); fx.delay.inp.connect(du.key) }   // (Build 68) close: live, the echo's loop is closed the first time it is switched on (route) — until then it held only silence, going round and round
@@ -1006,7 +1009,7 @@ Audio.prototype.flushSynth = function () { if (!this.synthOn) return; for (const
    two steps, so only an even count puts each echo back on a note's own place). The game tells the engine the groove (groove()) as it plays.
    ⭐ 2.41.1 (Zac 12-16, the very original pattern and vibe): back to straight sixteenths on every groove — the groove is still reported, the echoes no longer follow it. */
 Audio.prototype.groove = function (div, swung) { if (this.ac) this.tickT = this.ac.currentTime;   /* (Build 72) the scheduler asks this on every pass: it has handed over every note up to 0.2 s past now (rptQuiet trusts that) */ div = div === 3 ? 3 : 4; swung = !!swung; if (div === this.eDiv && swung === this.eSw) return; this.eDiv = div; this.eSw = swung; this.setTempo(this.bpm) };
-Audio.prototype.echoTimes = function () { const b = 60 / this.bpm, m = ETIME[this.fxp.etime] || 1; return [Math.min(3.9, b * 2 * m), Math.min(3.9, b * m)] };   // (Build 69) x DELAY's TIME   // (Build 53, Zac 12-16) DELAY = a half note, PING PONG = a quarter note — whole beats, in time on every groove
+Audio.prototype.echoTimes = function () { const b = 60 / this.bpm, m = ETIME[this.fxp.etime] || 1; return [Math.min(6, b * 2 * m), Math.min(3.9, b * m)] };   // (Build 78) DELAY's longest is 6 s, on the beat down to 40 BPM (it was cut to 3.9 s under 62)   // (Build 69) x DELAY's TIME   // (Build 53, Zac 12-16) DELAY = a half note, PING PONG = a quarter note — whole beats, in time on every groove
 /* (Build 72, Zac 12-21: "always keeps on a tight, smooth rhythm") a new tempo (or groove) under a held punch: GATE and REPEAT stop at once, as TREMOLO does, and come back on the
    next bar line on the new grid (GATE chopped on at the old tempo, REPEAT was gone till it was pressed again, its subdivision went round on its own); ECHO THROW takes the new grid's time */
 Audio.prototype.pkTempo = function (t) { if (!this.plan) return; const S = this.pkS || {}, g = S.gate, R = S.repeat, u = this.pk && this.pk.sub, G = this.pk && this.pk.gate;
@@ -1257,7 +1260,7 @@ Audio.prototype.dlList = function (k, v) { const fx = this.fx, m = this.fxm({[k]
   return r.filter(q => q[0]) };
 const DL_JUMP = {slice: 1, fade: 1, every: 1, etime: 1, vpre: 1};
 Audio.prototype.dlSet = function (k, v, at, tc, plus) { for (const [p, x, n, j] of this.dlList(k, v)) if (!plus || n) { if (DL_JUMP[k] || j) p.setValueAtTime(x, at); else p.setTargetAtTime(x, at, tc) }
-  if (k === 'etime' && !plus) { const b = 60 / this.bpm * ETIME[v], fx = this.fx; fx.delay.d.set(Math.min(3.9, 2 * b), at); fx.ping.dl.set(Math.min(3.9, b), at); fx.ping.dr.set(Math.min(3.9, b), at) } };
+  if (k === 'etime' && !plus) { const b = 60 / this.bpm * ETIME[v], fx = this.fx; fx.delay.d.set(Math.min(6, 2 * b), at); fx.ping.dl.set(Math.min(3.9, b), at); fx.ping.dr.set(Math.min(3.9, b), at) } };
 Audio.prototype.dlRun = function (k, from) { const ac = this.ac; if (!ac || !this.fx.delay) return; const t = Math.max(ac.currentTime, from || 0), e = this.evo[KIND[k]] > 0 && this.plans.some(P => P.t0 + P.len > t), held = heldDl(this, k, t);
   if (!e && !held) { if (this.dl[k]) { delete this.dl[k]; for (const [p] of this.dlList(k, this.fxp[k])) p.cancelScheduledValues(t); this.setFx(k, this.fxp[k], true); if (k === 'dtone' && this.lv.crush) this.lvRun('crush') } return }
   this.dl[k] = true; for (const [p] of this.dlList(k, this.fxp[k])) p.cancelScheduledValues(t);
