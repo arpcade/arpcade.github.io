@@ -2054,7 +2054,7 @@ const pnSig = () => JSON.stringify([facNorm(presetOf({})), S.slots, S.orders, S.
 let pnAt = [], pnWas = ''; setInterval(() => { try { if (S.hear || S.test || S.exporting) return; const k = pnKey(); if (k.every((v, i) => v === pnAt[i])) return; pnAt = k; pnWas = S.presetName ? pnSig() : '' } catch (e) {} }, 100);
 const pnNow = () => S.presetName && !S.hear && !S.test && pnKey().every((v, i) => v === pnAt[i]) && pnWas === pnSig() ? S.presetName : '';
 function exportName() { const b = loopPlan().bars, safe = x => x.replace(/×/g, 'x').replace(/♯/g, '#').replace(/♭/g, 'b').replace(/[^A-Za-z0-9#]+/g, '-').replace(/^-|-$/g, '');
-  const tonal = S.auto && S.slots.length > 1 ? T.keyName(S.key, S.mode).split(' ')[0] + (S.mode ? 'm' : '') : chordName();   // chords that step on by themselves: the file is named by the key; one chord: by the chord
+  const tonal = S.auto && S.slots.length > 1 && b > barsOf(S.slot) ? T.keyName(S.key, S.mode).split(' ')[0] + (S.mode ? 'm' : '') : chordName();   // chords that step on by themselves: the file is named by the key; one chord: by the chord · (Build 78) a file that holds only the chord sounding (the file starts on it and is no longer than its BARS PER CHORD): by that chord
   return 'ARPCADE_' + (safe(pnNow()) || safe(labPage() ? labPage().name : slotName(S.engine, S.sound[S.engine]))) + '_' + safe(tonal) + '_' + S.bpm + 'bpm_' + b + (b > 1 ? 'bars' : 'bar') }
 /* (Build 60) the notes a setting plays over some bars, without a sound — for the audits that choose and check the FACTORY's pattern numbers.
    The machine starts fresh from its pattern number (as when a preset loads) and plays on a copy of its memory. */
