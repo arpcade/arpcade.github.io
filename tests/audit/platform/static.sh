@@ -42,4 +42,8 @@ grep -q 'onWindowFocusChanged(boolean f) {.*else letGo();' $J || miss="$miss the
 miss=; grep -qF 'public boolean onRenderProcessGone(WebView v, android.webkit.RenderProcessGoneDetail d) {' $J && grep -qF 'closePage(); if (soon) finishAndRemoveTask(); else if (front) recreate(); return true; }' $J || miss="$miss onRenderProcessGone"
 grep -qF 'onResume() { super.onResume(); if (web == null) { recreate(); return; } front = true;' $J || miss="$miss the-return-to-a-closed-page"; grep -qF 'front = false; if (web != null) web.onPause(); }' $J || miss="$miss the-pause-of-a-closed-page"
 [ -z "$miss" ] && say ok "Android: when the system takes the page's process away the game comes back on a fresh page instead of the app dying" || say FAIL "Android: the app dies with the page's process (MainActivity lacks:$miss)"
+# (Build 77) android/build.sh KNOWS ITS THREE KINDS: no word (the owner's build), plain, store. Any other word is refused before anything is touched, and the owner's build says whether it carries the pack
+B=$R/android/build.sh; out=; code=0
+if grep -q "^case \"\$1\" in ''|plain|store) ;; \*) echo .*; exit 2;; esac" $B; then out=$(zsh $B Store 2>&1); code=$?; fi
+[ $code = 2 ] && print -r -- "$out" | grep -q "unknown build kind 'Store'" && grep -q 'with NO private pack' $B && say ok "android/build.sh refuses a word it does not know (Store, release, public …) and says whether the owner's build carries the pack" || say FAIL "android/build.sh takes any word: a mistyped kind makes a connected, inspectable build under the owner build's name (exit $code)"
 rm -rf $T; exit $bad

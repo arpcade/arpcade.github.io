@@ -4,6 +4,8 @@
 #   ./build.sh store    a store build: inspection switched off (sign it with the store key before uploading)
 #   (Build 69) ./build.sh with no word is the owner's build (his ratings and TEST on ENGINE and PRESETS, for the handhelds LOCK IN installs); ./build.sh plain is a test build without them; a store build never has them
 set -e
+# (Build 77) the three kinds and no other: any other word (Store, release, public) used to make a connected, inspectable build under the owner build's file name
+case "$1" in ''|plain|store) ;; *) echo "unknown build kind '$1': ./build.sh (the owner's build), ./build.sh plain or ./build.sh store"; exit 2;; esac
 cd "${0:A:h}"
 export JAVA_HOME=/opt/homebrew/opt/openjdk@17; export PATH="$JAVA_HOME/bin:$PATH"
 SDK=~/Library/Android/sdk; BT=$SDK/build-tools/36.1.0; JAR=$SDK/platforms/android-36/android.jar
@@ -24,6 +26,7 @@ cp -R ../js build/assets/www/js
 PACK=${ARP_PACK:-$HOME/Documents/Arpcade-private/pack.js}
 if $OWN && [ -f "$PACK" ]; then cp "$PACK" build/assets/www/js/pack.js; sed -i '' 's|<script src="js/main.js"></script>|<script src="js/pack.js"></script><script src="js/main.js"></script>|' build/assets/www/index.html; grep -q 'js/pack.js' build/assets/www/index.html || exit 1; fi
 if ! $OWN && { [ -f build/assets/www/js/pack.js ] || grep -q 'js/pack.js' build/assets/www/index.html; }; then echo "a private pack in a public build: stopped"; exit 1; fi
+if $OWN; then if [ -f build/assets/www/js/pack.js ]; then echo "the owner's build, with his private pack: never to be handed out"; else echo "the owner's build, with NO private pack (none at $PACK)"; fi; fi   # (Build 77) said out loud: a missing pack used to go unsaid
 mkdir build/assets/www/img; for f in device.jpg logo-mark.svg favicon-32.png icon-192.png icon-512.png; do cp ../img/$f build/assets/www/img/; done
 $BT/aapt2 compile --dir res -o build/res/res.zip
 $BT/aapt2 link $DBG -I $JAR --manifest build/AndroidManifest.xml -A build/assets build/res/res.zip --java build/gen -o build/base.apk --min-sdk-version 24 --target-sdk-version 36
