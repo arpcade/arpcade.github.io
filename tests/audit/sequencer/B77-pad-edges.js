@@ -1,0 +1,11 @@
+(async () => { try { const G = ARP.game, S = G.S, tap = k => { G.press(k); G.release(k) }, keep = G.capture(); if (S.screen === 'boot') G.enterPlay(); if (S.playing) tap('select');
+  /* (Build 77) two small things of the PAD. Its round of eight never ends on the root it begins on (augmented chords: one move in eight did not move). And a bar line the device stalled across does not cost the move that was due on it */
+  const bad = []; let rounds = 0, stall = ''; try { G.applyFactory(G.factory[0]); if (S.playing) tap('select'); Object.assign(S, {engine: 2, auto: false, src: 0, user: false, pattern: 0, cx: 4, rate: 1, bpm: 120, bass: 1, bmv: 1, slot: 0, orders: [[]], cbars: [1]});
+    for (const mode of [0, 1]) for (let key = 0; key < 12; key++) for (let r = 0; r < 12; r++) for (const ch of [[0, 4, 8], [0, 4, 8, 11], [0, 4, 7], [0, 3, 7], [0, 3, 6], [0, 5, 7], [0, 4, 7, 10], [0, 3, 7, 10]]) { S.mode = mode; S.key = key; S.slots = [ch.map(k => 48 + r + k)]; const mv = G.bass.chord().mv; rounds++;
+      const i = mv.findIndex((k, q) => k === mv[(q + 1) % 8]); if (i >= 0 && bad.length < 4) bad.push('key ' + key + (mode ? 'm' : '') + ' chord ' + S.slots[0].join(' ') + ': the round ' + mv.join(' ') + ' stands still after place ' + (i + 1)); else if (i >= 0) bad.length++ }
+    Object.assign(S, {key: 9, mode: 1, slots: [[57, 60, 64]], bmv: 4}); const L = G.bass.lanes(), mul = ARP.arp.RATES[S.rate].mul, perBar = Math.round(L.grid / mul), tick = 60 / S.bpm / 4, at = []; let st = null, last = null;
+    for (let n = 0; n < 32 * perBar; n++) { if (n === 8 * perBar) continue;   // the stall: the step on bar line 8 is never handed over
+      st = G.bass.step(n, n * tick * mul, L, mul, perBar, tick, st, () => true, () => {}); if (st.m !== last) { at.push(Math.floor(n / perBar)); last = st.m } } stall = at.join(' '); if (stall !== '0 8 16 24') bad.push('MOVES 8 BARS with bar line 8 lost in a stall: the pad moves in bars ' + stall + ' (0 8 16 24)')
+  } finally { G.loadPatch(keep) }
+  return (bad.length ? 'FAIL ' : 'ok ') + 'B77 the PAD\'s round never stands still (' + rounds + ' chords) · a stall across its bar line does not cost the move (bars ' + stall + ')' + (bad.length ? ': ' + bad.slice(0, 5).join(' · ') : '')
+} catch (e) { return 'FAIL B77 pad-edges threw: ' + String(e && e.stack || e).slice(0, 260) } })()
