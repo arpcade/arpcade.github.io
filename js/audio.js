@@ -256,9 +256,13 @@ Audio.prototype.wire = function (offline) { this.lv = {}; this.dl = {}; this.hel
     w.o.connect(du.gn); du.gn.connect(pl); du.gn.connect(wide); wide.delayTime.value = .011; wide.connect(pr); pl.pan.value = -.35; pr.pan.value = .35; pl.connect(out); pr.connect(out);
     fx.delay = slot(inp, out, {d, fb, du, close: offline ? null : () => fb.connect(d.i)}); fx.delay.inp.connect(du.key) }   // (Build 68) close: live, the echo's loop is closed the first time it is switched on (route) — until then it held only silence, going round and round
   { const inp = g(1), out = g(1), dl = echoLine(ac, 4, this.step() * 4), dr = echoLine(ac, 4, this.step() * 4), wl = warm(4200), wr = warm(4200), fl = g(.55), fr = g(.55), du = duck(), pl = ac.createStereoPanner(), pr = ac.createStereoPanner();
-    pl.pan.value = -1; pr.pan.value = 1;
+    pl.pan.value = -1; pr.pan.value = -1; const lr = ac.createChannelMerger(2); lr.channelInterpretation = 'discrete';
+    /* (Build 77 audit) each line is summed to one channel and the two are laid side by side (left line left, right line right: the same sound). Both used to meet in one
+       node, and the browser works what meets in one node in no fixed order: whichever side it reached first decided which of the loop's two lines pays the one block
+       (128 samples) that every loop costs, so PING PONG came out in one of two versions, the right side 2.7 ms apart, from one build of the graph to the next, and two
+       EXPORTs of one preset were two files. Side by side the left is always worked first: the right line pays, the version every rated preset was heard in */
     inp.connect(dl.i); dl.o.connect(wl.i); wl.o.connect(fl); fl.connect(dr.i); dr.o.connect(wr.i); wr.o.connect(fr); if (offline) fr.connect(dl.i);   // left on the beat after, right on the next, left again…
-    wl.o.connect(pl); wr.o.connect(pr); pl.connect(du.gn); pr.connect(du.gn); du.gn.connect(out);
+    wl.o.connect(pl); wr.o.connect(pr); pl.connect(lr, 0, 0); pr.connect(lr, 0, 1); lr.connect(du.gn); du.gn.connect(out);
     fx.ping = slot(inp, out, {dl, dr, fl, fr, du, close: offline ? null : () => fr.connect(dl.i)}); fx.ping.inp.connect(du.key); fx.duckCurves = [DUCK, DUCK_MONO] }
   /* the reverb: a hall drawn by hand — a few early reflections, then a tail that grows darker as it fades (highs die first,
      as they do in a real room), different in each ear so it sits wide */
