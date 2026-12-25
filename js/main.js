@@ -2131,7 +2131,8 @@ const bassHome = () => { const c = notesOn() ? chordNow() : S.slots[0] || chordN
 function bassHits(L, mul, perBar, bar) { const ln = L.lanes[0], ph = phraseSteps(L), c = [], out = [];
   for (let k = 0; k < perBar; k++) { const n = bar * perBar + k, nl = ph ? n % ph : n; if (Number.isInteger(k * mul) && (!k || ln.hits[nl % ln.n])) c.push(k) }
   const gap = (L.grid === 12 ? 2 : 3) / mul, walk = from => { out.length = 0; for (const k of c) if (!out.length || (k >= from && k - out[out.length - 1] >= gap)) out.push(k) }; walk(bar % 2 ? 0 : perBar * .36); if (out.length < 2) walk(0);
-  while (out.length > 1 && perBar - out[out.length - 1] < gap) out.pop(); return out }
+  while (out.length > 1 && perBar - out[out.length - 1] < gap) out.pop(); if (out.length < 2) out.push(Math.floor(perBar / 2));   // (Build 77) a bar in which the groove leaves the bass no hit of its own (complexity 1 at HALF, SYNCOPATE at DOUBLE): the answer is written on the middle of the bar, as the other four lines are written (it played the root alone, bar after bar)
+  return out }
 function bassLine(n, L, mul, perBar, fresh) { const bar = Math.floor(n / perBar), k = n % perBar, h = bassHits(L, mul, perBar, bar), i = h.indexOf(k); if (i < 0) { if (!fresh) return null; const nx = h.find(q => q > k); return {m: bassCh().root, v: .8, len: Math.min(((nx === undefined ? perBar : nx) - k) * mul * .86, L.grid === 12 ? 5.25 : 7)} }   // (Build 77) a chord changed by hand between two hits is met on its root at once, as PAD meets it (the old chord's note rang on under the new one)
   const C = bassCh(), end = i > 0 && i === h.length - 1, len = ((i + 1 < h.length ? h[i + 1] : perBar) - k) * mul; let iv = i === 0 || fresh ? 0 : i % 2 ? C.five : 12;   // (fresh: a new chord is met on its root, wherever in the bar it falls)
   if (end && !fresh) { if (bar % 4 === 1 && C.sev !== undefined) iv = C.sev; else if (bar % 4 === 3) iv = C.ten }

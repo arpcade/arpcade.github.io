@@ -1,0 +1,10 @@
+(async () => { try { const G = ARP.game, S = G.S, RA = ARP.arp, tap = k => { G.press(k); G.release(k) }, keep = G.capture(); if (S.screen === 'boot') G.enterPlay(); if (S.playing) tap('select');
+  /* (Build 77) LINE FIFTHS on every groove, complexity and rate: the root is answered in every bar (where the groove leaves it no hit of its own the answer falls on the middle of the bar; it played one root a bar and nothing else) */
+  const bad = []; let sets = 0; try { G.applyFactory(G.factory[0]); if (S.playing) tap('select'); Object.assign(S, {engine: 2, auto: false, src: 0, plen: 1, chance: 0, poly: 0, swing: 0, user: false, bpm: 120, key: 9, mode: 1, slots: [[57, 60, 64]], orders: [[]], slot: 0, cbars: [1], bass: 2, bln: 0});
+    for (let p = 0; p < RA.PATTERNS.length; p++) for (const cx of [1, 2, 3, 4, 5, 6, 7, 8]) for (let rate = 0; rate < 3; rate++) { Object.assign(S, {pattern: p, cx, rate}); sets++; const L = G.bass.lanes(), mul = RA.RATES[rate].mul, perBar = Math.round(L.grid / mul), tick = 60 / S.bpm / (L.grid === 12 ? 3 : 4), o = []; let st = null;
+      for (let n = 0; n < 4 * perBar; n++) st = G.bass.step(n, n * tick * mul, L, mul, perBar, tick, st, () => true, m => o.push({b: Math.floor(n / perBar), k: n % perBar, m}));
+      const per = [0, 1, 2, 3].map(b => o.filter(q => q.b === b).length), off = o.filter(q => !Number.isInteger(q.k * mul)).length, tag = RA.PATTERNS[p].id + ' cx' + cx + ' ' + RA.RATES[rate].name;
+      if (per.some(x => x < 2)) bad.push(tag + ': notes a bar ' + per.join(',')); else if (!o.some(q => q.m % 12 !== 9)) bad.push(tag + ': only the root sounds'); if (off) bad.push(tag + ': ' + off + ' notes off the grid') }
+  } finally { G.loadPatch(keep) }
+  return (bad.length ? 'FAIL ' : 'ok ') + 'B77 LINE FIFTHS answers its root in every bar, ' + sets + ' grooves x complexities x rates' + (bad.length ? ': ' + bad.length + ' do not · ' + bad.slice(0, 8).join(' · ') : '')
+} catch (e) { return 'FAIL B77 bass-fifths-answers threw: ' + String(e && e.message || e).slice(0, 160) } })()
