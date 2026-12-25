@@ -3727,9 +3727,9 @@ function pgEffects() { const C = FXC[S.fxCat], fd = S.field, n = C.d.length + 1,
     hi.frame(x, y, bw, bh, HD);
     if (k.length === 1) { if (k === 'a') hi.udisc(cx, gy, R0, EMB); else hi.ucirc(cx, gy, R0, lc); hi.text(PK_GLYPH[k], cx + .1, gy - 1.75, {c: k === 'a' ? INK : lc, sc: .5, align: 'c'}) }
     else hi.text(PK_GLYPH[k], cx, gy - 3.5 * 1.4, {c: lc, sc: 1.4, align: 'c'});   // (Build 76, Zac 12-24: "those arrows are all too small") each arrow as big as the A B X Y rings above it
-    const nc = on && S.editing ? EMB : lc, aw = bw - 4, wOf = (q, sc) => hi.textW(q, sc) + Math.max(0, q.length - 1) * .4, ws = nm.split(' ');
-    let sc = .55; if (wOf(nm, sc) > aw && ws.length > 1) { while (sc > .42 && Math.max(...ws.map(q => wOf(q, sc))) > aw) sc -= .01; ws.forEach((q, r) => hi.text(q, cx, y + 11.6 + r * 6, TX(nc, {sc, track: .4, align: 'c'}))) }   // (a long name: on two lines)
-    else { while (sc > .42 && wOf(nm, sc) > aw) sc -= .01; hi.text(nm, cx, y + 14.2, TX(nc, {sc, track: .4, align: 'c'})) }
+    const nc = on && S.editing ? EMB : lc, big = hi.scOf(.55) > .6, tk = big ? 0 : .4, aw = bw - 4, wOf = (q, sc) => hi.textW(q, sc) + Math.max(0, q.length - 1) * tk, ws = nm.split(' ');   // (Build 77) big: where the letters are drawn larger no name can shrink to fit, so the letters stand closer (as the dials' names do) and two lines sit lower and wider apart: PRE-DELAY and RESONANCE ran edge to edge, a second line sat in the button's ring
+    let sc = .55; if (wOf(nm, sc) > aw && ws.length > 1) { while (sc > .42 && Math.max(...ws.map(q => wOf(q, sc))) > aw) sc -= .01; ws.forEach((q, r) => hi.text(q, cx, y + (big ? 12.2 + r * 6.1 : 11.6 + r * 6), TX(nc, {sc, track: tk, align: 'c'}))) }   // (a long name: on two lines)
+    else { while (sc > .42 && wOf(nm, sc) > aw) sc -= .01; hi.text(nm, cx, y + 14.2, TX(nc, {sc, track: tk, align: 'c'})) }
     if (on) sideArrows(x + 4, x + bw - 4, gy - 2.2, on) });   // (the ◀ ▶ only on the box you are on, beside its button: eight boxes are too small for them all)
   hi.text(S.editing && S.editCtl && S.editCtl.pk ? '◀▶ ' + PK_FLAV.length + ' EFFECTS · HOLD TO FLY' : padSticks === 1 ? 'STICK · SWIRL, OR SHAPES A HELD PUNCH' : 'R STICK · SWIRL   STICKS · SHAPE PUNCH', PC, PY + 168, {c: MID, sc: .55, track: .4, align: 'c'}) }   // (Build 70) the sticks' own jobs: always there, nothing to set
 function pgPattern(L) {
