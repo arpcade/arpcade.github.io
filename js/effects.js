@@ -44,14 +44,15 @@ function fxdsp() {
   class ArpDrv extends AudioWorkletProcessor {
     static get parameterDescriptors() { return [kr('a0', 0, 0, 1), kr('a1', 0, 0, 1), kr('a2', 0, 0, 1), kr('c0', 0, -1, 1), kr('c1', 0, -1, 1), kr('c2', 0, -1, 1), kr('tone', 1, .1, 4)] }
     constructor(opt) { super(); base.ctor(this, opt); this.wipe() }
-    wipe() { const z = (n, o) => [0, 1].map(() => Object.assign({}, ...Array.from({length: n}, (_, i) => ({['z' + i]: 0})), o)); this.F = z(16, {r1: 1, r2: 1, r3: 1}); this.T = z(12, {r1: 1, r2: 1}); this.S = z(12); this.pkF = 0; this.pkS = 0; this.pkT = 0; this.eF = 0; this.eS = 0; this.ph = 0; this.eT = 0;
+    wipe() { const z = (n, o) => [0, 1].map(() => Object.assign({}, ...Array.from({length: n}, (_, i) => ({['z' + i]: 0})), o)); this.F = z(16, {r1: 1, r2: 1, r3: 1}); this.T = z(12, {z1: .3, r1: root(.3), z2: .3 / root(.3), z3: .12, r2: root(.12), z4: -.12 / root(.12)}); this.S = z(12); this.pkF = 0; this.pkS = 0; this.pkT = 0; this.eF = 0; this.eS = 0; this.ph = 0; this.eT = 0;
       this.mF = new Match(.4); this.mT = new Match(.5); this.mS = new Match(1, .3, 2.5) }
     process(ins, outs, P) { const N = 128, iL = ins[0][0], iR = ins[0][1] || iL, L = outs[0][0], R = outs[0][1] || L, X = [this.wl, this.wr]; for (let i = 0; i < N; i++) { X[0][i] = iL[i]; X[1][i] = iR[i] }
       const f = base.amt(this, 0, P.a0[0]), t = base.amt(this, 1, P.a1[0]), s = base.amt(this, 2, P.a2[0]), tn = P.tone[0];
       if (t) this.tube(X, N, t, P.c1[0], tn); if (f) this.fuzz(X, N, f, P.c0[0], tn); if (s) this.sampler(X, N, s, P.c2[0], tn);
       for (let i = 0; i < N; i++) { L[i] = X[0][i]; R[i] = X[1][i] } }
     /* TUBE. The bottom rounds out, the top eases off, and a hard note pulls the amp's own supply down for a moment (sag): it leans into the curve and swells back.
-       Lopsided on purpose — that is where the warm even harmonics come from. Stick up: hotter and brighter; down: rounder and lazier */
+       Lopsided on purpose — that is where the warm even harmonics come from. Stick up: hotter and brighter; down: rounder and lazier
+       (Build 77) its memory begins where silence leaves it (wipe: both stages at rest on their bias, .3 and .12), so the first time it comes on nothing thumps */
     tube(X, N, [a0, da], c, tn) { const a = this.A[1], g = Math.pow(2, -1 + 5.6 * a + c * 1.3), lb = one(150), hc = one(18), lp = one(clamp(15000 * Math.pow(.26, a) * Math.pow(tn, .8) * Math.pow(2, c * .8), 1200, .42 * SR)), at = slow(.004), rl = slow(.14), xl = X[0], xr = X[1], pr = slow(2), [g0, dg] = glide(this, '1g', g); let e = this.eT, pk = this.pkT, ei = 0, eo = 0; const m0 = this.mT.g;
       for (let i = 0; i < N; i++) { const v = Math.max(Math.abs(xl[i]), Math.abs(xr[i])); pk += (v - pk) * (v > pk ? at : pr); const n = 1 / (pk + .012), w = v * n; e += (w - e) * (w > e ? at : rl); this.xl[i] = e; this.xr[i] = n } this.eT = e; this.pkT = pk; const E = this.xl, H = this.xr;
       for (let ch = 0; ch < 2; ch++) { const s = this.T[ch], x = X[ch], w = this.wk || (this.wk = [new Float64Array(128), new Float64Array(128)]), o = w[ch]; let {z0, z1, z2, z3, z4, z5, r1, r2} = s, g = g0, bump = .9 * a0;

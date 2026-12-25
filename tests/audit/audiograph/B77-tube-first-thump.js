@@ -1,0 +1,12 @@
+(() => { try { /* (Build 77) TUBE thumped the first time it came on: both of its stages sit on a fixed bias, taken off again by two slow filters whose memories began at 0, so the bias arrived as a step.
+     The processor's own code run in the page: nothing going in, TUBE brought up as its dial brings it; then a pad through it, to see that TUBE is still TUBE */
+  const SR = 48000, st = {f: 0}, reg = {}, sb = {sampleRate: SR, registerProcessor: (n, c) => { reg[n] = c }, AudioWorkletProcessor: class { constructor() { this.port = {postMessage() {}, onmessage: null} } }, get currentFrame() { return st.f }, get currentTime() { return st.f / SR }};
+  new Function('sb', 'with (sb) { ' + ARP.FX_SRC + ' }')(sb);
+  const run = (lvl, src, secs) => { const C = reg['arp-drv'], p = new C({processorOptions: {}}), P = {}; for (const d of C.parameterDescriptors) P[d.name] = new Float32Array([d.defaultValue]); const nb = Math.floor(secs * SR / 128), o = new Float32Array(nb * 128), x = new Float32Array(128), R = new Float32Array(128); st.f = 0;
+    for (let b = 0; b < nb; b++) { P.a1[0] = lvl * (1 - Math.exp(-(b * 128 / SR) / .02)); for (let i = 0; i < 128; i++) x[i] = src((b * 128 + i) / SR); p.process([[x, x]], [[o.subarray(b * 128, b * 128 + 128), R]], P); st.f += 128 } return o };
+  const pk = o => o.reduce((m, v) => Math.max(m, Math.abs(v)), 0), rms = (o, a) => { let e = 0; for (let i = a; i < o.length; i++) e += o[i] * o[i]; return Math.sqrt(e / (o.length - a)) }, db = v => (20 * Math.log10(v + 1e-12)).toFixed(1), bad = [], rep = [];
+  for (const lvl of [1, .5, .3]) { const t = pk(run(lvl, () => 0, .5)); rep.push('TUBE ' + lvl * 100 + ' from silence ' + db(t) + ' dBFS'); if (t > 1e-4) bad.push('TUBE ' + lvl * 100 + ' thumps at ' + db(t) + ' dBFS with nothing playing') }
+  const pad = t => { let v = 0; for (const f of [220, 261.63, 329.63]) for (let h = 1; h <= 6; h++) v += Math.sin(2 * Math.PI * f * h * t + h) / (h * h); return .16 * v * Math.min(1, t / .3) }, dry = rms(run(0, pad, 2), SR), wet = rms(run(1, pad, 2), SR), d = 20 * Math.log10(wet / dry);
+  rep.push('a pad through TUBE 100 ' + d.toFixed(1) + ' dB against dry'); if (!(Math.abs(d) < 4)) bad.push('TUBE no longer sounds as it did: ' + d.toFixed(1) + ' dB against the dry pad');
+  return (bad.length ? 'FAIL ' : 'ok ') + 'B77 TUBE comes on without a thump: ' + rep.join(' · ') + (bad.length ? ' — ' + bad.join(' · ') : '')
+} catch (e) { return 'FAIL B77 tube-first-thump threw: ' + String(e && e.message || e).slice(0, 160) } })()
