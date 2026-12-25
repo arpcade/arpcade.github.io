@@ -2771,7 +2771,7 @@ function press(k, rep) { inN++;   // (Build 71) a press is answered on the very 
         else if (dir && c.k === 'value' && (!rep || c.repeat)) c.step(dd, !!rep)
         else if (dir && c.k === 'keys') c.step(k === 'up' || k === 'down' ? 12 * dd : dd)
         else if (k === 'a' && !rep) { if (c.k === 'keys') c.toggle(c.cur ? c.cur() : S.ncur); else editEnd(c, false) }
-        else if (k === 'y' && !rep) yPage(it) } }
+        else if (k === 'y' && !rep) { if (bassBox(it)) editEnd(c, false); /* (Build 77) Y on the BASS row ends the grab first, as X does there: with the bass off the MOVES / LINE box is gone, and the grab stayed on with nothing for B to put back */ yPage(it) } } }
     return;
   }
   if (s === 'chords') {
