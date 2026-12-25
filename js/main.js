@@ -2672,6 +2672,7 @@ const hintWords = it => { const cs = ctlsOf(it), c = cs[S.ctl];
   if (it.k === 'CHORDS' && !S.src) return 'A EDIT · Y HEAR · LB KEY · RB MAJOR · RT MINOR';   // (Build 67 audit) Y HEAR is told here too; the arrows' own word makes room for it   // (Build 66) LT · LB step the key, RB MAJOR, RT MINOR
   if (it.k === 'DIRECTION' && !S.editing) return mv + (c.dead && c.dead() ? '' : 'A EDIT · ') + 'X LIST · B BACK';   // (Build 66) X opens the whole list
   if (bassBox(it)) return 'A EDIT · X SOUND' + hear + ' · B BACK';   // (Build 73)
+  if (c.dead && c.dead()) return [mv.slice(0, -3), hear.slice(3), 'B BACK'].filter(Boolean).join(' · ');   // (Build 77) a box that cannot be turned here (SWING with nothing to swing) offers no A EDIT, as DIRECTION's line does
   return mv + 'A EDIT' + hear + ' · B BACK' };   // the same words on every page
 /* RESET (Zac 12-15: "takes everything back to 0 baseline"): every effect and stick blend off, the drum knobs to 0, the drums OFF, complexity 1, the
    groove, direction, rate, gate and swing to default, every sound's dials home (5), RANGE to its default keyboards — and (Build 67 audit) METER, CHANCE, GHOSTS, DRIFT, VARIATION and LEVEL home, every sound's VOICE as designed. What you WROTE stays: the
@@ -3742,7 +3743,7 @@ function pgPattern(L) {
   if (S.plen > 1) { const pb = barSteps(LF), ib = L.step >= 0 ? Math.floor(L.step % (pb * S.plen) / pb) : 0; hi.text('BAR ' + (ib + 1) + '/' + S.plen, PX + PW - 6.5, PY + 17.5, {c: LIGHT, sc: .55, track: .45, align: 'r'}) }   // (Build 69) which bar of the phrase the steps show
   /* RATE · GATE · SWING: name, a small picture, the value — name and value in one style */
   [['RATE', R.RATES[S.rate].name], ['GATE', Math.round(R.GATES[S.gate] * 100) + '%'], ['SWING', S.swing ? Math.round(R.SWINGS[S.swing] * 100) + '%' : 'GROOVE']].forEach(([nm, val], i) => {
-    const x = PX + 6.5 + i * 64, y = PY + 43, w = 58.5, h = 33, on = fd === at(nm), gy = y + 16; card(x, y, w, h, nm, val, on, on && S.editing ? EMB : WHITE);   // (Build 75) SWING is heard on every groove now, TRIPLET too
+    const x = PX + 6.5 + i * 64, y = PY + 43, w = 58.5, h = 33, on = fd === at(nm), gy = y + 16; card(x, y, w, h, nm, val, on, i === 2 && S.swing && CTL.PATTERN[at('SWING')].dead() ? MID : on && S.editing ? EMB : WHITE);   // (Build 75) SWING is heard on every groove now, TRIPLET too · (Build 77) but a value left on the dial where nothing swings reads muted, as METER, CHANCE and GHOSTS do when off
     if (i === 0) [[16, 0], [8, 20], [4, 32]].forEach(([bw, off], r) => hi.rect(x + 9.5 + off, gy, bw, 2.5, r === S.rate ? (on ? EMB : WHITE) : DIM));
     else if (i === 1) { const L1 = w - 16, f = Math.min(1, R.GATES[S.gate] / 3); hi.rect(x + 8, gy, L1, 2.5, DIM); hi.rect(x + 8, gy, L1 * f, 2.5, on ? EMB : WHITE); hi.rect(x + 8 + L1 / 3 - .5, gy - 1.5, .6, 1.5, MID) }
     else for (let k = 0; k < 4; k++) { const hh = k % 2 ? 2.5 : 5; hi.rect(x + 16 + k * 8 + (k % 2 ? (swing - .5) * 2 * 6 : 0), gy + 2.5 - hh, 1.6, hh, k % 2 ? (on ? EMB : LIGHT) : WHITE) } });
