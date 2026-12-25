@@ -1134,6 +1134,10 @@ const KIND = {}; for (const u in KINDS) for (const id of [...KINDS[u].fx, ...KIN
    or short touches on a few steps, the same ones each half bar */
 const hsh = (...a) => { let h = 2166136261; for (const v of a) { h = Math.imul(h ^ (v & 0xffff), 16777619); h = Math.imul(h ^ (h >>> 13), 1274126177) } return ((h ^ (h >>> 16)) >>> 0) / 4294967296 };
 const EVO_K = {dist: .8, fuzz: .7, tube: 1, crush: .6, smpl: .85, fold: .7, djf: .72, vowel: .8, touch: .9, wah: .9, strng: .8, chor: 1, phase: .9, flang: .9, rotor: 1, trem: .8, pump: .8, rpt: .7, rvrs: .7, half: .6, glit: .8, delay: .7, ping: .7, techo: .8, back: .75, cloud: .85, verb: .8, shim: .7, sprng: .7, bloom: .7};
+/* (Build 78, Zac 12-25: "EVOLUTION 10 on DRIVE becomes as plain as on FILTER or REVERB") the drive effects come in eased at the bottom of their dials (TUBE, SAMPLER, BITCRUSH and WAVEFOLD at
+   15 barely move a sound), so EVOLUTION 10 to 30 on DRIVE was all but unheard, some 15 dB under the other kinds. On DRIVE the knob reaches further up their dials from its first points
+   (EVO_TOP eased to the power .35, and its own table, EVO_KD), and a phrase begins on DISTORT rather than on WAVEFOLD, the faintest of the six on a soft sound */
+const EVO_KD = {dist: 1.2, fuzz: .9, tube: 1.1, crush: 1, smpl: 1.2, fold: 1.2};
 const EVO_TOP = e => .08 + .92 * Math.pow(e, .7), EVO_OFF = [[0], [0, .5], [0, .25, .5], [0, .25, .5, .75]], EVO_LEN = 1.25, EVO_LOOP = 64;
 function evoPick(k, q, n) { const bag = b => { const a = [...Array(n).keys()]; for (let i = n - 1; i > 0; i--) { const j = Math.floor(hsh(k, b, i, 5) * (i + 1)); [a[i], a[j]] = [a[j], a[i]] } return a }, b = Math.floor(q / n), a = bag(b); if (b > 0 && a[0] === bag(b - 1)[n - 1]) [a[0], a[1]] = [a[1], a[0]]; return a[q % n] }   // every effect has its turn before one comes back
 /* More than one kind up: they take turns, two kinds to each two bars (two hands each while only two kinds are up, one from three on), every kind heard before one
@@ -1142,10 +1146,10 @@ function evoPick(k, q, n) { const bag = b => { const a = [...Array(n).keys()]; f
 function evoTurn(kk, i, m, N, ease) { const A = Math.min(m, Math.max(ease ? 1 : 2, Math.ceil(m / N))); for (let a = 0; a < A; a++) { const q = kk * A + a; if (evoPick(97, q, m) === i) return Math.floor(q / m) } return -1 }
 function evoAt(u, e, pos, loop, ups, ease) { const F = KINDS[u].fx, k = PLUS_ALL.indexOf(u), n = F.length, m = ups ? ups.length : 1, out = new Array(n).fill(0), PH = loop % 2 ? 4 : 8, N = loop * 4 / PH, off = EVO_OFF[Math.min(ease || m > 2 ? 0 : m > 1 ? 1 : 3, Math.floor(3.2 * e))], len = PH * EVO_LEN, k0 = Math.floor(pos / PH), fr = pos - Math.floor(pos);
   for (let j = 0; j < off.length; j++) for (let d = 0; d < 2; d++) { const at = pos - (k0 - d + off[j]) * PH; if (at < 0 || at >= len) continue;
-    const kk = modn(k0 - d, N), tn = m > 1 ? evoTurn(kk, ups.indexOf(u), m, N, ease) : kk; if (tn < 0) continue; const i = evoPick(k, tn * off.length + j, n), id = F[i], x = at / len, way = hsh(k, kk, j, 2), sw = Math.pow(Math.sin(Math.PI * x), 2); let v;
+    const kk = modn(k0 - d, N), tn = m > 1 ? evoTurn(kk, ups.indexOf(u), m, N, ease) : kk; if (tn < 0) continue; const i = (evoPick(k, tn * off.length + j, n) + (u === 'drv' ? 1 : 0)) % n, id = F[i], x = at / len, way = hsh(k, kk, j, 2), sw = Math.pow(Math.sin(Math.PI * x), 2); let v;
     if (way < .3) v = sw * (1 - .22 * fr); else if (way < .48) v = x < .8 ? Math.pow(x / .8, 2.2) : Math.pow(1 - (x - .8) / .2, 1.5); else if (way < .74) v = sw * (.3 + .7 * Math.pow(1 - fr, 1.6));
     else { const s = Math.floor(pos * 4), hit = q => hsh(k, kk, j, 9 + modn(q, 8)) < .2 + .2 * e && modn(q, 8) !== 0; v = (hit(s) ? 1 : hit(s - 1) ? .3 : 0) * Math.sqrt(sw) }
-    v *= EVO_TOP(e) * (.55 + .45 * hsh(k, kk, j, 1)) * EVO_K[id]; if (v < .012) v = 0; if (id === 'djf' && hsh(k, kk, j, 3) < .4) v = -v; if (Math.abs(v) > Math.abs(out[i])) out[i] = v }   // (FILTER: a minus here is the high pass, see lvAt)
+    v *= (u === 'drv' ? Math.pow(EVO_TOP(e), .35) : EVO_TOP(e)) * (.55 + .45 * hsh(k, kk, j, 1)) * (u === 'drv' ? EVO_KD[id] : EVO_K[id]); if (v < .012) v = 0; if (id === 'djf' && hsh(k, kk, j, 3) < .4) v = -v; if (Math.abs(v) > Math.abs(out[i])) out[i] = v }   // (FILTER: a minus here is the high pass, see lvAt)
   return out }
 const EVO_STEP = {wspd: 1, mspd: 1, slice: 1, every: 1, etime: 1, vpre: 1};   // these change on a bar line, a step at a time; the others drift, each on its own long wave
 function evoDial(k, v, e, pos, loop) { const i = Object.keys(FXP_DEF).indexOf(k), top = FXP_MAX[k] || 10, w = Math.pow(e, .6);
