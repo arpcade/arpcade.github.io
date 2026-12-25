@@ -2891,7 +2891,7 @@ addEventListener('keydown', e => { if (e.metaKey || e.ctrlKey || e.altKey || e.r
 addEventListener('keydown', e => { if (e.metaKey || e.ctrlKey || e.altKey) return; const k = keyFor(e); if (!k) return; e.preventDefault();
   if (e.repeat) return;   // (Build 62) a held key is one press — the game repeats held arrows itself; a held Esc no longer reopens the menu
   au.unlock(); keyHeld.set(e.code || e.key, k);
-  if (down.has(k)) return; down.set(k, {t: nowS(), last: nowS()}); padAge = evAge(e); press(k); padAge = 0 });
+  if (down.has(k)) return; down.set(k, {t: nowS(), last: nowS(), scr: S.screen}); padAge = evAge(e); press(k); padAge = 0 });
 addEventListener('keyup', e => { const id = e.code || e.key, k = keyHeld.has(id) ? keyHeld.get(id) : keyFor(e); keyHeld.delete(id); if (!k) return; down.delete(k); release(k) });   // (Build 62) let go of the button this key pressed
 /* (Build 65, Zac 12-18: "when I hold certain buttons ... it zooms in on them on my phone ... I don't want it to zoom ever") a finger on a button
    belongs to the game alone: the phone gets no long-press magnifier, no callout and no double-tap zoom from it (the presses themselves are pointer
@@ -2908,7 +2908,7 @@ for (const ev of ['gesturestart', 'gesturechange']) document.addEventListener(ev
 document.querySelectorAll('[data-k]').forEach(b => { gameTouch(b);
   const k = b.dataset.k;
   b.addEventListener('pointerdown', e => { if (e.pointerType === 'mouse' && e.button !== 0) return; e.preventDefault(); try { b.setPointerCapture(e.pointerId) } catch (x) {} au.unlock();   // (Build 62) right and middle clicks press nothing
-    b.classList.add('down'); fingers.set(b, {id: e.pointerId, touch: e.pointerType === 'touch', up}); down.set(k, {t: nowS(), last: nowS()}); padAge = evAge(e); press(k); padAge = 0 });   // (Build 69) a mouse holds a punch as a finger does: down = on, up = off
+    b.classList.add('down'); fingers.set(b, {id: e.pointerId, touch: e.pointerType === 'touch', up}); down.set(k, {t: nowS(), last: nowS(), scr: S.screen}); padAge = evAge(e); press(k); padAge = 0 });   // (Build 69) a mouse holds a punch as a finger does: down = on, up = off
   const up = () => { fingers.delete(b); b.classList.remove('down'); if (!down.has(k)) return; down.delete(k); release(k) };
   b.addEventListener('pointerup', up); b.addEventListener('pointercancel', up); b.addEventListener('lostpointercapture', up);
 });
@@ -3197,7 +3197,7 @@ function pollPad() {
   if (pr.codes === 'raw') { const h = axes.length > 9 ? axes[9] : null; if (h != null) for (const d of hatDirs(h)) state[d] = true }   // a raw pad's d-pad is its hat (Build 67 audit: whoever made it)
   for (const k of ['up', 'down', 'left', 'right', 'a', 'b', 'x', 'y', 'l', 'r', 'l2', 'r2', 'select', 'start', 'home']) {
     if (held0) { padPrev[k] = !!state[k]; continue }   // back in view with buttons down: whatever is already held must be released first
-    if (state[k] && !padPrev[k]) { down.set(k, {t: nowS(), last: nowS()}); padAge = S.screen === 'arcade' && p.timestamp ? clamp((performance.now() - p.timestamp) / 1000, 0, .04) : 0; press(k); padAge = 0 }
+    if (state[k] && !padPrev[k]) { down.set(k, {t: nowS(), last: nowS(), scr: S.screen}); padAge = S.screen === 'arcade' && p.timestamp ? clamp((performance.now() - p.timestamp) / 1000, 0, .04) : 0; press(k); padAge = 0 }
     if (!state[k] && padPrev[k]) { down.delete(k); release(k) }
     padPrev[k] = !!state[k];
   }
@@ -3207,8 +3207,9 @@ const layNow = () => padActive ? layOf(padActive, padProfile(padActive.id, padAc
 function setLay(v) { if (padActive) { S.padLay = Object.assign({}, S.padLay || {}, {[padKeyOf(padActive)]: v}) } S.layout = v }
 /* THE STICKS (Build 70): on the play screen, with no punch held, the RIGHT stick is SWIRL (with one stick, that one); while a punch is held SWIRL pauses where it is
    and every stick shapes the punch — the one leaned furthest. A stick already leaning when the punch began counts once it has been let go to the middle */
-const DEAD = .18; let stickLock = false, padSticks = 2, stickNow = [], pkLatch = {};   // (Build 69) a brush of the thumb or a worn stick changes nothing · (Build 70) stickNow: the sticks as last read · pkLatch: per punch, the sticks that wait for the middle
+const DEAD = .18; let stickScr = null, stickLock = false, padSticks = 2, stickNow = [], pkLatch = {};   // (Build 69) a brush of the thumb or a worn stick changes nothing · (Build 70) stickNow: the sticks as last read · pkLatch: per punch, the sticks that wait for the middle
 function punchSticks(axes, n) { const st = n === 2 ? [[axes[0] || 0, axes[1] || 0], [axes[2] || 0, axes[3] || 0]] : n === 1 ? [[axes[0] || 0, axes[1] || 0]] : []; stickNow = st;
+  if (stickScr !== S.screen) { if (stickScr !== null && st.length && Math.hypot(st[0][0], st[0][1]) > DEAD) stickLock = true; stickScr = S.screen }   // (Build 77) a left stick already leaning when the screen changes waits for the middle too, as after a punch: it stepped the menu the moment START opened it
   const lean = a => Math.min(1, Math.max(0, (Math.hypot(a[0], a[1]) - DEAD) / (1 - DEAD - .05)));
   if (!S.held && (!st.length || lean(st[0]) === 0)) stickLock = false;   // (the left stick turns back into the d-pad once it is let go)
   if (S.screen !== 'play' || !S.held) { const a = st.length ? st[st.length - 1] : [0, 0]; swirlStick(a[0], a[1]); return }
@@ -3228,7 +3229,7 @@ function holds() { // hold Y for 0.6 s in the chord editor = delete this chord
 /* a held arrow repeats after a third of a second — precise at first, then (held past 1.4 s) more than twice as fast, the way a controller's d-pad
    should feel on long runs (BPM 40 → 240, an effect from 0 to 100) */
 function repeats() { holds(); const t = nowS(), slots = S.screen === 'menu' && S.mlv === 1 && MENU[S.menuIdx].k === 'SAVES' && !S.naming;
-  for (const [k, d] of down) { if (!['up', 'down', 'left', 'right'].includes(k)) continue; const held = t - d.t, roll = S.screen === 'menu' && (k === 'up' || k === 'down'), gap = S.editing && S.editCtl && S.editCtl.pk ? (held > .8 ? .025 : .055) /* (Build 76) flying through the punches */ : slots ? (held > 1.6 ? .014 : held > .8 ? .03 : .07) : roll ? (held > 1.3 ? .02 : held > .7 ? .04 : .07) : (held > 1.4 ? .035 : .08);   // (Build 49, Zac 12-16: "holding up or down on DPAD or joystick should roll through menu options faster") ▲▼ in the menu: ~15, then 25, then 50 a second   // (on the 99 slots: about 70 a second after a second and a half)
+  for (const [k, d] of down) { if (!['up', 'down', 'left', 'right'].includes(k)) continue; if (d.scr !== S.screen) { d.scr = 0; continue } /* (Build 77) an arrow held since another screen is spent until it is let go: a d-pad punch held through START rolled the menu to QUIT */ const held = t - d.t, roll = S.screen === 'menu' && (k === 'up' || k === 'down'), gap = S.editing && S.editCtl && S.editCtl.pk ? (held > .8 ? .025 : .055) /* (Build 76) flying through the punches */ : slots ? (held > 1.6 ? .014 : held > .8 ? .03 : .07) : roll ? (held > 1.3 ? .02 : held > .7 ? .04 : .07) : (held > 1.4 ? .035 : .08);   // (Build 49, Zac 12-16: "holding up or down on DPAD or joystick should roll through menu options faster") ▲▼ in the menu: ~15, then 25, then 50 a second   // (on the 99 slots: about 70 a second after a second and a half)
     if (held > .33 && t - d.last > gap) { d.last = t; press(k, true) } } }
 
 /* piano hit-testing for touch / mouse in the chord editor */
