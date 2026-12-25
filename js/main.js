@@ -2372,7 +2372,14 @@ const kbFloorOf = (o, r) => S.engine !== 0 ? 21 : r !== undefined && S.octLock &
 const octChords = all => notesOn() ? [S.notes.map(n => n - 12)] : (all || S.auto ? S.slots : [S.slots[S.slot]]).filter(c => c && c.length);   // the chords that will play: the one held, or every one AUTO walks (all: every chord kept)
 const octTaken = (r, o) => S.octs.some((q, k) => k !== r && q === o);   // (Build 75) two keyboards on one octave are one keyboard: the notes are the same notes
 const octFree = r => { for (const o of [0, 1, -1, 2, -2, 3, -3]) if (!octTaken(r, o) && octReach(o)) return o; return 0 };   // a keyboard switched on: the free octave nearest 0
-const octReach = o => o === 0 || octChords().some(c => foldBy(c, 12 * o + SHIFT[S.engine], kbFloorOf(o)) === 12 * o + SHIFT[S.engine]);   // some chord sits at this octave as it is (not folded back)
+/* (Build 78, Zac 12-25: "RANGE says HIGHEST where it fades") a BASS sound whose filter settles where it likes fades out at the top of the piano (DARK TECH: held
+   notes silent from A6 up). A keyboard is offered there only while the chord's top note is heard: the highest note before a held note falls more than 24 dB under
+   the sound's own range (measured at TONE 5, every BASS sound, a held note on every key from A3 to C8; TONE turned up opens the filter: 18 notes higher at 10).
+   The sounds themselves are as they were */
+const BASS_TOP = {'BLACK HOLE': 106, 'EVENT HORIZON': 97, 'ECLIPSE': 107, 'WARM ROUND': 107, 'CHOPPED SUB': 106, 'DUB WEIGHT': 94, 'ROLLING SUB': 92, 'FAT ANALOG': 101, 'QUANTUM BUZZ': 106,
+  'GRAVITY WELL': 99, 'REESE ORBIT': 90, 'SUB PULSE': 101, 'DARK TECH': 85, 'COMET TAIL': 102, 'VOID': 99, 'HOLLOW SQUARE': 97, 'WIDE WOBBLE': 106};
+const topHeard = () => { const t = S.engine === 0 && !labPage() ? BASS_TOP[slotName(0, S.sound[0])] : 0; return t ? t + 3.6 * Math.max(0, shv(shapeNow(), 0) - 5) : 108 };
+const octReach = o => o === 0 || octChords().some(c => foldBy(c, 12 * o + SHIFT[S.engine], kbFloorOf(o)) === 12 * o + SHIFT[S.engine] && Math.max(...c) + 12 * o + SHIFT[S.engine] <= topHeard());   // some chord sits at this octave as it is (not folded back) · (Build 78) and is heard there
 function octPool(chord, shift) { const out = []; S.octs.forEach((o, r) => { if (o === null) return; const a = foldBy(chord, 12 * o + (shift || 0), kbFloorOf(o, r)); for (const n of chord) out.push(fold(n + a)) })
   return [...new Set(out)].sort((a, b) => a - b) }
 /* AS DRAWN: the chord in the order its notes were placed, through every keyboard that's on (keyboard 1's octave first) */
