@@ -4,11 +4,11 @@ An arcade inspired synthesizer. A Bazooka Zac production.
 
 Plays at **https://arpcade.github.io** — on a phone, on a computer, or full-screen on a 4:3 handheld with a controller (add `?nova` for screen-only).
 
-Three engines (BASS, BEDS, LEAD) with 33 sounds each, 99 in all, played by an arpeggiator: 9 directions or 25 machines, 8 grooves, 8 levels of complexity, 4 effect racks (12 effects), drums, 39 FACTORY presets, and ARCADE, a rhythm game played on the arp itself.
+Three engines (BASS, BEDS, LEAD) with 33 sounds each, 99 in all, played by an arpeggiator: 9 directions or 25 machines, 8 grooves, 8 levels of complexity, 4 effect racks (30 effects) and EVOLUTION, which moves them, drums, 39 FACTORY presets, and ARCADE, a rhythm game played on the arp itself.
 
 - `index.html` — the page and the handheld
 - `js/theory.js` — chords, their names, keys and progressions · `js/arp.js` — directions, grooves, complexity
-- `js/synth.js` — the synth engine (on the audio thread) · `js/audio.js` — the sound system: each engine's own sounds, 4 effect racks (12 effects), drums, limiter · `js/lab.js` — the further sound patches (with the engines' own: 33 sounds per engine)
+- `js/synth.js` — the synth engine (on the audio thread) · `js/effects.js` — the eighteen newer effects (on the audio thread) · `js/audio.js` — the sound system: each engine's own sounds, 4 effect racks (30 effects) and EVOLUTION, which moves them, drums, limiter · `js/lab.js` — the further sound patches (with the engines' own: 33 sounds per engine)
 - `js/sfx.js` — the intro and Start sounds, baked in (see Sound effects)
 - `js/gfx.js` + `js/scenes.js` — the vector drawing layers and the worlds · `js/punchart.js` — the punch-in pictures · `js/retro.js` — the page's lettering · `js/main.js` — the game
 - `sw.js` — the website's offline copy and its updates · `manifest.webmanifest` · `privacy.html`

@@ -54,21 +54,29 @@ const ENGINES = [
 /* rack letter → its three effects, in the order the panel shows them: the MIDDLE one is the rack's main effect, the one the panel opens on
    (Zac 12-15). Each effect: wet 0..100, 0 = bypassed. `wire` is the order the sound runs through them, which is not the order on the panel. */
 const RACKS = {
-  a: {name:'DRIVE',  fx:[{id:'crush', name:'BITCRUSH', short:'BIT'}, {id:'dist', name:'DISTORT', short:'DST'}, {id:'fold', name:'WAVEFOLD', short:'FLD'}], wire:['dist', 'crush', 'fold']},
-  b: {name:'SPACE',  fx:[{id:'ping',  name:'PING PONG',short:'PNG'}, {id:'delay',name:'DELAY',   short:'DLY'}, {id:'verb', name:'REVERB',   short:'VRB'}], wire:['delay', 'ping', 'verb']},
-  x: {name:'MOTION', fx:[{id:'phase',name:'PHASER',  short:'PHS'}, {id:'rpt',   name:'REPEAT',   short:'RPT'}, {id:'trem', name:'TREMOLO',  short:'TRM'}], wire:['phase', 'rpt', 'trem']},
+  a: {name:'DRIVE',  fx:[{id:'crush', name:'BITCRUSH', short:'BIT'}, {id:'dist', name:'DISTORT', short:'DST'}, {id:'fold', name:'WAVEFOLD', short:'FLD'},
+    {id:'fuzz', name:'FUZZ', short:'FZZ'}, {id:'tube', name:'TUBE', short:'TUB'}, {id:'smpl', name:'SAMPLER', short:'SMP'}], wire:['dist', 'crush', 'fold', 'drv+']},
+  b: {name:'SPACE',  fx:[{id:'ping',  name:'PING PONG',short:'PNG'}, {id:'delay',name:'DELAY',   short:'DLY'}, {id:'verb', name:'REVERB',   short:'VRB'},
+    {id:'techo', name:'TAPE ECHO', short:'TPE'}, {id:'back', name:'BACKWARD', short:'BCK'}, {id:'cloud', name:'CLOUDS', short:'CLD'}, {id:'shim', name:'SHIMMER', short:'SHM'}, {id:'sprng', name:'SPRING', short:'SPR'}, {id:'bloom', name:'BLOOM', short:'BLM'}], wire:['delay', 'ping', 'dly+', 'verb', 'rvb+']},
+  x: {name:'MOTION', fx:[{id:'phase',name:'PHASER',  short:'PHS'}, {id:'rpt',   name:'REPEAT',   short:'RPT'}, {id:'trem', name:'TREMOLO',  short:'TRM'},
+    {id:'chor', name:'CHORUS', short:'CHO'}, {id:'rotor', name:'ROTARY', short:'ROT'}, {id:'pump', name:'PUMP', short:'PMP'}, {id:'rvrs', name:'REVERSE', short:'REV'}, {id:'half', name:'HALF TIME', short:'HLF'}, {id:'glit', name:'GLITCH', short:'GLT'}], wire:['phase', 'mot+', 'rpt', 'stt+', 'trem']},
   // 2.22 (Zac 12-15): LOW PASS + HIGH PASS became ONE centre-zero FILTER in the middle (0 = off, down = low pass, up = high pass; its level runs
   // -100..100, bi:true), and the freed left slot was TAPE — since 2.41.1 (Zac 12-16: "the tape effect isnt working, add another there instead that
   // works well with the SWIRL on that rack") the FLANGER: a sweeping comb filter, so the whole rack is filters and any stick blend of it sings
-  y: {name:'FILTER', fx:[{id:'flang', name:'FLANGER', short:'FLG'}, {id:'djf',   name:'FILTER',   short:'FLT', bi:true}, {id:'wah',  name:'WAH',      short:'WAH'}], wire:['flang', 'djf', 'wah']},
+  y: {name:'FILTER', fx:[{id:'flang', name:'FLANGER', short:'FLG'}, {id:'djf',   name:'FILTER',   short:'FLT', bi:true}, {id:'wah',  name:'WAH',      short:'WAH'},
+    {id:'vowel', name:'VOWEL', short:'VWL'}, {id:'touch', name:'TOUCH', short:'TCH'}, {id:'strng', name:'STRINGS', short:'STR'}], wire:['flang', 'djf', 'wah', 'flt+']},
 };
 const CHAIN = ['a', 'y', 'x', 'b'];
+/* (Build 76) THE EIGHTEEN NEW EFFECTS (js/effects.js): three to a processor, one processor a kind. Which one each lives in, and its place there. A kind with
+   none of its three turned up is cut out of the graph, like every effect here */
+const PLUS = {fuzz: ['drv', 0], tube: ['drv', 1], smpl: ['drv', 2], vowel: ['flt', 0], touch: ['flt', 1], strng: ['flt', 2], chor: ['mot', 0], rotor: ['mot', 1], pump: ['mot', 2], rvrs: ['stt', 0], half: ['stt', 1], glit: ['stt', 2],
+  techo: ['dly', 0], back: ['dly', 1], cloud: ['dly', 2], shim: ['rvb', 0], sprng: ['rvb', 1], bloom: ['rvb', 2]}, PLUS_ALL = ['drv', 'flt', 'mot', 'stt', 'dly', 'rvb'], PLUS_SEND = {dly: 1, rvb: 1}, plusOf = u => Object.keys(PLUS).filter(id => PLUS[id][0] === u);
 /* (Build 69) THE EFFECTS PAGE'S OTHER DIALS: how each effect plays, beside its level; every default is the sound exactly as it was before them */
 const FXP_DEF = {dtone: 5, fres: 5, wspd: 2, mspd: 2, slice: 0, fade: 0, every: 0, etime: 2, efb: 5, vsize: 5, vtone: 5, vpre: 5}, FXP_MAX = {wspd: 4, mspd: 4, slice: 3, every: 3, etime: 4};
 const SPD = [.25, .5, 1, 2, 4], ETIME = [.25, .5, 1, 1.5, 2], EVERY = [1, 2, 4, 8], SLICE = [0, 1, 2, 4];   // (Build 69) speeds · echo times · bars between stutters · slice in steps (0 = by the level)
 
 function Audio() {
-  this.ac = null; this.bpm = 112; this.fx = {}; this.pkS = {}; this.fxp = Object.assign({}, FXP_DEF); this.level = 0; this.wets = {}; this.dead = false; this.dfx = [0, 0, 0, 0, 0, 0, 0, 0];   // dfx: the eight drum knobs (see setDrumFx)
+  this.ac = null; this.bpm = 112; this.fx = {}; this.pkS = {}; this.fxp = Object.assign({}, FXP_DEF); this.level = 0; this.wets = {}; this.dead = false; this.evo = {drv: 0, flt: 0, mot: 0, stt: 0, dly: 0, rvb: 0}; this.lv = {}; this.dl = {}; this.held = {}; this.plans = []; this.dfx = [0, 0, 0, 0, 0, 0, 0, 0];   // evo: EVOLUTION a kind · lv, dl, held, plans: see EVERY EFFECT, MOVING · dfx: the eight drum knobs (see setDrumFx)
   for (const r in RACKS) RACKS[r].fx.forEach(f => this.wets[f.id] = 0);
 }
 Audio.prototype.ready = function () { return !!this.ac && this.ac.state === 'running' };
@@ -119,6 +127,7 @@ function echoLine(ac, max, v) { const i = ac.createGain(), o = ac.createGain(), 
 function crushTo(s, c, silent) { if (s.swT && !silent) { s.next = c; return } if (silent) { clearTimeout(s.swT); s.swT = 0; s.next = null; s.ws[s.wi].curve = c; return }
   const t = s.wet.context.currentTime, a = s.wi, b = 1 - a; s.ws[b].curve = c; s.wi = b; for (const [k, v] of [[a, 0], [b, 1]]) { const p = s.wg[k].gain; p.cancelScheduledValues(t); p.setValueAtTime(1 - v, t + .003); p.linearRampToValueAtTime(v, t + .015) }
   s.swT = setTimeout(() => { s.swT = 0; const n = s.next; s.next = null; if (n) crushTo(s, n) }, 25) }
+const crushCurve = bits => { const q = Math.pow(2, bits - 1), MU = 255, L = Math.log(1 + MU); return curve(v => { const c = Math.sign(v) * Math.log(1 + MU * Math.min(1, Math.abs(v))) / L, r = Math.round(c * q) / q; return Math.sign(r) * (Math.pow(1 + MU, Math.abs(r)) - 1) / MU }, 16384) };
 function curve(fn, n) { const c = new Float32Array(n || 2048); for (let i = 0; i < c.length; i++) { const x = i / (c.length - 1) * 2 - 1; c[i] = fn(x) } return c }
 
 /* ── wave shapes: five frames per family, dark → bright. A sound's TONE dial picks the frame, so turning it
@@ -158,7 +167,7 @@ Audio.prototype.rebuild = function () { const wets = Object.assign({}, this.wets
   try { this.build() } catch (e) { Object.assign(this.wets, wets); this.dead = false; this.refused = performance.now(); throw e }   // (Build 67 audit) a refused sound system keeps every level and is asked for again on a later press (see unlock)
   this.sfx = sfx; this.sfxLoading = sfxL; this.introBuf = intro; this.setTempo(bpm); for (const id in wets) if (wets[id]) this.setWet(id, wets[id]); this.fxAll();   // (every level that is not zero: the FILTER's low-pass half is below zero, and used to be dropped here)
   return this.ac };
-Audio.prototype.wire = function (offline) {   // offline: an OfflineAudioContext, for measuring in tests
+Audio.prototype.wire = function (offline) { this.lv = {}; this.dl = {}; this.held = {}; this.plans = [];   // offline: an OfflineAudioContext, for measuring in tests
   try { if (navigator.audioSession) navigator.audioSession.type = 'playback' } catch (e) {}   // iPhone: play even with the silent switch on
   // 'balanced': measured on the Nova — 'interactive' = a 4 ms buffer (crackles), 'playback' = 232 ms delay (laggy), 'balanced' = 20 ms buffer, 48 ms total
   const ac = this.ac = offline || new (window.AudioContext || window.webkitAudioContext)({latencyHint: this.latency || 'balanced'});   // (Build 68) a device whose sound has broken up is given a longer output buffer (see the runaway watch in js/main.js): more delay, the same sound
@@ -293,6 +302,9 @@ Audio.prototype.wire = function (offline) {   // offline: an OfflineAudioContext
     const hh = g(-2 / FR_T.length); fbs.forEach((fb, i) => { fb.connect(hh); mix.push([fb, dls[i]]) }); dls.forEach(dl => mix.push([hh, dl]));   // (Build 71) the Householder mix, I - 2/N: each line takes its own feedback and -2/N of all four, summed once (one gain in place of sixteen)
     pk.freeze = stage(fin, hp, {fin, sum, hp, dls, lps, fbs, hh, loop: mix.map(x => x[0]), loopTo: mix.map(x => x[1]), drain: .25}) }
   { const dl = ac.createDelay(TAPE_MAX), amp = g(1); dl.delayTime.value = 0; dl.connect(amp); pk.tape = stage(dl, amp, {dl, amp}) }   // (Build 70) TAPE STOP, last: the sound read ever later, so it slows to a stop
+  /* (Build 76) the new effects' places in the chain. DRIVE, FILTER, MOTION and STUTTER take the whole sound (their processors pass it untouched at 0); the echoes and
+     the halls add to it, and ring out by themselves when they are turned down */
+  for (const u of PLUS_ALL) fx[u + '+'] = slot(g(1), g(1), PLUS_SEND[u] ? {tail: () => u === 'dly' ? 6 : 9} : {hold: u === 'flt' ? .5 : .3});
   this.pkS = {};
   // chain the racks in order; inside a rack its three effects run in series
   let node = this.voiceBus;
@@ -360,7 +372,7 @@ const RPT = [[2, 1], [3, 1], [4, 1], [4, 2], [6, 2], [8, 2], [8, 1], [12, 2], [1
 /* THE BAR PLAN (2.19, Zac 12-15: "the beat repeater is always in sync with the BPM" · "tremolo sounds bad"). At every bar line the scheduler
    hands over the bar exactly: where it starts, how long it is, its grid step and its pulse. REPEAT and TREMOLO are both planned from it, so
    both always sit on the beat — and when the tempo changes, both stop at once and start again on the next bar line at the new tempo. */
-Audio.prototype.bar = function (t0, len, unit, pulse, swing, tick, no) { this.barN = this.plan ? (this.barN || 0) + 1 : 1; /* (Build 69) bars counted for STUTTER's EVERY */ this.barK = (this.barK || 0) + 1; /* (Build 72) and every bar played, never counted back to one (see evOn) */ this.plan = {t0, len, unit, pulse, swing, tick: tick || unit, no: no || 0}; if (this.ac) this.pkBack(t0); if (!(this.rptRoll && this.ac && this.ac.currentTime < this.rptRoll.until)) this.repeat(this.wets.rpt); this.trem(t0); this.drumRepeat() };   // (a REPEAT played by hand rolls on across the bar line)
+Audio.prototype.bar = function (t0, len, unit, pulse, swing, tick, no) { this.barN = this.plan ? (this.barN || 0) + 1 : 1; /* (Build 69) bars counted for STUTTER's EVERY */ this.barK = (this.barK || 0) + 1; /* (Build 72) and every bar played, never counted back to one (see evOn) */ this.plan = {t0, len, unit, pulse, swing, tick: tick || unit, no: no || 0}; this.plans = [this.plans[this.plans.length - 1], this.plan].filter(Boolean); if (this.ac) this.pkBack(t0); this.fxBar(t0); if (!(this.rptRoll && this.ac && this.ac.currentTime < this.rptRoll.until)) this.repeat(this.rptBar(this.plan)); this.trem(t0); this.drumRepeat() };   // (a REPEAT played by hand rolls on across the bar line)
 /* (2.37, measured) A delay line inside a feedback loop runs one render block (128 samples) LONGER than it is set, in Chromium and WebKit: a
    stutter set to a sixteenth came round 2.7 ms later on every pass and had drifted 19 ms by the bar's end. LOOP_EXTRA is that surplus, measured once
    on this very browser (so one that loops exactly gets 0), and every repeat is set that much short. The delay time is set 8 ms BEFORE the door
@@ -386,9 +398,9 @@ function probeLag(sr) { if (LAG[sr]) return Promise.resolve(LAG[sr]); return new
       ok(LAG[sr] = [a >= 0 && a < 2048 ? a : g[0], c >= 0 && c < 2048 ? c : g[1]]) };
     const p = oc.startRendering(); if (p && p.then) p.then(done, no); else oc.oncomplete = e => done(e.renderedBuffer) } catch (e) { no() } }) }
 probeLag(48000);   // (Build 67 audit) the rate of an EXPORT: known before the first one is built
-Audio.prototype.repeat = function (w, after) { const s = this.fx.rpt, P = this.plan; if (!this.ac || !s || !P || !(w > 0)) return; const ev = EVERY[this.fxp.every] || 1; if (ev > 1 && !this.evOn(ev)) return;   // (Build 69) EVERY: only the last bar of each group stutters
-  const W = RPT[Math.max(0, Math.min(9, Math.round(w / 10) - 1))][0], u = P.tick || P.unit, b = P.t0 + P.len, r = .004, Q = LOOP_EXTRA / this.ac.sampleRate, fade = this.fxp.fade || 0;
-  const ov = SLICE[this.fxp.slice] || 0, slice = this.rptSlice(w, P, ov), grid = P.swing ? 2 * u : u;   // the slice: whole steps of the groove (with swing on, whole swung pairs) · (Build 69) or SLICE's own
+Audio.prototype.repeat = function (w, after) { const s = this.fx.rpt, P = this.plan; if (!this.ac || !s || !P || !(w > 0)) return; const ev = EVERY[this.dlNow('every')] || 1; if (ev > 1 && !this.evOn(ev)) return;   // (Build 69) EVERY: only the last bar of each group stutters
+  const W = RPT[Math.max(0, Math.min(9, Math.round(w / 10) - 1))][0], u = P.tick || P.unit, b = P.t0 + P.len, r = .004, Q = LOOP_EXTRA / this.ac.sampleRate, fade = this.dlNow('fade') || 0;
+  const ov = SLICE[this.dlNow('slice')] || 0, slice = this.rptSlice(w, P, ov), grid = P.swing ? 2 * u : u;   // the slice: whole steps of the groove (with swing on, whole swung pairs) · (Build 69) or SLICE's own
   const at = () => { let a = Math.max(P.t0 + slice, b - (ov ? Math.max(W * u, slice) : W * u)); a = P.t0 + Math.ceil((a - P.t0) / grid - 1e-6) * grid; const now = Math.max(this.ac.currentTime + .02, after || 0);   // (Build 72) after: not before the stutter the dial has just played (setWet)
     if (a < now) a = P.t0 + Math.ceil((now - P.t0) / grid - 1e-6) * grid;   // planned late (the dial moved mid-bar): start on the next grid step, never between steps
     return b - a < slice * .99 ? null : a };
@@ -506,7 +518,7 @@ Audio.prototype.pkFiltGain = function (P) { const s = this.pk.filter, f = new Fl
 Audio.prototype.pkTri = function () { const P = this.plan; return !!P && (!!P.swing || Math.abs((P.tick || P.unit) * this.bpm - 20) < .05) };   // (Build 72) a triplet or a swung groove: its beat is made of sixths
 Audio.prototype.echoLad = function (base) { const b = 60 / this.bpm, k = this.pkTri(); return (k ? [b / 6, b / 3, base, b, Math.abs(base - b / 2) < 1e-3 ? 1.5 * b : 4 * b / 3] : [b / 4, b / 2, base, b, 1.5 * b]).map(v => Math.min(1.9, v)) };
 const echoRing = s => Math.min(8, Math.max(...s.vs.map(v => v.D)) * 60 / (-20 * Math.log10(Math.min(.95, s.fb || PK_FB))));   // how long the echoes ring, to about -60 dB
-Audio.prototype.punchOn = function (k, from) { const ac = this.ac, s = this.pk && this.pk[k], was = this.pkS && this.pkS[k]; if (!ac || !(s || k === 'repeat')) return; const t = ac.currentTime, beat = 60 / this.bpm, top = Math.min(20000, ac.sampleRate * .45), p = this.pkS[k] = {t0: t, held: true, end: Infinity, key: '0,0'};
+Audio.prototype.punchOn = function (k, from) { if (canHold(k)) return this.holdOn(k, from); const ac = this.ac, s = this.pk && this.pk[k], was = this.pkS && this.pkS[k]; if (!ac || !(s || k === 'repeat')) return; const t = ac.currentTime, beat = 60 / this.bpm, top = Math.min(20000, ac.sampleRate * .45), p = this.pkS[k] = {t0: t, held: true, end: Infinity, key: '0,0'};
   const again = !!(s && s.joined) || (k === 'repeat' && this.pk.rtone && this.pk.rtone.joined);
   const wire = (pairs, at) => { for (const [q, v] of pairs) { holdAt(q, at); q.setValueAtTime(v, at); q.pk = null } };   // values set outright (the stage is a plain wire, nothing heard from them)
   if (k === 'echo') { const D = this.pkEcho(), idle = !s.joined, tg = this.pkGrid(t + .006); p.base = D; p.ri = ECHO_MID; p.t0 = tg;   // ECHO THROW: the send opens on the next step, so whole notes are thrown (Build 71)
@@ -538,7 +550,7 @@ Audio.prototype.punchOn = function (k, from) { const ac = this.ac, s = this.pk &
     if (q) { if (!q.joined) wire([[q.lp.frequency, top], [q.hp.frequency, 20], [q.lp.Q, -3], [q.hp.Q, -3]], t); this.pkJoin(q); fadeTo(q.dry.gain, t, 0, .008); fadeTo(q.wet.gain, t, 1, .008) }
     this.punch(PK_RPT, true, true, beat, false, from); if (this.rptRoll) p.t0 = this.rptRoll.seam }
   if (again && (k === 'gate' || k === 'freeze' || k === 'repeat')) { p.key = ''; this.punchShape(k, 0, 0) } };   // (Build 72) pressed again while its last one still sounds: it starts from the middle, not from where the stick last left it
-Audio.prototype.punchOff = function (k) { const ac = this.ac, p = this.pkS && this.pkS[k], s = this.pk && this.pk[k]; if (!ac || !p || !p.held) return; p.held = false; const t = ac.currentTime, beat = 60 / this.bpm, top = Math.min(20000, ac.sampleRate * .45);
+Audio.prototype.punchOff = function (k) { if (canHold(k)) return this.holdOff(k); const ac = this.ac, p = this.pkS && this.pkS[k], s = this.pk && this.pk[k]; if (!ac || !p || !p.held) return; p.held = false; const t = ac.currentTime, beat = 60 / this.bpm, top = Math.min(20000, ac.sampleRate * .45);
   if (k === 'repeat') { const r = this.fx.rpt, q = this.pk.rtone, e = this.rptLetGo(PK_TAP * beat, p); p.end = e; this.rptSubEnd(p, e); if (q && q.joined) { fadeTo(q.dry.gain, e - .004, 1, .004); fadeTo(q.wet.gain, e - .004, 0, .004); this.pkPart(q, e + .01) }
     if (r) { clearTimeout(r.pkTm); r.pkTm = setTimeout(() => { if (!this.wets.rpt && !(this.pkS.repeat && this.pkS.repeat.held) && this.fx.rpt === r) route(r, false, this.ac.currentTime) }, Math.max(0, (e - t) * 1000) + 20) } return }
   if (k === 'gate' && p.sw > t && p.prev) { s.osc.frequency.cancelScheduledValues(p.sw); [p.sw, p.per] = p.prev }   // a change not yet heard is taken back: it lets go on the gate it plays
@@ -570,7 +582,7 @@ Audio.prototype.echoTo = function (s, D, t) { const o = 1 - s.av, v = s.vs[o], w
 const WASH_EDGES = [.3, .75];
 Audio.prototype.washPre = function (s, D, t) { if (Math.abs((s.preD || 0) - D) < 1e-6) return; s.preD = D; fadeTo(s.pg.gain, t, 0, .01); fadeTo(s.pg.gain, t + .011, 1, .01); const q = s.pre.delayTime; holdAt(q, t + .0105); q.setValueAtTime(D, t + .0105) };
 /* (Build 71) the sticks on a held punch — x and y as the stick leans them, -1 to 1, up negative; every punch a pad (see the ladders above) */
-Audio.prototype.punchShape = function (k, x, y) { const ac = this.ac, p = this.pkS && this.pkS[k], s = this.pk && this.pk[k]; if (!ac || !p || !p.held) return; x = fin(x, 0); y = fin(y, 0); { const m = Math.hypot(x, y); if (m > 1) { x /= m; y /= m } }
+Audio.prototype.punchShape = function (k, x, y) { const ac = this.ac, p = this.pkS && this.pkS[k], s = this.pk && this.pk[k]; if (!ac || !p || !p.held) return; x = fin(x, 0); y = fin(y, 0); { const m = Math.hypot(x, y); if (m > 1) { x /= m; y /= m } } if (canHold(k)) return this.holdShape(k, x, y);
   const t = ac.currentTime, beat = 60 / this.bpm, top = Math.min(20000, ac.sampleRate * .45), key = Math.round(x * 50) + ',' + Math.round(y * 50), u = Math.max(0, -y), dn = Math.max(0, y), l = Math.max(0, -x), r = Math.max(0, x);
   if (k === 'repeat') { const ri = pkRung(y, RPT_EDGES, p.ri); if (ri !== p.ri) { p.ri = ri; this.rptSub(p, RPT_LAD[ri]) }   // REPEAT: y the subdivision, on the grid · x its tone (left darker, right thinner)
     const q = this.pk.rtone; if (q && q.joined && key !== p.key) { p.key = key; fadeTo(q.lp.frequency, t, top * Math.pow(2, -5.2 * l), .05, true); fadeTo(q.hp.frequency, t, 20 * Math.pow(2, 6.3 * r), .05, true); fadeTo(q.lp.Q, t, -3 + 5 * l, .05); fadeTo(q.hp.Q, t, -3 + 5 * r, .05) } return }
@@ -675,7 +687,7 @@ Audio.prototype.swirlTo = function (x, y, init) { const ac = this.ac, s = this.p
 /* TREMOLO, on the beat: full on each eighth note, dipping in its second half, with soft edges (no clicks). The depth follows the dial:
    10% = a gentle pulse, 100% = a hard chop. Planned bar by bar like REPEAT, so it can never drift off the beat. */
 Audio.prototype.trem = function (from) { const s = this.fx.trem; if (!this.ac || !s) return; const P0 = this.plan;
-  if (s.node) { const pr = s.node.parameters, t0 = this.ac.currentTime, at = P0 ? Math.max(t0, P0.t0) : t0; pr.get('depth').setValueAtTime((this.wets.trem || 0) / 100, this.tremHold && P0 ? at : t0); this.tremHold = false; if (P0) { pr.get('anchor').setValueAtTime(P0.t0, at); pr.get('rate').setValueAtTime((SPD[this.fxp.mspd] || 1) / P0.pulse, at) } return }   // (2.32) the audio thread draws it, from the bar line
+  if (s.node) { const pr = s.node.parameters, t0 = this.ac.currentTime, at = P0 ? Math.max(t0, P0.t0) : t0; if (!this.lv.trem) pr.get('depth').setValueAtTime((this.wets.trem || 0) / 100, this.tremHold && P0 ? at : t0); this.tremHold = false; if (P0) { pr.get('anchor').setValueAtTime(P0.t0, at); pr.get('rate').setValueAtTime((SPD[this.dlNow('mspd')] || 1) / P0.pulse, at) } return }   // (2.32) the audio thread draws it, from the bar line
   const g = s.vca.gain, now = this.ac.currentTime + .01, P = this.plan, w = this.wets.trem;
   const t = Math.max(now, from || now); g.cancelScheduledValues(t); g.setTargetAtTime(1, t, .01);
   if (!P || !(w > 0)) return; const lo = 1 - Math.min(.95, w / 100), end = P.t0 + P.len, pl = P.pulse / (SPD[this.fxp.mspd] || 1);   // (Build 69) pl: the pulse at MOTION's SPEED
@@ -846,8 +858,8 @@ Audio.prototype.enableLimiter = async function () { const ac = this.ac; if (!ac 
    render (EXPORT, the tests) the notes are collected and handed over in one go as the render starts, so nothing can arrive late. */
 const SYNTH_ENGINES = [0, 1, 2];   // all three engines (LEAD 2.27, BASS 2.28, BEDS 2.29)
 Audio.prototype.enableSynth = async function () { const ac = this.ac; if (!ac || this.synthOn) return !!this.synthOn; if (!ac.audioWorklet || typeof AudioWorkletNode === 'undefined' || !A.SYNTH_SRC) { this.drumRoom(); return false }
-  try { try { await ac.audioWorklet.addModule('data:application/javascript;charset=utf-8,' + encodeURIComponent(A.SYNTH_SRC)) }
-    catch (e1) { const url = URL.createObjectURL(new Blob([A.SYNTH_SRC], {type: 'application/javascript'})); try { await ac.audioWorklet.addModule(url) } finally { URL.revokeObjectURL(url) } }
+  try { try { await ac.audioWorklet.addModule('data:application/javascript;charset=utf-8,' + encodeURIComponent(A.SYNTH_SRC + '\n;' + (A.FX_SRC || ''))) }
+    catch (e1) { const url = URL.createObjectURL(new Blob([A.SYNTH_SRC + '\n;' + (A.FX_SRC || '')], {type: 'application/javascript'})); try { await ac.audioWorklet.addModule(url) } finally { URL.revokeObjectURL(url) } }
     if (ac !== this.ac) return false;
     try { this.upgradeFx(ac) } catch (e) { this.fxError = String(e && e.message || e) } this.drumRoom();   // (Build 67 audit) only if the upgrade left the drums without their room
     this.synthPend = {}; this.synthNodes = {}; if (!(ac instanceof (window.OfflineAudioContext || window.webkitOfflineAudioContext || Object))) SYNTH_ENGINES.forEach(e => { this.synthNodes[e] = this.synthNodeFor(ac, [], false, e) })
@@ -887,7 +899,10 @@ Audio.prototype.upgradeFx = function (ac) { const OAC = window.OfflineAudioConte
   /* DELAY and PING PONG stay the ORIGINAL echoes (Zac 12-16: "PNG and DLY were better before our latest rework, i loved the very original versions.
      thats the pattern/vibe i liked"): clean digital repeats — DELAY a dotted eighth, each repeat a little darker; PING PONG a straight eighth, hard left
      and right. The tape-echo processor (arp-delay, 2.30) is no longer swapped in; it stays in js/synth.js, unused. */
-  this.setTempo(this.bpm); if (this.wets.verb) this.setWet('verb', this.wets.verb); this.fxAll() };
+  /* (Build 76) the eighteen new effects (js/effects.js), three to a processor, a processor a kind, each waiting unhooked in its own place in the line */
+  if (A.FX_SRC) for (const u of PLUS_ALL) { const sl = this.fx[u + '+'], n = mk('arp-' + u, {}), og = ac.createGain(); sl.wetIn.disconnect(); sl.wetIn.connect(n); n.connect(og); og.connect(sl.wet); try { sl.wetOut.disconnect(sl.wet) } catch (x) {} sl.node = n; watch(n, [og], sl) }
+  this.setTempo(this.bpm); if (this.wets.verb) this.setWet('verb', this.wets.verb); this.fxAll();
+  for (const k of RPT_DIALS) if (this.fxp[k] !== FXP_DEF[k]) this.dlSet(k, this.fxp[k], ac.currentTime, .03, true); for (const id in PLUS) if (this.wets[id]) this.plusWet(id, this.wets[id]); if (this.strHz) this.strings(this.strHz) };
 /* (Build 67 audit) THE DRUMS' ROOM WITHOUT THE AUDIO THREAD: on a device that cannot run the processors the drums' REVERB knob fed nothing. There it
    gets a small room drawn by hand (1.3 s, the highs dying first), as the instrument's own reverb is on such a device; its return is set level with
    the processor's room on a full beat (within 0.1 dB while the beat plays). It costs nothing while nothing is sent into it. */
@@ -987,15 +1002,18 @@ Audio.prototype.pkBack = function (t0) { for (const k of ['repeat', 'gate']) { c
   const e = this.pkS && this.pkS.echo, s = this.pk && this.pk.echo; if (e && e.held && s && s.joined) { const D = this.pkEcho(); if (Math.abs(D - e.base) > 1e-4) { e.base = D; const d = this.echoLad(D)[e.ri]; if (Math.abs(s.vs[s.av].D - d) > 1e-4) this.echoTo(s, d, this.ac.currentTime) } } };
 Audio.prototype.setTempo = function (bpm) {
   this.bpm = bpm; if (!this.ac || !this.fx.delay) return; const t = this.ac.currentTime, fx = this.fx; this.rates();
-  const had = !!this.plan; this.pkTempo(t); this.plan = null; this.repeatOff(); this.drumRepeatOff(); this.trem();   // a new tempo: REPEAT and TREMOLO stop at once and come back on the next bar line, in time
+  const had = !!this.plan; this.pkTempo(t); this.plan = null; this.fxDrop(); this.repeatOff(); this.drumRepeatOff(); this.trem();   // a new tempo: REPEAT and TREMOLO stop at once and come back on the next bar line, in time
   if (had && fx.trem.node) { const pr = fx.trem.node.parameters; for (const k of ['depth', 'anchor', 'rate']) pr.get(k).cancelScheduledValues(t); pr.get('depth').setValueAtTime(0, t); this.tremHold = true }   // (Build 67 audit) the audio-thread tremolo too: it went on chopping at the old tempo until the next bar line (tremHold: its depth comes back on that line, see trem)
 };
 /* (Build 69) the times and speeds that follow the tempo: the echoes (x DELAY's TIME), the wah (x WAH SPEED), the flanger and the phaser (x MOTION's SPEED) */
 Audio.prototype.rates = function () { const bpm = this.bpm, t = this.ac.currentTime, fx = this.fx, [dT, pT] = this.echoTimes(), ws = SPD[this.fxp.wspd] || 1, ms = SPD[this.fxp.mspd] || 1;
   fx.delay.d.set(dT, t); fx.ping.dl.set(pT, t); fx.ping.dr.set(pT, t); if (this.dk && this.dk.eDl) this.dk.eDl.set(Math.min(1.9, .75 * 60 / bpm), t);   // (Build 72) a new time crossfades in at true pitch (echoLine)   // (Build 66) the drums' DELAY: a dotted eighth
-  fx.wah.lfo.frequency.setTargetAtTime(bpm / 60 / 2 * ws, t, .05); fx.flang.lfo.frequency.setTargetAtTime(bpm / 240 * ms, t, .05); if (fx.wah.wahNode) fx.wah.wahNode.parameters.get('rate').setTargetAtTime(bpm / 60 / 2 * ws, t, .05); fx.phase.lfo.frequency.setTargetAtTime(bpm / 60 / 8 * ms, t, .05); if (fx.phase.node) fx.phase.node.parameters.get('rate').setTargetAtTime(bpm / 60 / 8 * ms, t, .05) };
+  fx.wah.lfo.frequency.setTargetAtTime(bpm / 60 / 2 * ws, t, .05); fx.flang.lfo.frequency.setTargetAtTime(bpm / 240 * ms, t, .05); if (fx.wah.wahNode) fx.wah.wahNode.parameters.get('rate').setTargetAtTime(bpm / 60 / 2 * ws, t, .05); fx.phase.lfo.frequency.setTargetAtTime(bpm / 60 / 8 * ms, t, .05); if (fx.phase.node) fx.phase.node.parameters.get('rate').setTargetAtTime(bpm / 60 / 8 * ms, t, .05);
+  { const p = plusPar(this, 'dly', 'beat'); if (p) p.setValueAtTime(60 / bpm, t) } for (const k of ['wspd', 'mspd', 'etime']) if (this.dl[k]) this.dlRun(k) };
 /* (Build 69) one of the EFFECTS page's other dials, heard at once (each glides, as the levels do) */
-Audio.prototype.setFx = function (k, v, force) { if (!(k in FXP_DEF) || (!force && this.fxp[k] === v)) return; this.fxp[k] = v; if (k === 'every' && !force) this.evFrom = (this.barK || 0) + (this.plan ? 0 : 1); if (!this.ac || !this.fx.delay) return; const t = this.ac.currentTime, fx = this.fx, m = this.fxm();   // (Build 72) force: a new graph takes the dial as it stands (fxAll) · EVERY's groups count from this bar (evOn)
+Audio.prototype.setFx = function (k, v, force) { if (!(k in FXP_DEF) || (!force && this.fxp[k] === v)) return; this.fxp[k] = v; if (k === 'every' && !force) this.evFrom = (this.barK || 0) + (this.plan ? 0 : 1); if (!this.ac || !this.fx.delay) return; if (this.dl[k]) return this.dlRun(k); const t = this.ac.currentTime, fx = this.fx, m = this.fxm(), u = KIND[k];
+  if (u !== 'stt' && KINDS[u].fx.some(id => this.lv[id])) { this.dlSet(k, v, t, .05); if (k === 'dtone' && this.lv.crush) this.lvRun('crush'); return } this.dlSet(k, v, t, .03, true);   // (Build 76) while one of its effects is moving, the dial acts on it as it stands · the new effects follow the same dials
+  // (Build 72) force: a new graph takes the dial as it stands (fxAll) · EVERY's groups count from this bar (evOn)
   if (k === 'dtone') { const x = (this.wets.crush || 0) / 100; if (x) fx.crush.lp.frequency.setTargetAtTime(Math.max(2600, 18000 - 15400 * Math.pow(x, .8)) * m.dcut, t, .02); if (fx.crush.tl) fx.crush.tl.gain.setTargetAtTime(9 * m.dtilt, t, .03); for (const id of ['dist', 'fold']) { const n = fx[id].node, tp = n && n.parameters.get('tone'); if (tp) tp.setTargetAtTime(m.dtone, t, .03) } }
   else if (k === 'fres') for (const f of [fx.djf.lp, fx.djf.hp]) f.Q.setTargetAtTime(m.fres, t, .03);
   else if (k === 'wspd' || k === 'etime') this.rates();
@@ -1003,7 +1021,7 @@ Audio.prototype.setFx = function (k, v, force) { if (!(k in FXP_DEF) || (!force 
   else if (k === 'efb') { const xd = (this.wets.delay || 0) / 100, f = m.efb(.4 + .25 * (this.wets.ping || 0) / 100, v); if (xd) fx.delay.fb.gain.setTargetAtTime(m.efb(.3 + .3 * xd, v), t, .05); if (this.wets.ping) { fx.ping.fl.gain.setTargetAtTime(f, t, .05); fx.ping.fr.gain.setTargetAtTime(f, t, .05) } }
   else if (k === 'vsize' || k === 'vtone' || k === 'vpre') { const n = fx.verb.node; if (n) { n.parameters.get('size').setTargetAtTime((2.4 + 2 * (this.wets.verb || 0) / 100) * m.vsize, t, .1); n.parameters.get('damp').setTargetAtTime(Math.max(800, Math.min(16000, 5200 * m.vtone)), t, .1); const pp = n.parameters.get('pre'); if (pp) pp.setValueAtTime(m.vpre, t) } }
   else if (this.wets.rpt > 0 && !this.rptHeld) { this.repeatOff(); this.repeat(this.wets.rpt) } };   // SLICE · FADE · EVERY: the bar that is playing is planned again
-Audio.prototype.fxm = function () { const p = this.fxp, e2 = (v, k) => Math.pow(2, (v - 5) / k); return {dtone: e2(p.dtone, 2.5), dcut: e2(p.dtone, p.dtone <= 5 ? 2.5 : 25 / 3), dtilt: (p.dtone - 5) / 5, fres: p.fres === 5 ? 3 : p.fres < 5 ? -3 + 1.2 * p.fres : 3 + 2.4 * (p.fres - 5), mspd: SPD[p.mspd] || 1, vsize: e2(p.vsize, 4), vtone: e2(p.vtone, 2.5), vpre: p.vpre <= 5 ? .0042 * p.vpre : .021 + .0128 * (p.vpre - 5), efb: (f0, v) => v === 5 ? f0 : v < 5 ? f0 * v / 5 : f0 + (.9 - f0) * (v - 5) / 5} };   // (Build 69) each dial's number as the sound reads it (at 5, or the middle: as designed)
+Audio.prototype.fxm = function (o) { const p = o ? Object.assign({}, this.fxp, o) : this.fxp, e2 = (v, k) => Math.pow(2, (v - 5) / k); return {dtone: e2(p.dtone, 2.5), dcut: e2(p.dtone, p.dtone <= 5 ? 2.5 : 25 / 3), dtilt: (p.dtone - 5) / 5, fres: p.fres === 5 ? 3 : p.fres < 5 ? -3 + 1.2 * p.fres : 3 + 2.4 * (p.fres - 5), mspd: SPD[p.mspd] || 1, vsize: e2(p.vsize, 4), vtone: e2(p.vtone, 2.5), vpre: p.vpre <= 5 ? .0042 * p.vpre : .021 + .0128 * (p.vpre - 5), efb: (f0, v) => v === 5 ? f0 : v < 5 ? f0 * v / 5 : f0 + (.9 - f0) * (v - 5) / 5} };   // (Build 69) each dial's number as the sound reads it (at 5, or the middle: as designed)
 Audio.prototype.fxAll = function () { for (const k in this.fxp) if (this.fxp[k] !== FXP_DEF[k] && !RPT_DIALS.includes(k)) this.setFx(k, this.fxp[k], true) };   // (Build 69) a new graph takes the dials that are not as designed
 /* (Build 72, Zac 12-21: "make sure that it's all working properly") ...and now really does: setFx skips a dial that has not moved, so the new graph (a fresh sound
    engine, or the audio thread's effects arriving) kept RESONANCE, DRIVE's TONE, REVERB's TONE and PRE-DELAY at their defaults while their dials showed
@@ -1026,7 +1044,7 @@ function route(s, on, t) {
     s.off = setTimeout(() => { if (s.on) { try { if (!s.fed) s.inp.disconnect(s.wetIn); if (s.loop) s.loop.disconnect(s.loopTo) } catch (e) {} s.on = false; if (s.pk && s.pk.asleep) parkNode(s.pk); slotUnhook(s) } }, 150 + (ring + (s.hold || 0)) * 1000) }   // after the fade (and the tail) · (Build 68) off and asleep: parked
 }
 Audio.prototype.setWet = function (id, w, hit) {   // (hit: a d-pad press on REPEAT — always a fresh punch · (Build 72) 'dial': the player turned the dial)
-  const w0 = this.wets[id]; this.wets[id] = w; if (!this.ac || !this.fx[id]) return; const s = this.fx[id], t = this.ac.currentTime, x = w / 100;
+  const w0 = this.wets[id]; this.wets[id] = w; if (!this.ac || !this.fx.delay) return; if (this.lv[id]) return this.lvRun(id); if (PLUS[id]) return this.plusWet(id, w); if (!this.fx[id]) return; const s = this.fx[id], t = this.ac.currentTime, x = w / 100;
   const ringing = !w && s.on && s.tail, was = s.on;   // an echo or the reverb going off: its tail rings out
   route(s, !!w, t); const early = t < .05;   // (early: the start of a render, where everything is simply where it should be)
   const mix = (wet, dry, at = t, tc = .02) => { s.wet.gain.cancelScheduledValues(t); s.dry.gain.cancelScheduledValues(t);
@@ -1041,7 +1059,7 @@ Audio.prototype.setWet = function (id, w, hit) {   // (hit: a d-pad press on REP
       const bits = Math.round((16 - 13 * Math.pow(x, .55)) * 2) / 2;
       /* (2.27) quantized on a μ-law curve, the way classic samplers companded: the grit is the same, but a quiet or steady sound (a pure square)
          keeps its levels instead of rounding away to silence at the bottom of the dial — and silence stays silence (no offset) */
-      if (w > 0 && bits !== s.bits) { const q = Math.pow(2, bits - 1), MU = 255, L = Math.log(1 + MU); crushTo(s, curve(v => { const c = Math.sign(v) * Math.log(1 + MU * Math.min(1, Math.abs(v))) / L, r = Math.round(c * q) / q; return Math.sign(r) * (Math.pow(1 + MU, Math.abs(r)) - 1) / MU }, 16384), early || !was); s.bits = bits }
+      if (w > 0 && bits !== s.bits) { crushTo(s, crushCurve(bits), early || !was); s.bits = bits }
       const fc = Math.max(2600, 18000 - 15400 * Math.pow(x, .8)) * this.fxm().dcut; if (w && !was && !early) s.lp.frequency.setValueAtTime(fc, t); else if (w) s.lp.frequency.setTargetAtTime(fc, t, .02);   /* (Build 72) from 0 its corner is there before it is heard, and on the way to 0 it stays put: it used to fly open under the fade, a burst of bare crush */   /* (Build 69) x DRIVE's TONE (Build 72: dcut, see fxm) */ mix(w ? 1 : 0, w ? 0 : 1); break }
     case 'fold': if (s.node) { s.node.parameters.get('drive').setTargetAtTime(x, t, .02); mix(x * .3 * (1 - .4 * x), 1 - x * .8) } else { s.pre.gain.setTargetAtTime(.6 + x * 2.4, t, .02); mix(x * .28 * (1 - .55 * x), 1 - x * .8) } break;   // (the same level-matching as DISTORT)
     case 'djf': {   // centre-zero: below 0 the low pass closes toward 340 Hz, above 0 the high pass opens toward 1.8 kHz
@@ -1051,7 +1069,7 @@ Audio.prototype.setWet = function (id, w, hit) {   // (hit: a d-pad press on REP
          fades in open, then closes; to 0 it opens first, then the plain sound takes over */
       const L = s.lp.frequency, H = s.hp.frequency, go = (lf, hf, at, tc) => { for (const [q, v] of [[L, lf], [H, hf]]) { q.cancelScheduledValues(t); q.setTargetAtTime(v, at, tc) } }, lf = 20000 * Math.pow(340 / 20000, lo), hf = 20 * Math.pow(1800 / 20, hi);
       if (early) { go(lf, hf, t, .03); mix(w ? 1 : 0, w ? 0 : 1) }
-      else if (!w) { if (w0) { go(20000, 20, t, .02); mix(0, 1, t + .12, .008) } }
+      else if (!w) { if (w0 || hit === 'settle') { go(20000, 20, t, .02); mix(0, 1, t + .12, .008) } }
       else { if (!w0 || !was) { if (s.wet.gain.value < .02) { L.cancelScheduledValues(t); H.cancelScheduledValues(t); L.setValueAtTime(20000, t); H.setValueAtTime(20, t); s.openT = t + .045 } mix(1, 0, t + .008, .008) } go(lf, hf, Math.max(t, s.openT || 0), .03) }
       break }
     case 'flang': {   // deeper sweep and more feedback as it climbs; the copy and the dry sound kept near equal (that is what carves the notches), level held
@@ -1071,6 +1089,164 @@ Audio.prototype.setWet = function (id, w, hit) {   // (hit: a d-pad press on REP
     case 'verb': mix(x * .9, 1 - x * .25); if (s.node) s.node.parameters.get('size').setTargetAtTime((2.4 + 2 * x) * this.fxm().vsize, t, .1); break;   // (Build 69) x REVERB's SIZE   // (2.30) more reverb = a bigger room, 2.4 s → 4.4 s
   }
 };
+
+/* ── (Build 76) EVERY EFFECT, MOVING ──
+   The dials' own numbers (wets, fxp) are always the player's. Two things move an effect on top of them, and neither ever writes to a dial:
+   EVOLUTION, a knob a kind (0..100): the kind's seven dials swell with the music and hand over to one another, one to four at a time;
+   and a PUNCH: any effect of the EFFECTS page held on a button, from beat to beat, with the stick for how much (left and right) and its character (up and down).
+   While one of them has hold of an effect its level is planned ahead on the bar's own grid (lvRun), so a file sounds as the game does; when both let go
+   it goes back to the dial, and with neither in play nothing here runs at all: every sound is what it was. */
+const lim = (v, a, b) => Math.max(a, Math.min(b, v)), modn = (a, n) => ((a % n) + n) % n;
+/* (Build 72, the effects audit) THE DIAL'S OWN SCALE: 10 on the dial is the first level that is clearly heard (measured), then a straight line to 100.
+   FILTER has one for each side, [low pass, high pass]. The new effects were made so that the dial is the level */
+const FX10 = {dist: 40, crush: 50, fold: 35, wah: 20, flang: 10, phase: 20, trem: 10, delay: 25, ping: 25, verb: 22, djf: [38, 40], rpt: 10}, fxK = (id, neg) => { const k = FX10[id]; return Array.isArray(k) ? k[neg ? 0 : 1] : k || 10 };
+const fxToWet = (id, d) => { const a = Math.min(100, Math.abs(d)), k = fxK(id, d < 0), w = a <= 10 ? a * k / 10 : k + (a - 10) * (100 - k) / 90; return Math.sign(d) * Math.round(w * 10) / 10 || 0 };
+const fxToDial = (id, w) => { const a = Math.min(100, Math.abs(w)), k = fxK(id, w < 0); return a ? Math.sign(w) * Math.max(1, Math.round(a <= k ? a * 10 / k : 10 + (a - k) * 90 / (100 - k))) : 0 };
+// the six kinds: the effects of each, and the dials that shape them
+const KINDS = {drv: {fx: ['dist', 'fuzz', 'tube', 'crush', 'smpl', 'fold'], dl: ['dtone']}, flt: {fx: ['djf', 'vowel', 'touch', 'wah', 'strng'], dl: ['fres', 'wspd']}, mot: {fx: ['chor', 'phase', 'flang', 'rotor', 'trem', 'pump'], dl: ['mspd']},
+  stt: {fx: ['rpt', 'rvrs', 'half', 'glit'], dl: ['slice', 'fade', 'every']}, dly: {fx: ['delay', 'ping', 'techo', 'back', 'cloud'], dl: ['etime', 'efb']}, rvb: {fx: ['verb', 'shim', 'sprng', 'bloom'], dl: ['vsize', 'vtone', 'vpre']}};
+const KIND = {}; for (const u in KINDS) for (const id of [...KINDS[u].fx, ...KINDS[u].dl]) KIND[id] = u;
+/* EVOLUTION, drawn. Everything is worked out from the bar's number alone (no chance at play time), so a phrase comes round the same and a file is the game.
+   Two bars at a time, one to four hands (by the knob), each on an effect of its own for a little over two bars, so the next is rising as the last one leaves.
+   Every hand moves in one of four ways: a long swell that leans on the beat; a slow climb and a quick fall; a swell that breathes with every beat;
+   or short touches on a few steps, the same ones each half bar */
+const hsh = (...a) => { let h = 2166136261; for (const v of a) { h = Math.imul(h ^ (v & 0xffff), 16777619); h = Math.imul(h ^ (h >>> 13), 1274126177) } return ((h ^ (h >>> 16)) >>> 0) / 4294967296 };
+const EVO_K = {dist: .8, fuzz: .7, tube: 1, crush: .6, smpl: .85, fold: .7, djf: .72, vowel: .8, touch: .9, wah: .9, strng: .8, chor: 1, phase: .9, flang: .9, rotor: 1, trem: .8, pump: .8, rpt: .7, rvrs: .7, half: .6, glit: .8, delay: .7, ping: .7, techo: .8, back: .75, cloud: .85, verb: .8, shim: .7, sprng: .7, bloom: .7};
+const EVO_TOP = e => .08 + .92 * Math.pow(e, .7), EVO_OFF = [[0], [0, .5], [0, .25, .5], [0, .25, .5, .75]], EVO_LEN = 1.25, EVO_LOOP = 64;
+function evoPick(k, q, n) { const bag = b => { const a = [...Array(n).keys()]; for (let i = n - 1; i > 0; i--) { const j = Math.floor(hsh(k, b, i, 5) * (i + 1)); [a[i], a[j]] = [a[j], a[i]] } return a }, b = Math.floor(q / n), a = bag(b); if (b > 0 && a[0] === bag(b - 1)[n - 1]) [a[0], a[1]] = [a[1], a[0]]; return a[q % n] }   // every effect has its turn before one comes back
+function evoAt(u, e, pos, loop) { const F = KINDS[u].fx, k = PLUS_ALL.indexOf(u), n = F.length, out = new Array(n).fill(0), PH = loop % 2 ? 4 : 8, N = loop * 4 / PH, off = EVO_OFF[Math.min(3, Math.floor(3.2 * e))], len = PH * EVO_LEN, k0 = Math.floor(pos / PH), fr = pos - Math.floor(pos);
+  for (let j = 0; j < off.length; j++) for (let d = 0; d < 2; d++) { const at = pos - (k0 - d + off[j]) * PH; if (at < 0 || at >= len) continue;
+    const kk = modn(k0 - d, N), i = evoPick(k, kk * off.length + j, n), id = F[i], x = at / len, way = hsh(k, kk, j, 2), sw = Math.pow(Math.sin(Math.PI * x), 2); let v;
+    if (way < .3) v = sw * (1 - .22 * fr); else if (way < .48) v = x < .8 ? Math.pow(x / .8, 2.2) : Math.pow(1 - (x - .8) / .2, 1.5); else if (way < .74) v = sw * (.3 + .7 * Math.pow(1 - fr, 1.6));
+    else { const s = Math.floor(pos * 4), hit = q => hsh(k, kk, j, 9 + modn(q, 8)) < .2 + .2 * e && modn(q, 8) !== 0; v = (hit(s) ? 1 : hit(s - 1) ? .3 : 0) * Math.sqrt(sw) }
+    v *= EVO_TOP(e) * (.55 + .45 * hsh(k, kk, j, 1)) * EVO_K[id]; if (v < .012) v = 0; if (id === 'djf' && hsh(k, kk, j, 3) < .4) v = -v; if (Math.abs(v) > Math.abs(out[i])) out[i] = v }   // (FILTER: a minus here is the high pass, see lvAt)
+  return out }
+const EVO_STEP = {wspd: 1, mspd: 1, slice: 1, every: 1, etime: 1, vpre: 1};   // these change on a bar line, a step at a time; the others drift, each on its own long wave
+function evoDial(k, v, e, pos, loop) { const i = Object.keys(FXP_DEF).indexOf(k), top = FXP_MAX[k] || 10, w = Math.pow(e, .6);
+  if (EVO_STEP[k]) { const b = modn(Math.floor(pos / 4 + 1e-6), loop); return hsh(i, b, 71) < .1 + .4 * e ? lim(v + (hsh(i, b, 72) < .5 ? -1 : 1) * (k === 'vpre' ? 1 + Math.round(3 * w) : 1), 0, top) : v }
+  const c = Math.max(1, Math.round(loop * 4 / (13 + 6 * (i % 3)))); return lim(v + (.4 + 4.1 * w) * Math.sin(TAU_ * (pos * c / (loop * 4) + hsh(i, 73))), 0, top) }
+const TAU_ = Math.PI * 2;
+/* AN EFFECT ON A BUTTON. The stick at rest is the punch as it was made; left and right is how much, up and down its character: for the new effects the one each was
+   given (js/effects.js), for the others the dial beside them. Held as a punch, a shaping dial brings the effect it shapes in with it, and left and right turns it */
+const HMID = {fuzz: .6, crush: .5, dist: .6, fold: .6, glit: .75, shim: .65, bloom: .7, smpl: .75, cloud: .8, techo: .75, back: .8, delay: .7, ping: .7, verb: .75, chor: .8, rotor: .85, trem: .85, pump: .85, touch: .85, strng: .75, wah: .85, vowel: .85};
+const HSIDE = {dist: 'dtone', crush: 'dtone', fold: 'dtone', wah: 'wspd', phase: 'mspd', flang: 'mspd', trem: 'mspd', delay: 'efb', ping: 'efb', verb: 'vsize'};
+const stk = (m, x, lo = .15, hi = 1) => x >= 0 ? m + (hi - m) * x : m + (m - lo) * x, dstep = (k, v, x) => lim(v + Math.round(2 * x), 0, FXP_MAX[k]);
+const HDIAL = {   // a shaping dial as a punch: the effect it brings, how much of it (dial, by the stick's height u), and where it stands (by the stick's x)
+  dtone: {id: 'dist', w: u => 100 * stk(.5, u, .15, .95), v: x => stk(5, x, 0, 10)},
+  fres: {id: 'djf', w: u => -100 * stk(.55, -u, .15, .92), v: x => stk(7.5, x, 1.5, 10)},
+  wspd: {id: 'wah', w: u => 100 * stk(.85, u, .3), v: (x, v) => dstep('wspd', v, x)}, mspd: {id: 'phase', w: u => 100 * stk(.8, u, .2), v: (x, v) => dstep('mspd', v, x)},
+  slice: {id: 'glit', w: () => 85, v: x => x < -.33 ? 1 : x > .33 ? 3 : 2}, fade: {id: 'glit', w: () => 90, v: x => stk(6, x, 0, 10), also: {slice: 2}}, every: {id: 'rvrs', w: () => 100, turn: x => x > .33 ? 1 : x < -.33 ? 4 : 2},
+  etime: {id: 'delay', w: u => 100 * stk(.75, u, .25), v: (x, v) => dstep('etime', v, x)}, efb: {id: 'delay', w: u => 100 * stk(.65, u, .2), v: x => stk(8.6, x, 2, 10)},
+  vsize: {id: 'verb', w: u => 100 * stk(.7, u, .2), v: x => stk(7.5, x, 0, 10)}, vtone: {id: 'verb', w: u => 100 * stk(.75, u, .25), v: x => stk(5, x, 0, 10)}, vpre: {id: 'verb', w: u => 100 * stk(.65, u, .2), v: x => stk(8, x, 0, 10)}};
+// what a held effect asks for, from where its stick stands: {id, w: its level, c: a new effect's character, d: dials it leans on, turn: beats between its turns}
+function heldAsk(k, x, y, fxp) { const u = -y, H = HDIAL[k]; if (H) { const d = Object.assign({}, H.also); if (H.v) d[k] = H.v(x, fxp[k]); return {id: H.id, w: fxToWet(H.id, H.w(u)), c: PLUS[H.id] ? u : 0, d, turn: H.turn ? H.turn(x) : 0} }
+  if (k === 'rvrs' || k === 'half') return {id: k, w: 100 * (x < 0 ? 1 + .65 * x : 1), c: u, d: x > .06 ? {fade: 10 * x} : {}, turn: 0};   // (all of the sound at rest: left leaves more of it be, right fades each piece)
+  const s = HSIDE[k], d = {}; if (s && Math.abs(u) > .04) d[s] = FXP_MAX[s] ? dstep(s, fxp[s], u) : stk(fxp[s], u, 0, 10); return {id: k, w: fxToWet(k, 100 * stk(HMID[k] || .75, x)), c: PLUS[k] ? u : 0, d, turn: 0} }
+const canHold = k => k !== 'djf' && k !== 'rpt' && !!KIND[k];   // (FILTER and REPEAT are punches of their own already)
+
+// the bars planned around a moment: the one it is in, and the next when it is known
+Audio.prototype.planAt = function (t) { const P = this.plans; for (let i = P.length - 1; i >= 0; i--) if (t >= P[i].t0 - 1e-6 && t < P[i].t0 + P[i].len + .05) return P[i]; return null };
+Audio.prototype.beatAt = function (P, t) { return P.no * 4 + 4 * lim((t - P.t0) / P.len, 0, .99999) };
+Audio.prototype.evoRow = function (u, P, t) { const e = this.evo[u] / 100, loop = this.evoLoop || EVO_LOOP, n = lim(Math.round(P.len / P.tick), 8, 32), i = Math.min(n - 1, Math.floor((t - P.t0) / P.len * n + 1e-3)), key = [u, e, loop, P.no, n, i].join(), C = this.evoC || (this.evoC = new Map());
+  let r = C.get(key); if (!r) { if (C.size > 900) C.clear(); r = evoAt(u, e, modn(P.no, loop) * 4 + 4 * (i + .3) / n, loop); C.set(key, r) } return r };
+// an effect's level at a moment: the dial's, raised by EVOLUTION, or a held punch's when that is more
+Audio.prototype.lvAt = function (id, t, still) { const b = this.wets[id], u = KIND[id]; let w = b; const P = this.evo[u] > 0 && !still ? this.planAt(t) : null;
+  if (P) { const v = this.evoRow(u, P, t)[KINDS[u].fx.indexOf(id)]; if (v) { const d0 = Math.abs(fxToDial(id, b)), sg = id !== 'djf' ? 1 : b ? Math.sign(b) : v < 0 ? 1 : -1, x = fxToWet(id, sg * (d0 + (100 - d0) * Math.abs(v))); if (Math.abs(x) > Math.abs(w)) w = x } }
+  for (const k in this.held) { const h = this.held[k]; if (h.q.id === id && t >= h.a - 1e-6 && t < h.b - 1e-6) { if (h.q.turn > 1 && this.plan && modn(Math.floor((t - h.a) * this.bpm / 60 + 1e-3), h.q.turn) !== 0) continue; if (Math.abs(h.q.w) > Math.abs(w) || id === 'djf') w = h.q.w } } return w };
+// a shaping dial at a moment, the same way
+Audio.prototype.dlAt = function (k, t) { const u = KIND[k], P = this.evo[u] > 0 ? this.planAt(t) : null; let v = this.fxp[k]; if (P) v = evoDial(k, v, this.evo[u] / 100, modn(P.no, this.evoLoop || EVO_LOOP) * 4 + this.beatAt(P, t) - P.no * 4, this.evoLoop || EVO_LOOP);
+  for (const q in this.held) { const h = this.held[q]; if (k in h.q.d && t >= h.a - 1e-6 && t < h.b - 1e-6) v = h.q.d[k] } return v };
+Audio.prototype.dlNow = function (k) { return this.dl[k] && this.plan ? this.dlAt(k, this.plan.t0 + .001) : this.fxp[k] };   // (the bar REPEAT is being planned for)
+const heldOn = (au, id, t) => Object.keys(au.held).some(k => au.held[k].q.id === id && au.held[k].b > t), heldDl = (au, d, t) => Object.keys(au.held).some(k => d in au.held[k].q.d && au.held[k].b > t);
+// the most an effect can reach as things stand: BITCRUSH's depth and an echo's return stay at that, and the level moves underneath
+Audio.prototype.lvTop = function (id, t) { const b = Math.abs(this.wets[id]), e = this.evo[KIND[id]] / 100; let X = b; if (e > 0 && this.plans.length) { const d0 = fxToDial(id, b); X = Math.max(X, fxToWet(id, d0 + (100 - d0) * EVO_TOP(e) * EVO_K[id])) } for (const k in this.held) { const h = this.held[k]; if (h.q.id === id && h.b > t) X = Math.max(X, Math.abs(h.q.w)) } return X };
+const plusPar = (au, u, n) => { const s = au.fx[u + '+'], q = s && s.node; return q ? q.parameters.get(n) : null };
+Audio.prototype.lvPars = function (id) { const s = this.fx[id], q = PLUS[id]; if (q) return [plusPar(this, q[0], 'a' + q[1])].filter(Boolean); const g = [s.wet.gain, s.dry.gain], n = m => s.node ? [s.node.parameters.get(m)] : [];
+  return id === 'dist' || id === 'fold' ? [...n('drive'), ...g] : id === 'crush' ? [s.lp.frequency, ...g] : id === 'djf' ? [s.lp.frequency, s.hp.frequency] : id === 'flang' ? [s.dep.gain, s.fb.gain, ...g] : id === 'trem' ? n('depth') : id === 'verb' ? [s.send.gain, s.dry.gain] : id === 'delay' || id === 'ping' ? [s.send.gain] : g };
+Audio.prototype.lvSet = function (id, w, at, tc) { const x = Math.abs(w) / 100, s = this.fx[id], q = PLUS[id], to = (p, v, k) => { if (p) p.setTargetAtTime(v, at, k || tc) }; if (q) return to(plusPar(this, q[0], 'a' + q[1]), x);
+  const mix = (a, b) => { to(s.wet.gain, a); to(s.dry.gain, b) }, X = (this.lv[id].X || 1) / 100, u = Math.min(1, x / X);
+  switch (id) {   // (each as setWet has it at that level)
+    case 'dist': if (s.node) { to(s.node.parameters.get('drive'), x); mix(x * .4 * (1 - .3 * x), 1 - x * .85) } break;
+    case 'fold': if (s.node) { to(s.node.parameters.get('drive'), x); mix(x * .3 * (1 - .4 * x), 1 - x * .8) } break;
+    case 'crush': { const v = Math.pow(u, .8); if (x) to(s.lp.frequency, Math.max(2600, 18000 - 15400 * Math.pow(x, .8)) * this.fxm({dtone: this.dl.dtone ? this.dlAt('dtone', at) : this.fxp.dtone}).dcut); mix(v, 1 - v); break }   // its steps stay as coarse as they will get; the level is how much of it is heard
+    case 'djf': to(s.lp.frequency, w < 0 ? 20000 * Math.pow(340 / 20000, x) : 20000, Math.max(tc, .02)); to(s.hp.frequency, w > 0 ? 20 * Math.pow(1800 / 20, x) : 20, Math.max(tc, .02)); break;
+    case 'flang': { const xs = Math.pow(x, .7); to(s.dep.gain, .0012 + .0026 * x, .05); to(s.fb.gain, x ? .2 + .55 * x : 0, .05); mix(x ? .85 * xs : 0, x ? 1 - .3 * xs : 1); break }
+    case 'wah': mix(x, 1 - x * .7); break;
+    case 'phase': mix(x, 1 - x * .35); break;
+    case 'trem': if (s.node) to(s.node.parameters.get('depth'), x); break;
+    case 'delay': case 'ping': to(s.send.gain, u); break;   // the echoes and the hall: what is sent in swells, so what is already ringing rings out
+    case 'verb': to(s.send.gain, u); to(s.dry.gain, 1 - x * .25); break } };
+// taken over from its dial (or its top has moved)
+Audio.prototype.lvOn = function (id, X) { const s = this.fx[id], t = this.ac.currentTime, L = this.lv[id] || (this.lv[id] = {any: false}), first = L.X === undefined; if (L.X === X) return; L.X = X; if (PLUS[id]) return; const x = X / 100, back = first && this.wets[id] ? .2 : .03, set = (p, v, at = t, tc = .02) => { if (p) { p.cancelScheduledValues(t); p.setTargetAtTime(v, at, tc) } };
+  if (id === 'crush') { const bits = Math.round((16 - 13 * Math.pow(x, .55)) * 2) / 2; if (bits !== s.bits) { crushTo(s, crushCurve(bits), t < .05 || !s.on); s.bits = bits } }
+  else if (id === 'delay') { set(s.wet.gain, x * .8, t, back); set(s.fb.gain, this.fxm().efb(.3 + .3 * x, this.dl.efb ? this.dlAt('efb', t) : this.fxp.efb), t, .05) }
+  else if (id === 'ping') { set(s.wet.gain, x * .8, t, back); const f = this.fxm().efb(.4 + .25 * x, this.dl.efb ? this.dlAt('efb', t) : this.fxp.efb); set(s.fl.gain, f, t, .05); set(s.fr.gain, f, t, .05) }
+  else if (id === 'verb') { set(s.wet.gain, x * .9, t, back); if (s.node) set(s.node.parameters.get('size'), (2.4 + 2 * x) * this.fxm({vsize: this.dl.vsize ? this.dlAt('vsize', t) : this.fxp.vsize}).vsize, t, .1) } };
+// let go: back to what the dial says
+Audio.prototype.lvOff = function (id) { if (!this.lv[id]) return; const t = this.ac.currentTime; for (const p of this.lvPars(id)) p.cancelScheduledValues(t); const L = this.lv[id]; delete this.lv[id]; if (PLUS[id] && L.c) { const c = plusPar(this, PLUS[id][0], 'c' + PLUS[id][1]); if (c) { c.cancelScheduledValues(t); c.setTargetAtTime(0, t, .05) } } this.setWet(id, this.wets[id], 'settle') };
+/* an effect's level planned from a moment to the end of the bars that are known: a step at a time under EVOLUTION, and on the beat where a punch begins and ends */
+Audio.prototype.lvRun = function (id, from) { const ac = this.ac; if (!ac || !this.fx.delay || id === 'rpt') return; const now = ac.currentTime, t = Math.max(now, from || 0), e = this.evo[KIND[id]] > 0 && this.plans.some(P => P.t0 + P.len > t), hs = Object.keys(this.held).map(k => this.held[k]).filter(h => h.q.id === id && h.b > t);
+  if (!e && !hs.length) return this.lvOff(id); this.lvOn(id, this.lvTop(id, t)); const L = this.lv[id], q = PLUS[id], early = t < .05;
+  const pts = [[t, 0]]; if (e) this.plans.forEach((P, k) => { const n = lim(Math.round(P.len / P.tick), 8, 32), nx = this.plans[k + 1]; for (let i = 0; i < n; i++) { const a = P.t0 + i * P.len / n; if (a > t + .002 && (!nx || a < nx.t0 - .002)) pts.push([a, P.len / n]) } });
+  for (const h of hs) { if (h.a > t) pts.push([h.a, 0]); if (h.b < Infinity) pts.push([h.b, 0]); if (h.q.turn > 1) { const B = 60 / this.bpm, end = Math.min(h.b, t + 16 * B); for (let a = h.a + Math.ceil(Math.max(0, t - h.a) / B - 1e-3) * B; a < end - .001; a += B) if (a > t + .001) pts.push([a, 0]) } }
+  pts.sort((a, b) => a[0] - b[0]); const W = []; let last = null, any = false; for (const [a, st] of pts) { const w = this.lvAt(id, a + 2e-4); if (w) any = true; if (last !== null && Math.abs(w - last) < (w ? .5 : 1e-6)) continue; W.push([a, w, st ? st * (last === null || Math.abs(w) > Math.abs(last) ? .22 : .42) : e && !hs.length ? .04 : .012]); last = w }
+  L.was = from > now ? !!L.any : false; L.any = any;
+  if (q) this.plusGate(q[0]); else this.lvGate(id, any || L.was, early);
+  for (const p of this.lvPars(id)) p.cancelScheduledValues(t);
+  for (const [a, w, tc] of W) this.lvSet(id, w, id === 'djf' ? Math.max(a, this.fx.djf.openT || 0) : a, tc);
+  if (q) { const c = plusPar(this, q[0], 'c' + q[1]), h = hs[hs.length - 1]; if (c && (h || L.c)) { c.cancelScheduledValues(t); c.setTargetAtTime(h ? h.q.c : 0, t, .025); L.c = !!h; if (h && h.b < Infinity) c.setTargetAtTime(0, h.b + .02, .05) } } };
+/* in the path while it is heard in this bar or the one before it, out of it otherwise. FILTER and TREMOLO stand wide open in place of the plain sound
+   (a filter blended with it hollows the notes, see setWet), so they trade places with it only here, where neither can be told from it */
+Audio.prototype.lvGate = function (id, need, early) { const s = this.fx[id], L = this.lv[id], t = this.ac.currentTime, swap = id === 'djf' || id === 'trem', mix = (a, b, at) => { for (const [p, v] of [[s.wet.gain, a], [s.dry.gain, b]]) { p.cancelScheduledValues(t); p.setTargetAtTime(v, at, early ? .001 : .008) } };
+  if (need) { if (s.on && L.off === false) return; if (swap && !(s.on && s.wet.gain.value > .5)) { if (id === 'djf') { for (const [p, v] of [[s.lp.frequency, 20000], [s.hp.frequency, 20]]) { p.cancelScheduledValues(t); p.setValueAtTime(v, t) } s.openT = early ? t : t + .045 } mix(1, 0, early ? t : t + .008) } L.off = false; route(s, true, t) }
+  else if (L.off !== true && !this.offline) { L.off = true; if (s.on) { if (swap) mix(0, 1, t); route(s, false, t) } } };
+/* one of the six processors: in the path while any of its three can be heard (its own dial, or as planned), out of it otherwise */
+Audio.prototype.plusGate = function (u) { const s = this.fx[u + '+']; if (!s || !s.node) return; const t = this.ac.currentTime, need = plusOf(u).some(id => this.wets[id] > 0 || (this.lv[id] && (this.lv[id].any || this.lv[id].was))), early = t < .05;
+  const mix = (a, b) => { for (const [p, v] of [[s.wet.gain, a], [s.dry.gain, b]]) { p.cancelScheduledValues(t); p.setTargetAtTime(v, early || !a ? t : t + .01, early ? .001 : .012) } };
+  if (need) { if (!s.live) { s.live = true; route(s, true, t); mix(1, PLUS_SEND[u] ? 1 : 0); this.posRun(u, t) } } else if (s.live && !this.offline) { s.live = false; if (!PLUS_SEND[u]) mix(0, 1); route(s, false, t) } };
+Audio.prototype.plusWet = function (id, w) { const [u, k] = PLUS[id], p = plusPar(this, u, 'a' + k); if (!p) return; const t = this.ac.currentTime; this.plusGate(u); p.cancelScheduledValues(t); if (t < .05) p.setValueAtTime(w / 100, 0); else p.setTargetAtTime(w / 100, t, .02) };
+// where in the phrase the music stands, told to the processors that cut and pump by it: a straight line a bar, still when nothing plays
+Audio.prototype.posRun = function (u, from) { const p = plusPar(this, u, 'pos'); if (!p || !this.fx[u + '+'].live) return; const t = Math.max(from, this.ac.currentTime); p.cancelScheduledValues(t);
+  this.plans.forEach((P, i) => { const nx = this.plans[i + 1], b0 = modn(P.no, 16) * 4, z = Math.min(P.t0 + P.len, nx ? nx.t0 : Infinity) - .0005, a = Math.max(t, P.t0); if (z <= a) return; const at = x => b0 + 4 * (x - P.t0) / P.len; p.setValueAtTime(at(a), a); p.linearRampToValueAtTime(at(z), z) }) };
+// STRINGS: what its five strings are tuned to (the chord that is sounding), from a moment
+Audio.prototype.strings = function (hz, at) { this.strHz = hz; const t = this.ac ? Math.max(at || 0, this.ac.currentTime) : 0; for (let i = 0; i < 5; i++) { const p = this.ac && plusPar(this, 'flt', 's' + i); if (p && hz[i]) p.setValueAtTime(lim(hz[i], 30, 3900), t) } };
+/* a shaping dial at v: every knob inside that follows it, and the number it takes. [the knob, its value, a new effect's?] */
+Audio.prototype.dlList = function (k, v) { const fx = this.fx, m = this.fxm({[k]: v}), np = (id, n) => fx[id].node ? fx[id].node.parameters.get(n) : null, pp = (u, n) => plusPar(this, u, n), X = id => (this.lv[id] ? this.lv[id].X : this.wets[id] || 0) / 100, B = this.bpm / 60, P = this.plan; let r = [];
+  if (k === 'dtone') { r = [[np('dist', 'tone'), m.dtone], [np('fold', 'tone'), m.dtone], [pp('drv', 'tone'), m.dtone, 1]]; if (fx.crush.tl) r.push([fx.crush.tl.gain, 9 * m.dtilt]); if (!this.lv.crush && X('crush')) r.push([fx.crush.lp.frequency, Math.max(2600, 18000 - 15400 * Math.pow(X('crush'), .8)) * m.dcut]) }
+  else if (k === 'fres') r = [[fx.djf.lp.Q, m.fres], [fx.djf.hp.Q, m.fres]];
+  else if (k === 'wspd') r = [[fx.wah.lfo.frequency, B / 2 * SPD[v]], [fx.wah.wahNode && fx.wah.wahNode.parameters.get('rate'), B / 2 * SPD[v]]];
+  else if (k === 'mspd') r = [[fx.flang.lfo.frequency, B / 4 * SPD[v]], [fx.phase.lfo.frequency, B / 8 * SPD[v]], [np('phase', 'rate'), B / 8 * SPD[v]], [P && np('trem', 'rate'), P && SPD[v] / P.pulse, 0, 1], [pp('mot', 'spd'), SPD[v], 1]];
+  else if (k === 'slice') r = [[pp('stt', 'sl'), SLICE[v] / 4, 1]]; else if (k === 'fade') r = [[pp('stt', 'fd'), v / 10, 1]]; else if (k === 'every') r = [[pp('stt', 'ev'), EVERY[v], 1]];
+  else if (k === 'etime') r = [[pp('dly', 'time'), ETIME[v], 1]];
+  else if (k === 'efb') r = [[fx.delay.fb.gain, m.efb(.3 + .3 * X('delay'), v)], [fx.ping.fl.gain, m.efb(.4 + .25 * X('ping'), v)], [fx.ping.fr.gain, m.efb(.4 + .25 * X('ping'), v)], [pp('dly', 'fb'), m.efb(.5, v), 1]];
+  else if (k === 'vsize') r = [[np('verb', 'size'), (2.4 + 2 * X('verb')) * m.vsize], [pp('rvb', 'size'), m.vsize, 1]];
+  else if (k === 'vtone') r = [[np('verb', 'damp'), lim(5200 * m.vtone, 800, 16000)], [pp('rvb', 'damp'), lim(5200 * m.vtone, 800, 16000), 1]];
+  else if (k === 'vpre') r = [[np('verb', 'pre'), m.vpre], [pp('rvb', 'pre'), m.vpre, 1]];
+  return r.filter(q => q[0]) };
+const DL_JUMP = {slice: 1, fade: 1, every: 1, etime: 1, vpre: 1};
+Audio.prototype.dlSet = function (k, v, at, tc, plus) { for (const [p, x, n, j] of this.dlList(k, v)) if (!plus || n) { if (DL_JUMP[k] || j) p.setValueAtTime(x, at); else p.setTargetAtTime(x, at, tc) }
+  if (k === 'etime' && !plus) { const b = 60 / this.bpm * ETIME[v], fx = this.fx; fx.delay.d.set(Math.min(3.9, 2 * b), at); fx.ping.dl.set(Math.min(3.9, b), at); fx.ping.dr.set(Math.min(3.9, b), at) } };
+Audio.prototype.dlRun = function (k, from) { const ac = this.ac; if (!ac || !this.fx.delay) return; const t = Math.max(ac.currentTime, from || 0), e = this.evo[KIND[k]] > 0 && this.plans.some(P => P.t0 + P.len > t), held = heldDl(this, k, t);
+  if (!e && !held) { if (this.dl[k]) { delete this.dl[k]; for (const [p] of this.dlList(k, this.fxp[k])) p.cancelScheduledValues(t); this.setFx(k, this.fxp[k], true); if (k === 'dtone' && this.lv.crush) this.lvRun('crush') } return }
+  this.dl[k] = true; for (const [p] of this.dlList(k, this.fxp[k])) p.cancelScheduledValues(t);
+  const pts = [t]; if (e) this.plans.forEach((P, i) => { const n = EVO_STEP[k] ? 1 : 8, nx = this.plans[i + 1]; for (let j = 0; j < n; j++) { const a = P.t0 + j * P.len / n; if (a > t + .002 && (!nx || a < nx.t0 - .002)) pts.push(a) } });
+  for (const q in this.held) { const h = this.held[q]; if (k in h.q.d) { if (h.a > t) pts.push(h.a); if (h.b < Infinity && h.b > t) pts.push(h.b) } }
+  pts.sort((a, b) => a - b); let last = null; for (const a of pts) { const v = this.dlAt(k, a + 2e-4); if (v !== last) { this.dlSet(k, v, a, held ? .02 : .12); last = v } } };
+/* a new bar: the kinds with EVOLUTION up are planned for it, and the processors in the path are told where it stands */
+Audio.prototype.fxBar = function (t0) { if (!this.ac || !this.fx.delay) return; for (const u of PLUS_ALL) { if (this.evo[u] > 0) { for (const k of KINDS[u].dl) this.dlRun(k, t0); for (const id of KINDS[u].fx) this.lvRun(id, t0) } if (this.fx[u + '+'].live) this.posRun(u, t0) } };
+// the music has stopped (or takes a new tempo): the bars planned are off
+Audio.prototype.fxDrop = function () { this.plans = []; if (!this.ac || !this.fx.delay) return; const t = this.ac.currentTime; for (const u of PLUS_ALL) { const p = plusPar(this, u, 'pos'); if (p) { const v = p.value; p.cancelScheduledValues(0); p.setValueAtTime(v, t) } } for (const id in this.lv) this.lvRun(id); for (const k in this.dl) this.dlRun(k) };
+// EVOLUTION's knob, a kind each
+Audio.prototype.setEvo = function (u, v) { v = lim(Math.round(v) || 0, 0, 100); if (!(u in this.evo) || this.evo[u] === v) return; this.evo[u] = v; if (!this.ac || !this.fx.delay) return; for (const k of KINDS[u].dl) this.dlRun(k); for (const id of KINDS[u].fx) this.lvRun(id); if (u === 'stt' && !v) this.setWet('rpt', this.wets.rpt) };
+// REPEAT under EVOLUTION: its level for a bar (it is planned a bar at a time)
+Audio.prototype.rptBar = function (P) { const b = this.wets.rpt; if (!(this.evo.stt > 0)) return b; let w = b; const n = lim(Math.round(P.len / P.tick), 8, 32); for (let i = 0; i < n; i++) w = Math.max(w, this.lvAt('rpt', P.t0 + (i + .2) * P.len / n)); w = Math.round(w); const s = this.fx.rpt; if (w > 0 && !s.on) route(s, true, this.ac.currentTime); if (!w && !this.rptW && s.on && !this.offline) route(s, false, this.ac.currentTime); this.rptW = w; return w };
+/* an effect held on a button: in on the next step of the beat, at least a beat long, out on a step */
+Audio.prototype.holdOn = function (k, from) { const ac = this.ac; if (!ac || !this.fx.delay) return; const t = ac.currentTime, was = this.held[k], a = was && was.b > t && was.a <= t ? t : this.pkGrid(Math.max(t, from || 0)); this.pkS[k] = {t0: a, held: true, end: Infinity, key: '0,0'}; this.held[k] = {a, b: Infinity, x: 0, y: 0, q: heldAsk(k, 0, 0, this.fxp)}; this.heldRun(k, was && was.q) };
+Audio.prototype.holdOff = function (k) { const p = this.pkS[k], h = this.held[k]; if (!p || !p.held) return; p.held = false; if (!h || !this.ac) return; const t = this.ac.currentTime, b = h.b = p.end = this.pkEnd(p.t0, t); this.heldRun(k); setTimeout(() => { if (this.held[k] !== h) return; delete this.held[k]; if (this.ac) this.heldRun(k, h.q) }, (b - t + .16) * 1000) };
+Audio.prototype.holdShape = function (k, x, y) { const h = this.held[k], p = this.pkS[k]; if (!h || !p || !p.held) return; const key = Math.round(x * 40) + ',' + Math.round(y * 40); if (key === p.key) return; p.key = key; h.x = x; h.y = y; const q0 = h.q; h.q = heldAsk(k, x, y, this.fxp); this.heldRun(k, q0) };
+Audio.prototype.heldRun = function (k, q0) { const h = this.held[k], ds = new Set([...(q0 ? Object.keys(q0.d) : []), ...(h ? Object.keys(h.q.d) : [])]); for (const d of ds) this.dlRun(d); this.lvRun(h ? h.q.id : q0.id); if (q0 && h && q0.id !== h.q.id) this.lvRun(q0.id) };
+// what a knob shows: where its effect stands as it is heard
+Audio.prototype.fxHeard = function (id) { if (!(this.lv[id] || this.dl[id] || (id === 'rpt' && this.evo.stt > 0)) || !this.ac) return null; const t = this.heard(); return id in FXP_DEF ? this.dlAt(id, t) : fxToDial(id, this.lvAt(id, t)) };
 
 /* ── voices ──
    Every sound has four shaping dials, 0..10, 5 = the sound as designed:
@@ -1371,5 +1547,5 @@ Audio.prototype.meter = function () {
   return {rms: Math.min(1, Math.sqrt(s / this.abuf.length) * 3.2), low: band(1, 8), mid: band(8, 60), high: band(60, 260), wave: this.abuf};
 };
 
-A.audio = { ENGINES, RACKS, CHAIN, SLICE, Audio, pkRung, tapeWob, RPT_EDGES, RPT_LAD, GATE_EDGES, ECHO_EDGES, OCT_EDGES, ENV, shaped, holdFor, DEF_SHAPE, TRIM, PHONE_BASS, FXP_DEF, FXP_MAX, SLICE, smpWave, loopExtra: () => LOOP_EXTRA };
+A.audio = { ENGINES, RACKS, CHAIN, SLICE, Audio, PLUS, KINDS, KIND, HDIAL, HSIDE, canHold, heldAsk, evoAt, fxK, fxToWet, fxToDial, pkRung, tapeWob, RPT_EDGES, RPT_LAD, GATE_EDGES, ECHO_EDGES, OCT_EDGES, ENV, shaped, holdFor, DEF_SHAPE, TRIM, PHONE_BASS, FXP_DEF, FXP_MAX, SLICE, smpWave, loopExtra: () => LOOP_EXTRA };
 })(typeof window !== 'undefined' ? (window.ARP = window.ARP || {}) : (globalThis.ARP = globalThis.ARP || {}));
