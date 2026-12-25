@@ -1171,9 +1171,9 @@ function cxBar(id, n, P, ln, L, ph, rest, h, fig) { const pb = barSteps(L), b0 =
   cxMemo.out = cxShape(wr, no, pb, L.grid, S.cx, h, barOf(b0, pb, ph), P, figSteps(fig, L, pb)); return cxMemo }
 /* (Build 75) something kept before COMPLEXITY reached these machines (no cxv): if it plays one, its COMPLEXITY becomes the machine's HOME — exactly what it
    played then. Asked for once the instrument is up (a save read at start-up is read before the machines exist) */
-function cxSettle() { if (!S.cxOld) return; S.cxOld = false; octSettle(); swSettle(); const id = dirId(); if (!MM[id] || S.user) return; const still = !mst.key, L = lanesNow(), ln = L.lanes[0], P = pool(), PT = R.PATTERNS[S.pattern];
+function cxSettle() { if (!S.cxOld) return; S.cxOld = false; octSettle(); const id = dirId(); if (!MM[id] || S.user) { swSettle(); return } const still = !mst.key, L = lanesNow(), ln = L.lanes[0], P = pool(), PT = R.PATTERNS[S.pattern];
   if (machOwn(id, ln.n) && (PT.motif || PT.rot)) S.accLock = true;   // (its groove lent the machine no accents then)
-  if (P.length && machOwn(id, ln.n)) S.cx = cxHome(id, ln.n, barSteps(L));
+  if (P.length && machOwn(id, ln.n)) S.cx = cxHome(id, ln.n, barSteps(L)); swSettle();   // (Build 78) its swing is settled at its HOME, the phrase as it played then (it was asked at the kept level: MIDNIGHT SEQUENCE kept at 5 with a swing that was not heard came back swung)
   if (still) for (const k in mst) if (k === 'key') mst.key = ''; else delete mst[k] }   // (a machine not played yet still has no memory: asking what it is does not start it)
 /* (Build 77) THE COMPLEXITY A FACTORY ROW LOADS AT, for its card and THE RECIPE: a row kept before Build 75 on a machine that writes its own rhythm comes back
    at the machine's HOME (cxSettle), and 19 of the 39 cards named the number kept instead (FULL CIRCLE said CX2 and plays at CX8). Found as cxSettle finds it,

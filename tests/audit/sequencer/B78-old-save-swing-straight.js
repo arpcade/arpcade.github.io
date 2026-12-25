@@ -1,0 +1,10 @@
+(() => { const G = ARP.game, S = G.S; let keep = null; try {
+  /* (Build 78) a preset kept before Build 75 on a machine that writes its own rhythm, above the machine's HOME, with a swing that was not heard, comes back straight, as it played then: its COMPLEXITY comes HOME first and its swing is settled there (it was settled at the kept level and came back swung: MIDNIGHT SEQUENCE kept at 5 with SWING 62%, its off-beat eighths late) · and a TEST kept before Build 75 below its HOME (MOTH WINGS) keeps the swing it was rated with */
+  if (S.screen === 'boot') G.enterPlay(); if (S.playing) { G.press('select'); G.release('select') } keep = G.capture();
+  const ts = () => [...new Set(G.simNotes(8).notes.filter(q => !q.g).map(q => q.t))], bad = []; let n = 0;
+  for (const [name, o] of [['MIDNIGHT SEQUENCE', {cx: 5, swing: 4}], ['SOLAR NOON', {pat: 'dotted', swing: 4}], ['MIDNIGHT SEQUENCE', {cx: 6, swing: 6}]]) { const f0 = G.factory.find(f => f.name === name); if (!f0) return 'FAIL B78 old save swing: no FACTORY ' + name;
+    const old = Object.assign({}, f0, o); delete old.cxv; G.applyFactory(old); G.mach.state().key = ''; const t = ts(), late = t.filter(k => G.swingStep(k) > 1e-6).length; n++; if (late) bad.push(name + ' kept at ' + (o.cx || f0.cx) + ': ' + late + ' of ' + t.length + ' steps late (COMPLEXITY ' + S.cx + ', SWING dial ' + S.swing + ')') }
+  const TA = ARP.testsApi, mw = TA && TA.tests().flat().find(x => x.name === 'MOTH WINGS'); let moth = 'MOTH WINGS not in this build';
+  if (mw) { TA.applyShowcase(mw); const sw = [1, 5, 9].map(k => +G.swingStep(k).toFixed(2)); moth = 'MOTH WINGS: SWING ' + S.swing + ' (kept ' + mw.swing + '), steps 1 5 9 late by ' + sw.join(' '); if (S.swing !== mw.swing || !sw.every(x => x > .1)) bad.push(moth) }
+  return (bad.length ? 'FAIL ' : 'ok ') + 'B78 an old save comes back with the swing it had: ' + n + ' kept before Build 75 above HOME, ' + bad.length + ' wrong' + (bad.length ? ' (' + bad.join(' · ') + ')' : '') + ' · ' + moth
+} catch (e) { return 'FAIL B78 old save swing threw: ' + String(e && e.message || e).slice(0, 160) } finally { if (keep) G.loadPatch(keep) } })()
