@@ -116,7 +116,7 @@ const back = [{}, {}, {}], front = [{}, {}, {}];
    Every value eases in and out; nothing snaps. */
 const pres = {calm: 0, stage: 0, still: 0, wings: 0, scale: 1, open: 1, warp: b => b};
 let wb = null, wbAt = null;
-function presence(c, au, at, eng) { const e = 1 - Math.pow(.86, c.steps || 1), bars = c.bars || 0, bs = 4 * beatOf(au); let calm = 0, any = 0, rate = 1, loop = null, sc = 1, open = 1;
+function presence(c, au, at, eng) { const e = c.open ? 1 /* (Build 77) a picture that opens is at rest from its first frame: back from the menu a punch long over showed again and faded for half a second (the values had stopped where the menu found them) */ : 1 - Math.pow(.86, c.steps || 1), bars = c.bars || 0, bs = 4 * beatOf(au); let calm = 0, any = 0, rate = 1, loop = null, sc = 1, open = 1;
   for (const q of now) { any = Math.max(any, q.k); if (q.f === 'freeze' || q.f === 'tape') calm = Math.max(calm, q.k);
     if (q.f === 'tape') rate = Math.min(rate, cl(tape(q.p.tp, at).v, 0, 1));
     if (q.f === 'freeze') rate = Math.min(rate, 1 - q.k);
