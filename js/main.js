@@ -2425,7 +2425,7 @@ const pkBox = i => [6.5 + (i % 4) * 47.69, 114 + Math.floor(i / 4) * 26, 43.69, 
 /* (Build 76, Zac 12-24: "if I move one, it changes and swaps with another. I don't want that at all") each button's punch is its own; two buttons may have the same one. "click over one at a time alphabetically, or ... hold it down and fly through" */
 const FX_PUNCH = PUNCHKEYS.map((k, i) => Object.assign(pickOf('PUNCH ' + PK_GLYPH[k], () => PK_FLAV.length, () => PK_FLAV.indexOf(S.punchMap[k]), j => { S.punchMap = Object.assign({}, S.punchMap, {[k]: PK_FLAV[j]}) }, () => pkBox(i), {keep: ['punchMap'], word: () => PUNCH_NAME[S.punchMap[k]], tap: px => { applyStep(FX_PUNCH[i], px < pkBox(i)[0] + pkBox(i)[2] / 2 ? -1 : 1); return true }}), {pk: k}));   // (Build 77) tap: a finger or the mouse on the right half = the next one, on the left half = the one before. The names are drawn small on two lines, so the rule of a word in its box (touch beside the word) left no place to touch for 25 of the 48
 const fxCache = [];
-const cbarsPut = h => { chordBars = 0; if (h === 0) S.auto = false; else { const v = [1, 2, 4, 8][h - 1]; S.auto = true; S.prog = v; S.cbars = S.slots.map(() => v) } };   // BARS PER CHORD: OFF · 1 · 2 · 4 · 8, every chord at once
+const cbarsPut = h => { chordBars = 0; if (h === 0) S.auto = false; else if (!S.auto) { cbFill(); S.auto = true } /* (Build 78) the first step turns AUTO on at the bars the cards show, as HOLD RT does (12-BAR BLUES stays twelve bars); the next one sets them */ else { const v = [1, 2, 4, 8][h - 1]; S.auto = true; S.prog = v; S.cbars = S.slots.map(() => v) } };   // BARS PER CHORD: OFF · 1 · 2 · 4 · 8, every chord at once
 const CTL = {
   RESET: [{n: 'RESET', k: 'act', act: () => resetAll(), box: () => [100 - 52 * RS_Z, RS_CY - 52 * RS_Z, 104 * RS_Z, 104 * RS_Z], noFrame: true}],   // (Build 69) the map's middle is the button   // (Build 62, the menu law · 01-Reset) the radar
   LAB: [pickOf('ENGINE', () => 3, () => S.labEng, i => { S.labEng = i; labPick(S.labSel[i]) }, () => [2, -2, PW - 4, 15]),
@@ -2541,7 +2541,8 @@ const autoHold = k => { clearTimeout(autoT); autoK = k; autoT = setTimeout(() =>
 let cbShown = false;
 function cbGrab(i) { const cs = CTL.CHORDS, j = cs.findIndex(q => q.k === 'cbars'); if (j < 0) return; S.ctl = j; S.cbSel = clamp(i, 0, S.slots.length - 1); editStart(cs[j]) }   // (Build 74) X on a chord card: straight to its BARS, the card already chosen
 function cbarsKey(k) { const n = S.slots.length; if (k === 'left' || k === 'right') { S.cbSel = (S.cbSel + (k === 'right' ? 1 : -1) + n) % n; return }
-  cbFill(); chordBars = 0; const i = Math.min(S.cbSel, n - 1), v = S.auto ? S.cbars[i] : 0, nv = Math.max(0, Math.min(BARS_MAX, v + (k === 'up' ? 1 : -1)));
+  cbFill(); chordBars = 0; if (!S.auto) { if (k === 'up') S.auto = true; return }   /* (Build 78) AUTO off: UP turns it on at the number the card shows (as a finger on it does), the next UP or DOWN changes that chord */
+  const i = Math.min(S.cbSel, n - 1), v = S.cbars[i], nv = Math.max(0, Math.min(BARS_MAX, v + (k === 'up' ? 1 : -1)));
   if (nv === 0) S.auto = false; else { S.auto = true; S.cbars[i] = nv } }
 function chordStep(d) { const n = S.slots.length; chordBars = 0; S.auto = false; S.slot = (S.slot + d + n) % n; if (!S.playing) preview() }
 const progActive = () => S.progIdx >= 0 && S.progSig === JSON.stringify(S.slots);
