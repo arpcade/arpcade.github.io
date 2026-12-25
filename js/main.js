@@ -110,7 +110,12 @@ Object.defineProperties(S, {drift: {get: () => S.life, set: v => { S.life = v },
 /* (Build 73, Zac 12-22: a preset or TEST he rated two points lower than before goes back to the way it was) was: 71 on a row of FACTORY or TESTS plays that pattern by
    Build 71's rules: LENGTH's answers (phraseWas), EVOLUTION's picks and DRIFT's pace, each with its own number again (wasD, wasE: the row's DRIFT and EVOLUTION, while LIFE
    stands where the row put it), CHANCE's old rests, no root forced on a BASS, and RANDOM WALK where the row names it (wasW). It stays until another preset, a save or RESET */
-const PUNCH_NAME = {repeat: 'REPEAT', filter: 'FILTER', echo: 'ECHO THROW', octave: 'OCTAVE JUMP', gate: 'GATE', wash: 'WASH', freeze: 'FREEZE', tape: 'TAPE STOP'}, PK_FLAV = ['repeat', 'filter', 'echo', 'octave', 'gate', 'wash', 'freeze', 'tape'];   // (Build 70) the eight punches
+const PUNCH_NAME = {repeat: 'REPEAT', filter: 'FILTER', echo: 'ECHO THROW', octave: 'OCTAVE JUMP', gate: 'GATE', wash: 'WASH', freeze: 'FREEZE', tape: 'TAPE STOP'};   // (Build 70) the eight punches
+/* (Build 76, Zac 12-24: "every single effect in the menu, you're capable of locking that into one of your punch-in zones") and every dial of the EFFECTS page: each effect
+   by its own name (FILTER and REPEAT are among the eight already), each shaping dial by the page's name, with its kind where two would read alike. In the alphabet's order */
+for (const r in AU.RACKS) for (const f of AU.RACKS[r].fx) if (AU.canHold(f.id)) PUNCH_NAME[f.id] = f.name;
+Object.assign(PUNCH_NAME, {dtone: 'DRIVE TONE', fres: 'RESONANCE', wspd: 'WAH SPEED', mspd: 'MOTION SPEED', slice: 'SLICE', fade: 'FADE', every: 'EVERY', etime: 'DELAY TIME', efb: 'FEEDBACK', vsize: 'REVERB SIZE', vtone: 'REVERB TONE', vpre: 'PRE-DELAY'});
+const PK_FLAV = Object.keys(PUNCH_NAME).sort((a, b) => PUNCH_NAME[a] < PUNCH_NAME[b] ? -1 : 1);
 const PUNCHKEYS = ['a', 'b', 'x', 'y', 'up', 'down', 'left', 'right'], PK_DEF = {a: 'octave', b: 'echo', x: 'repeat', y: 'filter', up: 'freeze', down: 'tape', left: 'gate', right: 'wash'}, PK_GLYPH = {a: 'A', b: 'B', x: 'X', y: 'Y', up: '▲', down: '▼', left: '◀', right: '▶'};   // (Build 70) on the play screen the front of the handheld is all punches
 /* (Build 70) THE SHOULDERS ON THE PLAY SCREEN, in one table (flip it here): the bumpers step the complexity, the triggers the chords */
 const SHOULDERS = {l: ['cx', -1], r: ['cx', 1], l2: ['chord', -1], r2: ['chord', 1]}, SH_WORD = {cx: 'COMPLEXITY', chord: 'CHORD'};   // (BUTTONS reads its words from here too)
@@ -204,12 +209,13 @@ function applySettings(o, live) { o = slotsFrom(o);
     if (o.padLay && typeof o.padLay === 'object' && !Array.isArray(o.padLay)) { S.padLay = {}; for (const k in o.padLay) if (o.padLay[k] === 'right' || o.padLay[k] === 'bottom') S.padLay[String(k).slice(0, 200)] = o.padLay[k] }   // (Build 62) LAYOUT per controller
     if (o.rackSel && typeof o.rackSel === 'object') for (const r of RACKKEYS) S.rackSel[r] = int(o.rackSel[r], 0, 2, 0);
     if (RACKKEYS.includes(o.rack)) S.rack = o.rack;
-    if (o.punchMap && typeof o.punchMap === 'object') S.punchMap = pkMapOf(o.punchMap);   // (Build 70) eight different punches: an old map of four keeps what it can, and the rest take their places
+    if (o.punchMap && typeof o.punchMap === 'object') S.punchMap = pkMapOf(o.punchMap);   // (Build 70) an old map of four keeps what it can, and the rest are as designed · (Build 76) any effect on any button
     if (Array.isArray(o.shape)) S.shape = [0, 1, 2].map(e => NSOUND.map(n => { const a = (o.shape[e] || [])[n] || []; return Array.from({length: Math.max(4, Math.min(SHAPE_DEF.length, Array.isArray(a) ? a.length : 4))}, (_, k) => int(a[k], 0, 10, SHAPE_DEF[k])) }));   /* (no clamp here: this runs at load, before clamp is defined) */
     if (o.wets && typeof o.wets === 'object') { const ws = Object.assign({}, o.wets);
       if (ws.djf === undefined && (ws.lp || ws.hp)) ws.djf = (ws.hp || 0) > (ws.lp || 0) ? +ws.hp : -ws.lp;   // saves from before 2.22: their LOW PASS / HIGH PASS become the one centre-zero FILTER
       for (const id in au.wets) { const bi = id === 'djf', w = int(typeof ws[id] === 'number' || typeof ws[id] === 'string' && ws[id].trim() ? ws[id] * 10 : undefined, bi ? -1000 : 0, 1000, 0) / 10;   /* (Build 72: to a tenth — the dial's own scale lands between whole numbers, see FX10) */ if (live) au.setWet(id, w); else au.wets[id] = w } }
-    { const D = AU.FXP_DEF, F = o.fxp && typeof o.fxp === 'object' ? o.fxp : {}; for (const k in D) { const v = int(F[k], 0, AU.FXP_MAX[k] || 10, D[k]); if (!live) au.fxp[k] = v; else if (v !== au.fxp[k]) au.setFx(k, v) } }   // (Build 69) the EFFECTS page's other dials (a save from before them: as designed)
+    { const D = AU.FXP_DEF, F = o.fxp && typeof o.fxp === 'object' ? o.fxp : {}; for (const k in D) { const v = int(F[k], 0, AU.FXP_MAX[k] || 10, D[k]); if (!live) au.fxp[k] = v; else if (v !== au.fxp[k]) au.setFx(k, v) }
+      const E = o.fxe && typeof o.fxe === 'object' ? o.fxe : {}; for (const u in au.evo) { const v = int(E[u], 0, 100, 0); if (live) au.setEvo(u, v); else au.evo[u] = v } }   // (Build 69) the EFFECTS page's other dials (a save from before them: as designed)
     if (o.prog !== undefined) S.prog = [1, 2, 4, 8].includes(o.prog) ? o.prog : 1;
     S.cbars = Array.isArray(o.cbars) ? o.cbars.slice(0, 8).map(v => int(v, 1, 16, 1)) : [];   // (Build 74) up to 16 bars a chord   // (Build 54) each chord's own bars   // AUTO steps the chords every 1, 2, 4 or 8 bars
     S.auto = o.auto !== undefined ? o.auto === true : [1, 2, 4, 8].includes(o.prog);      // (saves from 2.6–2.9 kept AUTO off as prog 0)
@@ -221,7 +227,7 @@ function applySettings(o, live) { o = slotsFrom(o);
     if (live) au.setTempo(S.bpm); else au.bpm = S.bpm;
 }
 let lastSaved = '';
-function saveSettings() { try { const o = {sv: 2, st: ST, cxv: 75}, pv = S.test || S.hear || null, own = (pv && pv.p) || null; SAVED.forEach(k => o[k] = own && PATCH.includes(k) && own[k] !== undefined ? own[k] : S[k]);   /* (Build 66 audit) during HEAR or TEST your own sound is the one kept */ o.progName = progNow(); o.dirId = R.DIRECTIONS[S.dir].id; o.patId = R.PATTERNS[S.pattern].id; o.ubaseId = R.PATTERNS[S.ubase] ? R.PATTERNS[S.ubase].id : ''; o.wets = au.wets; o.fxp = au.fxp; if (own) { for (const k of ['progName', 'dirId', 'patId', 'ubaseId', 'wets']) if (own[k] !== undefined) o[k] = own[k]; if (pv.own !== undefined) o.ownChords = pv.own }   /* (Build 67 audit) and its direction, groove, progression and effects, which are stored by name beside the list above, and the chords tucked away in CHANGES */ const j = JSON.stringify(o); if (j !== lastSaved) { localStorage.setItem(SAVE_KEY, j); lastSaved = j } } catch (e) {} }
+function saveSettings() { try { const o = {sv: 2, st: ST, cxv: 75}, pv = S.test || S.hear || null, own = (pv && pv.p) || null; SAVED.forEach(k => o[k] = own && PATCH.includes(k) && own[k] !== undefined ? own[k] : S[k]);   /* (Build 66 audit) during HEAR or TEST your own sound is the one kept */ o.progName = progNow(); o.dirId = R.DIRECTIONS[S.dir].id; o.patId = R.PATTERNS[S.pattern].id; o.ubaseId = R.PATTERNS[S.ubase] ? R.PATTERNS[S.ubase].id : ''; o.wets = au.wets; o.fxp = au.fxp; o.fxe = au.evo; if (own) { for (const k of ['progName', 'dirId', 'patId', 'ubaseId', 'wets', 'fxp', 'fxe']) if (own[k] !== undefined) o[k] = own[k]; if (pv.own !== undefined) o.ownChords = pv.own }   /* (Build 67 audit) and its direction, groove, progression and effects, which are stored by name beside the list above, and the chords tucked away in CHANGES */ const j = JSON.stringify(o); if (j !== lastSaved) { localStorage.setItem(SAVE_KEY, j); lastSaved = j } } catch (e) {} }
 /* VISUAL (Build 61: the drawn handheld always stays in view unless full screen is picked, on its own page of the menu):
    THE HANDHELD or 4:3 FULL SCREEN, picked on the VISUAL page (or F on a keyboard) and kept. A controller no longer switches it. Until
    one is picked, a handheld with its own buttons and an installed app on a landscape screen start full screen (they are the handheld); everything else shows the handheld. */
@@ -271,7 +277,7 @@ loadSettings(); applyView();
    and the SAVES hold everything else. (Tests that reload on purpose pass ?keep.)
    (Build 67 audit) Since Build 52 a FACTORY preset is then loaded over this start (bootPreset, at the foot of the file): it brings its own engine,
    level, effects and tempo, and the chords you wrote wait in CHANGES. */
-if (!/[?&]keep(&|=|$)/.test(location.search)) { S.engine = 0; S.bass = 0; S.cx = 1; for (const id in au.wets) au.wets[id] = 0; Object.assign(au.fxp, AU.FXP_DEF); S.dfx = [0, 0, 0, 0]; au.dfx = [0, 0, 0, 0, 0, 0, 0, 0]; S.drums = 0 }   // (Build 67 audit: all eight drum knobs, as the sound engine keeps them)
+if (!/[?&]keep(&|=|$)/.test(location.search)) { S.engine = 0; S.bass = 0; S.cx = 1; for (const id in au.wets) au.wets[id] = 0; Object.assign(au.fxp, AU.FXP_DEF); for (const u in au.evo) au.evo[u] = 0; S.dfx = [0, 0, 0, 0]; au.dfx = [0, 0, 0, 0, 0, 0, 0, 0]; S.drums = 0 }   // (Build 67 audit: all eight drum knobs, as the sound engine keeps them)
 setInterval(saveSettings, 2000); addEventListener('pagehide', saveSettings); addEventListener('pagehide', () => { if (arc.dirty) arSave() }); /* (Build 66 audit) ARCADE's scores too */ addEventListener('pagehide', e => { try { if (e.persisted) au.hush(true, true); else au.silence() } catch (x) {} });   // (closing the page: silent at once — Build 61, Zac 12-17 on the artifact: "when i close the app ... it makes a loud high buzz": a 20 ms fade never got to play before the page was gone)
 /* PRESETS: USER (the slots below) | FACTORY (js: FACTORY, by name). */
 /* (Build 58, Zac 12-17: "All presets should load at their saved BPM - I don't like the ranges, pick a BPM") every FACTORY preset carries ONE tempo and loads at it */
@@ -281,7 +287,7 @@ function loadFactory(i) { const f = FACTORY[i]; if (!f) return;   // chosen by h
    gate, swing, direction, level, range, tempo, every chord and every effect level. They live in their own store, apart from the settings, and every
    value is checked again on the way back in, so a damaged slot can never break the instrument. */
 const SAVES_KEY = 'arpcade.saves.v1', NSAVES = 99, SAVE_ROWS = 9, SAVE_Y = 77.5, SAVE_ROW = 10, PATCH = ['chNew', 'accLock', 'octLock', 'pedal', 'rackSel', 'punchMap', 'dfx', 'engine', 'sound', 'pattern', 'dir', 'cx', 'octs', 'bpm', 'slots', 'orders', 'slot', 'shape', 'rate', 'gate', 'swing', 'prog', 'drums', 'drumLv', 'key', 'mode', 'progIdx', 'progSig', 'auto', 'mono', 'src', 'notes', 'poly', 'chance', 'ghost', 'drift', 'machSeed', 'presetName', 'cbars', 'level', 'evo', 'plen', 'user', 'ustep', 'life', 'take', 'was', 'wasD', 'wasE', 'wasW', 'bass', 'bassSnd', 'bmv', 'bln'];   // (2.42.2: a save keeps each sound's MONO / POLY, and the NOTES you lit)
-function capture() { const o = {sv: 2, st: ST, cxv: 75}; PATCH.forEach(k => o[k] = S[k]); o.progName = progNow(); o.dirId = R.DIRECTIONS[S.dir].id; o.patId = R.PATTERNS[S.pattern].id; o.ubaseId = R.PATTERNS[S.ubase] ? R.PATTERNS[S.ubase].id : ''; o.wets = au.wets; o.fxp = au.fxp; if (machOn() && mst.key && mst.r) o.mach = {key: mst.key, r: mst.r, h: mst.sn && mst.sn.length ? JSON.parse(mst.sn[mst.sn.length - 1][1]) : mst.h ? JSON.parse(mst.h) : mst.r}; return JSON.parse(JSON.stringify(o)) }   // (Build 60) a machine's grown loop is part of the save · (Build 72) h: that loop as it stood on its last bar line, where a load starts it
+function capture() { const o = {sv: 2, st: ST, cxv: 75}; PATCH.forEach(k => o[k] = S[k]); o.progName = progNow(); o.dirId = R.DIRECTIONS[S.dir].id; o.patId = R.PATTERNS[S.pattern].id; o.ubaseId = R.PATTERNS[S.ubase] ? R.PATTERNS[S.ubase].id : ''; o.wets = au.wets; o.fxp = au.fxp; o.fxe = au.evo; if (machOn() && mst.key && mst.r) o.mach = {key: mst.key, r: mst.r, h: mst.sn && mst.sn.length ? JSON.parse(mst.sn[mst.sn.length - 1][1]) : mst.h ? JSON.parse(mst.h) : mst.r}; return JSON.parse(JSON.stringify(o)) }   // (Build 60) a machine's grown loop is part of the save · (Build 72) h: that loop as it stood on its last bar line, where a load starts it
 /* what a slot's card and row show, worked out once when the slot is read or written */
 function patchInfo(p) { try { p = slotsFrom(p); const e = int(p.engine, 0, 2, 0), sn = int((p.sound || [])[e], 0, NSOUND.length - 1, 0), pat = R.PATTERNS.find(d => d.id === p.patId), dir = R.DIRECTIONS.find(d => d.id === p.dirId), cx = int(p.cx, 1, 8, 1);
     const back = progBack(p, int(p.key, 0, 11, 9), int(p.mode, 0, 1, 1)), chords = /* (Build 67 audit) only chords made safe are named, as LOAD will make them: a slot holding things that are not notes froze this page */ ((back || cleanChords(p.slots) || {}).slots || []).map(c => T.nameChord(c, {key: int(p.key, 0, 11, 9), mode: int(p.mode, 0, 1, 1)}).name), fx = [];
@@ -598,6 +604,7 @@ function applyFactory(f) { artOpen = true; if (Number.isInteger(f.key)) S.key = 
   S.octLock = [0, 1, 2].map(q => Array.isArray(f.octLock) && Number.isInteger(f.octLock[q]) && f.octs && f.octLock[q] === f.octs[q] ? f.octLock[q] : null);   // (Build 75) see octSettle
   if (f.octs) { S.octs = [0, 1, 2].map(q => f.octs[q] === undefined ? null : f.octs[q]); S.octSel = 0; S.octMem = [0, 1, 2].map(q => f.octs[q] === undefined ? f.octs[0] + q : f.octs[q]) } else loadRange(); soundSwitch();
   for (const r in AU.RACKS) AU.RACKS[r].fx.forEach(x => { if (au.wets[x.id] !== 0) au.setWet(x.id, 0) }); fxDefaults();   // what was on rings out · (Build 69) every dial of EFFECTS as designed
+  if (f.fxd) for (const k in f.fxd) au.setFx(k, f.fxd[k]); if (f.fxe) for (const u in f.fxe) au.setEvo(u, f.fxe[u]);   // (Build 76) but for the ones it was kept with, and EVOLUTION
   for (const [id, v] of f.fx) { au.setWet(id, v); const r = Object.keys(AU.RACKS).find(k => AU.RACKS[k].fx.some(x => x.id === id)); S.rackSel[r] = AU.RACKS[r].fx.findIndex(x => x.id === id) }
   S.slot = 0; S.auto = f.auto === true && S.slots.length > 1; chordBars = 0; if (S.auto && Array.isArray(f.cbars)) S.cbars = S.slots.map((_, i) => Number.isInteger(f.cbars[i]) ? Math.max(1, Math.min(16, f.cbars[i])) : barsOf(i)); cxSettle(); facBecame[facNorm(f)] = facNorm(presetOf(f)) }   // ONE chord (Zac 12-16: "dont AUTOMATICALLY do chord progressions unless people choose that"); AUTO is yours to turn on · (Build 74, Zac 12-23) unless the preset was kept with AUTO: then its chords step on, each for the bars it was given (the randomizer deals it that way too)
 /* FACTORY EDITS — a DEVELOPER tool (Build 66: a preset tuned by ear can be saved where it stands, so every deal of the randomizer ends up
@@ -607,7 +614,7 @@ function applyFactory(f) { artOpen = true; if (Number.isInteger(f.key)) S.key = 
    stays as it was). The randomizer then uses it too. Kept in the browser; on the artifact they are also written to its database,
    and on a handheld to its log (ARPCADE FACTORY SAVE); they are read back and written into the game for good. */
 const FAC_EDIT_KEY = 'arpcade.factory.edits.v1', FAC_ORIG = JSON.parse(JSON.stringify(FACTORY));
-const FAC_FIELDS = ['bpm', 'key', 'mode', 'eng', 'snd', 'shape', 'mono', 'octs', 'dir', 'drift', 'seed', 'cx', 'pat', 'rate', 'gate', 'swing', 'maj', 'min', 'poly', 'chance', 'ghost', 'evo', 'plen', 'lv', 'fx', 'steps', 'take', 'was', 'bass', 'bsnd', 'bmv', 'bln', 'auto', 'cbars', 'cxv', 'octLock', 'accLock', 'chNew'];
+const FAC_FIELDS = ['bpm', 'key', 'mode', 'eng', 'snd', 'shape', 'mono', 'octs', 'dir', 'drift', 'seed', 'cx', 'pat', 'rate', 'gate', 'swing', 'maj', 'min', 'poly', 'chance', 'ghost', 'evo', 'plen', 'lv', 'fx', 'steps', 'take', 'was', 'bass', 'bsnd', 'bmv', 'bln', 'auto', 'cbars', 'cxv', 'octLock', 'accLock', 'chNew', 'fxd', 'fxe'];
 let facEdits = (() => { try { const o = JSON.parse(localStorage.getItem(FAC_EDIT_KEY) || '{}'); return o && typeof o === 'object' && !Array.isArray(o) ? o : {} } catch (e) { return {} } })();
 /* (Build 66 audit) an edit read back from storage or the artifact's shared copy is checked field by field before it can reach the instrument: a value
    out of range or of the wrong kind is left as designed, and an effect the game no longer has is dropped */
@@ -616,6 +623,7 @@ function edSafe(e, k) { const v = e[k], n = x => typeof x === 'number' && Number
     case 'shape': return Array.isArray(v) && v.length >= 4 && v.length <= SHAPE_DEF.length && v.every(x => Number.isInteger(x) && inr(x, 0, 10)); case 'fx': return Array.isArray(v) && v.every(x => Array.isArray(x) && typeof x[0] === 'string' && x[0] in au.wets && inr(x[1], x[0] === 'djf' ? -100 : 0, 100));
     case 'octs': return Array.isArray(v) && v.length >= 1 && v.length <= 3 && v.every(x => x === null || (Number.isInteger(x) && inr(x, -3, 3))) && v.some(x => x !== null);
     case 'lv': return inr(v, -12, 6); case 'rate': case 'gate': case 'swing': case 'poly': case 'chance': case 'ghost': case 'drift': case 'seed': { const top = {rate: R.RATES.length - 1, gate: R.GATES.length - 1, swing: R.SWINGS.length - 1, poly: 3, chance: 10, ghost: 9, drift: 10, seed: 2e9}; return Number.isInteger(v) && inr(v, k === 'seed' ? 1 : 0, top[k]) }   /* (Build 67 audit) each inside its own control's range (they were all let through up to 999: a RATE of 7 stopped the picture and the sound), a whole-number engine, at least one keyboard on, no effect below zero but the FILTER, a progression the game has */
+    case 'fxd': case 'fxe': { const top = k === 'fxe' ? null : AU.FXP_DEF; return isObj(v) && Object.keys(v).every(q => Number.isInteger(v[q]) && (top ? q in top && inr(v[q], 0, AU.FXP_MAX[q] || 10) : q in au.evo && inr(v[q], 0, 100))) }   /* (Build 76) the effects' shaping dials away from home, and EVOLUTION */
     case 'auto': return v === true || v === false; case 'cbars': return Array.isArray(v) && v.length >= 1 && v.length <= 8 && v.every(x => Number.isInteger(x) && inr(x, 1, 16));   /* (Build 74) AUTO and each chord's bars, kept with the preset */
     case 'evo': return Number.isInteger(v) && inr(v, 0, 10); case 'take': return Number.isInteger(v) && inr(v, 1, 99); case 'was': return v === 0 || v === 71; case 'plen': return [1, 2, 4, 8].includes(v); case 'steps': return typeof v === 'string' && /^[01]{0,16}$/.test(v);   /* (Build 69) EVOLUTION a whole number 0-10, LENGTH 1, 2, 4 or 8 bars */
     case 'dir': return R.DIRECTIONS.some(d => d.id === v) || (v === 'walk' && e.was === 71); case 'pat': return R.PATTERNS.some(p => p.id === v); case 'maj': case 'min': return T.progIndex(k === 'maj' ? 0 : 1, v) >= 0; case 'mono': return typeof v === 'boolean' || v === 0 || v === 1;
@@ -628,9 +636,11 @@ function edVal(e, k) { return k === 'maj' || k === 'min' ? T.progAlias(e[k]) : J
 facApplyEdits();
 function factoryOf(i) { return presetOf(FACTORY[i]) }
 function testOf(t) { const o = presetOf(t); delete o.auto; delete o.cbars; return o }   // (Build 74) a TEST holds one chord (Zac 12-21): AUTO and the bars per chord are a preset's, never a TEST's
+const fxAway = (o, d) => { const k = Object.keys(o).filter(q => o[q] !== (d[q] || 0)); return k.length ? Object.fromEntries(k.map(q => [q, o[q]])) : undefined };
 function presetOf(f) { const e = S.engine, s = S.sound[e], ps = T.progsFor(S.mode), pn = (ps[S.progIdx] && ps[S.progIdx].name) || (S.mode ? f.min : f.maj), octs = S.octs.slice(); while (octs.length > 1 && octs[octs.length - 1] === null) octs.pop();
   return {bpm: S.bpm, key: S.key, mode: S.mode, eng: e, snd: s, shape: S.shape[e][s].slice(), mono: !!S.mono[e][s], octs, dir: dirId(), cxv: 75, octLock: (S.octLock || []).slice(), accLock: !!S.accLock, chNew: dirId() === 'chord' && evoOn() ? !!S.chNew : undefined, drift: S.was ? drf() : S.drift || 0, life: S.life || 0, seed: S.machSeed || 1, take: S.take || 1, was: S.was || 0, cx: S.cx, pat: R.PATTERNS[S.pattern].id,
     rate: S.rate, gate: S.gate, swing: S.swing || 0, maj: S.mode ? f.maj : pn, min: S.mode ? pn : f.min, poly: S.poly || 0, chance: S.chance || 0, ghost: S.ghost || 0, evo: S.was ? evv() : S.evo || 0, plen: S.plen || 1, lv: S.level || 0, steps: S.user && S.ustep ? S.ustep.join('') : '', bass: e ? S.bass : 0, bsnd: e && S.bass ? S.bassSnd : undefined, bmv: e && S.bass === 1 ? S.bmv : undefined, bln: e && S.bass === 2 && S.bln ? S.bln : undefined, auto: !!(S.auto && S.slots.length > 1), cbars: S.auto && S.slots.length > 1 ? S.slots.map((_, i) => barsOf(i)) : undefined,   /* (Build 74, Zac 12-23: "all of that information should be saved into the presets, baked in, so when people hit the randomizer, all of that stuff is happening") */
+    fxd: fxAway(au.fxp, AU.FXP_DEF), fxe: fxAway(au.evo, {}),   /* (Build 76) the shaping dials turned away from home, and EVOLUTION: none, nothing written */
     fx: Object.keys(au.wets).filter(id => au.wets[id] !== 0).sort().map(id => [id, au.wets[id]])} }   // (Build 66 audit: !== 0 — a low-pass FILTER is negative)
 function facNorm(f) { const o = {}; FAC_FIELDS.forEach(k => o[k] = f[k]); o.shape = SHAPE_DEF.map((d, k) => shv(o.shape || [5, 5, 5, 5], k)); /* (Build 66) four dials or nine, read the same */ o.mono = o.mono === undefined ? !!monoDef(o.eng, o.snd) : !!o.mono; ['swing', 'poly', 'chance', 'ghost', 'lv'].forEach(k => o[k] = o[k] || 0); { const lf = lifeOf(f); o.drift = lf; o.evo = lf; const di = R.dirIndex(o.dir); if (di >= 0) o.dir = R.DIRECTIONS[di].id }   /* (Build 72) DRIFT and EVOLUTION read as the one LIFE they load as, a retired direction as the one it plays */ o.plen = o.plen || 1; o.seed = o.seed || 1; o.take = o.take || 1; o.chNew = o.dir === 'chord' && (o.take > 1 || o.evo || o.life) ? !!o.chNew : null; o.was = o.was || 0; o.bass = o.eng ? o.bass || 0 : 0; o.bsnd = o.bass ? o.bsnd : null; o.bmv = o.bass === 1 ? o.bmv || 0 : null; o.bln = o.bass === 2 ? o.bln || 0 : null; o.steps = o.steps || ''; o.auto = !!o.auto; o.cbars = o.auto && Array.isArray(o.cbars) ? o.cbars.slice() : null;   /* (Build 74) the bars count only while AUTO steps the chords */ o.fx = (o.fx || []).filter(x => x[1] !== 0).map(x => x.slice()).sort((a, b) => a[0] < b[0] ? -1 : 1); return JSON.stringify(o) }
 /* the preset on the cursor is the one you loaded, you are not just hearing it, and it has changed since */
@@ -911,6 +921,11 @@ const chordTones = () => { const c = S.slots[S.slot] || S.slots[0] || [], o = (S
 function srcSet(v) { if (S.src === v) return; S.src = v; if (v && !S.notes.length) S.notes = chordTones() }
 /* (Build 48) NOTES lights its keys from middle C; the arp plays them an octave down, where a progression's chords sit (roots G2–F♯3) — so a RANGE
    means the same register whichever source plays */
+/* (Build 76) what STRINGS' five strings are tuned to: the chord there is, spread as a drone is — its lowest note between C3 and B3, its fifth, the octave, its third above that, its seventh (or the note nearest) */
+const strNotes = () => { const c = chordNow(), lo = c.length ? Math.min(...c) : 48 + S.key, q = [...new Set(c.map(n => ((n - lo) % 12 + 12) % 12))].sort((a, b) => a - b), b = 48 + (lo % 12 + 12) % 12, fif = q.includes(7) ? 7 : q[q.length - 1] || 0, third = q.find(x => x === 3 || x === 4), sev = q.find(x => x > 7);
+  return [0, fif || 12, 12, 12 + (third === undefined ? q[1] || 0 : third), sev === undefined ? 12 + fif : sev].map(d => 440 * Math.pow(2, (b + d - 69) / 12)) };
+let strAt = '', strAu = null;
+function tuneStr(t) { strAt = chordSig(); strAu = au.ac; au.strings(strNotes(), t) }
 const chordNow = () => notesOn() ? S.notes.slice().sort((a, b) => a - b).map(n => n - 12) : (S.slots[S.slot] || S.slots[0] || []);   // (never nothing: a slot out of range falls back to the first chord)
 function pool() { return octPool(chordNow(), SHIFT[S.engine]) }
 const regAdd = () => SHIFT[S.engine] + 12 * Math.min(...S.octs.filter(o => o !== null));   // where a preview plays: the engine's shift and the lowest keyboard on
@@ -1993,7 +2008,7 @@ function simNotes(bars, ev) { const L = lanesNow(), perBar = Math.round(L.grid /
 let renderHold = null, barPk = null; const renderRelease = () => { renderHold = null };   // (Build 67 audit) renderHold {clk}: while an EXPORT is planned, DRIFT changes nothing after the live clock's last step (it used to be switched off for the whole file, which then lost what DRIFT had made of the loop) · barPk: the note picker as it stood on the last bar line
 async function renderLoop() { try { return await renderLoop1() } finally { renderRelease() } }   // (Build 67 audit) the machine's memory is copied and put back inside renderLoop1, around the planning alone: it used to stay changed for as long as the file rendered, and the music that was playing changed with it
 async function renderLoop1() { const {L, grid, step, perBar, bars, barSec} = loopPlan(), sr = 48000, n = Math.round(bars * barSec * sr), lead = .02, swing = swingNow(L, grid), mul = R.RATES[S.rate].mul, tick0 = 60 / S.bpm / (grid === 12 ? 3 : 4);
-  const OC = window.OfflineAudioContext || window.webkitOfflineAudioContext, oc = new OC(2, Math.round(lead * sr) + n * 2 + Math.round(.013 * sr), sr), oa = new AU.Audio(); oa.levelDb = S.level || 0; oa.tapeSpeed = () => 1; oa.build(oc); await oa.enableSynth(); for (const k in au.fxp) oa.setFx(k, au.fxp[k]); /* (Build 72) every dial of EFFECTS as you set it: an export used to take only the levels */ if (au.limOn) await oa.enableLimiter(); oa.groove(grid === 12 ? 3 : 4, swing > .5); oa.setTempo(S.bpm); oa.drumsMuted = !!S.drumMute; S.dfx.forEach((v, i) => oa.setDrumFx(i, v || 0));   /* (Build 67 audit) the drums' own dials, for the drums in the file */ for (const id in au.wets) oa.setWet(id, au.wets[id]);
+  const OC = window.OfflineAudioContext || window.webkitOfflineAudioContext, oc = new OC(2, Math.round(lead * sr) + n * 2 + Math.round(.013 * sr), sr), oa = new AU.Audio(); oa.levelDb = S.level || 0; oa.tapeSpeed = () => 1; oa.build(oc); await oa.enableSynth(); oa.evoLoop = bars; for (const u in au.evo) oa.setEvo(u, au.evo[u]); for (const k in au.fxp) oa.setFx(k, au.fxp[k]); /* (Build 72) every dial of EFFECTS as you set it: an export used to take only the levels */ if (au.limOn) await oa.enableLimiter(); oa.groove(grid === 12 ? 3 : 4, swing > .5); oa.setTempo(S.bpm); oa.drumsMuted = !!S.drumMute; S.dfx.forEach((v, i) => oa.setDrumFx(i, v || 0));   /* (Build 67 audit) the drums' own dials, for the drums in the file */ for (const id in au.wets) oa.setWet(id, au.wets[id]);
   const slot0 = S.slot, shape = shapeNow(), notes = [], eng = S.engine, snd = slotB(eng, S.sound[eng]); let P = pool(), order = drawnOrder();
   /* (Build 67 audit) THE LOOP YOU HEAR. While it plays, the file starts on the bar line of the bar that is sounding, with the true step numbers: the machine is
      taken back to that line (as a re-planned step is) and the note picker stands as it stood there — the file used to start wherever the machine happened to
@@ -2010,7 +2025,7 @@ async function renderLoop1() { const {L, grid, step, perBar, bars, barSec} = loo
   try { for (let pass = 0; pass < 2; pass++) { const pk = Object.assign(new R.Picker(), {i: pk0.i, walk: pk0.walk, seed: pk0.seed, bag: pk0.bag && pk0.bag.slice(), bagN: picker.bagN, onceKey: picker.onceKey, onceN: picker.onceN, onceP: picker.onceP && picker.onceP.slice(), gq: carry, root: bassRoot() && n0 === 0}), base = lead + pass * bars * barSec; let es = slot0, ecb = 0, pes = slot0; back();
     const put = (t, m, v, d, o) => { if (notesRest()) return; oa.note(t, m, v, d, eng, snd, soundOpt(Object.assign({t0: base, bar: barSec}, o))); if (pass) notes.push({t: t - base, m, v, d: AU.holdFor(d, shape, 440 * Math.pow(2, (m - 69) / 12))}) };
     for (let k = 0; k < bars * perBar; k++) { const sw = arpSwing(k * mul, swing, tick0, L), t0 = base + k * step + sw;
-      if (k % perBar === 0) { if (S.auto && S.slots.length > 1) { if (k > 0 && ++ecb >= barsOf(es)) { ecb = 0; es = (es + 1) % S.slots.length } S.slot = es; P = pool(); order = drawnOrder(); if (bassRoot() && es !== pes) { pk.i = 0; pk.walk = 0; pk.bag = null; pk.root = true } pes = es } oa.bar(t0, barSec, step, 60 / S.bpm / (grid === 12 ? 3 : 2), swing > .5, tick0, Math.floor((n0 + k) / perBar)) }
+      if (k % perBar === 0) { if (S.auto && S.slots.length > 1) { if (k > 0 && ++ecb >= barsOf(es)) { ecb = 0; es = (es + 1) % S.slots.length } S.slot = es; P = pool(); order = drawnOrder(); if (bassRoot() && es !== pes) { pk.i = 0; pk.walk = 0; pk.bag = null; pk.root = true } pes = es } oa.strings(strNotes(), t0); oa.bar(t0, barSec, step, 60 / S.bpm / (grid === 12 ? 3 : 2), swing > .5, tick0, Math.floor((n0 + k) / perBar)) }
       emitStep(n0 + k, t0, step, L, P, order, shape, pk, put, null, j => base + (j - n0) * step + arpSwing((j - n0) * mul, swing, tick0, L));
       if (bassOn() && !notesRest()) { const was = bst, full = bars * barSec; bst = bassStep(n0 + k, t0, L, mul, perBar, tick0, bst, () => true, (m, v, d, hold) => { oa.note(t0, m, v, hold ? 2 * full + lead - t0 + .5 : d, 0, slotB(0, S.bassSnd), bassOpt(hold, base, barSec)); if (pass) { const t = t0 - base; if (bq) bq.d = Math.min(bq.d, t - bq.t); notes.push(bq = {t, m, v, d: hold ? full - t : d, ch: 1}) } });
         if (pass && !k && bst && bst.id && bst === was) notes.push(bq = {t: 0, m: bst.m, v: .62, d: full, ch: 1}) } }
@@ -2148,6 +2163,8 @@ function schedule() {
         let n = Math.ceil((nextT - bar) / step - 1e-6); nextT = bar + n * step; while (n < 0) n += perBar; stepNo = n } }
     clockKey = key; clockTick = tick; clockGrid = grid }
   let P = pool(), order = drawnOrder(); const shape = shapeNow();
+  if (strAt !== chordSig() || strAu !== au.ac) tuneStr(au.now());   // (Build 76) STRINGS rings the chord there is
+  au.earSet(PUNCHKEYS.some(k => { const f = S.punchMap[k]; return f !== 'rpt' && AU.KIND[f] === 'stt' }));   // (Build 76) a button that turns the last beats round has to have heard them
   const bassNow = bassOn() && !notesRest(); if (bassSt && (!bassNow || (bassSt.id && S.bass === 2))) bassRest();   // (Build 73) switched off, or PAD to ARP: the held note is let go
   while (nextT < horizon) {
     const snap = {nt: nextT, pi: picker.i, pw: picker.walk, ps: picker.seed, pb: picker.bag && picker.bag.slice(), pr: picker.root, bar: barNo, slot: S.slot, cb: chordBars, bh: bassSt};   // (Build 49) where this step began: a new sound can play it again
@@ -2156,7 +2173,7 @@ function schedule() {
     if (stepNo % perBar === 0) { if (S.auto && S.slots.length > 1 && barNo > 0 && ++chordBars >= barsOf(S.slot)) { chordBars = 0; S.slot = (S.slot + 1) % S.slots.length; P = pool(); order = drawnOrder() }   // the chords step on by themselves
       if (figPend) { figPend = false; rs = {m: JSON.stringify(mst), l: JSON.stringify(LEAK)}; stepNo = 0; figHome() }   // (Build 72) the figure from its beginning, on this bar line (rs: what it was, should this step be planned again)
       barNo++; barTimes.push(t0); barPk = {n: stepNo, i: picker.i, walk: picker.walk, seed: picker.seed, bag: picker.bag && picker.bag.slice()}; if (arc.on) arc.bars.push({t: t0, len: perBar * step, n: barNo}); au.bar(t0, perBar * step, step, 60 / S.bpm / au.tapeSpeed() / (grid === 12 ? 3 : 2), swing > .5, tick, barNo - 1) }   // each bar line: REPEAT and TREMOLO are planned for this bar, on its grid
-    const ck = chordSig(); if (bassRoot() && stepLog.length && stepLog[stepLog.length - 1].ck !== ck) { picker.i = 0; picker.walk = 0; picker.bag = null; picker.root = true }   // (Build 72) A BASS THAT LANDS: a new chord starts the line again, its first note the chord's root (emitStep)
+    const ck = chordSig(); if (ck !== strAt) tuneStr(t0); if (bassRoot() && stepLog.length && stepLog[stepLog.length - 1].ck !== ck) { picker.i = 0; picker.walk = 0; picker.bag = null; picker.root = true }   // (Build 72) A BASS THAT LANDS: a new chord starts the line again, its first note the chord's root (emitStep)
     stepLog.push(Object.assign({t: t0, n: stepNo, grid, dur: step, ck}, snap, rs ? {rs} : null));
     inStep = step; emitStep(stepNo, t0, step, L, P, order, shape, picker, (t, m, v, d, o) => { if (!notesRest()) au.note(t, m + octAt(t, stepNo, m), v, d, S.engine, sndB(), octOpt(t, soundOpt(o))) }, e => { if (notesRest()) return; events.push(e); if (arc.on && S.screen === 'arcade') arFeed(e) }, k => nextT + (k - stepNo) * step + swingAt(k * mul, swing, tick));
     if (bassNow) bassSt = bassStep(stepNo, t0, L, mul, perBar, tick, bassSt, q => q.c === au.cutsN, (m, v, d, hold) => { au.note(t0, m, v, d, 0, slotB(0, S.bassSnd), bassOpt(hold, nextT - (stepNo % perBar) * step, perBar * step)); bassLog.push({t: t0, m, d}); if (bassLog.length > 96) bassLog.splice(0, 32) });   // (Build 73) the BASS underneath
@@ -2216,7 +2233,7 @@ setInterval(() => { const ac = au.ac, w = performance.now() / 1000; if (!documen
   const rate = (ac.currentTime - rw.hist[0][1]) / (w - rw.hist[0][0]), per = rw.hist.slice(1).map((h, i) => (h[1] - rw.hist[i][1]) / (h[0] - rw.hist[i][0])), off = per.filter(r => r > 1.05 || r < .95).length; rw.rate = rate;
   if (off <= 1 && per.some(r => Math.abs(r - 1) > .3)) { rw.hist = [rw.hist[rw.hist.length - 1]]; rw.bad = 0; return }   // a jump: start the count afresh
   rw.bad = (rate > 1.1 || rate < .9) && off >= 3 ? rw.bad + 1 : 0;
-  const held = PUNCHKEYS.some(k => S.punch[k]); if (held || ['repeat', 'filter', 'echo', 'gate', 'wash', 'freeze', 'tape'].some(k => au.punchLive(k))) rw.pk = w;
+  const held = PUNCHKEYS.some(k => S.punch[k]); if (held || Object.keys(au.pkS).some(k => k !== 'octave' && au.punchLive(k))) rw.pk = w;
   /* (Build 71) a runaway that comes while punches are being played (or the load guard is at work) is the audio thread being full, not a buffer too short
      for the device: it is cleared by the rebuild — and never while a punch is held, only once it is let go — but the buffer is not made longer for it */
   /* (Build 72) one late spell is cleared by one rebuild with the SAME buffer; only a clock that runs away again within two minutes of that, with nothing else to blame
@@ -2295,40 +2312,46 @@ const noteCtl = box => pickOf('DIRECTION', () => R.DIRECTIONS.length, () => S.di
 const varNow = () => machOn() ? S.machSeed : takeN();   // (Build 73) VARIATION plays on everything: a machine's pattern number, a direction's take
 const varCtl = box => pickOf('VARIATION', () => 99, () => (varNow() - 1) % 99, i => { if (machOn()) S.machSeed = i + 1; else S.take = i + 1; S.chNew = true; mst.key = ''; figRestart() }, box);
 /* EFFECTS (Build 69): six kinds of effect, a row of dials each — the levels of the twelve effects (in %, as before) and how they play (at 5, or the middle, as designed) — and below them which punch each of A B X Y plays */
-const FXC = [{n: 'DRIVE', pk: [], d: ['dist', 'crush', 'fold', 'dtone']}, {n: 'FILTER', pk: ['filter'], d: ['djf', 'fres', 'wah', 'wspd']}, {n: 'MOTION', pk: ['gate'], d: ['phase', 'flang', 'trem', 'mspd']},
-  {n: 'STUTTER', pk: ['repeat'], d: ['rpt', 'slice', 'fade', 'every']}, {n: 'DELAY', pk: ['echo'], d: ['delay', 'ping', 'etime', 'efb']}, {n: 'REVERB', pk: ['wash', 'freeze'], d: ['verb', 'vsize', 'vtone', 'vpre']}];   // (Build 70) pk: the punches that belong with each kind
-const FX_LV = {}; for (const r in AU.RACKS) AU.RACKS[r].fx.forEach(f => { FX_LV[f.id] = f });   // the twelve levels, by their ids
+/* (Build 76, Zac 12-24) EVERY KIND HAS EIGHT DIALS, two rows of four: EVOLUTION first ("the very first knob should say Evolution ... 0 to 100"), then the seven it moves. u: the kind's name in the sound engine */
+const FXC = [{n: 'DRIVE', u: 'drv', pk: [], d: ['dist', 'fuzz', 'tube', 'crush', 'smpl', 'fold', 'dtone']}, {n: 'FILTER', u: 'flt', pk: ['filter'], d: ['djf', 'fres', 'vowel', 'touch', 'wah', 'wspd', 'strng']},
+  {n: 'MOTION', u: 'mot', pk: ['gate'], d: ['chor', 'phase', 'flang', 'rotor', 'trem', 'pump', 'mspd']}, {n: 'STUTTER', u: 'stt', pk: ['repeat'], d: ['rpt', 'rvrs', 'half', 'glit', 'slice', 'fade', 'every']},
+  {n: 'DELAY', u: 'dly', pk: ['echo'], d: ['delay', 'ping', 'techo', 'back', 'cloud', 'etime', 'efb']}, {n: 'REVERB', u: 'rvb', pk: ['wash', 'freeze'], d: ['verb', 'shim', 'sprng', 'bloom', 'vsize', 'vtone', 'vpre']}];   // (Build 70) pk: the punches that belong with each kind
+for (const c of FXC) c.pk.push(...c.d.filter(id => PUNCH_NAME[id]));
+const FX_LV = {}; for (const r in AU.RACKS) AU.RACKS[r].fx.forEach(f => { FX_LV[f.id] = f });   // the levels, by their ids
 const SPD_T = ['1/4', '1/2', '1', '2', '4'], FXD = {dtone: {n: 'TONE'}, fres: {n: 'RESONANCE'}, wspd: {n: 'WAH SPEED', t: SPD_T}, mspd: {n: 'SPEED', t: SPD_T}, slice: {n: 'SLICE', t: ['AUTO', '1/16', '1/8', '1/4']}, fade: {n: 'FADE'}, every: {n: 'EVERY', t: ['1 BAR', '2 BARS', '4 BARS', '8 BARS']},
   etime: {n: 'TIME', t: ['1/8', '1/4', '1/2', '3/4', '1/1']}, efb: {n: 'FEEDBACK'}, vsize: {n: 'SIZE'}, vtone: {n: 'TONE'}, vpre: {n: 'PRE-DELAY', t: [...Array(11).keys()].map(v => Math.round(v <= 5 ? 4.2 * v : 21 + 12.8 * (v - 5)) + ' MS')}};
-const FXD_Y = 64, fxTxt = (f, w) => !w ? 'OFF' : f.bi ? (w < 0 ? 'LO ' : 'HI ') + Math.abs(w) : w + '%', fxMax = id => AU.FXP_MAX[id] || 10;
+const fxGeo = () => fxTab2() ? {y: [39, 77.5], r: 8} : {y: [31.5, 72.5], r: 9}, FXD_W = 186.75 / 4, fxTxt = (f, w) => !w ? 'OFF' : f.bi ? (w < 0 ? 'LO ' : 'HI ') + Math.abs(w) : w + '%', fxMax = id => AU.FXP_MAX[id] || 10;
 /* (Build 72, the effects audit) THE DIAL'S OWN SCALE. On most effects the first tenth of the dial changed nothing you could hear (BITCRUSH: the first four). The engine's
    levels stay what they always were — every preset, save and TEST keeps its numbers and sounds as it did — and only the dial reads them on another scale:
-   10 on the dial is the first level that is clearly heard (FX10, measured), then a straight line to 100. FILTER has one for each side, [low pass, high pass] */
-const FX10 = {dist: 40, crush: 50, fold: 35, wah: 20, flang: 10, phase: 20, trem: 10, delay: 25, ping: 25, verb: 22, djf: [38, 40], rpt: 10}, fxK = (id, neg) => { const k = FX10[id]; return Array.isArray(k) ? k[neg ? 0 : 1] : k || 10 };
-const fxToWet = (id, d) => { const a = Math.min(100, Math.abs(d)), k = fxK(id, d < 0), w = a <= 10 ? a * k / 10 : k + (a - 10) * (100 - k) / 90; return Math.sign(d) * Math.round(w * 10) / 10 || 0 };
-const fxToDial = (id, w) => { const a = Math.min(100, Math.abs(w)), k = fxK(id, w < 0); return a ? Math.sign(w) * Math.max(1, Math.round(a <= k ? a * 10 / k : 10 + (a - k) * 90 / (100 - k))) : 0 };
+   10 on the dial is the first level that is clearly heard (FX10 in js/audio.js, measured), then a straight line to 100. FILTER has one for each side, [low pass, high pass] */
+const {fxToWet, fxToDial} = AU;   // (Build 76) the sound engine reads the same scale, for EVOLUTION and the punches
 /* (Build 72) a dial that shapes an effect does nothing while that effect is at 0: turned then, it says what to turn up. It still turns, and is there when the effect comes in */
-const FX_OF = {dtone: ['DRIVE', 'dist', 'crush', 'fold'], fres: ['FILTER', 'djf'], wspd: ['WAH', 'wah'], mspd: ['MOTION', 'phase', 'flang', 'trem'], slice: ['REPEAT', 'rpt'], fade: ['REPEAT', 'rpt'], every: ['REPEAT', 'rpt'], etime: ['DELAY', 'delay', 'ping'], efb: ['DELAY', 'delay', 'ping'], vsize: ['REVERB', 'verb'], vtone: ['REVERB', 'verb'], vpre: ['REVERB', 'verb']};
-const fxNeeds = id => FX_OF[id] && FX_OF[id].slice(1).every(k => au.wets[k] === 0) ? FX_OF[id][0] : '';
+const FX_OF = {dtone: ['DRIVE', 'dist', 'crush', 'fold', 'fuzz', 'tube', 'smpl'], fres: ['FILTER', 'djf'], wspd: ['WAH', 'wah'], mspd: ['MOTION', 'phase', 'flang', 'trem', 'chor', 'rotor', 'pump'], slice: ['STUTTER', 'rpt', 'rvrs', 'half', 'glit'], fade: ['STUTTER', 'rpt', 'rvrs', 'half', 'glit'], every: ['STUTTER', 'rpt', 'rvrs', 'half', 'glit'],
+  etime: ['DELAY', 'delay', 'ping', 'techo', 'back', 'cloud'], efb: ['DELAY', 'delay', 'ping', 'techo', 'back', 'cloud'], vsize: ['REVERB', 'verb', 'shim', 'sprng', 'bloom'], vtone: ['REVERB', 'verb', 'shim', 'sprng', 'bloom'], vpre: ['REVERB', 'verb', 'shim', 'sprng', 'bloom']};
+const fxNeeds = id => FX_OF[id] && !(au.evo[AU.KIND[id]] > 0) && FX_OF[id].slice(1).every(k => au.wets[k] === 0) ? FX_OF[id][0] : '';
+/* the slice AUTO takes, in steps: REPEAT's by its level, REVERSE a beat, HALF TIME two, GLITCH one step. Where that is what every one of them that is on would do anyway, SLICE steps over it: every step is heard (Build 72) */
+const SL_AUTO = {rpt: () => au.rptAuto(), rvrs: () => 4, half: () => 8, glit: () => 1}, sliceDull = v => { const on = Object.keys(SL_AUTO).filter(k => au.wets[k] > 0); return on.length > 0 && !(au.evo.stt > 0) && on.every(k => AU.SLICE[v] === SL_AUTO[k]()) };
 /* (Build 72) TIME's label says what is heard: PING plays its echoes at half the time DELAY does */
 const PING_T = ['1/16', '1/8', '1/4', '3/8', '1/2'], fxdTxt = (id, v) => { const t = FXD[id].t; return !t ? v : id === 'etime' && au.wets.ping ? (au.wets.delay ? t[v] + '+' + PING_T[v] : PING_T[v]) : t[v] };
-const fxCatOn = i => i >= 0 && FXC[i].d.some(id => FX_LV[id] && au.wets[id] !== 0);   // (Build 69) a kind of effect is on when one of its levels is
-function fxDefaults() { for (const k in AU.FXP_DEF) if (au.fxp[k] !== AU.FXP_DEF[k]) au.setFx(k, AU.FXP_DEF[k]) }
+const fxCatOn = i => i >= 0 && (au.evo[FXC[i].u] > 0 || FXC[i].d.some(id => FX_LV[id] && au.wets[id] !== 0));   // (Build 69) a kind of effect is on when one of its levels is
+function fxDefaults() { for (const k in AU.FXP_DEF) if (au.fxp[k] !== AU.FXP_DEF[k]) au.setFx(k, AU.FXP_DEF[k]); for (const u in au.evo) au.setEvo(u, 0) }
 /* a dial: a level (a press of an arrow goes to the next 10, held it glides 1 at a time; the FILTER runs through 0, down = low pass, up = high pass) or one of the other dials (a step a press) — heard at once */
-const fxDial = (id, p, n) => { const L = FX_LV[id], bw = Math.min(44, 186.75 / n - 2.5), box = () => [6.5 + 186.75 / n * (p + .5) - bw / 2, FXD_Y - 14, bw, 44];
-  if (L) return {n: L.name, k: 'value', repeat: true, fx: id, get: () => fxToDial(id, au.wets[id]), raw: () => au.wets[id], put0: w => au.setWet(id, w, id === 'rpt' ? 'dial' : undefined), box, step: (d, rep) => { const w0 = fxToDial(id, au.wets[id]), nx = rep === false ? (d > 0 ? Math.floor(w0 / 10) * 10 + 10 : Math.ceil(w0 / 10) * 10 - 10) : w0 + d, w = Math.max(L.bi ? -100 : 0, Math.min(100, nx)); if (w !== w0) au.setWet(id, fxToWet(id, w), id === 'rpt' ? 'dial' : undefined) }};
+const fxXY = p => { const G = fxGeo(); return [6.5 + FXD_W * (p % 4 + .5), G.y[p >> 2], G.r] }, fxBox = p => () => { const [x, y, r] = fxXY(p); return [x - 22, y - r - 3.8, 44, 2 * r + 21.6] };
+const fxTen = (v, d, rep) => rep === false ? (d > 0 ? Math.floor(v / 10) * 10 + 10 : Math.ceil(v / 10) * 10 - 10) : v + d;
+const fxDial = (id, p) => { const L = FX_LV[id], box = fxBox(p);
+  if (L) return {n: L.name, k: 'value', repeat: true, fx: id, get: () => fxToDial(id, au.wets[id]), raw: () => au.wets[id], put0: w => au.setWet(id, w, id === 'rpt' ? 'dial' : undefined), box, step: (d, rep) => { const w0 = fxToDial(id, au.wets[id]), w = Math.max(L.bi ? -100 : 0, Math.min(100, fxTen(w0, d, rep))); if (w !== w0) au.setWet(id, fxToWet(id, w), id === 'rpt' ? 'dial' : undefined) }};
   return {n: FXD[id].n, k: 'value', repeat: fxMax(id) > 4, fx: id, get: () => au.fxp[id], box, step: d => { const v0 = au.fxp[id]; let v = Math.max(0, Math.min(fxMax(id), v0 + d));
-    if (id === 'slice' && v > 0 && au.wets.rpt > 0 && AU.SLICE[v] === au.rptAuto()) v = Math.max(0, Math.min(fxMax(id), v + d));   // (Build 72) the slice AUTO already takes is stepped over: every step is heard
+    if (id === 'slice' && v > 0 && sliceDull(v)) v = Math.max(0, Math.min(fxMax(id), v + d));
     if (v !== v0) au.setFx(id, v); const up = fxNeeds(id); if (up) toast('TURN UP ' + up) }} };
+/* EVOLUTION: how much the other seven move by themselves. The dials stay where you set them; what moves is what you hear, and a white mark on each dial shows it */
+const evoDial = u => ({n: 'EVOLUTION', k: 'value', repeat: true, fx: 'evo-' + u, get: () => au.evo[u], put0: v => au.setEvo(u, v), raw: () => au.evo[u], box: fxBox(0), step: (d, rep) => au.setEvo(u, Math.max(0, Math.min(100, fxTen(au.evo[u], d, rep))))});
 /* the six kinds as a row of tabs (◀▶ walk them, each shown as you land), and A B X Y's punches (A grabs one, ◀▶ pick its punch; one taken by another button swaps with it) */
 const fxTab2 = () => hi.scOf(.55) > .6, fxTabR = i => fxTab2() ? [6.5 + (i % 3) * 62.25, 2 + Math.floor(i / 3) * 13, 62.25, 12] : [6.5 + i * 186.75 / 6, 3, 186.75 / 6, 14];   // (where the letters are drawn larger, two rows of three)
 const FX_TAB = pickOf('KIND', () => FXC.length, () => S.fxCat, i => { S.fxCat = i }, () => fxTab2() ? [6.5, 2, 186.75, 25] : [6.5, 3, 186.75, 14], {stop: true, hit: (x, y) => FXC.findIndex((c, i) => { const r = fxTabR(i); return x >= r[0] && x <= r[0] + r[2] && y >= r[1] && y <= r[1] + r[3] }),
   row: {n: () => FXC.length, at: () => S.fxCat, go: i => { S.fxCat = i }, rect: fxTabR, hint: '◀▶ EFFECT · ▲▼ MOVE'}});
-let pkBase = null;
-const pkSwap = (m, k, f) => { const o = PUNCHKEYS.find(q => q !== k && m[q] === f), n = Object.assign({}, m, {[k]: f}); if (o) n[o] = m[k]; return n };
 const pkBox = i => [6.5 + (i % 4) * 47.69, 114 + Math.floor(i / 4) * 26, 43.69, 24];   // (Build 70) the eight in two rows: A B X Y, then the d-pad
-const FX_PUNCH = PUNCHKEYS.map((k, i) => { const c = pickOf('PUNCH ' + PK_GLYPH[k], () => PK_FLAV.length, () => PK_FLAV.indexOf(S.punchMap[k]), j => { const g = S.editing && S.editCtl === c;   // grabbed: every step is taken from the map as it was when grabbed
-    if (g && (!pkBase || pkBase.snap !== S.editSnap)) pkBase = {snap: S.editSnap, m: Object.assign({}, S.punchMap)}; S.punchMap = pkSwap(g ? pkBase.m : S.punchMap, k, PK_FLAV[j]) }, () => pkBox(i), {keep: ['punchMap'], word: () => PUNCH_NAME[S.punchMap[k]]}); c.pk = k; return c });
+/* (Build 76, Zac 12-24: "if I move one, it changes and swaps with another. I don't want that at all") each button's punch is its own; two buttons may have the same one. "click over one at a time alphabetically, or ... hold it down and fly through" */
+const FX_PUNCH = PUNCHKEYS.map((k, i) => Object.assign(pickOf('PUNCH ' + PK_GLYPH[k], () => PK_FLAV.length, () => PK_FLAV.indexOf(S.punchMap[k]), j => { S.punchMap = Object.assign({}, S.punchMap, {[k]: PK_FLAV[j]}) }, () => pkBox(i), {keep: ['punchMap'], word: () => PUNCH_NAME[S.punchMap[k]]}), {pk: k}));
 const fxCache = [];
 const cbarsPut = h => { chordBars = 0; if (h === 0) S.auto = false; else { const v = [1, 2, 4, 8][h - 1]; S.auto = true; S.prog = v; S.cbars = S.slots.map(() => v) } };   // BARS PER CHORD: OFF · 1 · 2 · 4 · 8, every chord at once
 const CTL = {
@@ -2420,7 +2443,7 @@ const CTL = {
   ARCADE: [{n: 'PLAY', k: 'act', act: () => arcOpen(), box: () => [20, 4, 160, 76], noFrame: true}],   // (Build 66) the picture and its lines are one big button
   QUIT: [{n: 'QUIT', k: 'act', act: () => quit(), box: () => [40, 46, 120, 78], noFrame: true}],   // (Build 62) the icon and both lines are one big button; the icon's frame lights instead
 };
-Object.defineProperty(CTL, 'EFFECTS', {enumerable: true, get: () => fxCache[S.fxCat] || (fxCache[S.fxCat] = [FX_TAB, ...FXC[S.fxCat].d.map((id, p, a) => fxDial(id, p, a.length)), ...FX_PUNCH])});   // (Build 69) the tabs, the shown kind's dials, the punches
+Object.defineProperty(CTL, 'EFFECTS', {enumerable: true, get: () => fxCache[S.fxCat] || (fxCache[S.fxCat] = [FX_TAB, evoDial(FXC[S.fxCat].u), ...FXC[S.fxCat].d.map((id, p) => fxDial(id, p + 1)), ...FX_PUNCH])});   // (Build 69) the tabs, the shown kind's dials, the punches
 /* a change on the CHORDS page means you want to hear the chords: the source turns back to CHORDS (your notes are kept) */
 CTL.CHORDS.forEach(c => { for (const f of ['put', 'act']) if (c[f]) { const g = c[f]; c[f] = (...a) => { S.src = 0; return g(...a) } } });
 CTL.CHORDS.unshift(CTL.NOTES[0]);
@@ -2464,7 +2487,7 @@ function moveChords(slots, orders, dk) { const out = {slots: [], orders: []}, ho
 function play(on) {
   if (on && !au.ready()) { try { au.unlock() } catch (e) {} }
   if (S.playing !== on) A.log(on ? 'play' : 'stop', on ? {bpm: S.bpm, eng: S.engine, snd: S.sound[S.engine], cx: S.cx, fx: Object.keys(au.wets).filter(k => au.wets[k] !== 0).map(k => k + ' ' + au.wets[k])} : null);
-  S.playing = on; bassRest(); bassLog.length = 0; if (!on) { au.plan = null; au.repeatOff(); au.drumRepeatOff(); au.trem(); { const lp = stepLog.length ? stepLog[stepLog.length - 1].nt : 0; if (lp > au.now() + .3) { au.cutSynth(); au.cutDrums() } } }   // (Build 66 audit) more than the usual 0.2 s planned (ARCADE): those notes and hits are taken back (Build 67 audit: judged by the last step really planned — the next, unplanned one is that far away at any slow tempo, so an ordinary stop cut its notes short on some presses and let them ring on others)
+  S.playing = on; bassRest(); bassLog.length = 0; if (!on) { au.plan = null; au.fxDrop(); au.repeatOff(); au.drumRepeatOff(); au.trem(); { const lp = stepLog.length ? stepLog[stepLog.length - 1].nt : 0; if (lp > au.now() + .3) { au.cutSynth(); au.cutDrums() } } }   // (Build 66 audit) more than the usual 0.2 s planned (ARCADE): those notes and hits are taken back (Build 67 audit: judged by the last step really planned — the next, unplanned one is that far away at any slow tempo, so an ordinary stop cut its notes short on some presses and let them ring on others)
   /* a step planned more than half a second ahead can only belong to an older sound clock (the sound system was rebuilt and its clock began again
      at 0): the arp would sit silent until the new clock caught up. Start from now, and drop the old clock's notes from the picture */
   if (on && nextT > au.now() + .5) { nextT = 0; for (let i = events.length - 1; i >= 0; i--) if (events[i].t > au.now() + .5) events.splice(i, 1) }
@@ -2763,12 +2786,12 @@ function release(k) { inN++; if (k === autoK) autoHoldEnd();
 }
 /* THE PUNCH-IN EFFECTS (Build 69; Build 70: eight): on the play screen A OCTAVE JUMP · B ECHO THROW · X REPEAT · Y FILTER · ▲ FREEZE (Build 71: was FLANGER JET) · ▼ TAPE STOP · ◀ GATE · ▶ WASH hit while held and let go on the grid (a tap = one beat) */
 const pkOf = k => S.punchF[k] || S.punchMap[k];   // (Build 69) the punch this button plays (the one it began, while it is held)
-/* (Build 70) a saved map made whole: each button keeps its punch if it is still one (SWEEP is FILTER now, and FLANGER JET's button gets FREEZE) and no other has it; the rest get their own, or one left over */
-function pkMapOf(o) { const m = {}, used = new Set(); for (const k of PUNCHKEYS) { const f = o[k] === 'sweep' ? 'filter' : o[k] === 'jet' ? 'freeze' : o[k]; if (PK_FLAV.includes(f) && !used.has(f)) { m[k] = f; used.add(f) } }
-  for (const k of PUNCHKEYS) if (!m[k] && !used.has(PK_DEF[k])) { m[k] = PK_DEF[k]; used.add(m[k]) }
-  for (const k of PUNCHKEYS) if (!m[k]) { m[k] = PK_FLAV.find(f => !used.has(f)); used.add(m[k]) } const o2 = {}; for (const k of PUNCHKEYS) o2[k] = m[k]; return o2 }   // (in the buttons' own order)
-function punchOn(k) { const f = S.punchMap[k]; S.punch[k] = true; S.punchF[k] = f; S.held = k; S.pressT = nowS(); pkLatch[k] = stickNow.map(a => Math.hypot(a[0], a[1]) > DEAD); if (f === 'octave') octOn(); else au.punchOn(f) }   // (Build 70) a stick already leaning waits until it is let go to the middle
-function punchOff(k) { if (!S.punch[k]) return; S.punch[k] = false; const f = pkOf(k); if (f === 'octave') octOff(); else au.punchOff(f); delete S.punchF[k]; if (S.held === k) S.held = PUNCHKEYS.find(q => S.punch[q]) || null }   // (Build 69) another still held takes over the sticks
+/* (Build 70) a saved map made whole: each button keeps its punch if it is still one (SWEEP is FILTER now, and FLANGER JET's button gets FREEZE), or gets its own · (Build 76) the same one may be on two */
+function pkMapOf(o) { const m = {}, four = !('up' in o);   // a map of four is from Build 69: its CRUSH was replaced by OCTAVE JUMP in Build 70, and stays so
+  for (const k of PUNCHKEYS) { const f = o[k] === 'sweep' ? 'filter' : o[k] === 'jet' ? 'freeze' : four && o[k] === 'crush' ? '' : o[k]; m[k] = PK_FLAV.includes(f) ? f : PK_DEF[k] } return m }
+const pkTwin = (k, f) => PUNCHKEYS.some(q => q !== k && S.punch[q] && pkOf(q) === f);   // (Build 76) another button holding the same punch: the two are one, from the first pressed to the last let go
+function punchOn(k) { const f = S.punchMap[k]; S.punch[k] = true; S.punchF[k] = f; S.held = k; S.pressT = nowS(); pkLatch[k] = stickNow.map(a => Math.hypot(a[0], a[1]) > DEAD); if (pkTwin(k, f)) return; if (f === 'octave') octOn(); else au.punchOn(f) }   // (Build 70) a stick already leaning waits until it is let go to the middle
+function punchOff(k) { if (!S.punch[k]) return; S.punch[k] = false; const f = pkOf(k); if (!pkTwin(k, f)) { if (f === 'octave') octOff(); else au.punchOff(f) } delete S.punchF[k]; if (S.held === k) S.held = PUNCHKEYS.find(q => S.punch[q]) || null }   // (Build 69) another still held takes over the sticks
 const pkLive = f => au.punchLive(f);   // (Build 70) held, or still sounding its let-go (OCTAVE JUMP keeps its own times there too)
 /* (Build 70) OCTAVE JUMP: while it is held the arp's notes leap an octave, from the first step not yet heard to the step it lets go on. The notes after it
    are the same notes as ever. (Build 71) The stick is a pad: y the leap, on a ladder (up two octaves, the middle one, down every other note, further down an
@@ -2787,8 +2810,6 @@ function replanFrom(from) { if (!au.ready() || !S.playing) return; const i = ste
   for (let k = events.length - 1; k >= 0; k--) if (events[k].t >= e.t - 1e-4) events.splice(k, 1);
   for (let k = barTimes.length - 1; k >= 0; k--) if (barTimes[k] >= e.t - 1e-4) barTimes.splice(k, 1);
   queueMicrotask(() => { try { if (S.playing) schedule() } catch (x) {} }) }
-/* (Build 69) a button given a punch another button has: the two swap, so each punch stays on one button */
-function setPunch(k, f) { if (!PK_FLAV.includes(f) || S.punchMap[k] === f) return; const o = PUNCHKEYS.find(q => S.punchMap[q] === f); S.punchMap = Object.assign({}, S.punchMap, o ? {[o]: S.punchMap[k]} : {}, {[k]: f}) }
 function punchesOff() { for (const k of PUNCHKEYS) punchOff(k); S.held = null }
 
 /* inputs: keyboard (desktop testing), gamepad (Nova / controllers), the drawn buttons, and touch */
@@ -3149,11 +3170,12 @@ function punchSticks(axes, n) { const st = n === 2 ? [[axes[0] || 0, axes[1] || 
   const lean = a => Math.min(1, Math.max(0, (Math.hypot(a[0], a[1]) - DEAD) / (1 - DEAD - .05)));
   if (!S.held && (!st.length || lean(st[0]) === 0)) stickLock = false;   // (the left stick turns back into the d-pad once it is let go)
   if (S.screen !== 'play' || !S.held) { const a = st.length ? st[st.length - 1] : [0, 0]; swirlStick(a[0], a[1]); return }
-  stickLock = true;
+  stickLock = true; const lean1 = {};   // (Build 76) two buttons with one punch: the stick leaning the most for either shapes it
   for (const k of PUNCHKEYS) if (S.punch[k]) { const L = pkLatch[k] || []; let best = null, bm = 0;
     st.forEach((a, i) => { const m = lean(a); if (m === 0) L[i] = false; if (!L[i] && m > bm) { bm = m; best = a } }); pkLatch[k] = L;
     const h = best ? Math.hypot(best[0], best[1]) : 1, x = best ? best[0] / h * bm : 0, y = best ? best[1] / h * bm : 0, f = pkOf(k);
-    A.punchArt.stick(f, x, y); if (f === 'octave') octShape(x, y); else au.punchShape(f, x, y) } }
+    if (!lean1[f] || bm > lean1[f][2]) lean1[f] = [x, y, bm] }
+  for (const f in lean1) { const [x, y] = lean1[f]; A.punchArt.stick(f, x, y); if (f === 'octave') octShape(x, y); else au.punchShape(f, x, y) } }
 /* (Build 69) SWIRL from the right stick: its lean past the dead zone, on the play screen only (anywhere else it goes home) */
 function swirlStick(x, y) { const h = Math.hypot(x, y), mg = S.screen === 'play' ? Math.min(1, Math.max(0, (h - DEAD) / (1 - DEAD - .05))) : 0, k = mg ? mg / h : 0;
   S.swirlXY = mg ? [x * k, y * k] : null; au.swirlTo(x * k, y * k) }
@@ -3164,7 +3186,7 @@ function holds() { // hold Y for 0.6 s in the chord editor = delete this chord
 /* a held arrow repeats after a third of a second — precise at first, then (held past 1.4 s) more than twice as fast, the way a controller's d-pad
    should feel on long runs (BPM 40 → 240, an effect from 0 to 100) */
 function repeats() { holds(); const t = nowS(), slots = S.screen === 'menu' && S.mlv === 1 && MENU[S.menuIdx].k === 'SAVES' && !S.naming;
-  for (const [k, d] of down) { if (!['up', 'down', 'left', 'right'].includes(k)) continue; const held = t - d.t, roll = S.screen === 'menu' && (k === 'up' || k === 'down'), gap = slots ? (held > 1.6 ? .014 : held > .8 ? .03 : .07) : roll ? (held > 1.3 ? .02 : held > .7 ? .04 : .07) : (held > 1.4 ? .035 : .08);   // (Build 49, Zac 12-16: "holding up or down on DPAD or joystick should roll through menu options faster") ▲▼ in the menu: ~15, then 25, then 50 a second   // (on the 99 slots: about 70 a second after a second and a half)
+  for (const [k, d] of down) { if (!['up', 'down', 'left', 'right'].includes(k)) continue; const held = t - d.t, roll = S.screen === 'menu' && (k === 'up' || k === 'down'), gap = S.editing && S.editCtl && S.editCtl.pk ? (held > .8 ? .025 : .055) /* (Build 76) flying through the punches */ : slots ? (held > 1.6 ? .014 : held > .8 ? .03 : .07) : roll ? (held > 1.3 ? .02 : held > .7 ? .04 : .07) : (held > 1.4 ? .035 : .08);   // (Build 49, Zac 12-16: "holding up or down on DPAD or joystick should roll through menu options faster") ▲▼ in the menu: ~15, then 25, then 50 a second   // (on the 99 slots: about 70 a second after a second and a half)
     if (held > .33 && t - d.last > gap) { d.last = t; press(k, true) } } }
 
 /* piano hit-testing for touch / mouse in the chord editor */
@@ -3435,10 +3457,10 @@ function iconWorld(e, cx, cy, t, L, lit, k) { k = k || 1; const c1 = lit ? HL : 
 function ledger(k, v, y, hot) { hi.text(k, PX + 8, y, {c: MID}); const lw = hi.textW(k) + 4, vw = hi.textW(v) + 4; hi.dash(PX + 8 + lw, y + 5, PX + PW - 8 - vw, y + 5, HD, 255, 1, 3); hi.text(v, PX + PW - 8, y, {c: hot ? WHITE : DIM, align: 'r'}) }
 /* (Build 62, the menu law · 01-Reset) how far each thing RESET touches is from home, as an angle from 12 o'clock */
 const grooveDirty = () => S.pattern !== 0 || S.user || S.dir !== 0 || S.rate !== 1 || S.gate !== 5 || S.swing !== 0 || S.shape.some(en => en.some(sh => sh.some((v, k) => v !== SHAPE_DEF[k])));
-const fxCount = () => Object.values(au.wets).filter(w => w !== 0).length + S.dfx.filter(v => v).length + Object.keys(AU.FXP_DEF).filter(k => au.fxp[k] !== AU.FXP_DEF[k]).length;   // (Build 69) the levels and dials EFFECTS sets and the drum knobs
+const fxCount = () => Object.values(au.wets).filter(w => w !== 0).length + S.dfx.filter(v => v).length + Object.keys(AU.FXP_DEF).filter(k => au.fxp[k] !== AU.FXP_DEF[k]).length + Object.values(au.evo).filter(v => v).length;   // (Build 69) the levels and dials EFFECTS sets, its six EVOLUTIONs and the drum knobs
 /* (Build 66, the RESET handoff) each setting is a ship on an orbit notched once per value it can take; the ship sits as many notches clockwise of 12 o'clock
    as the setting is steps from home — θ = position / steps × 360° */
-const rsSteps = () => ({fx: Object.keys(au.wets).length + Object.keys(AU.FXP_DEF).length + DRUM_KNOBS.length + 1, cx: 8, gr: 7, key: 12, dr: 4});
+const rsSteps = () => ({fx: Object.keys(au.wets).length + Object.keys(AU.FXP_DEF).length + Object.keys(au.evo).length + DRUM_KNOBS.length + 1, cx: 8, gr: 7, key: 12, dr: 4});
 function resetAngles() { const st = rsSteps(), rg = recRange(), /* (Build 67 audit) THE MAP COUNTS EVERYTHING RESET CHANGES, each on the ship that names it. GROOVE + DIALS, six things as before: the groove · the direction with its METER, CHANCE, GHOSTS, DRIFT and VARIATION · rate · gate · swing · the dials with LEVEL, VOICE and RANGE. DRUMS: off with its level or its mute away is one notch out. */
     gd = [S.pattern !== 0 || S.user || S.plen !== 1, S.dir !== 0 || !!S.poly || !!S.chance || !!S.ghost || !!S.life || S.machSeed !== 1 || S.take !== 1, S.rate !== 1, S.gate !== 5, S.swing !== 0, S.shape.some(en => en.some(sh => sh.some((v, k) => v !== SHAPE_DEF[k]))) || !!S.level || S.mono.some((row, e) => row.some((v, s) => v !== monoDef(e, s))) || [0, 1, 2].some(k => S.octs[k] !== (rg[k] === undefined ? null : rg[k]))].filter(Boolean).length,
     pos = {fx: Math.min(st.fx - 1, fxCount()), cx: clamp(S.cx - 1, 0, 7), gr: gd, key: 0, dr: S.drums ? clamp(S.drumLv + 1, 1, 3) : S.drumLv !== 1 || S.drumMute ? 1 : 0}, o = {};
@@ -3650,11 +3672,12 @@ function pgSound(L) {   // (Build 62, the menu law · 06-Sound)
   hi.uline(PX + 10, PY + 141.5, PX + 190, PY + 141.5, HAIR);   // (Build 67 audit) the rule between the two rows lies where their focus frames meet (it crossed the lower frames)
 }
 /* EFFECTS (Build 69): the six kinds as tabs (the one shown orange, a kind with something on white); its dials as on SOUND; under them A B X Y and the punch each plays */
-function pgEffects() { const C = FXC[S.fxCat], fd = S.field, n = C.d.length, R0 = btnR();
+function pgEffects() { const C = FXC[S.fxCat], fd = S.field, n = C.d.length + 1, R0 = btnR();
   FXC.forEach((c, i) => { const [rx, ry, rw, rh] = fxTabR(i), x = PX + rx, y = PY + ry, sel = i === S.fxCat; if (sel) hi.rect(x, y, rw, rh, TINT); hi.frame(x, y, rw, rh, sel ? EMB : HD); hi.text(c.n, x + rw / 2, y + rh / 2 - 1.9, {c: sel ? EMB : fxCatOn(i) ? WHITE : MID, sc: .55, track: .4, align: 'c'}) });
-  C.d.forEach((id, p) => { const x = PX + 6.5 + 186.75 / n * (p + .5), y = PY + FXD_Y, on = fd === p + 1, L = FX_LV[id];
-    if (L) { const w = fxToDial(id, au.wets[id]); dial(x, y, 11, L.bi ? (w + 100) / 20 : w / 10, L.name, on, fxTxt(L, w), L.bi ? 'bi' : '', true) }
-    else { const D = FXD[id], mx = fxMax(id), v = au.fxp[id]; dial(x, y, 11, v / mx * 10, D.n, on, fxdTxt(id, v), AU.FXP_DEF[id] * 2 === mx ? 'detent' : '', true) } });
+  { const [x, y, r] = fxXY(0), v = au.evo[C.u]; dial(PX + x, PY + y, r, v / 10, 'EVOLUTION', fd === 1, v ? v + '%' : 'OFF', '', true) }
+  C.d.forEach((id, i) => { const p = i + 1, [x0, y0, r] = fxXY(p), x = PX + x0, y = PY + y0, on = fd === p + 1, L = FX_LV[id], mx = fxMax(id), v = L ? fxToDial(id, au.wets[id]) : au.fxp[id], v10 = q => !L ? q / mx * 10 : L.bi ? (q + 100) / 20 : q / 10, h = au.fxHeard(id);
+    if (L) dial(x, y, r, v10(v), L.name, on, fxTxt(L, v), L.bi ? 'bi' : '', true); else dial(x, y, r, v10(v), FXD[id].n, on, fxdTxt(id, v), AU.FXP_DEF[id] * 2 === mx ? 'detent' : '', true);
+    if (h !== null) { const a0 = Math.PI * .75, k = q => a0 + Math.PI * .15 * Math.max(0, Math.min(10, v10(q))), A1 = k(h), A0 = k(v); if (Math.abs(A1 - A0) > .02) hi.ucirc(x, y, r + 2, WHITE, 150, Math.min(A0, A1), Math.max(A0, A1)); hi.udisc(x + Math.cos(A1) * (r + 2), y + Math.sin(A1) * (r + 2), 1.2, WHITE) } });   // (Build 76) where EVOLUTION (or a punch) has it now, as it is heard
   hi.uline(PX + 6.5, PY + 104, PX + PW - 6.5, PY + 104, HAIR); hi.text('PUNCH', PC, PY + 107.5, {c: LIGHT, sc: .61, track: .65, align: 'c'});
   /* (Build 70) the eight punch buttons, two rows: the button on the left of its box, its punch beside it (white: a punch of the kind shown) */
   PUNCHKEYS.forEach((k, i) => { const [bx, by, bw, bh] = FX_PUNCH[i].box(), x = PX + bx, y = PY + by, cx = x + bw / 2, gy = y + 6.5, f = S.punchMap[k], on = fd === n + 1 + i, nm = PUNCH_NAME[f] || '--', lc = C.pk.includes(f) ? WHITE : LIGHT;
@@ -3665,7 +3688,7 @@ function pgEffects() { const C = FXC[S.fxCat], fd = S.field, n = C.d.length, R0 
     let sc = .55; if (wOf(nm, sc) > aw && ws.length > 1) { while (sc > .42 && Math.max(...ws.map(q => wOf(q, sc))) > aw) sc -= .01; ws.forEach((q, r) => hi.text(q, cx, y + 11.6 + r * 6, TX(nc, {sc, track: .4, align: 'c'}))) }   // (a long name: on two lines)
     else { while (sc > .42 && wOf(nm, sc) > aw) sc -= .01; hi.text(nm, cx, y + 14.2, TX(nc, {sc, track: .4, align: 'c'})) }
     if (on) sideArrows(x + 4, x + bw - 4, gy - 2.2, on) });   // (the ◀ ▶ only on the box you are on, beside its button: eight boxes are too small for them all)
-  hi.text(padSticks === 1 ? 'STICK · SWIRL, OR SHAPES A HELD PUNCH' : 'R STICK · SWIRL   STICKS · SHAPE PUNCH', PC, PY + 168, {c: MID, sc: .55, track: .4, align: 'c'}) }   // (Build 70) the sticks' own jobs: always there, nothing to set
+  hi.text(S.editing && S.editCtl && S.editCtl.pk ? '◀▶ ' + PK_FLAV.length + ' EFFECTS · HOLD TO FLY' : padSticks === 1 ? 'STICK · SWIRL, OR SHAPES A HELD PUNCH' : 'R STICK · SWIRL   STICKS · SHAPE PUNCH', PC, PY + 168, {c: MID, sc: .55, track: .4, align: 'c'}) }   // (Build 70) the sticks' own jobs: always there, nothing to set
 function pgPattern(L) {
   const LF = lanesNow(), swing = swingNow(LF, LF.grid) /* (Build 67 audit) the swing that is heard: none on TRIPLET, and a swinging drum beat's */, mul = R.RATES[S.rate].mul, swOf = k => arpSwing(k * mul, swing, 1, LF) / mul /* how late step k lands, in steps (HALF steps fall on the unswung ticks) */, fd = S.field, mo = machOn(), own = mo && machOwn(mo, LF.lanes[0].n), at = n => CTL.PATTERN.findIndex(c => c.n === n), stE = S.editing && fd === at('STEPS');   // (Build 72) the step under the cursor while the row is held
   /* (Build 62, the menu law · 07-Pattern) the groove on top as the header; the machine and its PATTERN number; the steps in fours; RATE ·
@@ -4524,7 +4547,7 @@ for (const ev of ['touchend', 'pointerup', 'click', 'keydown']) addEventListener
   au.unlock() }, {capture: true, passive: true});
 /* the sound system's own state, in the log; when it comes back after the phone took it away, no stutter or chop is left half-way */
 function watchAc(ac) { if (!ac) return; A.log('audio ' + ac.state, {sr: ac.sampleRate});
-  ac.addEventListener('statechange', () => { if (ac !== au.ac) return; A.log('audio ' + ac.state); if (ac.state === 'running') { wakeTry = 0; au.plan = null; au.repeatOff(); au.trem() } }) }
+  ac.addEventListener('statechange', () => { if (ac !== au.ac) return; A.log('audio ' + ac.state); if (ac.state === 'running') { wakeTry = 0; au.plan = null; au.fxDrop(); au.repeatOff(); au.trem() } }) }
 /* THE WATCHDOG: while playing, once a second, the audio clock must have moved. Frozen twice in a row while it claims to be running =
    a broken sound system: build a fresh one (the music carries on from the same place; a phone may need one tap to let it start). */
 let rebErr = '';

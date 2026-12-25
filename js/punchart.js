@@ -12,7 +12,12 @@
 const PI = Math.PI, TAU = PI * 2, W = 320, INK = '#f2f2f2', OR = '#fb5701', G1 = '#9a9a9a', KEYS = ['wash', 'filter', 'freeze', 'gate', 'tape', 'octave', 'repeat', 'echo'];
 const B = {cx: 160, cy: 114, R: 32, k: .46, out: 141}, HZ = 150, SEA = 209, L = {cx: 160, cy: 115, R: 86};   // BASS's ring plane · PADS's horizon and the foot of its sea · LEAD's ring
 const cl = (v, a, b) => v < a ? a : v > b ? b : v, sm = u => { u = cl(u, 0, 1); return u * u * (3 - 2 * u) }, up = v => Math.max(0, -v), pos = v => Math.max(0, v), mod1 = u => u - Math.floor(u);
-const st = {}, TAIL = {filter: .3, gate: .12, repeat: .12, octave: .25, freeze: .5, tape: .16};
+const st = {}, TAIL = {filter: .3, gate: .12, repeat: .12, octave: .25, freeze: .5, tape: .16, drive: .3, motion: .4};
+/* ONE PICTURE FOR EACH OF THE SIX KINDS (Build 76, Zac 12-24: "All the new punch-in effects do not need like all new visual effects. It's probably just like a related one ... Maybe just
+   make sure you have a good uniform effect for all 6 categories"). Every effect that can be put on a button draws the picture of its kind: FILTER the filter's, STUTTER the repeat's,
+   DELAY the echo's, REVERB the hall's; only DRIVE and MOTION had none and are new, the same idea in all three worlds. The stick means the same for all of them: right is more, up is more open */
+const FIG = {flt: 'filter', stt: 'repeat', dly: 'echo', rvb: 'wash', drv: 'drive', mot: 'motion'}, art = f => KEYS.includes(f) ? f : FIG[A.audio.KIND[f]];
+const each = (au, fn) => { for (const f of KEYS) fn(f); for (const f in au.pkS) if (!KEYS.includes(f) && FIG[A.audio.KIND[f]]) fn(f) };
 /* COLOURS NEVER SWITCH, THEY TURN (Build 73, Zac 12-22: "the coloration snapped white to orange. It should be gradient white to orange all over this joystick
    axis"): tint(0) is the orange, tint(1) the white, grey(0) white, grey(1) grey, and everything between them; heat = how far WASH has turned orange at p (0 its
    middle, 1 its edge): pulled down, the orange wells up in the middle and spreads outward. The same goes for lines: one that comes or goes, fades */
@@ -27,9 +32,9 @@ const echoOf = au => { const s = au.pk && au.pk.echo, v = s && s.vs && s.vs[s.av
 /* how long a figure outlives its punch: as long as the sound does — but ECHO THROW's (Build 76, Zac 12-24: "I was holding B for quite a while ... the art like stayed on screen for a
    very long time ... When I release an effect, it's okay for it to just start fading out right then"): it used to stand at full strength until the last repeat had died away, up to six
    seconds; now it starts to fade the moment B is let go, the first repeats still landing on it */
-const tailOf = (au, f) => f === 'wash' ? 2.6 : f === 'echo' ? 1.8 : TAIL[f];
+const tailOf = (au, f) => { f = art(f); return f === 'wash' ? 2.6 : f === 'echo' ? 1.8 : TAIL[f] };
 const isLive = (au, f, at) => { const p = au.pkS && au.pkS[f]; return !!p && (p.held || at < p.end + tailOf(au, f)) };
-const live = (au, at) => { if (!au.pkS) return false; for (const f of KEYS) if (isLive(au, f, at)) return true; return false };
+const live = (au, at) => { let any = false; if (au.pkS) each(au, f => { any = any || isLive(au, f, at) }); return any };
 /* the tape's speed and how far it has fallen behind (as audio.js tapeAt) */
 const tape = (P, t) => { if (!P) return {v: 1, d: 0}; if (P.wob) return A.audio.tapeWob(P, t); if (P.rev && t < P.tE) { const L = P.tE - P.t0, u = Math.max(0, (t - P.t0) / L); return {v: P.v0 + (1 - P.v0) * u * u * (3 - 2 * u), d: Math.min(P.cap, P.d0 + L * (1 - P.v0) * (u - u * u * u + u * u * u * u / 2))} }
   if (t <= P.tE) { const u = Math.max(0, t - P.t0); return {v: P.v0 + P.sl * u, d: P.d0 + (1 - P.v0) * u - P.sl * u * u / 2} } const u = t - P.tE;
@@ -40,22 +45,31 @@ const slow = (q, sp, n) => { let V = []; for (let i = 0; i <= n; i++) V.push(1 -
 
 /* the slice of REPEAT going round at this moment, and when it came round */
 const cut = (au, p, s, beat, at) => { const R = au.rptRoll, sb = au.rptSubAt ? au.rptSubAt(p, at) : null; s.ls = sb ? sb.s : R && R.slice || s.ls || beat; s.la = sb ? sb.a : R ? R.seam : s.la || p.t0; return [s.ls, s.la] };
+/* an effect on a button: what it is being asked for just now (audio.js heldAsk), a dial it leans on, and its own clock — the slice it cuts, the time it answers in, how fast it turns */
+const ask = (au, f, s) => { const h = au.held && au.held[f]; if (h && h.q) s.ask = h.q; return s.ask || (s.ask = {id: f, c: 0, d: {}}) };
+const dial = (au, Q, k) => Q.d && Q.d[k] != null ? Q.d[k] : au.fxp ? au.fxp[k] : 0;
+const cutOf = (au, f, p, s, beat) => { const Q = ask(au, f, s), z = (A.audio.SLICE[dial(au, Q, 'slice')] / 4 || {rvrs: 1, half: 2}[Q.id] || .25) * (Q.c > .4 ? .5 : Q.c < -.4 && Q.id !== 'half' ? 2 : 1); s.ls = beat * cl(z, .125, 4); s.la = p.t0; return [s.ls, s.la] };
+const throwOf = (au, f, s, beat) => { const Q = ask(au, f, s), T = A.audio.ETIME[dial(au, Q, 'etime')] || 1; return {D: Math.min(3.9, beat * T * ({delay: 2, techo: .5}[Q.id] || 1)), fb: cl(.3 + .05 * dial(au, Q, 'efb') + (f === 'efb' || !(Q.d && Q.d.efb != null) ? -.28 * s.y : 0), .15, .88)} };
+const turnOf = (au, f, s) => { const Q = ask(au, f, s); return (A.audio.SPD[dial(au, Q, 'mspd')] || 1) * ({pump: 1, trem: .5, rotor: .5}[Q.id] || .25) };   // turns in a beat
 /* a step taken softly: it sets off slowly and arrives slowly */
 const soft = (s, k, to, e) => { const m = s.mid || (s.mid = {}); if (s[k] == null || m[k] == null) { m[k] = s[k] == null ? to : s[k] } if (s[k] == null) s[k] = to; m[k] += (to - m[k]) * e; s[k] += (m[k] - s[k]) * e };
 /* once a frame, before anything is drawn: what each sounding punch is doing right now */
 const now = [];
 function read(au, c, at) { now.length = 0; if (!au.pkS) { many = 0; return now } const beat = beatOf(au), ez = 1 - Math.pow(.62, c.steps || 1), es = 1 - Math.pow(.72, c.steps || 1), h0 = c.hits && c.hits[0];
-  for (const f of KEYS) { const p = au.pkS[f], s = ST(f); if (!isLive(au, f, at)) { if (s.t0 != null) { s.t0 = null; s.notes.length = 0 } continue }
-    if (s.t0 !== p.t0) { s.t0 = p.t0; s.notes.length = 0; s.x = s.y = s.ls = s.la = 0; if (p.held) s.tx = s.ty = 0; s.ri = null; s.sp = 0; s.dn = s.hv = s.eT = s.eF = s.mid = null; s.lay = []; s.rel = null }
+  each(au, id => { const p = au.pkS[id], s = ST(id), f = art(id), own = f === id; if (!isLive(au, id, at)) { if (s.t0 != null) { s.t0 = null; s.notes.length = 0 } return }
+    if (s.t0 !== p.t0) { s.t0 = p.t0; s.notes.length = 0; s.x = s.y = s.ls = s.la = 0; if (p.held) s.tx = s.ty = 0; s.ri = null; s.sp = 0; s.dn = s.hv = s.eT = s.eF = s.mid = null; s.lay = []; s.rel = s.ask = null; s.ph = 0; s.pa = p.t0 }
     s.x += (s.tx - s.x) * ez; s.y += (s.ty - s.y) * ez; if (Math.abs(s.tx - s.x) < .002) s.x = s.tx; if (Math.abs(s.ty - s.y) < .002) s.y = s.ty;
     if (f === 'octave') { const ri = octRung(s), dn = ri === 3 ? 1 : 0, hv = ri === 2 ? 1 : 0; soft(s, 'sp', ri === 0 ? 2 : 1, es); soft(s, 'dn', dn, es); soft(s, 'hv', hv, es) }   // one octave melts into the next
     /* the speeds go in steps, on the grid, but the picture does not jump with them: GATE and REPEAT fade from the old pattern into the new one, ECHO's arcs grow and shrink */
-    if (f === 'gate' || f === 'repeat') { const [a, b] = f === 'gate' ? [p.per > .01 ? p.per : beat / 4, p.sw != null ? p.sw : p.t0] : cut(au, p, s, beat, at), L = s.lay, top = L[L.length - 1]; if (top && Math.abs(top.a - a) < 1e-4) top.b = b; else L.push({a, b, m: top ? 0 : 1, w: top ? 0 : 1});
+    if (f === 'gate' || f === 'repeat') { const [a, b] = f === 'gate' ? [p.per > .01 ? p.per : beat / 4, p.sw != null ? p.sw : p.t0] : own ? cut(au, p, s, beat, at) : cutOf(au, id, p, s, beat), L = s.lay, top = L[L.length - 1]; if (top && Math.abs(top.a - a) < 1e-4) top.b = b; else L.push({a, b, m: top ? 0 : 1, w: top ? 0 : 1});
       for (let i = L.length - 1; i >= 0; i--) { const l = L[i], nw = i === L.length - 1; l.m += ((nw ? 1 : 0) - l.m) * es; l.w += (l.m - l.w) * es; if (!nw && l.m < .02 && l.w < .02) L.splice(i, 1) } }
-    if (f === 'echo') { const E = echoOf(au); soft(s, 'eT', E.D, es); soft(s, 'eF', E.fb, es) }
-    if (p.held) s.rel = null; else if (s.rel == null) s.rel = at; const off = p.held ? 0 : Math.max(0, at - (f === 'echo' ? Math.min(s.rel, p.end) : p.end)), T = tailOf(au, f), age = at - p.t0, on = age <= 0 ? 0 : 1 - Math.pow(1 - cl(age / .12, 0, 1), 3), fade = f === 'wash' ? Math.pow(1 - cl(off / T, 0, 1), 2.4) : f === 'echo' ? Math.pow(1 - cl(off / T, 0, 1), 1.8) : 1 - sm(off / T);
-    if (h0 && h0.fresh && off === 0 && age >= 0 && (f === 'echo' || f === 'octave')) { s.notes.push({t: at, pc: h0.pc, D: f === 'echo' ? echoOf(au).D : 0}); if (s.notes.length > 48) s.notes.shift() }
-    if (off > 0 && fade <= 0) continue; now.push({f, p, s, k: on * fade, x: s.x, y: s.y, at, beat, off, age}) }
+    const E = f !== 'echo' ? null : own ? echoOf(au) : throwOf(au, id, s, beat); if (E) { soft(s, 'eT', E.D, es); soft(s, 'eF', E.fb, es) }
+    if (f === 'motion') { soft(s, 'sp', turnOf(au, id, s), es); s.ph += cl((at - s.pa) / beat, 0, 1) * s.sp; s.pa = Math.max(at, p.t0) }
+    if (p.held) s.rel = null; else if (s.rel == null) s.rel = at; const off = p.held ? 0 : Math.max(0, at - (f === 'echo' ? Math.min(s.rel, p.end) : p.end)), T = tailOf(au, id), age = at - p.t0, on = age <= 0 ? 0 : 1 - Math.pow(1 - cl(age / .12, 0, 1), 3), fade = f === 'wash' ? Math.pow(1 - cl(off / T, 0, 1), 2.4) : f === 'echo' ? Math.pow(1 - cl(off / T, 0, 1), 1.8) : 1 - sm(off / T);
+    if (h0 && h0.fresh && off === 0 && age >= 0 && (f === 'echo' || f === 'octave')) { s.notes.push({t: at, pc: h0.pc, D: E ? E.D : 0}); if (s.notes.length > 48) s.notes.shift() }
+    if (off > 0 && fade <= 0) return; now.push({f, id, p, s, k: on * fade * (own ? 1 : s.x < 0 ? .82 + .42 * s.x : .82 + .18 * s.x), x: own || f === 'drive' || f === 'motion' ? s.x : f === 'repeat' ? 0 : pos(s.x), y: s.y, at, beat, off, age}) });
+  /* two of one kind at once share its picture: the newer one draws it, and it goes back to the older as the newer lets go */
+  now.sort((a, b) => b.p.t0 - a.p.t0); const left = {}; for (const q of now) { const r = left[q.f] == null ? 1 : left[q.f]; left[q.f] = r * (1 - Math.min(1, q.k / .82)); q.k *= r }
   many = now.length ? many + ((now.length > 1 ? 1 : 0) - many) * ez : 0; return now }
 
 /* ── shared strokes ── */
@@ -69,13 +83,23 @@ const ridge = a => 2 + .9 * a + .165 * a * a;   // PADS: how far from the horizo
 const cutoff = y => cl(Math.log(420 * Math.pow(2, y < 0 ? -4.4 * y : -2.3 * y) / 60) / Math.log(9000 / 60), 0, 1);
 /* the echoes' strength on line n (1 = the first repeat) at this moment */
 const echoHit = (q, fb, n) => { let e = 0; for (const o of q.s.notes) { const a = q.at - o.t - n * o.D; if (a >= 0 && a < .9) e = Math.max(e, Math.exp(-a / .15)) } return e * Math.pow(fb, (n - 1) * .8) };
-const slice = q => { const s = q.lay.a; return {s, u: mod1((q.at - q.lay.b) / s + 1e-6), n: cl(Math.round(4 * q.beat / s), 1, 32)} };
+const slice = q => { const s = q.lay.a, w = mod1((q.at - q.lay.b) / s + 1e-6); return {s, u: q.id === 'rvrs' || q.id === 'every' ? 1 - w : w, n: cl(Math.round(4 * q.beat / s), 1, 32)} };
 const tone = (x, u) => cl(1 - 1.7 * Math.abs(x) * (x < 0 ? u : 1 - u), .05, 1);   // left keeps what is low (near), right what is high (far)
 const octRung = s => { const AU = A.audio; s.ri = AU && AU.pkRung ? AU.pkRung(s.ty, AU.OCT_EDGES, s.ri) : 1; return s.ri };
 /* thin lines every st inward from hi, the innermost fading out as it reaches lo */
 const grooves = (v, one, hi, lo, st, al) => { const x = pen(v, OR, .9, al); x.beginPath(); let r = hi - st; for (; r > lo + st; r -= st) one(x, r); x.stroke(); if (r > lo) { x.globalAlpha = cl(al * (r - lo) / st, 0, 1); x.beginPath(); one(x, r); x.stroke() } };
 const edge = (v, one, r, w, col, al) => { if (al < .004) return; pen(v, col, w, al); v.ctx.beginPath(); one(v.ctx, r); v.ctx.stroke() };
 const chop = q => { const per = q.lay.a, sw = q.lay.b; return {per, sw, j: Math.floor((q.at - sw) / per), u: mod1((q.at - sw) / per)} };
+
+/* DRIVE, in every world: the ring round its centre as a wave, pushed until its tops are cut off flat — that is what distortion is. Three lines, one inside the other: the sound going in, still
+   round, and the sound coming out. Right pushes harder: round, then square, then white-hot; up makes it taller, and it stands as high as the music is loud. It keeps to its own gap
+   between the lines already there */
+const wave = (x, cx, cy, k, r, amp, n, g, gap) => { const N = n * 8; for (const sg of [1, -1]) for (let i = 0; i <= N; i++) { const a = gap + (PI - gap) * i / N, R = r + amp * cl(g * Math.cos(n * a), -1, 1), X = cx + sg * Math.sin(a) * R, Y = cy - Math.cos(a) * R * k; if (i) x.lineTo(X, Y); else x.moveTo(X, Y) } };
+const drive = (v, q, c, cx, cy, k, rows, gap) => { const m = c.m ? Math.min(1, c.m.rms * 1.8) : 0, g = Math.pow(8, .45 + .55 * q.x), tall = cl((.62 + .38 * m) * (1 - .4 * q.y), .2, 1), hot = sm(1.1 * pos(q.x) + .5 * m - .35);
+  rows.forEach(([r, amp, n], i) => { for (let j = 2; j >= 0; j--) { const x = pen(v, j ? OR : tint(hot), j ? 1 : 1.7 + .9 * pos(q.x), q.k * (1 - .2 * i) * [1, .6, .34][j]); x.beginPath(); wave(x, cx, cy, k, r - 3.4 * j, amp * tall * (1 - .22 * j), n, Math.max(1, g * (1 - .3 * j)), gap); x.stroke() } }) };
+/* MOTION, in every world: the ring in two halves that swing apart and come back together, in time, one ring after the other. Right swings wider, up sends the rings further apart in time */
+const motion = (v, q, cx, cy, k, rows, wide, gap) => { const x = v.ctx, D = wide * (.62 + .38 * q.x), lag = .1 - .08 * q.y;
+  rows.forEach((r, i) => { const w = .5 - .5 * Math.cos(TAU * (q.s.ph - i * lag)), al = q.k * (1 - .16 * i); for (const [f, a] of [[1, .95], [.66, .5], [.33, .28]]) { const d = D * w * f; pen(v, f === 1 ? tint(sm(w * 1.2 - .25) * (.4 + .6 * pos(q.x))) : OR, f === 1 ? 1.7 : 1, al * a); x.beginPath(); for (const sg of [1, -1]) { const a0 = -PI / 2 + sg * gap, X = cx + sg * d; x.moveTo(X + Math.cos(a0) * r, cy + Math.sin(a0) * r * k); x.ellipse(X, cy, r, r * k, 0, a0, PI / 2, sg < 0) } x.stroke() } }) };
 
 const back = [{}, {}, {}], front = [{}, {}, {}];
 
@@ -139,6 +163,8 @@ function presence(c, au, at, eng) { const e = 1 - Math.pow(.86, c.steps || 1), b
     x.save(); x.translate(B.cx, B.cy); x.scale(1, B.k); const g = x.createRadialGradient(0, 0, 30, 0, 0, R); g.addColorStop(0, glow(d, 0, a * (1 - .75 * u))); g.addColorStop(.45, glow(d, .45, a * (.42 + .3 * u))); g.addColorStop(1, glow(d, 1, 0));
     x.globalAlpha = 1; x.fillStyle = g; x.beginPath(); x.arc(0, 0, R, 0, TAU); x.fill(); x.restore();
     const ph = mod1(q.at / (q.beat * 4)), more = sm(u); for (let n = 0; n < 10; n++) { const w = mod1(n / 10 + ph), r = 36 + w * (R - 36), al = q.k * .6 * Math.sin(PI * w) * (1 - .3 * d) * (n % 2 ? more : 1); if (al < .004) continue; pen(v, tint(1 - heat(d, w)), .9, al); x.beginPath(); oval(x, r); x.stroke() } };
+  D.drive = (v, q, c) => drive(v, q, c, B.cx, B.cy, B.k, [[92, 7.5, 24], [118, 7.5, 32], [62, 7, 16]], 0);
+  D.motion = (v, q) => motion(v, q, B.cx, B.cy, B.k, [50, 78, 104], 21, 0);
   const FR = [40, 76, 102, 128, 141];
   D.freeze = (v, q) => { const x = v.ctx, cap = q.p.capEnd ? cl((q.at - q.p.t0) / Math.max(.05, q.p.capEnd - q.p.t0), 0, 1) : 1, loose = pos(q.y), hard = up(q.y), br = q.x, lim = 1 + 3 * sm(cap), N = 12;   // the plane sets into facets while the beat is caught, then nothing moves
     const P = (i, k) => { const a = PI / 2 + (k + (i % 2 ? .5 : 0)) / N * TAU, r = FR[i]; return [B.cx + Math.cos(a) * r, B.cy + Math.sin(a) * r * B.k] };
@@ -168,6 +194,9 @@ function presence(c, au, at, eng) { const e = 1 - Math.pow(.86, c.steps || 1), b
     x.save(); x.beginPath(); x.rect(0, 0, W, HZ - 1); x.clip();
     for (const [r, wd, f] of [[53.5, 3.4, 1], [61, 1, .5]]) { pen(v, OR, wd, q.k * f * tone(q.x, r > 55 ? 1 : 0) * (1 - .45 * u)); x.beginPath(); for (let k = 0; k < n; k++) { const a = -PI / 2 + k / n * TAU - half; x.moveTo(160 + Math.cos(a) * r, sy + Math.sin(a) * r); x.arc(160, sy, r, a, a + 2 * half) } x.stroke() }
     x.restore() };
+  const sky = (v, go) => { const x = v.ctx; x.save(); x.beginPath(); x.rect(0, 0, W, HZ - 1); x.clip(); go(); x.restore() };
+  D.drive = (v, q, c) => sky(v, () => drive(v, q, c, 160, sunY(c), 1, [[69, 7, 24], [90, 8, 32]], .3));
+  D.motion = (v, q, c) => sky(v, () => motion(v, q, 160, sunY(c), 1, [58, 74, 90], 22, .3));
   /* THE HORIZON IS A STRING (Build 73, Zac 12-22: "we need a whole new rework of octave jump ... reimagine that"; the small suns beside the sun are gone). Half a
      string sounds an octave higher: held, the horizon swings in two bows, one either side of the sun; two octaves up in four; an octave down in one, shore to
      shore under the water. Every note is a light that leaves the sun and leaps along the bows, both ways at once. On the way from one octave to the next the
@@ -227,6 +256,8 @@ function presence(c, au, at, eng) { const e = 1 - Math.pow(.86, c.steps || 1), b
   D.wash = (v, q, c, au, w) => { const x = v.ctx, u = up(q.y), d = pos(q.y), big = pos(q.x), m = c.m ? Math.min(1, c.m.rms * 1.6) : 0, R = 84, a = q.k * (.3 + .25 * m) * (1 + .4 * big), g = x.createRadialGradient(L.cx, L.cy, 8, L.cx, L.cy, R);   // the hall inside the ring: its glow, and the chord's own wave again and again, one behind the other
     g.addColorStop(0, glow(d, 0, a * (1 - .8 * u))); g.addColorStop(.6, glow(d, .6, a * (.4 + .4 * u))); g.addColorStop(1, glow(d, 1, 0)); x.globalAlpha = 1; x.fillStyle = g; x.beginPath(); x.arc(L.cx, L.cy, R, 0, TAU); x.fill();
     const wn = w && w.wn && w.wn.length > 1 ? w.wn : [3, 6], more = sm(big), ph = mod1(q.at / (q.beat * 4)); for (let n = 0; n < 8; n++) { const s = mod1(n / 8 + ph), r0 = 14 + s * 66, amp = r0 * .13, al = q.k * .75 * Math.sin(PI * s) * (n % 2 ? more : 1); if (al < .004) continue; pen(v, tint(1 - heat(d, s)), 1, al); x.beginPath(); for (let i = 0; i <= 120; i++) { const th = i / 120 * TAU; let y = 0; for (const f of wn) y += Math.cos(Math.min(f, 24) * th); const p = pt(r0 + amp * y / wn.length, th); if (i) x.lineTo(p[0], p[1]); else x.moveTo(p[0], p[1]) } x.stroke() } };
+  D.drive = (v, q, c) => drive(v, q, c, L.cx, L.cy, 1, [[75.5, 8, 24]], 0);
+  D.motion = (v, q) => motion(v, q, L.cx, L.cy, 1, [69, 57], 14, 0);
   const FL = [22, 44, 66, 86];
   D.freeze = (v, q) => { const x = v.ctx, cap = q.p.capEnd ? cl((q.at - q.p.t0) / Math.max(.05, q.p.capEnd - q.p.t0), 0, 1) : 1, loose = pos(q.y), hard = up(q.y), C = 3 * sm(cap), N = 12, P = (i, k) => pt(FL[3 - i], (k + (i % 2 ? .5 : 0)) * TAU / N);   // a crystal cut to the ring's twelve, setting inward while the beat is caught, then perfectly still
     for (let i = 0; i < 3; i++) { const g = cl(C - i, 0, 1); if (g <= 0) break; const sh = q.k * g * tone(q.x, 1 - i / 2), od = i % 2; x.fillStyle = INK; x.globalAlpha = sh * (.13 + .15 * hard) * (1 - .7 * loose); x.beginPath(); for (let k = 0; k < N; k++) { if (od ? 0 : k % 2) continue; const a = P(i, k), b = P(i + 1, od ? k : k - 1), e = P(i + 1, od ? k + 1 : k); x.moveTo(a[0], a[1]); x.lineTo(b[0], b[1]); x.lineTo(e[0], e[1]); x.closePath() } x.fill();
