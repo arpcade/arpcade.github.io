@@ -2445,7 +2445,7 @@ const CTL = {
               if (S.ownChords) S.ownChords = Object.assign({}, S.ownChords, moveChords(S.ownChords.slots, S.ownChords.orders, dk));   // (Build 77) their bars and AUTO stay with them
               if (progActive()) applyProg(true); else { const mv = moveChords(S.slots, S.orders, dk); S.slots = mv.slots; S.orders = mv.orders } }}),
            pickOf('MODE', () => 2, () => S.mode, i => { S.mode = i }, () => [106.5, 26, 87, 36], {done: old => { if (S.mode === old) return;
-              if (progActive()) { const au0 = S.auto; S.progIdx = sameProgPlace(old, S.mode, S.progIdx); applyProg(); S.auto = au0 } else S.progIdx = -1 }}),
+              if (progActive()) { const au0 = S.auto, cb = S.cbars, pr = S.prog, sl = S.slot; S.progIdx = sameProgPlace(old, S.mode, S.progIdx); applyProg(); S.auto = au0; if (!cb.length || cb.length === S.slots.length) { S.cbars = cb; S.prog = pr } S.slot = Math.min(sl, S.slots.length - 1) } else S.progIdx = -1 }}),   // (Build 77) as with KEY: the bars you set and the chord you are on stay (it took the partner's own pace and jumped back to the first chord); a partner with another count of chords brings its own bars
            /* PROGRESSION (2.36): the first entry is YOUR OWN CHORDS. Turning onto a preset tucks your own chords away; turning back to the first
               entry brings them back exactly — so browsing presets can never lose what you wrote */
            pickOf('PROGRESSION', () => T.progsFor(S.mode).length + 1, () => progActive() ? S.progIdx + 1 : 0, i => {
