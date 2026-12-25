@@ -1,5 +1,5 @@
 (async()=>{const G=ARP.game,S=G.S,F=G.factory,bad=[],frame=()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))),tap=k=>{G.press(k);G.release(k)},K='arpcade.ratings',P=Storage.prototype,set0=P.setItem;
-if(!ARP.owner)return 'ok B77-OWN rating not kept: the owner\'s build only (never FAIL here)';
+if(!ARP.owner)return 'ok B77-OWN rating not kept: the owner\'s build only (nothing to check in this one)';
 if(S.screen==='boot')G.enterPlay();if(S.playing)tap('select');
 const ui={screen:S.screen,menuIdx:S.menuIdx,mlv:S.mlv,ctl:S.ctl,bank:S.bank,facSel:S.facSel,recipe:S.recipe},st0=localStorage.getItem(K),said=()=>performance.now()/1000<S.toastUntil?S.toast:'',disk=n=>{try{return (JSON.parse(localStorage.getItem(K)||'{}').fac||{})[n]}catch(e){return 'unreadable'}};
 try{const i=F.findIndex(f=>ARP.ratings().factory[f.name]==null),nm=(F[i<0?0:i]||{}).name;S.screen='menu';S.menuIdx=G.menu.findIndex(m=>m.k==='SAVES');S.mlv=1;S.ctl=0;S.bank=1;S.recipe=false;S.facSel=Math.max(0,i);S.toastUntil=0;await frame();
