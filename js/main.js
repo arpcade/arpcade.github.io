@@ -4555,7 +4555,7 @@ function drawBoot(t) {
 /* ───────── the loop ───────── */
 let barsAcc = 4, lastStepF = -1;   // starts on a phrase line: the flock a full rosette, the moons on the centre line, the solid square-on
 let lastT = nowS(), seen = 0, seenArt = 0, lastBar = 0, chordKey = '', chordPcs = [0], chordRoot = 0, noteHeld = null;
-let artMs = 0, artHalf = false, artCover = 0, frameNo = 0, poolN = 6;
+let artMs = 0, artHalf = false, artCover = 0, frameNo = 0, poolN = 6, bootBl = '';
 /* (Build 67 audit) how many sixtieths of a second since a moment, from the screen's own frame times, in quarter steps: exactly 1 on a 60 Hz screen (2 when the art runs
    at half rate), a half on a 120 Hz one, 2 on a phone saving power at 30 — so nothing that fades or settles runs at the screen's speed instead of the clock's */
 let inN = 0, inSeen = -1, restN = 0, capTs = 0;   // (Build 71) presses so far, as of the last drawn frame · the rest's every-other count · when the next frame may be drawn (60 a second)
@@ -4618,7 +4618,8 @@ function drawFrame() {
   P.phase = live ? wet('phase') : 0; P.chor = 0; P.trem = live ? wet('trem') : 0;
   P.delay = live ? wet('delay') : 0; P.ping = live ? wet('ping') : 0; P.verb = live ? wet('verb') : 0;
   const gl = t - S.glitchT0 < S.glitchLen ? Math.sin((t - S.glitchT0) / S.glitchLen * Math.PI) : 0;
-  if (S.screen === 'boot') { if (frameNo++ % 60 === 0) { vec.fit(); hi.fit() } hi.clear(); vec.begin(0); const bt = bootTime(), w = S.boot.phase === 'wait' || S.boot.phase === 'loading'; boot.draw(vec, {t: w ? bt : Math.max(0, bt), wait: w}); vec.present({}, null, t, 1); drawBoot(bt); titleSound(bt) }   // the intro and the title are line drawings too: nothing is drawn in pixels any more
+  if (S.screen === 'boot') { const fit = frameNo++ % 60 === 0; if (fit) { vec.fit(); hi.fit() } const bt = bootTime(), w = S.boot.phase === 'wait' || S.boot.phase === 'loading', bl = S.boot.phase === 'wait' ? Math.floor(bt * 1.4) % 2 + ' ' + vec.out.width + ' ' + hi.cv.width : '';
+    if (!bl || fit || bl !== bootBl) { bootBl = bl; hi.clear(); vec.begin(0); boot.draw(vec, {t: w ? bt : Math.max(0, bt), wait: w}); vec.present({}, null, t, 1); drawBoot(bt); titleSound(bt) } }   // the intro and the title are line drawings too: nothing is drawn in pixels any more   // (Build 78) PRESS ANY BUTTON is two still pictures, the words on and off: drawn when they change, when the screen changes size (a new size clears both canvases: the words were gone for up to a second and a half after a resize) and once a second, not sixty times (measured on the Mangmi: one and a half cores busy for as long as it waited)
   else {
     /* the picture costs what it costs. If it's heavy for this device (or a menu covers it), the world and the effects' bending of it
        are redrawn every other frame, while the panels, the controls and the music stay at full speed. A held frame costs almost nothing:
