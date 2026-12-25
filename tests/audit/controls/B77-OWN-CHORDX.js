@@ -1,5 +1,5 @@
 (async()=>{try{const G=ARP.game,S=G.S,M=G.menu,bad=[],fr=n=>new Promise(r=>{let i=0;const f=()=>++i>=(n||2)?r():requestAnimationFrame(f);requestAnimationFrame(f)}),tap=k=>{G.press(k);G.release(k)},idx=k=>M.findIndex(m=>m.k===k);
-if(!ARP.owner)return 'ok X on the chord cards while a TEST is changed (Build 77): the owner\'s build only, nothing to check in this one (it answers FAIL there when X is named twice)';
+if(!ARP.owner)return 'ok X on the chord cards while a TEST is changed (Build 77): the owner\'s build only, nothing to check in this one';
 const page=(k,n)=>{S.naming=null;S.pickList=null;S.recipe=false;S.editing=false;S.held=null;S.screen='menu';S.menuIdx=idx(k);S.mlv=0;if(n!==undefined){tap('a');S.ctl=G.ctls(k).findIndex(c=>c.n===n)}},hint=async()=>{S.toastUntil=0;await fr(3);const h=ARP.hints();return h.length?h[h.length-1]:{s:'',cut:0}};
 if(S.screen==='boot')G.enterPlay();const was={screen:S.screen,menu:[S.menuIdx,S.mlv,S.ctl],playing:S.playing};if(S.test)return 'FAIL B77-OWN-CHORDX a TEST was left on by an earlier check';
 page('ENGINE','ENGINE');tap('x');await fr(3);if(!S.test)return 'FAIL B77-OWN-CHORDX could not switch a TEST on';
