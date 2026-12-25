@@ -2598,9 +2598,17 @@ const dash74Stale = (kind, k, v, R) => { const e = DASH74[kind][k]; return !!e &
   const before = localStorage.getItem(RATE_KEY); if (before && !localStorage.getItem('arpcade.ratings.before74')) localStorage.setItem('arpcade.ratings.before74', before);   // (a full store throws here: nothing is cleared, and the next start tries again) · (Build 77) the copy is written once: a start that had lost the mark wrote today's ratings over it
   for (const [kind, k] of gone) delete rates[kind][k]; localStorage.setItem(RATE_KEY, JSON.stringify(rates)); localStorage.setItem('arpcade.dash74', JSON.stringify({at: new Date().toISOString(), n: gone.length, gone}));
   try { console.log('ARPCADE DASH74 ' + gone.length + ' ' + JSON.stringify(gone)) } catch (e) {} } catch (e) {} })();
-function rateBy(kind, key, d) { if (!key) return; const r = rates[kind][key]; if (r == null && d < 0) return;   /* (Build 72) ◀ on something not rated yet does nothing: one stray press used to make it a 0 */ rates[kind][key] = clamp((r == null ? (d > 0 ? 0 : 1) : r) + d, 0, 10); rateStore() }
-function rateSet(kind, key, v) { if (!key) return; rates[kind][key] = clamp(v, 0, 10); rateStore() }
-function rateClear(kind, key) { if (!key || rates[kind][key] == null) return; delete rates[kind][key]; rateStore() }   // (Build 74) a dash: something changed, rate it again
+/* (Build 78, Zac 12-25: "One press, a message, a history") EVERY CHANGE OF A RATING IS SAID AND KEPT. What changed shows over the hint bar for a moment (CIRCLE 7 > 8, a dash
+   as -), and goes into a hidden history (arpcade.ratings.journal, the last 300 changes: when, what, from, to) from which ARP.ratingsBack(n) puts the n-th latest change back,
+   a dash included: a stray press, by hand or by a script, can always be undone. Nothing about how a rating is given has changed */
+const RATE_LOG = 'arpcade.ratings.journal', rateWord = v => v == null ? '-' : String(v);
+function rateLog(kind, key, from, to, nm) { if (from === to) return; try { const a = JSON.parse(localStorage.getItem(RATE_LOG) || '[]'), j = Array.isArray(a) ? a : []; j.push([new Date().toISOString(), kind, key, from == null ? null : from, to == null ? null : to, nm || String(key)]); localStorage.setItem(RATE_LOG, JSON.stringify(j.slice(-300))) } catch (e) {} toast((nm || String(key).split(' · ').pop()) + ' ' + rateWord(from) + ' > ' + rateWord(to)) }   // (a sound by its own name, as the list shows it)
+function rateBy(kind, key, d) { if (!key) return; const r = rates[kind][key]; if (r == null && d < 0) return;   /* (Build 72) ◀ on something not rated yet does nothing: one stray press used to make it a 0 */ rates[kind][key] = clamp((r == null ? (d > 0 ? 0 : 1) : r) + d, 0, 10); rateLog(kind, key, r, rates[kind][key]); rateStore() }
+function rateSet(kind, key, v) { if (!key) return; const r = rates[kind][key]; rates[kind][key] = clamp(v, 0, 10); rateLog(kind, key, r, rates[kind][key]); rateStore() }
+function rateClear(kind, key) { if (!key || rates[kind][key] == null) return; const r = rates[kind][key]; delete rates[kind][key]; rateLog(kind, key, r, null); rateStore() }   // (Build 74) a dash: something changed, rate it again
+A.ratingsLog = () => { try { const a = JSON.parse(localStorage.getItem(RATE_LOG) || '[]'); return Array.isArray(a) ? a : [] } catch (e) { return [] } };
+A.ratingsBack = n => { const j = A.ratingsLog(), e = j[j.length - (n || 1)]; if (!e) return null; const [, kind, key, from, , nm] = e, T = kind === 'lab' ? labRate : rates[kind]; if (!T) return null; const r = T[key];
+  if (from == null) delete T[key]; else T[key] = from; rateLog(kind, key, r, from, kind === 'lab' ? nm : ''); if (kind === 'lab') labStore(); else rateStore(); return e };   // (Build 78) the change is put back as a change of its own, so the history keeps that too
 A.ratings = () => { const lab = {}; for (const id in labRate) { const L = (A.LAB || [])[id]; lab[L ? AU.ENGINES[L.eng].name + ' · ' + L.name : id] = labRate[id] } return {sounds: Object.assign({}, rates.snd), factory: Object.assign({}, rates.fac), tests: Object.assign({}, rates.tst), lab} };
 /* (the artifact) ratings kept in its database come back to a browser that does not have them (a new phone, cleared storage) — the browser's own win */
 A.ratingsMerge = d => { if (!d) return; let ch = false; const D = {snd: d.sounds || {}, fac: d.factory || {}, tst: d.tests || {}};   // (Build 74) a copy kept before the dashes (no dash74 mark) never brings back a number the dashes took
@@ -2621,7 +2629,7 @@ if (!/[?&]keep(&|=|$)/.test(location.search)) loadRange();   // a fresh start: t
    Tests keep the plain fresh start: ?skipintro, ?keep or ?nopreset. */
 function bootPreset() { const bag = FACTORY.flatMap((f, i) => f.scene ? [i, i] : [i]), i = bag[Math.floor(Math.random() * bag.length)], f = FACTORY[i];
   applyFactory(f); lastRecipe = i; S.facSel = i; facView() }
-function labRateBy(d) { const x = labList(S.labEng)[S.labSel[S.labEng]]; if (!x) return; const r = labRate[x.id]; labRate[x.id] = clamp((r == null ? (d > 0 ? 0 : 1) : r) + d, 0, 10); labStore(); labKeep(x.id) }
+function labRateBy(d) { const x = labList(S.labEng)[S.labSel[S.labEng]]; if (!x) return; const r = labRate[x.id]; labRate[x.id] = clamp((r == null ? (d > 0 ? 0 : 1) : r) + d, 0, 10); rateLog('lab', x.id, r, labRate[x.id], x.name); labStore(); labKeep(x.id) }   // (Build 78) said and kept, as every rating is
 /* TESTING IN THE LAB (Zac 12-16: "in lab only. LB and RB change octave. L and R change MONO/POLY just for testing. if something is rated. those
    determinations should stick to the instrument"): on the LAB page the shoulders test the chosen patch — LB / RB (the snappy bumpers) its octave, LT MONO,
    RT POLY (Build 66: Zac 12-18 "I would expect LB and RB to be the opposites of what you have mapped" — the names now follow the controller's). The
