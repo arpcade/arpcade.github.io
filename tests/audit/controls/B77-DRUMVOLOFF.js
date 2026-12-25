@@ -1,0 +1,10 @@
+(async()=>{const P=ARP.gfx.Hi.prototype,ot=P.text;try{const G=ARP.game,S=G.S,au=G.au,bad=[],tap=k=>{G.press(k);G.release(k)},fr=n=>new Promise(r=>{let i=0;const f=()=>++i>=(n||2)?r():requestAnimationFrame(f);requestAnimationFrame(f)}),keep={drums:S.drums,dfx:JSON.stringify(S.dfx),screen:S.screen,menu:[S.menuIdx,S.mlv,S.ctl],playing:S.playing};if(S.screen==='boot')G.enterPlay();if(S.playing){S.screen='play';tap('select')}
+const said=async()=>{const s=[];await fr(2);P.text=function(t){s.push(String(t));return ot.apply(this,arguments)};try{await fr(4)}finally{P.text=ot}return s},vol=async v=>{while(S.dfx.length<8)S.dfx.push(0);S.dfx[6]=v;au.setDrumFx(6,v);S.editing=false;S.screen='menu';S.menuIdx=G.menu.findIndex(m=>m.k==='DRUMS');S.mlv=1;S.ctl=0;return said()};
+S.drums=1;
+/* all the way down the drums are silent (the gain is 0): the dial says so, as an EFFECTS level says OFF at 0 */
+let t=await vol(-10);if(t.includes('-12 DB'))bad.push('VOLUME all the way down reads -12 DB, and it is silence');if(!t.includes('OFF'))bad.push('VOLUME all the way down does not read OFF ('+t.filter(x=>/DB|OFF/.test(x)).join(', ')+')');
+/* one step up it sounds, and reads its level as before */
+t=await vol(-9);if(!t.includes('-10.8 DB'))bad.push('VOLUME one step up does not read -10.8 DB ('+t.filter(x=>/DB|OFF/.test(x)).join(', ')+')');if(t.includes('OFF'))bad.push('VOLUME one step up reads OFF');
+t=await vol(0);if(!t.includes('0 DB'))bad.push('VOLUME in the middle does not read 0 DB');t=await vol(5);if(!t.includes('+6 DB'))bad.push('VOLUME at 5 does not read +6 DB');
+S.drums=keep.drums;S.dfx=JSON.parse(keep.dfx);for(let k=0;k<8;k++)au.setDrumFx(k,S.dfx[k]||0);[S.menuIdx,S.mlv,S.ctl]=keep.menu;S.screen=keep.screen==='boot'?'play':keep.screen;if(S.playing!==keep.playing){S.screen='play';tap('select');S.screen=keep.screen==='boot'?'play':keep.screen}
+return (bad.length?'FAIL '+bad.join('; '):'ok')+' DRUMS VOLUME (Build 77): all the way down it is silence and reads OFF (it read -12 DB); every other step reads its level in DB as before'}catch(e){P.text=ot;return 'FAIL B77-DRUMVOLOFF the check itself broke: '+(e&&e.stack||e)}})()

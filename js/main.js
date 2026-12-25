@@ -3630,7 +3630,7 @@ function pgDrums(L) { const B = S.drums ? BEATS[S.drums].lv[S.drumLv] : null, sx
     legendBox(bx, PY + 86, 90.5, 17.5, nm, on ? WHITE : LIGHT); hi.text(v, bx + 45.25, PY + 94.75 - 3.5 * sc, TX(k && !B ? DIM : on && S.editing ? EMB : WHITE, {align: 'c', sc})); sideArrows(bx + 5, bx + 85.5, PY + 92, on) });
   /* the four drum knobs (Zac 12-15): FILTER is centre-zero (− low pass, + high pass), the others 0..10 */
   DRUM_KNOBS.forEach((nm, k) => { const v = S.dfx[k] || 0, on = S.field === k + 2, bi = DRUM_MIN[k] < 0, v10 = bi ? (v + 10) / 2 : v,
-      shown = k === 0 ? (v ? (v < 0 ? 'LO ' : 'HI ') + Math.abs(v) : '0') : k === 6 ? (v > 0 ? '+' : '') + (v * 1.2).toFixed(1).replace('.0', '') + ' DB' : k === 7 ? (v > 0 ? '+' : '') + (v / 2) : v;   // VOLUME in dB, TUNE in semitones
+      shown = k === 0 ? (v ? (v < 0 ? 'LO ' : 'HI ') + Math.abs(v) : '0') : k === 6 ? (v <= -10 ? 'OFF' : (v > 0 ? '+' : '') + (v * 1.2).toFixed(1).replace('.0', '') + ' DB') : k === 7 ? (v > 0 ? '+' : '') + (v / 2) : v;   // VOLUME in dB, TUNE in semitones   // (Build 77) all the way down VOLUME is silence: it reads OFF (it read -12 DB)
     dial(PX + 100 + (k % 4 - 1.5) * 46, PY + (k < 4 ? 117 : 152), 7, v10, nm, on, shown, bi ? 'bi' : '', true) }) }
 /* EXPORT: what will be written, how long it is, and the one thing to choose — how many bars */
 function pgExport() {   // (Build 62, the menu law · 12-Export)
