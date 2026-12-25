@@ -29,4 +29,7 @@ J=$R/android/src/io/github/arpcade/MainActivity.java; D=$(sed -n '/protected voi
 miss=; for w in unregisterInputDeviceListener unregisterContentObserver 'removeView(' '.destroy()' 'web = null'; do print -r -- "$D" | grep -qF -- "$w" || miss="$miss $w"; done
 grep -qF 'private void js(String code) { if (web == null) return;' $J || miss="$miss js()"; grep -qF 'private void hideBars() { if (web == null) return;' $J || miss="$miss hideBars()"
 [ -z "$miss" ] && say ok "Android: QUIT closes the page and lets go of both watchers; nothing is left running beside the next open" || say FAIL "Android: QUIT leaves the game running (MainActivity.onDestroy lacks:$miss)"
+# (Build 77) THE GAME ALONE ON THE SCREEN AFTER A SLEEP: Android's bars are hidden through the system's own controller, asked for again a moment after every return, and again whenever the system shows them
+miss=; grep -qF 'hide(android.view.WindowInsets.Type.systemBars())' $J || miss="$miss the-controller"; grep -q 'onResume().*postDelayed(this::hideBars' $J || miss="$miss again-after-the-return"; grep -q 'setOnSystemUiVisibilityChangeListener(.*postDelayed(this::hideBars' $J || miss="$miss again-when-the-system-shows-them"
+[ -z "$miss" ] && say ok "Android: the status icons and the navigation pill are hidden again after the handheld wakes" || say FAIL "Android: after a sleep and wake the system's bars can stay over the game (hideBars lacks:$miss)"
 rm -rf $T; exit $bad

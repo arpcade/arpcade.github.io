@@ -166,6 +166,7 @@ public class MainActivity extends Activity {
         web.setFocusable(false);                         // keys come to the activity, which forwards them
         setContentView(web);
         hideBars();
+        web.setOnSystemUiVisibilityChangeListener(v -> { if ((v & View.SYSTEM_UI_FLAG_FULLSCREEN) == 0 && web != null) web.postDelayed(this::hideBars, 300); });   // (Build 77) the system showed its bars by itself (a wake): away with them again
         // a handheld: the screen alone (?nova). a phone: the drawn handheld fitted to the screen (the same page mode the iPhone app uses, ?ios)
         web.loadUrl("file:///android_asset/www/index.html?" + (phone ? "native&ios" : "nova&native"));
         ((android.hardware.input.InputManager) getSystemService(INPUT_SERVICE)).registerInputDeviceListener(padWatch = new android.hardware.input.InputManager.InputDeviceListener() {
@@ -233,6 +234,11 @@ public class MainActivity extends Activity {
         web.setSystemUiVisibility(View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY | View.SYSTEM_UI_FLAG_FULLSCREEN
             | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_LAYOUT_STABLE
             | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN);
+        /* (Build 77) after the handheld slept and woke, Android's status icons and its navigation pill stayed drawn over the game: the system shows its bars
+           again AFTER the return, and the flags above, asked for a second time, are the same flags and change nothing. So from Android 11 the bars are also hidden
+           through the system's own controller, the return asks again a moment later (onResume), and so does every time the system shows them by itself (onCreate) */
+        if (android.os.Build.VERSION.SDK_INT >= 30) { android.view.WindowInsetsController c = getWindow().getInsetsController();
+            if (c != null) { c.setSystemBarsBehavior(android.view.WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE); c.hide(android.view.WindowInsets.Type.systemBars()); } }
     }
     @Override public void onWindowFocusChanged(boolean f) { super.onWindowFocusChanged(f); if (f) hideBars(); }
     static boolean alive = false;   // a game is open in this process
@@ -253,7 +259,7 @@ public class MainActivity extends Activity {
         return i == null ? -1 : i.getIntExtra(android.os.BatteryManager.EXTRA_PLUGGED, -1); } catch (Exception e) { return -1; } }
     @Override protected void onPause() { super.onPause(); plugAway = plugged(); HomeActivity.leftAt = android.os.SystemClock.uptimeMillis(); js("(ARP.native.away?ARP.native.away():ARP.native.reset())");   // (Build 65) silent at once, nothing held
         hatX = 0; hatY = 0; trigL = false; trigR = false; web.onPause(); }   // nothing stays held while the game is in the background
-    @Override protected void onResume() { super.onResume(); web.onResume(); boolean cable = plugAway == 0 && plugged() > 0; plugAway = -1; js("ARP.native.back&&ARP.native.back(" + (cable ? "'cable'" : "") + ")"); hideBars(); new Thread(this::liveUpdate).start(); }   // back from the background: look for a new release again
+    @Override protected void onResume() { super.onResume(); web.onResume(); boolean cable = plugAway == 0 && plugged() > 0; plugAway = -1; js("ARP.native.back&&ARP.native.back(" + (cable ? "'cable'" : "") + ")"); hideBars(); web.postDelayed(this::hideBars, 400); web.postDelayed(this::hideBars, 1500); new Thread(this::liveUpdate).start(); }   // back from the background: look for a new release again
 
     /* Android button codes → the game's standard pad positions (0 bottom, 1 right, 2 left, 3 top face buttons). */
     private static int slot(int code) {
