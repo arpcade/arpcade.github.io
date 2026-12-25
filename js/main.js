@@ -4560,7 +4560,7 @@ function drawFrame() {
     if (draw || (!cover && P.crush > .004)) vec.present(live ? P : {}, m, t, beat, false); ctx.stutter = stutter;   // (Build 56) REPEAT no longer glitches the picture: the sky's rings pulse with it   // REPEAT: the worlds keep moving; the stutter shows as a quick clean glitch in time with it (2.25.1)
     if (ctx.hud) { SC.hudMini(hi, ctx); if (gl > 0) hi.glitch(gl, t) }
     if (S.screen === 'play') drawPlay(t, ctx); else if (S.screen === 'menu') drawMenu(t); else if (S.screen === 'chords') drawChords(t); else if (S.screen === 'lib') drawLib(); else if (S.screen === 'arcade') drawArcade(t) }   // (distortion never touches the text, only the artwork — Zac 12-15)
-  if (t < S.toastUntil && S.screen === 'play') { const w = hi.textW(S.toast) + 12; hi.veil(W / 2 - w / 2, 20, w, 13, true); hi.text(S.toast, W / 2, 23, {c: WHITE, align: 'c'}) }
+  if (t < S.toastUntil && S.screen === 'play') { const w = hi.textW(S.toast) + 12; hi.veil(W / 2 - w / 2, 34.5, w, 13, true); hi.text(S.toast, W / 2, 37.5, {c: WHITE, align: 'c'}) }   // (Build 77) one band lower, under the punch list: at y 20 it lay across the wave box's bottom line, the last level cells and the punch names (its place dated from before both)
   hi.commit();   // (Build 71) the lettering is painted only if it changed (gfx.js Rec)
   const ft = performance.now() - f0; perf.n++; perf.sum += ft; perf.max = Math.max(perf.max, ft);
 }
