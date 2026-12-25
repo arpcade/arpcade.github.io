@@ -242,6 +242,14 @@ public class MainActivity extends Activity {
         if (android.os.Build.VERSION.SDK_INT >= 30) { android.view.WindowInsetsController c = getWindow().getInsetsController();
             if (c != null) { c.setSystemBarsBehavior(android.view.WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE); c.hide(android.view.WindowInsets.Type.systemBars()); } }
     }
+    /* (Build 77) AFTER A SLEEP the system holds its bars up although this window already asked for them to be hidden, so asking again is no request at all (measured on
+       the MANGMI AIR Y: the battery stood over the preset's name and the pill under STEP until the app was opened again). After a real sleep the bars are asked FOR once
+       and hidden right after, a change the system has to act on */
+    private boolean slept = false;
+    private void hideBarsHard() { if (web == null) return;
+        if (android.os.Build.VERSION.SDK_INT >= 30) { android.view.WindowInsetsController c = getWindow().getInsetsController(); if (c != null) c.show(android.view.WindowInsets.Type.systemBars()); }
+        else web.setSystemUiVisibility(View.SYSTEM_UI_FLAG_LAYOUT_STABLE | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN);
+        web.postDelayed(this::hideBars, 60); }
     @Override public void onWindowFocusChanged(boolean f) { super.onWindowFocusChanged(f); if (f) hideBars(); else letGo(); }
     /* (Build 77) NOTHING STAYS HELD. When a controller drops out, or a system panel takes the window's focus, Android sends key-ups for the held buttons but no
        closing move for a stick, a hat d-pad or an analog trigger: the last lean stayed (SWIRL leaning by itself, an arrow repeating in the menu, a punch held on) until
@@ -269,9 +277,9 @@ public class MainActivity extends Activity {
     private int plugAway = -1;
     private int plugged() { try { android.content.Intent i = registerReceiver(null, new android.content.IntentFilter(android.content.Intent.ACTION_BATTERY_CHANGED));
         return i == null ? -1 : i.getIntExtra(android.os.BatteryManager.EXTRA_PLUGGED, -1); } catch (Exception e) { return -1; } }
-    @Override protected void onPause() { super.onPause(); plugAway = plugged(); HomeActivity.leftAt = android.os.SystemClock.uptimeMillis(); js("(ARP.native.away?ARP.native.away():ARP.native.reset())");   // (Build 65) silent at once, nothing held
+    @Override protected void onPause() { super.onPause(); plugAway = plugged(); HomeActivity.leftAt = android.os.SystemClock.uptimeMillis(); try { slept = !((android.os.PowerManager) getSystemService(POWER_SERVICE)).isInteractive(); } catch (Exception e) { } js("(ARP.native.away?ARP.native.away():ARP.native.reset())");   // (Build 65) silent at once, nothing held
         hatX = 0; hatY = 0; trigL = false; trigR = false; front = false; if (web != null) web.onPause(); }   // nothing stays held while the game is in the background
-    @Override protected void onResume() { super.onResume(); if (web == null) { recreate(); return; } front = true; web.onResume(); boolean cable = plugAway == 0 && plugged() > 0; plugAway = -1; js("ARP.native.back&&ARP.native.back(" + (cable ? "'cable'" : "") + ")"); hideBars(); web.postDelayed(this::hideBars, 400); web.postDelayed(this::hideBars, 1500); new Thread(this::liveUpdate).start(); }   // back from the background: look for a new release again
+    @Override protected void onResume() { super.onResume(); if (web == null) { recreate(); return; } front = true; web.onResume(); boolean cable = plugAway == 0 && plugged() > 0; plugAway = -1; js("ARP.native.back&&ARP.native.back(" + (cable ? "'cable'" : "") + ")"); hideBars(); web.postDelayed(slept ? this::hideBarsHard : this::hideBars, 400); slept = false; web.postDelayed(this::hideBars, 1500); new Thread(this::liveUpdate).start(); }   // back from the background: look for a new release again
 
     /* Android button codes → the game's standard pad positions (0 bottom, 1 right, 2 left, 3 top face buttons). */
     private static int slot(int code) {
