@@ -869,6 +869,7 @@ const BEAT_SWING = {GARAGE: .62, 'BOOM BAP': .58, 'HIP HOP': .54}; BEATS.forEach
 const KICK_V = [1, .86, .72], kickVel = q => { const b = BEATS[S.drums], f = b && b.first && b.first.k; return KICK_V[(f && f[q]) || 0] };
 const LEVELS = ['SIMPLE', 'LAYERED', 'FULL'];
 const BARS_MAX = 16, barsOf = i => Math.max(1, Math.min(BARS_MAX, (S.cbars && S.cbars[i]) || S.prog || 1)), cbFill = () => { S.cbars = S.slots.map((_, i) => barsOf(i)) };   // (Build 54) a chord's own BARS PER CHORD (none set = the progression's); chordBars: bars played on the chord that is on
+const autoRun = () => S.auto && S.slots.length > 1 && S.screen !== 'chords' && S.screen !== 'lib';   // (Build 77) are the chords stepping on by themselves: not while the chord editor or its library is open — AUTO waits on the chord that is open (it stepped on under the editor, and notes, library picks and B CANCEL landed on whichever chord it had reached)
 let drumT = 0, drumNo = 0, barNo = 0, heardBars = 0, seenBar = 0, chordBars = 0;   // heardBars: the bar lines heard since SELECT (the corner's BAR reading)
 /* ONE GRID FOR EVERYTHING (2.45, Zac 12-16: "drums … out of sync with the synth. make sure everything … runs on a shared clock. no ability to be
    out of rhythm anywhere"). The master clock ticks in the GROOVE'S OWN STEPS — sixteenths, or triplet eighths on TRIPLET — and its bar is the
@@ -920,7 +921,7 @@ const figRestart = () => { if (S.playing) figPend = true };
    anything that decides the notes changes (groove, steps, rate, gate, swing, meter, chance, ghosts, length, evolution, complexity, direction, drift,
    variation, range, the notes or chords, MONO / POLY), the steps not yet heard are taken back and planned again from 30 ms on — the way a new sound is */
 let patKey = '';
-const patSig = () => JSON.stringify([S.pattern, S.user ? S.ustep : 0, S.rate, S.dir, S.cx, S.gate, S.swing, S.poly, S.chance, S.ghost, S.plen, S.evo, S.drift, S.life, S.machSeed, S.take, S.was, S.wasD, S.wasE, S.wasW, S.octs, S.src, S.notes, S.slots, S.orders, S.auto ? -1 : S.slot, monoNow(), S.bass, S.bassSnd, S.bmv, S.bln]);
+const patSig = () => JSON.stringify([S.pattern, S.user ? S.ustep : 0, S.rate, S.dir, S.cx, S.gate, S.swing, S.poly, S.chance, S.ghost, S.plen, S.evo, S.drift, S.life, S.machSeed, S.take, S.was, S.wasD, S.wasE, S.wasW, S.octs, S.src, S.notes, S.slots, S.orders, autoRun() ? -1 : S.slot, monoNow(), S.bass, S.bassSnd, S.bmv, S.bln]);
 const chordSig = () => notesOn() ? 'n' + S.notes.join() : (S.slots[S.slot] || []).join();   // (Build 72) which chord a step was planned on: a new one restarts a BASS line on its root
 const SHIFT = [-12, 0, 12];   // bass sits an octave down, lead an octave up
 /* NOTES (2.39, Zac 12-16: "a CUSTOM ARP ... just a keyboard. you just click A on all the notes you want it to cycle through" · "no progression for
@@ -956,7 +957,7 @@ const recRange = () => { const LP = labPage(); if (LP && LP.rng) { const o = lab
 function soundSwitch() { if (!au.ready()) return; const now = au.now() - .002; S.switchAt = now; au.cutSynth(); { const Lb = labPage() || slotLab(S.engine, S.sound[S.engine]); if (Lb && Lb.cuts) au.smpReady(Lb, S.engine) }   // (Build 73) a sampled sound's recording is unpacked and handed over here, never on its first note
   if (!S.playing) return;   // (switchAt: the exact moment it switched — the checks measure from it)
   const i = stepLog.findIndex(e => e.t > now && e.nt !== undefined); if (i < 0) return; const e = stepLog[i];
-  stepBack(i); if (S.auto) S.slot = clamp(e.slot, 0, S.slots.length - 1);   // (the chords may have changed since: the slot is clamped) · (Build 72) a chord you chose yourself stays chosen
+  stepBack(i); if (autoRun()) S.slot = clamp(e.slot, 0, S.slots.length - 1);   // (the chords may have changed since: the slot is clamped) · (Build 72) a chord you chose yourself stays chosen
   for (let k = events.length - 1; k >= 0; k--) if (events[k].t > now) events.splice(k, 1);
   for (let k = barTimes.length - 1; k >= 0; k--) if (barTimes[k] > now) barTimes.splice(k, 1);
   queueMicrotask(() => { try { if (S.playing) schedule() } catch (e) {} }) }   // (Build 51) the new sound's notes go out the moment this press is done — never a scheduler tick later, when a step due in the next few ms would already be past (and skipped)
@@ -2157,7 +2158,7 @@ function bassStep(n, t, L, mul, perBar, tick, st, alive, send) { const ck = chor
   const C = bassCh(), N = S.bass === 1 ? BASS_MV[S.bmv] : 0, kk = S.key + '|' + S.mode + '|' + S.bass + '|' + S.bmv, bar = Math.floor(n / perBar), same = st && st.id && st.kk === kk;
   let j = same ? st.j : 0, mb = same ? st.mb : bar, mk = same ? st.mk : ck, m;
   if (S.bass === 3) m = bassHome(); else if (!N) m = C.root;
-  else if (!same) m = C.root; else { m = st.m; if (st.mk !== ck && !(S.auto && S.slots.length > 1 && !notesOn())) { j = 0; mb = bar; mk = ck; m = C.root } else if (n % perBar === 0 && bar % N === 0 && bar !== mb) { j = st.mk !== ck ? 0 : (j + 1) % 8; mb = bar; mk = ck; m = bassAt(C, C.mv[j]) } }
+  else if (!same) m = C.root; else { m = st.m; if (st.mk !== ck && !(autoRun() && !notesOn())) { j = 0; mb = bar; mk = ck; m = C.root } else if (n % perBar === 0 && bar % N === 0 && bar !== mb) { j = st.mk !== ck ? 0 : (j + 1) % 8; mb = bar; mk = ck; m = bassAt(C, C.mv[j]) } }
   if (st && st.id && st.m === m && st.snd === S.bassSnd && alive(st) && !(n % perBar === 0 && (bassFades() || t - st.t > 400))) return same && st.mb === mb && st.mk === mk ? st : Object.assign({}, st, {kk, j, mb, mk});
   const id = ++holdId; send(m, .62, 600, id); return {id, t, m, snd: S.bassSnd, c: au.cutsN, ck, kk, j, mb, mk} }
 let bassSt = null, bassLog = [];   // bassLog: what it struck lately, for the lit key on RANGE
@@ -2171,12 +2172,12 @@ function schedule() {
   const now = au.now(), horizon = now + (arc.on && S.screen === 'arcade' && !arc.settings ? (arc.lead = Math.min(AR.LEAD, (arc.lead || .2) + .1)) : (arFar(), arc.lead = .2));   // 200 ms ahead: handheld timers can stall ~100 ms · (Build 66) ARCADE: 1.85 s, so every note is on the road before it sounds
   diag.calls++; const gap = performance.now() - diag.lastCall; if (diag.lastCall) diag.maxGap = Math.max(diag.maxGap, gap); diag.lastCall = performance.now();
   { const sg = patSig(), was = patKey; if (sg !== was) { patKey = sg; if (was && !(arc.on && S.screen === 'arcade') && clockKey && +clockKey.split('/')[2] === S.bpm) { const i = stepLog.findIndex(e => e.t >= now + .03 && e.nt !== undefined);   // (Build 72) see patSig (a new TEMPO keeps its own pivot, below)
-    if (i >= 0) { const e = stepLog[i]; au.dropFrom(e.t - 1e-4); stepBack(i); if (S.auto) S.slot = clamp(e.slot, 0, S.slots.length - 1);
+    if (i >= 0) { const e = stepLog[i]; au.dropFrom(e.t - 1e-4); stepBack(i); if (autoRun()) S.slot = clamp(e.slot, 0, S.slots.length - 1);
       for (let k = events.length - 1; k >= 0; k--) if (events[k].t >= e.t - 1e-4) events.splice(k, 1); for (let k = barTimes.length - 1; k >= 0; k--) if (barTimes[k] >= e.t - 1e-4) barTimes.splice(k, 1) } } } }
   // a stall (device busy) must never be "caught up" by firing every missed note at once — skip ahead cleanly instead
   if (nextT < now - .03) { const missed = Math.ceil((now - nextT) / step); diag.skipped += missed; let lineT = -1;
     /* (Build 67 audit) a bar line among the skipped steps still counts — the chords step on, the bar is numbered and planned (it was passed over, and the chords ran a bar late from then on) */
-    for (let s = stepNo; s < stepNo + missed; s++) if (s % perBar === 0) { if (S.auto && S.slots.length > 1 && barNo > 0 && ++chordBars >= barsOf(S.slot)) { chordBars = 0; S.slot = (S.slot + 1) % S.slots.length } lineT = nextT + (s - stepNo) * step; barNo++; barTimes.push(lineT); barPk = {n: s, i: picker.i, walk: picker.walk, seed: picker.seed, bag: picker.bag && picker.bag.slice()}; if (arc.on) arc.bars.push({t: lineT, len: perBar * step, n: barNo}) }
+    for (let s = stepNo; s < stepNo + missed; s++) if (s % perBar === 0) { if (autoRun() && barNo > 0 && ++chordBars >= barsOf(S.slot)) { chordBars = 0; S.slot = (S.slot + 1) % S.slots.length } lineT = nextT + (s - stepNo) * step; barNo++; barTimes.push(lineT); barPk = {n: s, i: picker.i, walk: picker.walk, seed: picker.seed, bag: picker.bag && picker.bag.slice()}; if (arc.on) arc.bars.push({t: lineT, len: perBar * step, n: barNo}) }
     if (lineT >= 0) au.bar(lineT, perBar * step, step, 60 / S.bpm / au.tapeSpeed() / (grid === 12 ? 3 : 2), swing > .5, tick, barNo - 1);
     stepNo += missed; nextT += missed * step }
   /* ONE CLOCK (2.26.1, Zac 12-15: "I switch RATE to HALF mid beat, and now the beat sounds off BPM"): the drums' sixteenths are the master clock
@@ -2198,7 +2199,7 @@ function schedule() {
     const snap = {nt: nextT, pi: picker.i, pw: picker.walk, ps: picker.seed, pb: picker.bag && picker.bag.slice(), pr: picker.root, bar: barNo, slot: S.slot, cb: chordBars, bh: bassSt};   // (Build 49) where this step began: a new sound can play it again
     const sw = arpSwing(stepNo * mul, swing, tick, L), t0 = nextT + sw;   // the arp's swing, read off the shared grid
     let rs = null;
-    if (stepNo % perBar === 0) { if (S.auto && S.slots.length > 1 && barNo > 0 && ++chordBars >= barsOf(S.slot)) { chordBars = 0; S.slot = (S.slot + 1) % S.slots.length; P = pool(); order = drawnOrder() }   // the chords step on by themselves
+    if (stepNo % perBar === 0) { if (autoRun() && barNo > 0 && ++chordBars >= barsOf(S.slot)) { chordBars = 0; S.slot = (S.slot + 1) % S.slots.length; P = pool(); order = drawnOrder() }   // the chords step on by themselves
       if (figPend) { figPend = false; rs = {m: JSON.stringify(mst), l: JSON.stringify(LEAK)}; stepNo = 0; figHome() }   // (Build 72) the figure from its beginning, on this bar line (rs: what it was, should this step be planned again)
       barNo++; barTimes.push(t0); barPk = {n: stepNo, i: picker.i, walk: picker.walk, seed: picker.seed, bag: picker.bag && picker.bag.slice()}; if (arc.on) arc.bars.push({t: t0, len: perBar * step, n: barNo}); au.bar(t0, perBar * step, step, 60 / S.bpm / au.tapeSpeed() / (grid === 12 ? 3 : 2), swing > .5, tick, barNo - 1) }   // each bar line: REPEAT and TREMOLO are planned for this bar, on its grid
     const ck = chordSig(); if (ck !== strAt) tuneStr(t0); if (bassRoot() && stepLog.length && stepLog[stepLog.length - 1].ck !== ck) { picker.i = 0; picker.walk = 0; picker.bag = null; picker.root = true }   // (Build 72) A BASS THAT LANDS: a new chord starts the line again, its first note the chord's root (emitStep)
@@ -2835,7 +2836,7 @@ function octAt(t, n, m) { if (!octP || t < octP.segs[0].from - 1e-4 || t >= octP
 const octOpt = (t, o) => { if (!octP || !octP.held || !octP.x || t < octP.segs[0].from - 1e-4 || t >= octP.to - 1e-4) return o; const sh = (o.shape || []).slice(); sh[0] = Math.max(0, Math.min(10, (Number.isFinite(sh[0]) ? sh[0] : 5) + 4 * octP.x)); return Object.assign({}, o, {shape: sh}) };   // (Build 71) its x: the leaping notes' TONE, four steps either way
 /* (Build 70) the steps handed over to start at `from` or later are taken back and played again (the notes already sounding ring on) — as a new sound does, without cutting it */
 function replanFrom(from) { if (!au.ready() || !S.playing) return; const i = stepLog.findIndex(e => e.t >= from - 1e-4 && e.nt !== undefined); if (i < 0) return; const e = stepLog[i]; au.dropFrom(e.t - 1e-4);
-  stepBack(i); if (S.auto) S.slot = clamp(e.slot, 0, S.slots.length - 1);
+  stepBack(i); if (autoRun()) S.slot = clamp(e.slot, 0, S.slots.length - 1);
   for (let k = events.length - 1; k >= 0; k--) if (events[k].t >= e.t - 1e-4) events.splice(k, 1);
   for (let k = barTimes.length - 1; k >= 0; k--) if (barTimes[k] >= e.t - 1e-4) barTimes.splice(k, 1);
   queueMicrotask(() => { try { if (S.playing) schedule() } catch (x) {} }) }
@@ -4195,7 +4196,7 @@ function arcQuit() { arDuck(false); arSave(); const was = arc.wasPlaying; arc.on
 const arSig = () => JSON.stringify(['pattern', 'dir', 'cx', 'octs', 'bpm', 'slots', 'orders', 'slot', 'rate', 'gate', 'swing', 'auto', 'src', 'notes', 'poly', 'chance', 'ghost', 'drift', 'machSeed', 'take', 'life', 'evo', 'plen', 'cbars', 'shape', 'mono', 'bass', 'bassSnd', 'bmv', 'bln'].map(k => S[k]));
 function arFar() { if (!arc.far) return; const now = au.now(); if (nextT < now + .3) { arc.far = ''; return } if (arSig() === arc.far) return; arc.far = '';
   const i = stepLog.findIndex(e => e.t > now && e.nt !== undefined); if (i < 0) return; const e = stepLog[i]; au.cutSynth();
-  stepBack(i); if (S.auto) S.slot = clamp(e.slot, 0, S.slots.length - 1);
+  stepBack(i); if (autoRun()) S.slot = clamp(e.slot, 0, S.slots.length - 1);
   for (let k = events.length - 1; k >= 0; k--) if (events[k].t > now) events.splice(k, 1);
   for (let k = barTimes.length - 1; k >= 0; k--) if (barTimes[k] > now) barTimes.splice(k, 1) }
 /* SETTINGS (SELECT): the music stops — every planned note with it — the minute's clock waits, and the buttons become the menu: each press arms or

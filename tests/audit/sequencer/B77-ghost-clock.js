@@ -1,4 +1,4 @@
-(async () => { const G = ARP.game, S = G.S, R = ARP.arp, au = G.au, w = ms => new Promise(r => setTimeout(r, ms)), tap = k => { G.press(k); G.release(k) }, real = {}; let keep = null; try {
+(async () => { const G = ARP.game, S = G.S, R = ARP.arp, au = G.au, w = ms => new Promise(r => setTimeout(r, ms)), tap = k => { G.press(k); G.release(k) }, real = {}, k0 = {lab: S.lab, drumMute: S.drumMute}; let keep = null; try {
   /* (Build 77) live GHOSTS on the notes' own swing: on a virtual clock (the game's own scheduler, the sound engine's time stepped by hand) every ghost handed over sounds on the time of a step the clock planned — a figure in eighths with SWING 75% (ECHO, and SHADOW, which doubles its own note), RATE HALF on the SWING groove, TRIPLET with the dial up — and ROUND on a swung RATE HALF never doubles a note (the ghosts kept the old sixteenth swing: half of them a full sixteenth before their step) */
   if (S.screen === 'boot') G.enterPlay(); if (ARP.arcade && ARP.arcade.on) ARP.arcade.on = false; S.screen = 'play'; S.held = null; if (S.playing) { tap('select'); await w(300) } keep = G.capture();
   const V = {t: au.now() + 500, dt: .05, notes: [], steps: new Map()}; for (const k of ['now', 'heard', 'groove', 'note', 'drum', 'bar']) real[k] = au[k];
@@ -10,4 +10,4 @@
   await one('eighths, SWING 75%, ECHO', {swing: 7}); await one('eighths, SWING 75%, SHADOW', {swing: 7, ghost: 4}); await one('SWING groove, RATE HALF, ECHO', {pattern: pat('swing'), cx: 8, rate: 0});
   await one('TRIPLET, SWING 75%, CANON', {pattern: pat('triplet'), cx: 8, swing: 7, ghost: 2}); await one('UP DOWN, SWING groove, RATE HALF, ROUND', {dir: R.DIRECTIONS.findIndex(d => d.id === 'updown'), pattern: pat('swing'), cx: 8, rate: 0, ghost: 6}, true);
   return (bad.length ? 'FAIL ' : 'ok ') + 'B77 live GHOSTS on the swung grid — ' + out.join(' · ')
-} catch (e) { return 'FAIL B77 ghost clock threw: ' + String(e && e.message || e).slice(0, 160) } finally { if (S.playing) tap('select'); for (const k in real) au[k] = real[k]; if (keep) G.loadPatch(keep) } })()
+} catch (e) { return 'FAIL B77 ghost clock threw: ' + String(e && e.message || e).slice(0, 160) } finally { if (S.playing) tap('select'); for (const k in real) au[k] = real[k]; if (keep) G.loadPatch(keep); Object.assign(S, k0) } })()
