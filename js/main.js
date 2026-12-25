@@ -163,7 +163,7 @@ const SHAPE_DEF = [5, 5, 5, 5, 5, 5, 5, 0, 0, 5], SHAPE_NAMES = ['TONE', 'PUNCH'
 const shv = (sh, k) => sh && Number.isFinite(sh[k]) ? sh[k] : SHAPE_DEF[k];
 const SND2_X = q => 6.5 + 186.75 / 5 * (q + .5);   // the SOUND page's dials, five across
 const SND_ROWS = [0, 1, 'LEVEL', 6, 8, 2, 4, 5, 3, 7];   // (Build 66) TONE PUNCH LEVEL WIDTH DRIVE · ATTACK DECAY SUSTAIN TAIL VIBRATO (a number = the sound's dial)   // (2.25.1: REPEAT → RANDOM, a chance per bar of a musical variation)   // the DRUMS page's four knobs (2.23)
-const SAVE_KEY = 'arpcade.v1', SAVED = ['chNew', 'accLock', 'octLock', 'pedal', 'view', 'padLay', 'dfx', 'engine', 'sound', 'pattern', 'dir', 'cx', 'octs', 'bpm', 'slots', 'orders', 'slot', 'layout', 'rackSel', 'rack', 'punchMap', 'shape', 'rate', 'gate', 'swing', 'prog', 'drums', 'drumLv', 'key', 'mode', 'progIdx', 'progSig', 'auto', 'ownChords', 'src', 'notes', 'mono', 'poly', 'chance', 'ghost', 'drift', 'machSeed', 'line', 'presetName', 'cbars', 'level', 'evo', 'plen', 'user', 'ustep', 'life', 'take', 'was', 'wasD', 'wasE', 'wasW', 'bass', 'bassSnd', 'bmv', 'bln'];
+const SAVE_KEY = 'arpcade.v1', SAVED = ['chNew', 'accLock', 'octLock', 'pedal', 'view', 'padLay', 'exportBars', 'dfx', 'engine', 'sound', 'pattern', 'dir', 'cx', 'octs', 'bpm', 'slots', 'orders', 'slot', 'layout', 'rackSel', 'rack', 'punchMap', 'shape', 'rate', 'gate', 'swing', 'prog', 'drums', 'drumLv', 'key', 'mode', 'progIdx', 'progSig', 'auto', 'ownChords', 'src', 'notes', 'mono', 'poly', 'chance', 'ghost', 'drift', 'machSeed', 'line', 'presetName', 'cbars', 'level', 'evo', 'plen', 'user', 'ustep', 'life', 'take', 'was', 'wasD', 'wasE', 'wasW', 'bass', 'bassSnd', 'bmv', 'bln'];
 /* every saved value is checked on the way in: a damaged or older save can change a setting back to its default, never break the game */
 const int = (v, lo, hi, d) => { if (typeof v !== 'number' && (typeof v !== 'string' || v.trim() === '')) return d; v = Math.round(+v); return Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : d };
 /* a list of chords as it comes out of storage, made safe: real notes only, each chord brought home by whole octaves (an older version let a chord
@@ -209,6 +209,7 @@ function applySettings(o, live) { o = slotsFrom(o);
     S.octLock = [0, 1, 2].map(k => Array.isArray(o.octLock) && Number.isInteger(o.octLock[k]) && o.octLock[k] === S.octs[k] && S.octs[k] < 0 ? o.octLock[k] : null);   // (Build 75) see octSettle
     if (o.layout === 'bottom' || o.layout === 'right') S.layout = o.layout;
     if (o.view === 'hand' || o.view === 'full') S.view = o.view;   // VISUAL (Build 61)
+    if (!live && o.exportBars !== undefined) S.exportBars = int(o.exportBars, 0, 4, S.exportBars);   // (Build 78, Zac 12-25: "Keep BARS between sessions") EXPORT BARS, one of its five lengths, kept like LAYOUT and VIEW: no save holds it, so a LOAD never moves it
     if (o.padLay && typeof o.padLay === 'object' && !Array.isArray(o.padLay)) { S.padLay = {}; for (const k in o.padLay) if (o.padLay[k] === 'right' || o.padLay[k] === 'bottom') S.padLay[String(k).slice(0, 200)] = o.padLay[k] }   // (Build 62) LAYOUT per controller
     if (o.rackSel && typeof o.rackSel === 'object') for (const r of RACKKEYS) S.rackSel[r] = int(o.rackSel[r], 0, 2, 0);
     if (RACKKEYS.includes(o.rack)) S.rack = o.rack;

@@ -1,0 +1,17 @@
+[
+ {
+  "wait": 800
+ },
+ {
+  "eval": "(async()=>{const G=ARP.game,S=G.S,bad=[],w=ms=>new Promise(r=>setTimeout(r,ms)),tap=k=>{G.press(k);G.release(k)};\nif(S.screen==='boot')G.enterPlay();if(S.playing)tap('select');\ntry{/* (Build 78, Zac 12-25: \"Keep BARS between sessions\") EXPORT BARS set to 16; a USER save loaded, a FACTORY preset loaded: BARS stays where it was put */\nS.exportBars=4;G.loadPatch(Object.assign(G.capture(),{exportBars:0}));if(S.exportBars!==4)bad.push('loading a save moved BARS to '+S.exportBars);G.loadFactory(0);if(S.exportBars!==4)bad.push('a FACTORY preset moved BARS to '+S.exportBars);\nawait w(2300);let o=null;try{o=JSON.parse(localStorage.getItem('arpcade.v1'))}catch(e){}if(!o||o.exportBars!==4)bad.push('the kept settings do not hold BARS ('+(o&&o.exportBars)+')')}\ncatch(e){bad.push('threw '+String(e&&e.message||e).slice(0,100))}\nreturn (bad.length?'FAIL '+bad.join('; '):'ok')+' B78 EXPORT BARS is kept in the settings and no load moves it'})()"
+ },
+ {
+  "reload": true
+ },
+ {
+  "wait": 900
+ },
+ {
+  "eval": "(async()=>{const G=ARP.game,S=G.S,bad=[],w=ms=>new Promise(r=>setTimeout(r,ms)),tap=k=>{G.press(k);G.release(k)};\nif(S.screen==='boot')G.enterPlay();if(S.playing)tap('select');\n/* the next start: BARS is where it was left, and EXPORT offers it */\nif(S.exportBars!==4)bad.push('after a restart BARS is back at '+[1,2,4,8,16][S.exportBars]+' (it was left at 16)');\nS.exportBars=2;await w(2300);\nreturn (bad.length?'FAIL '+bad.join('; '):'ok')+' B78 EXPORT BARS stays where it was left after a restart'})()"
+ }
+]
