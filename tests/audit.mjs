@@ -29,13 +29,23 @@ add('state-M4b-owner', PAGE + '?skipintro', 600, 1000, [{owner: true}, ...plan('
 add('pages', PAGE + '?skipintro', 600, 1000, plan('pages', 'all.json'));
 add('pages-phone', PAGE + '?skipintro', 390, 844, plan('pages', 'all.phone.json'));
 add('platform', PAGE + '?skipintro', 600, 1000, plan('platform', 'plan_all.json'));
-const only = process.argv[2], sel = only ? runs.filter(r => r.name === only || r.name.startsWith(only + '-')) : runs;
+// (Build 77) THE FLOOR: the least each run must hold (the counts of Build 76; of Build 77 for the three platform runs that need no page). A run's checks used to be
+// counted from whatever files were present, so an area whose guards were moved, renamed or lost passed on the log check alone, and a run whose plan was gone was simply not run.
+// Now a run below its floor, or missing, fails before any browser opens. A new guard needs nothing here; taking one away on purpose means lowering its number.
+//   node tests/audit.mjs --floors     only this count, no browser
+const FLOOR = {theory: 11, copy: 15, state: 15, controls: 31, sequencer: 25, audiograph: 9, synth: 11, 'state-owner': 7, 'controls-owner': 4, arcade: 12, worlds: 18, 'worlds-4a': 1, 'worlds-4b': 1,
+  'state-EVO': 1, 'state-L8': 1, 'state-M2': 1, 'state-M4a': 1, 'state-M4b': 1, 'arcade-L7': 2, 'state-M4b-owner': 1, pages: 10, 'pages-phone': 10, platform: 3, 'platform-static': 20, 'platform-sw': 1, 'platform-pack': 2};
+const NOPAGE = ['platform-static', 'platform-sw', 'platform-pack'], checksOf = r => r.steps.filter(s => s.eval && /FAIL/.test(s.eval) && /\bok\b/.test(s.eval)).length;
+const dry = process.argv[2] === '--floors', only = dry ? undefined : process.argv[2], sel = only ? runs.filter(r => r.name === only || r.name.startsWith(only + '-')) : runs;
+{ const short = Object.keys(FLOOR).filter(k => !NOPAGE.includes(k) && (!only || k === only || k.startsWith(only + '-'))).map(k => { const r = runs.find(x => x.name === k), n = r ? checksOf(r) : 0; return !r ? k + ' (the run is gone)' : n < FLOOR[k] ? k + ' (' + n + ' check' + (n === 1 ? '' : 's') + ' where ' + FLOOR[k] + ' are expected)' : '' }).filter(Boolean);
+  if (short.length) { console.log('  FAIL audit: guards are missing: ' + short.join(', ')); console.log('audit FAIL (the gate has shrunk)'); process.exit(1) }
+  if (dry) { console.log('ok every audit run is here and holds at least its floor (' + runs.length + ' runs, ' + runs.reduce((a, r) => a + checksOf(r), 0) + ' checks)'); process.exit(0) } }
 if (!sel.length) { console.log('no such area: ' + only); process.exit(1) }
 let bad = 0, total = 0;
 for (const r of sel) {
   const pf = path.join(OUT, 'plan-' + r.name + '.json'); fs.writeFileSync(pf, JSON.stringify(r.steps));
   // a check is a step that can answer both ok and FAIL; set-up steps answer anything
-  const want = r.steps.filter(s => s.eval && /FAIL/.test(s.eval) && /\bok\b/.test(s.eval)).length;
+  const want = checksOf(r);
   const res = spawnSync('node', [path.join(HERE, 'drive.mjs'), r.url, path.join(OUT, r.name), String(r.w), String(r.h), pf], {encoding: 'utf8', env: {...process.env, DRIVE_TIMEOUT: '600000'}, maxBuffer: 1 << 26});
   const out = res.stdout || '', got = (out.match(/→ "ok /g) || []).length, fails = out.split('\n').filter(l => /FAIL|EXC|TIMEOUT|Uncaught/.test(l));
   const clean = /^no console errors/m.test(out), pass = clean && want > 0 && got >= want && !fails.length;   // (a reload plan's set-up steps may answer ok too)
@@ -47,8 +57,8 @@ for (const r of sel) {
 for (const [name, cmd, args] of [['platform-static', 'zsh', [path.join(A, 'platform', 'static.sh'), ROOT]], ['platform-sw', 'node', [path.join(A, 'platform', 'M2_sw_probe.mjs')]], ['platform-pack', 'node', [path.join(A, 'platform', 'B77-pack-content.mjs')]]]) {
   if (only && !name.startsWith(only)) continue;
   const res = spawnSync(cmd, args, {encoding: 'utf8', env: {...process.env, ARP_ROOT: ROOT}, maxBuffer: 1 << 26, timeout: 300000}), out = (res.stdout || '') + (res.stderr || '');
-  const oks = out.split('\n').filter(l => /^ok /.test(l)).length, fl = out.split('\n').filter(l => /^FAIL/.test(l)), pass = res.status === 0 && oks > 0 && !fl.length;
+  const oks = out.split('\n').filter(l => /^ok /.test(l)).length, fl = out.split('\n').filter(l => /^FAIL/.test(l)), pass = res.status === 0 && oks >= (FLOOR[name] || 1) && !fl.length;   // (Build 77) these three have a floor too
   fs.writeFileSync(path.join(OUT, name + '.log'), out); total += oks;
-  console.log((pass ? '  ok  ' : '  FAIL ') + 'audit ' + name + ' (' + oks + ' ok)'); if (!pass) { bad++; for (const l of (fl.length ? fl : out.trim().split('\n').slice(-4))) console.log('        ' + l.slice(0, 600)) }
+  console.log((pass ? '  ok  ' : '  FAIL ') + 'audit ' + name + ' (' + oks + ' ok' + (oks < (FLOOR[name] || 1) ? ' where ' + FLOOR[name] + ' are expected' : '') + ')'); if (!pass) { bad++; for (const l of (fl.length ? fl : out.trim().split('\n').slice(-4))) console.log('        ' + l.slice(0, 600)) }
 }
 console.log(bad ? 'audit FAIL (' + bad + ' areas)' : 'audit ok (' + total + ' checks)'); process.exit(bad ? 1 : 0);

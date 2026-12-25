@@ -46,4 +46,9 @@ grep -qF 'onResume() { super.onResume(); if (web == null) { recreate(); return; 
 B=$R/android/build.sh; out=; code=0
 if grep -q "^case \"\$1\" in ''|plain|store) ;; \*) echo .*; exit 2;; esac" $B; then out=$(zsh $B Store 2>&1); code=$?; fi
 [ $code = 2 ] && print -r -- "$out" | grep -q "unknown build kind 'Store'" && grep -q 'with NO private pack' $B && say ok "android/build.sh refuses a word it does not know (Store, release, public …) and says whether the owner's build carries the pack" || say FAIL "android/build.sh takes any word: a mistyped kind makes a connected, inspectable build under the owner build's name (exit $code)"
+# (Build 77) THE AUDIT GATE NOTICES WHEN IT SHRINKS: an area whose guards are gone, or a run whose plan is gone, fails before any browser opens (it used to pass on the log check alone)
+mkdir -p $T/g/tests && cp $R/tests/audit.mjs $T/g/tests/ && cp -R $R/tests/audit $T/g/tests/audit
+whole=$(node $T/g/tests/audit.mjs --floors 2>&1); w=$?; rm -f $T/g/tests/audit/theory/*.js; empty=$(node $T/g/tests/audit.mjs --floors 2>&1); e=$?
+cp -R $R/tests/audit/theory/. $T/g/tests/audit/theory/; rm -f $T/g/tests/audit/state/M2.reload.json; gone=$(node $T/g/tests/audit.mjs --floors 2>&1); g=$?
+[ $w = 0 ] && print -r -- "$whole" | grep -q '^ok ' && [ $e = 1 ] && print -r -- "$empty" | grep -q 'theory (1 check' && [ $g = 1 ] && print -r -- "$gone" | grep -q 'state-M2 (the run is gone)' && say ok "the audit gate fails an area whose guards are gone and a run whose plan is gone (every run has a floor)" || say FAIL "the audit gate passes an area whose guards are gone (whole $w, emptied $e, a plan removed $g)"
 rm -rf $T; exit $bad
