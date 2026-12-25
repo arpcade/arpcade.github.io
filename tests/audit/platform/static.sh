@@ -85,4 +85,11 @@ echo '/* a made-up pack for this check */' > $X/src/js/pack.js; o=$(iph NO) && m
 echo '/* a made-up pack for this check */' > $X/home/Documents/Arpcade-private/pack.js; o=$(iph YES) || miss="$miss the-owner's-build-stopped"; [ "$(grep -o 'js/pack.js' $X/out/Arpcade.app/www/index.html 2>/dev/null | wc -l | tr -d ' ')" = 1 ] || miss="$miss the-owner's-page-does-not-name-the-pack-once"
 sed 's|<script src="js/main.js"></script>|<script defer src="js/main.js"></script>|' $R/index.html > $X/src/index.html; o=$(iph YES) && miss="$miss an-owner's-build-without-the-pack-named-went-through"
 [ -z "$miss" ] && say ok "iPhone: the build stops if a private pack would go into a public app, and an owner's build that cannot name it stops (the phase was run)" || say FAIL "iPhone: the build lets a private pack into a public app ($miss )"
+# (Build 78) NOTHING STAYS HELD IN THE iPHONE APP EITHER (Android since Build 77): each controller lets go of only its own buttons (the game hears a button
+# while any controller holds it; the sticks of the one leaned furthest), and a controller that leaves lets go of everything
+I=$R/ios/Arpcade/App.swift; miss=
+grep -qF 'private var held = [ObjectIdentifier: [Int: Bool]]()' $I && grep -qF 'held[c, default: [:]][i] = on; let any = held.values.contains { $0[i] == true }' $I || miss="$miss buttons-per-controller"
+grep -qF 'selector: #selector(padLost), name: .GCControllerDidDisconnect' $I && grep -qF '@objc private func padLost() { letGo(); padsChanged() }' $I || miss="$miss a-lost-controller-lets-go"
+grep -qF 'let id = ObjectIdentifier(c)' $I && grep -qF 's.lean(id, [l.xAxis.value, -l.yAxis.value, r.xAxis.value, -r.yAxis.value])' $I || miss="$miss sticks-per-controller"
+[ -z "$miss" ] && say ok "iPhone: each controller lets go of only its own buttons, and a controller that leaves lets go of everything" || say FAIL "iPhone: one controller lets go of another's buttons, or a lost one leaves its buttons held ($miss )"
 rm -rf $T; exit $bad

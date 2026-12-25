@@ -98,7 +98,12 @@ final class BundleFiles: NSObject, WKURLSchemeHandler {
 
 final class GameViewController: UIViewController, WKNavigationDelegate, WKScriptMessageHandler {
     private var web: WKWebView!
-    private var held = [Int: Bool]()            // which pad positions are down, so only changes are sent
+    private var held = [ObjectIdentifier: [Int: Bool]](), sent = [Int: Bool]()   // which pad positions each controller holds, and what the game was last told, so only changes are sent
+    /* (Build 78) one table for every controller let one controller let go of another's buttons (a second pad's drift released a held punch), and a lost
+       controller's button stayed down while the other pad rested. Now the game hears a button down while ANY controller holds it, and the sticks of
+       the controller leaned furthest; a controller that leaves lets go of everything (as on Android). After that, a button still down on the pad that
+       stayed is pressed again at its next change */
+    private var sticks = [ObjectIdentifier: [Float]](), sentSticks = [Float]()
     private var hasPad: Bool { !GCController.controllers().isEmpty }
 
     override var prefersStatusBarHidden: Bool { true }
@@ -157,7 +162,7 @@ final class GameViewController: UIViewController, WKNavigationDelegate, WKScript
         web.load(URLRequest(url: URL(string: "arpcade://app/index.html?ios")!))
         let nc = NotificationCenter.default
         nc.addObserver(self, selector: #selector(padsChanged), name: .GCControllerDidConnect, object: nil)
-        nc.addObserver(self, selector: #selector(padsChanged), name: .GCControllerDidDisconnect, object: nil)
+        nc.addObserver(self, selector: #selector(padLost), name: .GCControllerDidDisconnect, object: nil)
         nc.addObserver(self, selector: #selector(away), name: UIApplication.willResignActiveNotification, object: nil)   // (Build 65) silent the moment it starts to leave
         nc.addObserver(self, selector: #selector(back), name: UIApplication.didBecomeActiveNotification, object: nil)
         nc.addObserver(self, selector: #selector(checkForUpdate), name: UIApplication.willEnterForegroundNotification, object: nil)   // back from the background: look again
@@ -175,14 +180,18 @@ final class GameViewController: UIViewController, WKNavigationDelegate, WKScript
     func webView(_ webView: WKWebView, decidePolicyFor navigationAction: WKNavigationAction, decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) { decisionHandler(navigationAction.request.url?.scheme == "arpcade" ? .allow : .cancel) }
 
     private func js(_ code: String) { web.evaluateJavaScript("window.ARP&&ARP.native&&" + code, completionHandler: nil) }
-    @objc private func letGo() { held.removeAll(); js("ARP.native.reset()") }      // nothing stays held while the app is in the background
+    @objc private func letGo() { held.removeAll(); sent.removeAll(); sticks.removeAll(); sentSticks = []; js("ARP.native.reset()") }      // nothing stays held while the app is in the background
+    @objc private func padLost() { letGo(); padsChanged() }   // (Build 78) a controller left: everything is let go
     /* (Build 65, Zac 12-18: "closing the app still ends with a big square tone buzz") the game goes silent the moment the app starts to leave the
        screen, before iOS freezes it with the last sound still in the speaker; and comes back up if it never left (Control Center, a banner) */
-    @objc private func away() { held.removeAll(); js("(ARP.native.away?ARP.native.away():ARP.native.reset())") }
+    @objc private func away() { held.removeAll(); sent.removeAll(); sticks.removeAll(); sentSticks = []; js("(ARP.native.away?ARP.native.away():ARP.native.reset())") }
     @objc private func back() { js("ARP.native.back&&ARP.native.back()") }
 
     /// One button position (the same numbering the web's standard gamepad uses) went down or up.
-    private func button(_ i: Int, _ on: Bool) { if held[i] != on { held[i] = on; js("ARP.native.button(\(i),\(on))") } }
+    private func button(_ c: ObjectIdentifier, _ i: Int, _ on: Bool) { held[c, default: [:]][i] = on; let any = held.values.contains { $0[i] == true }; if sent[i] != any { sent[i] = any; js("ARP.native.button(\(i),\(any))") } }
+    /// (Build 78) a controller's sticks: each stick as the controller that leans it furthest
+    private func lean(_ c: ObjectIdentifier, _ v: [Float]) { sticks[c] = v; let all = Array(sticks.values), far = { (a: Int) in all.max { hypot($0[a], $0[a + 1]) < hypot($1[a], $1[a + 1]) } ?? v }, l = far(0), r = far(2), m = [l[0], l[1], r[2], r[3]]
+        if m != sentSticks { sentSticks = m; js("ARP.native.axes(\(m[0]),\(m[1]),\(m[2]),\(m[3]))") } }
 
     @objc private func padsChanged() {
         if #available(iOS 16.0, *) { setNeedsUpdateOfSupportedInterfaceOrientations() }
@@ -196,17 +205,18 @@ final class GameViewController: UIViewController, WKNavigationDelegate, WKScript
             let cat = c.productCategory.lowercased(), print = (cat.contains("xbox") || cat.contains("dualshock") || cat.contains("dualsense")) ? "bottom" : (cat.contains("switch") || cat.contains("joy-con") || cat.contains("nintendo")) ? "right" : ""
             let name = String((c.vendorName ?? c.productCategory).unicodeScalars.filter { CharacterSet.alphanumerics.contains($0) || $0 == " " || $0 == "-" }).prefix(40)
             js("ARP.native.pad&&ARP.native.pad('\(print)','\(name)')")
+            let id = ObjectIdentifier(c)   // (Build 78) whose buttons these are
             p.valueChangedHandler = { [weak self] pad, _ in
                 guard let s = self else { return }
-                s.button(0, pad.buttonA.isPressed); s.button(1, pad.buttonB.isPressed); s.button(2, pad.buttonX.isPressed); s.button(3, pad.buttonY.isPressed)
-                s.button(4, pad.leftShoulder.isPressed); s.button(5, pad.rightShoulder.isPressed)
-                s.button(6, pad.leftTrigger.value > 0.5); s.button(7, pad.rightTrigger.value > 0.5)
-                s.button(8, pad.buttonOptions?.isPressed ?? false); s.button(9, pad.buttonMenu.isPressed)
-                s.button(12, pad.dpad.up.isPressed); s.button(13, pad.dpad.down.isPressed); s.button(14, pad.dpad.left.isPressed); s.button(15, pad.dpad.right.isPressed)
-                s.button(16, pad.buttonHome?.isPressed ?? false)
-                s.button(10, pad.leftThumbstickButton?.isPressed ?? false); s.button(11, pad.rightThumbstickButton?.isPressed ?? false)   // (Build 62) a stick click rolls the randomizer when no rack is held
+                s.button(id, 0, pad.buttonA.isPressed); s.button(id, 1, pad.buttonB.isPressed); s.button(id, 2, pad.buttonX.isPressed); s.button(id, 3, pad.buttonY.isPressed)
+                s.button(id, 4, pad.leftShoulder.isPressed); s.button(id, 5, pad.rightShoulder.isPressed)
+                s.button(id, 6, pad.leftTrigger.value > 0.5); s.button(id, 7, pad.rightTrigger.value > 0.5)
+                s.button(id, 8, pad.buttonOptions?.isPressed ?? false); s.button(id, 9, pad.buttonMenu.isPressed)
+                s.button(id, 12, pad.dpad.up.isPressed); s.button(id, 13, pad.dpad.down.isPressed); s.button(id, 14, pad.dpad.left.isPressed); s.button(id, 15, pad.dpad.right.isPressed)
+                s.button(id, 16, pad.buttonHome?.isPressed ?? false)
+                s.button(id, 10, pad.leftThumbstickButton?.isPressed ?? false); s.button(id, 11, pad.rightThumbstickButton?.isPressed ?? false)   // (Build 62) a stick click rolls the randomizer when no rack is held
                 let l = pad.leftThumbstick, r = pad.rightThumbstick   // the game expects "down" as positive, like the web does
-                s.js("ARP.native.axes(\(l.xAxis.value),\(-l.yAxis.value),\(r.xAxis.value),\(-r.yAxis.value))")
+                s.lean(id, [l.xAxis.value, -l.yAxis.value, r.xAxis.value, -r.yAxis.value])
             }
         }
     }
