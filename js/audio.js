@@ -440,6 +440,9 @@ Audio.prototype.rptKill = function () { if (this.rptJobs) this.rptJobs.length = 
 Audio.prototype.rptQuiet = function (a, slice, z) { const H = this.nH; if (!H || !H.length) return false; if (!this.offline && !(this.tickT >= a - .25)) return false;
   let recent = false; for (const [s0, e0] of H) { if (s0 < a - .003 && e0 > a - slice - .002) return false; if (s0 >= a - 4 && s0 <= z) recent = true } return recent };   // (a note struck on the window's first step is not in the slice: its time and the grid's can differ by a hair)
 Audio.prototype.rptAuto = function (w) { w = w === undefined ? this.wets.rpt : w; return RPT[Math.max(0, Math.min(9, Math.round((w || 0) / 10) - 1))][1] };   // (Build 72) the slice AUTO takes at a level, in steps (for the EFFECTS page: SLICE need not offer the same twice)
+/* (Build 78) what REPEAT at a level is heard as in a bar P: its window and its slice, cut exactly as repeat() cuts them ('' when nothing is heard). For the EFFECTS page: REPEAT and SLICE pass over a value heard like the one they stand on */
+Audio.prototype.rptHeard = function (w, P, ov) { if (!(w > 0)) return ''; const W = RPT[Math.max(0, Math.min(9, Math.round(w / 10) - 1))][0], u = P.tick || P.unit, b = P.t0 + P.len, slice = this.rptSlice(w, P, ov), grid = P.swing ? 2 * u : u;
+  let a = Math.max(P.t0 + slice, b - (ov ? Math.max(W * u, slice) : W * u)); a = P.t0 + Math.ceil((a - P.t0) / grid - 1e-6) * grid; return b - a < slice * .99 ? '' : Math.round((b - a) / u * 100) + '/' + Math.round(slice / u * 100) };
 Audio.prototype.rptSlice = function (w, P, steps) { const Sl = steps || RPT[Math.max(0, Math.min(9, Math.round(w / 10) - 1))][1], u = P.tick || P.unit, pair = 2 * u;
   return Math.min(1.9, P.swing ? Math.ceil(Sl * u / pair - 1e-6) * pair : Sl * u) };
 /* REPEAT PLAYED BY HAND (2.45.1, Zac 12-16: "if I hold X and up, boom … it should hit that effect super rhythmically … the repeater feels a little
