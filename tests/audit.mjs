@@ -18,6 +18,7 @@ const std = (d, last) => { let f = js(d, x => !OWNONLY.has(x)); if (last) f = f.
 for (const d of ['theory', 'copy', 'state', 'controls', 'sequencer', 'audiograph', 'synth']) std(d);
 // (Build 69) the guards of the owner's tools run a second time in the owner's build (the flag set before the page loads, as his apps and the staged preview do)
 const OWN = {state: ['L1.js', 'L2.js', 'L6.js', 'L9.js', 'S2.js', 'SAME75.js'], controls: ['L7.js', 'M5.js', 'M8.js']};
+for (const d in OWN) OWN[d].push(...js(d, f => /^B\d+-OWN-/.test(f)));   // (Build 77) a guard named B<build>-OWN-… is about the owner's tools: it joins this pass by its name (in the public pass it answers that it is the owner's)
 for (const d in OWN) add(d + '-owner', PAGE + '?skipintro', 600, 1000, [{owner: true}, {wait: 900}, ...evs(d, OWN[d]), {eval: LOG}]);
 std('arcade', 'L4.js');   // L4 marks an app controller as connected for the rest of its page: last
 add('worlds', PAGE + '?skipintro', 600, 1000, [{wait: 900}, ...evs('worlds', ['4c.js']), ...evs('worlds', js('worlds', f => !/^4/.test(f))), {eval: LOG}]);   // 4c on the title, first
