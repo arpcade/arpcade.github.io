@@ -35,7 +35,7 @@ add('platform', PAGE + '?skipintro', 600, 1000, plan('platform', 'plan_all.json'
 // Now a run below its floor, or missing, fails before any browser opens. A new guard needs nothing here; taking one away on purpose means lowering its number.
 //   node tests/audit.mjs --floors     only this count, no browser
 const FLOOR = {theory: 11, copy: 15, state: 15, controls: 31, sequencer: 25, audiograph: 9, synth: 11, 'state-owner': 7, 'controls-owner': 4, arcade: 12, worlds: 18, 'worlds-4a': 1, 'worlds-4b': 1,
-  'state-EVO': 1, 'state-L8': 1, 'state-M2': 1, 'state-M4a': 1, 'state-M4b': 1, 'arcade-L7': 2, 'state-M4b-owner': 1, pages: 10, 'pages-phone': 10, platform: 3, 'platform-static': 19, 'platform-sw': 1, 'platform-pack': 2};
+  'state-EVO': 1, 'state-L8': 1, 'state-M2': 1, 'state-M4a': 1, 'state-M4b': 1, 'arcade-L7': 2, 'state-M4b-owner': 1, pages: 10, 'pages-phone': 10, platform: 3, 'platform-static': 26, 'platform-sw': 1, 'platform-pack': 2};
 const NOPAGE = ['platform-static', 'platform-sw', 'platform-pack'], checksOf = r => r.steps.filter(s => s.eval && /FAIL/.test(s.eval) && /\bok\b/.test(s.eval)).length;
 const dry = process.argv[2] === '--floors', only = dry ? undefined : process.argv[2], sel = only ? runs.filter(r => r.name === only || r.name.startsWith(only + '-')) : runs;
 { const short = Object.keys(FLOOR).filter(k => !NOPAGE.includes(k) && (!only || k === only || k.startsWith(only + '-'))).map(k => { const r = runs.find(x => x.name === k), n = r ? checksOf(r) : 0; return !r ? k + ' (the run is gone)' : n < FLOOR[k] ? k + ' (' + n + ' check' + (n === 1 ? '' : 's') + ' where ' + FLOOR[k] + ' are expected)' : '' }).filter(Boolean);

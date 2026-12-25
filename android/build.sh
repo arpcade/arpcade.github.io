@@ -9,7 +9,9 @@ case "$1" in ''|plain|store) ;; *) echo "unknown build kind '$1': ./build.sh (th
 cd "${0:A:h}"
 export JAVA_HOME=/opt/homebrew/opt/openjdk@17; export PATH="$JAVA_HOME/bin:$PATH"
 SDK=~/Library/Android/sdk; BT=$SDK/build-tools/36.1.0; JAR=$SDK/platforms/android-36/android.jar
-KEYS=~/Documents/Arpcade-keys; KS=$KEYS/arpcade-test.jks
+# (Build 78, Zac 12-25) THE PERMANENT KEY: every ARPCADE APK from Build 78 on is signed with arpcade.jks (made 12-25, valid to 2076, a second copy in Arpcade-private/keys).
+# A phone takes an update only when it is signed with the key it was installed with, so this key is never replaced: if it is missing the build stops
+KEYS=~/Documents/Arpcade-keys; KS=$KEYS/arpcade.jks
 VER=$(grep -o 'versionName="[^"]*"' AndroidManifest.xml | cut -d'"' -f2)
 if [ "$1" = store ]; then DBG=(); NAME=ARPCADE-$VER-store; elif [ "$1" = plain ]; then DBG=(--debug-mode); NAME=ARPCADE-$VER-plain; else DBG=(--debug-mode); NAME=ARPCADE-$VER; fi
 OWN=false; [ -z "$1" ] && OWN=true; [ "$1" = store ] && OWN=false   # (Build 69) the owner's tools: the build with no word only, never plain or store
@@ -36,8 +38,8 @@ javac -source 11 -target 11 -Xlint:-options -classpath $JAR -d build/classes $(f
 $BT/d8 --release --min-api 24 --lib $JAR --output build/dex $(find build/classes -name '*.class')
 cp build/base.apk build/unsigned.apk; (cd build/dex && zip -q ../unsigned.apk classes.dex)
 $BT/zipalign -f -p 4 build/unsigned.apk build/aligned.apk
-if [ ! -f $KS ]; then mkdir -p $KEYS; P=$(openssl rand -hex 16); echo $P > $KEYS/arpcade-test.pass; chmod 600 $KEYS/arpcade-test.pass
-  keytool -genkeypair -keystore $KS -storepass $P -keypass $P -alias arpcade -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=ARPCADE test, O=Bazooka Zac" >/dev/null 2>&1; fi
-P=$(cat $KEYS/arpcade-test.pass)
+# (Build 78) it used to make a new key here when the old one could not be found, which would have locked every installed copy out of its updates
+if [ ! -f $KS ] || [ ! -f $KEYS/arpcade.pass ]; then echo "the ARPCADE signing key is missing ($KS): copy it back from ~/Documents/Arpcade-private/keys, never make a new one"; exit 1; fi
+P=$(cat $KEYS/arpcade.pass)
 $BT/apksigner sign --ks $KS --ks-pass pass:$P --ks-key-alias arpcade --out out/$NAME.apk build/aligned.apk
 $BT/apksigner verify out/$NAME.apk && echo "built out/$NAME.apk ($(du -h out/$NAME.apk | cut -f1))"

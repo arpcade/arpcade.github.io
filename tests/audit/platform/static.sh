@@ -44,6 +44,8 @@ grep -q 'onWindowFocusChanged(boolean f) {.*else letGo();' $J || miss="$miss the
 miss=; grep -qF 'public boolean onRenderProcessGone(WebView v, android.webkit.RenderProcessGoneDetail d) {' $J && grep -qF 'closePage(); if (soon) finishAndRemoveTask(); else if (front) recreate(); return true; }' $J || miss="$miss onRenderProcessGone"
 grep -qF 'onResume() { super.onResume(); if (web == null) { recreate(); return; } front = true;' $J || miss="$miss the-return-to-a-closed-page"; grep -qF 'front = false; if (web != null) web.onPause(); }' $J || miss="$miss the-pause-of-a-closed-page"
 [ -z "$miss" ] && say ok "Android: when the system takes the page's process away the game comes back on a fresh page instead of the app dying" || say FAIL "Android: the app dies with the page's process (MainActivity lacks:$miss)"
+# (Build 78) ONE PERMANENT KEY: android/build.sh signs with arpcade.jks and never makes a key of its own (a new key would lock every installed copy out of its updates)
+B78=$R/android/build.sh; grep -q 'KS=$KEYS/arpcade.jks' $B78 && ! grep -q 'genkeypair' $B78 && grep -q 'never make a new one' $B78 && say ok "android/build.sh signs with the one permanent key and stops if it is missing" || say FAIL "android/build.sh signs with another key, or could make a new one"
 # (Build 77) android/build.sh KNOWS ITS THREE KINDS: no word (the owner's build), plain, store. Any other word is refused before anything is touched, and the owner's build says whether it carries the pack
 B=$R/android/build.sh; out=; code=0
 if grep -q "^case \"\$1\" in ''|plain|store) ;; \*) echo .*; exit 2;; esac" $B; then out=$(zsh $B Store 2>&1); code=$?; fi
