@@ -1,0 +1,9 @@
+(async () => { try { const G = ARP.game, S = G.S, T = ARP.theory, tap = k => { G.press(k); G.release(k) }, keep = G.capture(); if (S.screen === 'boot') G.enterPlay(); if (S.playing) tap('select');
+  /* (Build 77) EXPORT with a PAD whose move at the loop point lands on the note already held (LINE CLICHE: every chord on one root): the MIDI file carries that note, as the sound does (the file had no bass at all) */
+  const bad = [], seen = []; try { G.applyFactory(G.factory[0]); if (S.playing) tap('select'); Object.assign(S, {engine: 2, auto: false, src: 0, plen: 1, chance: 0, poly: 0, swing: 0, user: false, pattern: 0, cx: 4, rate: 1, bpm: 150, key: 9, mode: 1, bassSnd: 11, drums: 0, exportBars: 2});
+    const pi = T.progsFor(1).findIndex(p => p.name === 'LINE CLICHE'); S.progIdx = pi; S.slots = T.buildProgression(9, T.progsFor(1)[pi]); S.orders = S.slots.map(() => []); S.cbars = S.slots.map(() => 1); S.auto = true; S.slot = 0;
+    for (const [bm, mv, nm] of [[3, 0, 'DRONE'], [1, 0, 'PAD CHORDS'], [1, 1, 'PAD 1 BAR'], [1, 2, 'PAD 2 BARS'], [1, 3, 'PAD 4 BARS']]) { S.bass = bm; S.bmv = mv; const x = await ARP.testsApi.renderLoop(), b = x.notes.filter(q => q.ch === 1), cover = b.reduce((a, q) => a + q.d, 0); seen.push(nm + ' ' + b.length);
+      if (!b.length) bad.push(nm + ': no bass note in the MIDI file'); else if (b[0].t > .01 || cover < x.secs * .9) bad.push(nm + ': the bass covers ' + cover.toFixed(2) + ' of ' + x.secs.toFixed(2) + ' s, from ' + b[0].t.toFixed(2)) }
+  } finally { G.loadPatch(keep) }
+  return (bad.length ? 'FAIL ' : 'ok ') + 'B77 EXPORT, the MIDI file holds the held bass across the loop point (LINE CLICHE, bass notes: ' + seen.join(' · ') + ')' + (bad.length ? ': ' + bad.join(' · ') : '')
+} catch (e) { return 'FAIL B77 export-pad-midi threw: ' + String(e && e.stack || e).slice(0, 260) } })()
