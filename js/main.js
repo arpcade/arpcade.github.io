@@ -3166,7 +3166,7 @@ function pollPad() {
   const key = p ? (p === nativePad ? 'app' : p.index + ':' + (p.id || '')) : null;
   if (padKey !== null && key !== padKey) { for (const k in padPrev) if (padPrev[k]) { padPrev[k] = false; down.delete(k); release(k) } }   // the controller dropped out or another took over: its buttons are let go
   if (!p) { padKey = null; stickNow = []; if (S.swirlXY) swirlStick(0, 0); return }   // (Build 69) a controller gone: SWIRL goes home
-  const fresh = padKey !== key && p !== nativePad, held0 = fresh && !!padKnown[key] && !padRest0[key]; padKey = key; padKnown[key] = true;   // (the apps send real press/release edges, so nothing to guard)   // (Build 67 audit) held0: a pad that comes back, or takes over, with buttons already down — a browser shows a pad at its first press, and that press counts
+  const fresh = padKey !== key && p !== nativePad, first = fresh && !padKnown[key], held0 = fresh && !!padKnown[key] && !padRest0[key]; padKey = key; padKnown[key] = true;   // (the apps send real press/release edges, so nothing to guard)   // (Build 67 audit) held0: a pad that comes back, or takes over, with buttons already down — a browser shows a pad at its first press, and that press counts
   const pr = padProfile(p.id, p.mapping, p === nativePad), F = faceOf(p, pr), R = pr.raw;
   if (fresh && !padTold[padKeyOf(p)]) { padTold[padKeyOf(p)] = true; const lay = layOf(p, pr); if (pr.print || (S.padLay || {})[padKeyOf(p)]) toast(lay === 'bottom' ? 'A ON THE BOTTOM, LIKE YOUR CONTROLLER' : 'A ON THE RIGHT, LIKE YOUR CONTROLLER') }
   const map = {}; map[F.a] = 'a'; map[F.b] = 'b'; map[F.x] = 'x'; map[F.y] = 'y';
@@ -3196,7 +3196,7 @@ function pollPad() {
   if (stickDir) state[stickDir] = true;
   if (pr.codes === 'raw') { const h = axes.length > 9 ? axes[9] : null; if (h != null) for (const d of hatDirs(h)) state[d] = true }   // a raw pad's d-pad is its hat (Build 67 audit: whoever made it)
   for (const k of ['up', 'down', 'left', 'right', 'a', 'b', 'x', 'y', 'l', 'r', 'l2', 'r2', 'select', 'start', 'home']) {
-    if (held0) { padPrev[k] = !!state[k]; continue }   // back in view with buttons down: whatever is already held must be released first
+    if (held0 || first && k === 'home') { padPrev[k] = !!state[k]; continue }   // back in view with buttons down: whatever is already held must be released first   // (Build 77) and a controller never seen before that arrives with its middle button down (it was switched on with it) does not roll the randomizer: every other first press counts
     if (state[k] && !padPrev[k]) { down.set(k, {t: nowS(), last: nowS(), scr: S.screen}); padAge = S.screen === 'arcade' && p.timestamp ? clamp((performance.now() - p.timestamp) / 1000, 0, .04) : 0; press(k); padAge = 0 }
     if (!state[k] && padPrev[k]) { down.delete(k); release(k) }
     padPrev[k] = !!state[k];
