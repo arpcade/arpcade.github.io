@@ -1,0 +1,19 @@
+(async()=>{try{const G=ARP.game,S=G.S,T=ARP.theory,bad=[],J=JSON.stringify,tap=k=>{G.press(k);G.release(k)},w=ms=>new Promise(r=>setTimeout(r,ms)),keep=G.capture(),kc={ownChords:S.ownChords?J(S.ownChords):null,progSig:S.progSig,slot:S.slot,screen:S.screen,m:[S.menuIdx,S.mlv,S.ctl,S.editing]};if(S.screen==='boot')G.enterPlay();if(S.playing)tap('select');
+const C=()=>G.ctls('CHORDS'),by=n=>C().find(c=>c.n===n),row=()=>C().find(c=>c.k==='cbars'),to=(c,v)=>{const old=c.get();c.put(v);if(c.done)c.done(old)},page=()=>{S.naming=null;S.pickList=null;S.recipe=false;S.editing=false;S.screen='menu';S.menuIdx=G.menu.findIndex(m=>m.k==='CHORDS');S.mlv=1;S.ctl=C().findIndex(c=>c.k==='cbars')},quiet=()=>{S.toast='';S.toastUntil=0},said=()=>performance.now()/1000<S.toastUntil?S.toast:'';
+const one=au=>{S.key=0;S.mode=0;S.progIdx=-1;S.progSig='';S.ownChords=null;S.slots=[[48,52,55]];S.orders=[[]];S.slot=0;S.src=0;S.cbars=[];S.prog=1;S.auto=au;quiet()},W='ONE CHORD · NOTHING TO STEP';
+/* 1: one chord, AUTO off: every step up is an honest stop, in words, by the arrows, a finger and a grabbed chord; nothing turns on */
+one(false);page();tap('right');if(S.auto||said()!==W)bad.push('one chord, ▶ on the chips: AUTO '+S.auto+', says "'+said()+'"');
+one(false);row().put(3);if(S.auto||said()!==W)bad.push('one chord, a finger on 4: AUTO '+S.auto+', says "'+said()+'"');
+one(false);page();tap('a');tap('up');if(S.auto||said()!==W)bad.push('one chord, grabbed, ▲: AUTO '+S.auto+', says "'+said()+'"');S.editing=false;
+/* 2: OFF always goes through: one chord with AUTO left on (an older save), the chips' OFF, ◀ or ▼ on the grabbed chord turn it off */
+one(true);row().put(0);if(S.auto)bad.push('one chord with AUTO on: a finger on OFF left it on');
+one(true);S.cbars=[2];S.prog=2;page();tap('left');tap('left');if(S.auto)bad.push('one chord with AUTO on: ◀ on the chips left it on');
+one(true);page();tap('a');tap('down');if(S.auto)bad.push('one chord with AUTO on, grabbed: ▼ left it on');S.editing=false;
+/* 3: the road through PROGRESSION: own chords of one, tucked away by an older save (no bars kept with them), a progression with AUTO on, back to YOUR OWN CHORDS: AUTO goes off */
+one(false);to(by('PROGRESSION'),1);page();tap('right');tap('right');if(!S.auto)bad.push('I V vi IV: the chips did not turn AUTO on');if(S.ownChords){delete S.ownChords.bars;delete S.ownChords.auto}to(by('PROGRESSION'),0);if(S.slots.length!==1)bad.push('back to YOUR OWN CHORDS: '+S.slots.length+' chords');if(S.auto)bad.push('back to one chord of your own: AUTO stayed on, unseen');
+/* 4: the editor: HOLD Y deleting down to one chord turns AUTO off */
+one(false);S.slots=[[48,52,55],[53,57,60]];S.orders=[[],[]];S.auto=true;S.cbars=[1,1];S.screen='chords';S.slot=1;dispatchEvent(new KeyboardEvent('keydown',{key:'z',code:'KeyZ'}));await w(900);dispatchEvent(new KeyboardEvent('keyup',{key:'z',code:'KeyZ'}));await w(50);if(S.slots.length!==1)bad.push('HOLD Y did not delete ('+S.slots.length+' chords)');if(S.auto)bad.push('HOLD Y left one chord with AUTO on');S.screen='menu';
+/* 5: two chords: everything as before */
+one(false);S.slots=[[48,52,55],[53,57,60]];S.orders=[[],[]];page();tap('right');if(!S.auto||said()===W)bad.push('two chords, ▶ on the chips: AUTO '+S.auto+', says "'+said()+'"');
+G.loadPatch(keep);S.ownChords=kc.ownChords?JSON.parse(kc.ownChords):null;S.progSig=kc.progSig;S.slot=Math.min(kc.slot,S.slots.length-1);[S.menuIdx,S.mlv,S.ctl,S.editing]=kc.m;S.screen=kc.screen==='boot'?'play':kc.screen;quiet();
+return (bad.length?'FAIL '+bad.join('; '):'ok')+' BARS PER CHORD with one chord (Build 78): a step up says ONE CHORD · NOTHING TO STEP and nothing turns on; OFF always goes through; back to one chord of your own by PROGRESSION, or HOLD Y down to one, AUTO goes off, so it is never on unseen'}catch(e){return 'FAIL B78-ONECHORD the check itself broke: '+(e&&e.stack||e)}})()
