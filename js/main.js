@@ -2233,10 +2233,11 @@ A.guard = () => Object.assign({}, guard);
    limiter measures how busy the audio thread is (js/audio.js); past LOAD_HI of it, four fewer notes may ring on each engine but the bass, and only notes
    already letting go fade (the quietest, in 10 ms: never one still sounding, the newest, a held or a MONO note). Below LOAD_OK for three seconds they come
    back two at a time. Where the load is fine, or not measured (a computer), it never acts */
-const LOAD_HI = .75, LOAD_OK = .62, LOAD_SETTLE = 2.5, shed = {ok: 0, trips: 0, last: -99, peak: 0, t0: 0};   // (LOAD_SETTLE: the first seconds of play are not read — measured on the Mangmi, a first play reads 0.77 for a moment while the audio thread readies its code, then 0.55)
+const LOAD_HI = .75, LOAD_EVO = .84, LOAD_OK = .62, LOAD_SETTLE = 2.5, shed = {ok: 0, trips: 0, last: -99, peak: 0, t0: 0};   // (LOAD_SETTLE: the first seconds of play are not read — measured on the Mangmi, a first play reads 0.77 for a moment while the audio thread readies its code, then 0.55)
 au.onLoad = ld => { const w = performance.now() / 1000; shed.peak = Math.max(shed.peak, ld);
-  if (!S.playing || document.hidden) { shed.ok = 0; shed.t0 = w; au.lite = false; if (au.voiceSoft() < 24) au.voiceUnshed(24); return } if (w - shed.t0 < LOAD_SETTLE) return;
+  if (!S.playing || document.hidden) { shed.ok = 0; shed.t0 = w; au.lite = false; au.evoEase(false); if (au.voiceSoft() < 24) au.voiceUnshed(24); return } if (w - shed.t0 < LOAD_SETTLE) return;
   au.lite = ld > LOAD_HI || (!!au.lite && !(ld < LOAD_OK));   // and while it is that busy, a punch let go rings out sooner (ECHO THROW, WASH: js/audio.js)
+  if (ld > LOAD_EVO && !au.ease && Object.values(au.evo).some(v => v)) { au.evoEase(true); A.log('ease', {load: +ld.toFixed(2)}) }
   if (ld > LOAD_HI) { shed.ok = 0; shed.trips++; shed.last = w; au.voiceShed(4); A.log('shed', {load: +ld.toFixed(2), soft: au.voiceSoft()}) }
   else if (ld < LOAD_OK && au.voiceSoft() < 24) { if (++shed.ok >= 12) { shed.ok = 0; au.voiceUnshed(2) } }
   else shed.ok = 0 };
@@ -3816,7 +3817,7 @@ function keyboard(x, y, wk, hgt, lo, on, play, act, octs) {   // a hairline keyb
 }
 const rngBox = r => S.engine ? r === 3 ? [6.5, 90.25, 39, 22.4] : r === 4 ? [48.5, 90.25, 42, 22.4] : [6.5, 12.25 + r * 26, 186.5, 22.4] : [6.5, 12.25 + r * 31, 186.5, 26.6];   // (Build 73) four rows for BEDS and LEAD (their BASS), three for BASS
 /* the notes the BASS plays as it is set, counted from the root of the chord */
-function bassNotes(C) { if (!S.bass) return []; if (S.bass === 3) return [bassHome() - C.root]; if (S.bass === 1) return S.bmv ? [...new Set(C.mv.map(k => bassAt(C, k) - C.root))] : [0]; if (!S.bln) return [0, C.five, 12, C.ten].concat(C.sev === undefined ? [] : [C.sev]);
+function bassNotes(C) { if (!S.bass) return []; if (S.bass === 3) return [bassHome() - C.root]; if (S.bass === 1) return S.bmv ? [...new Set(C.mv.map(k => bassAt(C, k) - C.root))] : [0]; if (!S.bln) { const L = lanesNow(), mul = R.RATES[S.rate].mul, pb = Math.round(L.grid / mul), o = new Set(); for (let b = 0; b < 8; b++) for (const k of bassHits(L, mul, pb, b)) { const q = bassLine(b * pb + k, L, mul, pb, false); if (q) o.add(q.m - C.root) } return [...o] }   // (Build 76) FIFTHS as it is played on this groove: it used to light every note the line may choose from, one of which might never sound
   const L = lanesNow(), o = new Set(), g = L.grid === 12 ? 12 : 16; for (let n = 0; n < 4 * g; n++) { const q = bassWrit(n, L, 1, g, false); if (q) o.add(q.m - C.root) } return [...o] }
 function pgRange(L) {   // (Build 62, the menu law · 09-Range) three keyboards in rows; each names its octave (the menu frames the one in focus)
   const chord = chordNow(), lo = 12 * Math.floor(Math.min(...chord) / 12), playing = L.ev ? L.ev.midi - SHIFT[S.engine] : -1, four = S.engine !== 0, h = four ? 22.4 : 26.6, ty = four ? 4.2 : 6, kh = four ? 16.4 : 19.4, ky = four ? 3 : 3.6, bm = bassHear();
