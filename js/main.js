@@ -1733,7 +1733,7 @@ MM.tune = {own: true, byEng: true, init(r, sd) { r.bars = tuneOf(sd); r.mod = nu
     if (i < 0) return low === undefined ? null : {notes: [low], idx: P.indexOf(low), vel: .7, gate: L, pan: 0};
     const pb = barSteps(lanesNow()), x = b[i], line = x.length > 3, len = Math.min(x[2] * sq, line && !S.auto ? (lineOn() ? 512 : L - pos) : pb - pos % pb); let m = line ? lineNote(x, P) : tuneLine(b, i, P);   // (a note ends with its bar: it never hangs over the next chord — a written line on one held chord may hold on)
     const mi = r.mod ? r.mod.findIndex((x, q) => q % 2 === 0 && x === i) : -1, md = mi < 0 ? 0 : r.mod[mi + 1]; if (md) { const pcs = new Set(P.map(pcOf)); for (let k = 1; k < 13; k++) if (pcs.has(pcOf(m + k * md))) { m = bassFloor(fold(m + k * md)); break } }
-    const more = x[6] && x[6].length > 1 && !monoNow() ? x[6].slice(1).map(s => lineNote([x[0], s, x[2], 0, 0, , true], P)).filter(q => q !== m) : [];   // (Build 76) a chord written in a line of your own
+    const more = x[6] && x[6].length > 1 && !monoNow() ? [...new Set(x[6].slice(1).map(s => lineNote([x[0], s, x[2], 0, 0, , true], P)).filter(q => q !== m))] : [];   // (Build 76) a chord written in a line of your own   // (Build 77) each pitch once: two of its notes can lean onto the same chord tone, and that tone was struck twice
     return {notes: [m, ...more], idx: idxNear(m, P), vel: x[3] ? x[3] / 10 : pos ? (pos % 4 ? .8 : .9) : 1, cut: x[5], gate: Math.max(.4, len * Math.min(1.1, .55 + .09 * S.gate)), pan: S.engine === 0 ? 0 : S.engine === 1 ? .12 : 0, second: low === m ? undefined : low} } };
 
 /* PATTERN → COMPLEX: the machines in the order they are offered (families together), and what each one does in a line */
