@@ -185,16 +185,16 @@ function presence(c, au, at, eng) { const e = 1 - Math.pow(.86, c.steps || 1), b
      into the sky, once per repeat — further out and fainter each time — a pair of arcs either side, open at the top where the sign stands, never down into the
      water; the longer the echo, the further round. Each lands with its repeat */
   D.echo = (v, q, c, au) => { const x = v.ctx, {eT: T, eF: fb} = q.s, sy = sunY(c), w = (PI / 2 - .3) * Math.sqrt(cl(T / (1.125 * q.beat), .16, 1));
-    x.save(); x.beginPath(); x.rect(0, 0, W, HZ - 1); x.clip();
+    x.save(); x.beginPath(); x.rect(0, 22, W, HZ - 23); x.clip();   // (Build 77) the stage: under the top bar as well as over the horizon. With the sun high (COMPLEXITY 5 to 8) the rings ran up behind the wave box and the names
     for (let n = 0; n < 5; n++) { const e = echoHit(q, fb, n + 1), r = 64 + n * 13, go = () => { x.beginPath(); for (const sg of [-1, 1]) { const a0 = -PI / 2 + sg * .3; x.moveTo(160 + Math.cos(a0) * r, sy + Math.sin(a0) * r); x.arc(160, sy, r, a0, a0 + sg * w, sg < 0) } x.stroke() };
       pen(v, OR, 1, q.k * .62 * Math.pow(fb, n)); go(); if (e > .03) { pen(v, OR, 5.5, q.k * e * .32); go(); pen(v, tint(sm((e - .5) / .45)), 1.2 + 2 * e, q.k * e); go() } } x.restore() };
   /* (Build 75, Zac 12-24: REPEAT "too noisy, it's cutting through the waves, it's not working for me") the sun's own clock — its band of ticks, the time of the bar —
      lit in the slices of the bar: every slice fills again each time it goes round, as the sound does. Nothing on the water */
   F.repeat = (v, q, c, au) => { const x = v.ctx, {u, n} = slice(q), g = 1 - Math.pow(1 - u, 2.2), sy = sunY(c), half = PI / n * .84 * g;
-    x.save(); x.beginPath(); x.rect(0, 0, W, HZ - 1); x.clip();
+    x.save(); x.beginPath(); x.rect(0, 22, W, HZ - 23); x.clip();
     for (const [r, wd, f] of [[53.5, 3.4, 1], [61, 1, .5]]) { pen(v, OR, wd, q.k * f * tone(q.x, r > 55 ? 1 : 0) * (1 - .45 * u)); x.beginPath(); for (let k = 0; k < n; k++) { const a = -PI / 2 + k / n * TAU - half; x.moveTo(160 + Math.cos(a) * r, sy + Math.sin(a) * r); x.arc(160, sy, r, a, a + 2 * half) } x.stroke() }
     x.restore() };
-  const sky = (v, go) => { const x = v.ctx; x.save(); x.beginPath(); x.rect(0, 0, W, HZ - 1); x.clip(); go(); x.restore() };
+  const sky = (v, go) => { const x = v.ctx; x.save(); x.beginPath(); x.rect(0, 22, W, HZ - 23); x.clip(); go(); x.restore() };
   D.drive = (v, q, c) => sky(v, () => drive(v, q, c, 160, sunY(c), 1, [[69, 7, 24], [90, 8, 32]], .3));
   D.motion = (v, q, c) => sky(v, () => motion(v, q, 160, sunY(c), 1, [58, 74, 90], 22, .3));
   /* THE HORIZON IS A STRING (Build 73, Zac 12-22: "we need a whole new rework of octave jump ... reimagine that"; the small suns beside the sun are gone). Half a
