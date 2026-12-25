@@ -1168,6 +1168,16 @@ function cxSettle() { if (!S.cxOld) return; S.cxOld = false; octSettle(); swSett
   if (machOwn(id, ln.n) && (PT.motif || PT.rot)) S.accLock = true;   // (its groove lent the machine no accents then)
   if (P.length && machOwn(id, ln.n)) S.cx = cxHome(id, ln.n, barSteps(L));
   if (still) for (const k in mst) if (k === 'key') mst.key = ''; else delete mst[k] }   // (a machine not played yet still has no memory: asking what it is does not start it)
+/* (Build 77) THE COMPLEXITY A FACTORY ROW LOADS AT, for its card and THE RECIPE: a row kept before Build 75 on a machine that writes its own rhythm comes back
+   at the machine's HOME (cxSettle), and 19 of the 39 cards named the number kept instead (FULL CIRCLE said CX2 and plays at CX8). Found as cxSettle finds it,
+   on the row's own settings, and nothing of the running game stays changed */
+const facMemo = new Map();
+function facCx(f) { const di = R.DIRECTIONS[Math.max(0, R.dirIndex(f.dir))].id, id = f.was === 71 && f.dir === 'walk' && di === 'updown' ? 'walk' : di; if (f.cxv >= 75 || f.steps || !MM[id]) return f.cx;
+  const key = [id, f.seed, f.pat, f.rate, f.poly, f.pedal, f.eng, f.cx].join('|'); if (facMemo.has(key)) return facMemo.get(key);
+  const keep = {pattern: S.pattern, cx: S.cx, poly: S.poly, rate: S.rate, machSeed: S.machSeed, engine: S.engine, user: S.user, pedal: S.pedal}, km = JSON.stringify(mst), hk = homeMemo.k, hv = homeMemo.v; let v = f.cx;
+  try { Object.assign(S, {pattern: Math.max(0, R.PATTERNS.findIndex(p => p.id === f.pat)), cx: f.cx, poly: f.poly || 0, rate: f.rate, machSeed: f.seed || 1, engine: f.eng, user: false, pedal: f.pedal ? 1 : 0}); const L = lanesNow(), ln = L.lanes[0]; if (machOwn(id, ln.n)) v = cxHome(id, ln.n, barSteps(L)) }
+  catch (e) {} finally { Object.assign(S, keep); const o = JSON.parse(km); for (const q in mst) delete mst[q]; Object.assign(mst, o); homeMemo.k = hk; homeMemo.v = hv }
+  facMemo.set(key, v); return v }
 
 /* TURING — the true Turing Machine: a 16-bit loop as long as the figure; each step the bit leaving the loop comes back in. LOCKED it comes back as
    it was; DRIFT now and then flips it, and one flip ripples through a few neighbouring notes as it travels (a motif shifting, not a wrong note).
@@ -4025,7 +4035,7 @@ function pgSaves(L, t) {
 function facCard(i) { const f = FACTORY[i]; if (!f) return null; const pat = R.PATTERNS.find(p => p.id === f.pat), dir = R.DIRECTIONS[R.dirIndex(f.dir)], fx = [];
   for (const r of RACKKEYS) AU.RACKS[r].fx.forEach(x => { if (f.fx.some(([id]) => id === x.id)) fx.push(x.short) });
   return {name: f.name, info: {fac: true, e: f.eng, engine: AU.ENGINES[f.eng].name, sound: slotName(f.eng, f.snd), key: T.keyName(f.key, f.mode).split(' ')[0] + (f.mode ? 'm' : '') + ' · ' + (f.mode ? f.min : f.maj),
-    chords: [], feel: [dir ? dir.name : 'UP', lifeOf(f) ? 'LIFE ' + lifeOf(f) : '', pat && pat.id !== 'straight' ? pat.name : ''].filter(Boolean).join(' · '), level: 'CX' + f.cx + ' ' + R.LEVEL_NAMES[f.cx - 1], fx}} }
+    chords: [], feel: [dir ? dir.name : 'UP', lifeOf(f) ? 'LIFE ' + lifeOf(f) : '', pat && pat.id !== 'straight' ? pat.name : ''].filter(Boolean).join(' · '), level: 'CX' + facCx(f) + ' ' + R.LEVEL_NAMES[facCx(f) - 1], fx}} }
 /* (Build 60) lv: the preset's LEVEL in dB, set from a K-weighted loudness audit so they sit within a few dB of -14 LUFS (visible on SOUND, listed in its RECIPE) */
 /* the FACTORY ledger: its number (▶ = the one the randomizer dealt last, or you loaded), its name, its tempo range */
 /* OPEN RECIPE (Build 60, Zac 12-17: "here are all the tools visible that created them. And now you can make your own and save them right here"):
@@ -4035,7 +4045,7 @@ function recipeLines(i) { const f = FACTORY[i]; if (!f) return []; const dir = R
   for (const r of RACKKEYS) AU.RACKS[r].fx.forEach(x => { const w = f.fx.find(([id]) => id === x.id); if (w) fx.push(x.short + ' ' + fxToDial(x.id, w[1])) });
   const L = [['ENGINE', AU.ENGINES[f.eng].name + ' · ' + slotName(f.eng, f.snd)], ['ENGINE', f.mono ? 'VOICE MONO' : 'VOICE POLY'],
     ['SOUND', 'LEVEL ' + lvTxt(f.lv || 0)], ['SOUND', 'TONE ' + sh[0] + ' · PUNCH ' + sh[1]], ['SOUND', 'ATTACK ' + sh[2] + ' · TAIL ' + sh[3]], ['CHORDS', T.keyName(f.key, f.mode)], ['CHORDS', f.mode ? f.min : f.maj],
-    ['PATTERN', (f.steps ? 'USER' : pat ? pat.name : 'STRAIGHT') + ' · CX' + f.cx], ['PATTERN', R.RATES[f.rate].name + ' · GATE ' + Math.round(R.GATES[f.gate] * 100) + '%'],
+    ['PATTERN', (f.steps ? 'USER' : pat ? pat.name : 'STRAIGHT') + ' · CX' + facCx(f)], ['PATTERN', R.RATES[f.rate].name + ' · GATE ' + Math.round(R.GATES[f.gate] * 100) + '%'],
     ...(f.swing ? [['PATTERN', 'SWING ' + Math.round(R.SWINGS[f.swing] * 100) + '%']] : []),
     ...(f.plen > 1 ? [['PATTERN', 'LENGTH ' + f.plen + ' BARS']] : [])];   // (Build 69) only when they are on
   /* (Build 67 audit) each line is filed under the page that holds its tool and is short enough to be read whole: a machine's DRIFT under DIRECTION, SWING under PATTERN (the machine line was cut on 23 presets, losing its DRIFT; SWING sat under TEMPO) */
