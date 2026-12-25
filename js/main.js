@@ -17,6 +17,8 @@ addEventListener('error', e => { A.log('ERROR', (e.message || '') + ' @' + (e.fi
 addEventListener('unhandledrejection', e => { A.log('ERROR promise', String(e.reason && (e.reason.stack || e.reason)).slice(0, 300)); logFlush() });
 /* (Build 69) OWNER: the owner's tools (ratings, TEST, saving FACTORY and TEST edits) are on only where the app's shell or the staged preview says so, never by the page's address */
 const OWNER = (() => { try { return window.ARP_OWNER === true || !!(window.ArpNative && typeof window.ArpNative.owner === 'function' && window.ArpNative.owner() === true) } catch (e) { return false } })(); A.owner = OWNER;
+/* (Build 78, Zac 12-25) the build on the title and ABOUT says whose copy it is: D.78 is the developer's (his ratings, TEST and songs), B.78 every player's */
+const BUILD_TAG = (OWNER ? 'D.' : 'B.') + VERSION;
 const WHITE = [242, 242, 242], LIGHT = [154, 154, 154], MID = [122, 122, 122], DIM = [74, 74, 74], INK = RAMP[0];   // (Build 62) THE MENU LAW (Claude Design 12-17): text · label · muted · mark
 
 const hiCv = document.getElementById('hi');
@@ -4137,7 +4139,7 @@ function pgVisual() {
 function pgAbout() {
   const ctr = (t, y, c, sc, tr) => hi.text(t, PC, PY + y, {c, sc: sc || .61, track: tr == null ? .35 : tr, align: 'c'}), rule = y => hi.uline(PX + 6.5, PY + y, PX + PW - 6.5, PY + y, HAIR);
   logoMark(PC, PY + 10, 2.4);
-  ctr('ARPCADE', 19.5, WHITE, 1, 1.8); ctr('BUILD ' + VERSION, 29.5, LIGHT, .55, .9);
+  ctr('ARPCADE', 19.5, WHITE, 1, 1.8); ctr(BUILD_TAG, 29.5, LIGHT, .55, .9);
   ctr('CREATED + COMPOSED BY', 38, LIGHT, .55, .6); ctr('BAZOOKA ZAC', 45, WHITE, .714, .6);
   rule(56);   // (Zac 12-17: no heading and no "NOT MINE" — it said "yours" twice)
   ctr('ARPCADE IS AN INSTRUMENT.', 63, WHITE); ctr('WHAT YOU MAKE WITH IT IS YOURS.', 71, WHITE); ctr('PLAY IT AND USE IT HOWEVER YOU WANT.', 79, WHITE);
@@ -4485,7 +4487,7 @@ function drawBoot(t) {
   if (ph === 'wait' || ph === 'loading') { if (ph === 'wait' && Math.floor(t * 1.4) % 2 === 0) hi.text('PRESS ANY BUTTON', W / 2, H / 2 - 3.5, {c: MID, align: 'c', track: 2}); return }   // dead centre of the screen (Zac 12-15)
   if (t >= INTRO.title && ph === 'intro') S.boot.phase = 'title';   // the title, the tagline, PRESS START and the byline are all part of the home screen's own drawing (scenes.js HOME)
   // the build number, small, bottom centre under PRESS START, once the title has settled (Zac 12-15)
-  if (t >= SC.HOME_T.start) { hi.text('BUILD ' + VERSION, W / 2, 230, {c: MID, sc: .6, align: 'c', track: 1}) }
+  if (t >= SC.HOME_T.start) { hi.text(BUILD_TAG, W / 2, 230, {c: MID, sc: .6, align: 'c', track: 1}) }
 }
 
 /* ───────── the loop ───────── */
