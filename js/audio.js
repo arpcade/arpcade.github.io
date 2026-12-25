@@ -1168,8 +1168,8 @@ const HDIAL = {   // a shaping dial as a punch: the effect it brings, how much o
 // what a held effect asks for, from where its stick stands: {id, w: its level, c: a new effect's character, d: dials it leans on, turn: beats between its turns}
 function heldAsk(k, x, y, fxp, eng) { const u = -y, H = HDIAL[k], lift = id => HUP[id] ? HUP[id][eng] || 1 : 1;   // BASS thins its echoes and ducks them hardest, a pad's wash through on their own
   if (H) { const d = Object.assign({}, H.also); if (H.v) d[k] = H.v(x, fxp[k]); return {id: H.id, w: fxToWet(H.id, H.w(u)) * lift(H.id), c: PLUS[H.id] ? u : 0, d, turn: H.turn ? H.turn(x) : 0} }
-  if (k === 'rvrs' || k === 'half') return {id: k, w: 100 * (x < 0 ? 1 + .65 * x : 1), c: u, d: x > .06 ? {fade: 7 * x} : {}, turn: 0};   // (all of the sound at rest: left leaves more of it be, right fades each piece)
-  const s = HSIDE[k], d = {}, r = s && HREST[k] ? lim(fxp[s] - 5 + HREST[k], 0, 10) : s ? fxp[s] : 0; if (s && (Math.abs(u) > .04 || HREST[k])) d[s] = FXP_MAX[s] ? dstep(s, fxp[s], u) : stk(r, u, 0, 10); return {id: k, w: fxToWet(k, 100 * stk(HMID[k] || .72, x, HLOW[k] || .3)) * lift(k), c: PLUS[k] ? u : 0, d, turn: 0} }
+  if (k === 'rvrs' || k === 'half') return {id: k, w: 100 * (x < 0 ? 1 + .65 * x : 1), c: u, d: x > .06 ? {fade: 7 * x} : {}, turn: 0, f: stk(.5, x, .15), l: 1};   // (all of the sound at rest: left leaves more of it be, right fades each piece)
+  const s = HSIDE[k], d = {}, r = s && HREST[k] ? lim(fxp[s] - 5 + HREST[k], 0, 10) : s ? fxp[s] : 0; if (s && (Math.abs(u) > .04 || HREST[k])) d[s] = FXP_MAX[s] ? dstep(s, fxp[s], u) : stk(r, u, 0, 10); return {id: k, w: fxToWet(k, 100 * stk(HMID[k] || .72, x, HLOW[k] || .3)) * lift(k), c: PLUS[k] ? u : 0, d, turn: 0, f: stk(.5, x, .15), l: lift(k)} }   // (Build 78) f: at least this share of the way from the effect's own dial to 100 (heldW)
 const canHold = k => k !== 'djf' && k !== 'rpt' && !!KIND[k];   // (FILTER and REPEAT are punches of their own already)
 
 // the bars planned around a moment: the one it is in, and the next when it is known
@@ -1180,14 +1180,18 @@ Audio.prototype.evoRow = function (u, P, t) { const e = this.evo[u] / 100, loop 
 // an effect's level at a moment: the dial's, raised by EVOLUTION, or a held punch's when that is more
 Audio.prototype.lvAt = function (id, t, still) { const b = this.wets[id], u = KIND[id]; let w = b; const P = this.evo[u] > 0 && !still ? this.planAt(t) : null;
   if (P) { const v = this.evoRow(u, P, t)[KINDS[u].fx.indexOf(id)]; if (v) { const d0 = Math.abs(fxToDial(id, b)), sg = id !== 'djf' ? 1 : b ? Math.sign(b) : v < 0 ? 1 : -1, x = fxToWet(id, sg * (d0 + (100 - d0) * Math.abs(v))); if (Math.abs(x) > Math.abs(w)) w = x } }
-  for (const k in this.held) { const h = this.held[k]; if (h.q.id === id && t >= h.a - 1e-6 && t < h.b - 1e-6) { if (h.q.turn > 1 && this.plan && modn(Math.floor((t - h.a) * this.bpm / 60 + 1e-3), h.q.turn) !== 0) continue; if (Math.abs(h.q.w) > Math.abs(w) || id === 'djf') w = h.q.w } } return w };
+  for (const k in this.held) { const h = this.held[k]; if (h.q.id === id && t >= h.a - 1e-6 && t < h.b - 1e-6) { if (h.q.turn > 1 && this.plan && modn(Math.floor((t - h.a) * this.bpm / 60 + 1e-3), h.q.turn) !== 0) continue; const hw = heldW(this, h.q); if (Math.abs(hw) > Math.abs(w) || id === 'djf') w = hw } } return w };
 // a shaping dial at a moment, the same way
 Audio.prototype.dlAt = function (k, t) { const u = KIND[k], P = this.evo[u] > 0 ? this.planAt(t) : null; let v = this.fxp[k]; if (P) v = evoDial(k, v, this.evo[u] / 100, modn(P.no, this.evoLoop || EVO_LOOP) * 4 + this.beatAt(P, t) - P.no * 4, this.evoLoop || EVO_LOOP);
   for (const q in this.held) { const h = this.held[q]; if (k in h.q.d && t >= h.a - 1e-6 && t < h.b - 1e-6) v = h.q.d[k] } return v };
 Audio.prototype.dlNow = function (k) { return this.dl[k] && this.plan ? this.dlAt(k, this.plan.t0 + .001) : this.fxp[k] };   // (the bar REPEAT is being planned for)
+/* (Build 78, Zac 12-25: "a punch always lifts its effect at least halfway from its dial to 100") a punch raised its effect to a level of its own (60 to 75 on the dial), so on a dial at or
+   above that the button lit and nothing changed: with every dial at 80, 21 of the 28 did nothing. Now it goes at least halfway from the dial to the top with the stick at rest (all the way right
+   up, a little at its left): on a low dial its own level is the more, as it always was */
+const heldW = (au, q) => q.f === undefined ? q.w : Math.max(q.w, fxToWet(q.id, (d => d + (100 - d) * q.f * Math.min(1, q.l))(Math.abs(fxToDial(q.id, au.wets[q.id] || 0)))));   // (an echo a sound thins goes that much less of the way)
 const heldOn = (au, id, t) => Object.keys(au.held).some(k => au.held[k].q.id === id && au.held[k].b > t), heldDl = (au, d, t) => Object.keys(au.held).some(k => d in au.held[k].q.d && au.held[k].b > t);
 // the most an effect can reach as things stand: BITCRUSH's depth and an echo's return stay at that, and the level moves underneath
-Audio.prototype.lvTop = function (id, t) { const b = Math.abs(this.wets[id]), e = this.evo[KIND[id]] / 100; let X = b; if (e > 0 && this.plans.length) { const d0 = fxToDial(id, b); X = Math.max(X, fxToWet(id, d0 + (100 - d0) * EVO_TOP(e) * EVO_K[id])) } for (const k in this.held) { const h = this.held[k]; if (h.q.id === id && h.b > t) X = Math.max(X, Math.abs(h.q.w)) } return X };
+Audio.prototype.lvTop = function (id, t) { const b = Math.abs(this.wets[id]), e = this.evo[KIND[id]] / 100; let X = b; if (e > 0 && this.plans.length) { const d0 = fxToDial(id, b); X = Math.max(X, fxToWet(id, d0 + (100 - d0) * EVO_TOP(e) * EVO_K[id])) } for (const k in this.held) { const h = this.held[k]; if (h.q.id === id && h.b > t) X = Math.max(X, Math.abs(heldW(this, h.q))) } return X };
 const plusPar = (au, u, n) => { const s = au.fx[u + '+'], q = s && s.node; return q ? q.parameters.get(n) : null };
 /* (Build 77) HOW LONG A NEW ECHO OR HALL GOES ON BY ITSELF once its level is down, in seconds: its place in the line is kept that long. It was 6 s for the echoes and 9 for the halls whatever the
    dials said, so a long FEEDBACK, TIME or SIZE was cut off in the middle. Measured on the processors, from the level reaching 0 until nothing is left (-94 dB), plus the six seconds one then takes to
