@@ -1267,7 +1267,8 @@ Audio.prototype.dlList = function (k, v) { const fx = this.fx, m = this.fxm({[k]
   else if (k === 'etime') r = [[pp('dly', 'time'), ETIME[v], 1]];
   else if (k === 'efb') r = [[fx.delay.fb.gain, m.efb(.3 + .3 * Math.min(1, X('delay')), v, LOOP_TOP)], [fx.ping.fl.gain, m.efb(.4 + .25 * Math.min(1, X('ping')), v, LOOP_TOP)], [fx.ping.fr.gain, m.efb(.4 + .25 * Math.min(1, X('ping')), v, LOOP_TOP)], [pp('dly', 'fb'), m.efb(.5, v), 1]];   // (Build 77) a thrown echo's lift stays out of what goes round (see lvOn)
   else if (k === 'vsize') r = [[np('verb', 'size'), (2.4 + 2 * X('verb')) * m.vsize], [pp('rvb', 'size'), m.vsize, 1]];
-  else if (k === 'vtone') r = [[np('verb', 'damp'), lim(5200 * m.vtone, 800, 16000)], [pp('rvb', 'damp'), lim(5200 * m.vtone, 800, 16000), 1]];
+  /* (Build 78) REVERB's TONE at 10 opens the halls to 20.8 kHz, where it stopped at 16 (9 and 10 sounded the same); 9 and below are as they were */
+  else if (k === 'vtone') r = [[np('verb', 'damp'), lim(5200 * m.vtone, 800, 20800)], [pp('rvb', 'damp'), lim(5200 * m.vtone, 800, 20800), 1]];
   else if (k === 'vpre') r = [[np('verb', 'pre'), m.vpre], [pp('rvb', 'pre'), m.vpre, 1]];
   return r.filter(q => q[0]) };
 const DL_JUMP = {slice: 1, fade: 1, every: 1, etime: 1, vpre: 1};

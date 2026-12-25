@@ -535,7 +535,7 @@ function dsp() {
      wash. Inside it: every line drifts slowly (a lush, never-metallic tail) and a damping filter per line lets the highs die first, as in a real
      room. 'size' is the decay time (RT60, seconds); 'damp' the frequency where the tail starts losing its top. */
   class ArpVerb extends AudioWorkletProcessor {
-    static get parameterDescriptors() { return [{name: 'size', defaultValue: 2.6, minValue: .3, maxValue: 12, automationRate: 'k-rate'}, {name: 'damp', defaultValue: 5200, minValue: 800, maxValue: 16000, automationRate: 'k-rate'}, {name: 'pre', defaultValue: .021, minValue: 0, maxValue: .085, automationRate: 'k-rate'}] }   // (Build 69) pre: REVERB's PRE-DELAY, in seconds
+    static get parameterDescriptors() { return [{name: 'size', defaultValue: 2.6, minValue: .3, maxValue: 12, automationRate: 'k-rate'}, {name: 'damp', defaultValue: 5200, minValue: 800, maxValue: 20800, automationRate: 'k-rate'} /* (Build 78) TONE 10 */, {name: 'pre', defaultValue: .021, minValue: 0, maxValue: .085, automationRate: 'k-rate'}] }   // (Build 69) pre: REVERB's PRE-DELAY, in seconds
     constructor(opt) { super(); const po = (opt && opt.processorOptions) || {}, k = sampleRate / 48000; this.end = po.endFrame || 0;
       this.len = [1531, 1847, 2087, 2341, 2633, 2903, 3209, 3541].map(v => Math.round(v * k)); this.line = this.len.map(n => pool(n + 200)); this.w = 0; this.lp = new Float32Array(8);
       this.ph = this.len.map((_, i) => i * 1.7); this.rate = [.13, .21, .29, .37, .47, .61, .79, 1.03]; this.dep = 7 * k;
