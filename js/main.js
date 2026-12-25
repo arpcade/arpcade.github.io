@@ -2174,12 +2174,6 @@ function schedule() {
   { const sg = patSig(), was = patKey; if (sg !== was) { patKey = sg; if (was && !(arc.on && S.screen === 'arcade') && clockKey && +clockKey.split('/')[2] === S.bpm) { const i = stepLog.findIndex(e => e.t >= now + .03 && e.nt !== undefined);   // (Build 72) see patSig (a new TEMPO keeps its own pivot, below)
     if (i >= 0) { const e = stepLog[i]; au.dropFrom(e.t - 1e-4); stepBack(i); if (autoRun()) S.slot = clamp(e.slot, 0, S.slots.length - 1);
       for (let k = events.length - 1; k >= 0; k--) if (events[k].t >= e.t - 1e-4) events.splice(k, 1); for (let k = barTimes.length - 1; k >= 0; k--) if (barTimes[k] >= e.t - 1e-4) barTimes.splice(k, 1) } } } }
-  // a stall (device busy) must never be "caught up" by firing every missed note at once — skip ahead cleanly instead
-  if (nextT < now - .03) { const missed = Math.ceil((now - nextT) / step); diag.skipped += missed; let lineT = -1;
-    /* (Build 67 audit) a bar line among the skipped steps still counts — the chords step on, the bar is numbered and planned (it was passed over, and the chords ran a bar late from then on) */
-    for (let s = stepNo; s < stepNo + missed; s++) if (s % perBar === 0) { if (autoRun() && barNo > 0 && ++chordBars >= barsOf(S.slot)) { chordBars = 0; S.slot = (S.slot + 1) % S.slots.length } lineT = nextT + (s - stepNo) * step; barNo++; barTimes.push(lineT); barPk = {n: s, i: picker.i, walk: picker.walk, seed: picker.seed, bag: picker.bag && picker.bag.slice()}; if (arc.on) arc.bars.push({t: lineT, len: perBar * step, n: barNo}) }
-    if (lineT >= 0) au.bar(lineT, perBar * step, step, 60 / S.bpm / au.tapeSpeed() / (grid === 12 ? 3 : 2), swing > .5, tick, barNo - 1);
-    stepNo += missed; nextT += missed * step }
   /* ONE CLOCK (2.26.1, Zac 12-15: "I switch RATE to HALF mid beat, and now the beat sounds off BPM"): the drums' sixteenths are the master clock
      (it runs even with the drums off). When RATE, the groove's grid or the tempo changes, the arp's next step is moved onto that clock: the
      first step of the new length that falls on the master grid counted from the current bar line — so the two can never drift apart. */
@@ -2191,6 +2185,13 @@ function schedule() {
       if (r0 !== S.rate || g0 !== grid) { const bar = drumT - (drumNo % clockGrid) * clockTick, nd = Math.ceil((drumT - bar) / tick - 1e-6); drumNo = nd; drumT = bar + nd * tick;
         let n = Math.ceil((nextT - bar) / step - 1e-6); nextT = bar + n * step; while (n < 0) n += perBar; stepNo = n } }
     clockKey = key; clockTick = tick; clockGrid = grid }
+  // a stall (device busy) must never be "caught up" by firing every missed note at once — skip ahead cleanly instead
+  /* (Build 77) judged by when the step SOUNDS, its swing counted (a press that planned a swung note again put it back at its straight place, already past: taken for a stall, the note was skipped) — and after ONE CLOCK above, so a late pass that also sees a new tempo, grid or RATE skips on the new grid (it skipped on the old one with the new step length: arp and drums stayed a fraction of a step apart until the next STOP) */
+  if (nextT + arpSwing(stepNo * mul, swing, tick, L) < now - .03) { const missed = Math.ceil((now - nextT) / step); diag.skipped += missed; let lineT = -1;
+    /* (Build 67 audit) a bar line among the skipped steps still counts — the chords step on, the bar is numbered and planned (it was passed over, and the chords ran a bar late from then on) */
+    for (let s = stepNo; s < stepNo + missed; s++) if (s % perBar === 0) { if (autoRun() && barNo > 0 && ++chordBars >= barsOf(S.slot)) { chordBars = 0; S.slot = (S.slot + 1) % S.slots.length } lineT = nextT + (s - stepNo) * step; barNo++; barTimes.push(lineT); barPk = {n: s, i: picker.i, walk: picker.walk, seed: picker.seed, bag: picker.bag && picker.bag.slice()}; if (arc.on) arc.bars.push({t: lineT, len: perBar * step, n: barNo}) }
+    if (lineT >= 0) au.bar(lineT, perBar * step, step, 60 / S.bpm / au.tapeSpeed() / (grid === 12 ? 3 : 2), swing > .5, tick, barNo - 1);
+    stepNo += missed; nextT += missed * step }
   let P = pool(), order = drawnOrder(); const shape = shapeNow();
   if (strAt !== chordSig() || strAu !== au.ac) tuneStr(au.now());   // (Build 76) STRINGS rings the chord there is
   au.earSet(PUNCHKEYS.some(k => { const f = S.punchMap[k]; return f !== 'rpt' && AU.KIND[f] === 'stt' }));   // (Build 76) a button that turns the last beats round has to have heard them
