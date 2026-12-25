@@ -4454,7 +4454,7 @@ function drawFrame() {
      their picture, so the screen has nothing new to show): 30 pictures a second. A note, a bar line, a press, a glitch or a message is drawn on its own frame,
      at once, so nothing that answers the music or a button ever waits. ARCADE, the menus and BASS and LEAD playing stay at 60 */
   /* (Build 76, Zac 12-24: the pads' waves "look a little bit stuttered or sluggish") not the PADS world any more: its sea never stops moving, and at 30 a second, with an extra picture on
-     every note, it moved unevenly. It is drawn on every frame now, and its sea costs a third of what it did. BASS and LEAD at rest keep to 30 */
+     every note, it moved unevenly. It is drawn on every frame now. BASS and LEAD at rest keep to 30 */
   { const calm = S.screen === 'play' && S.engine !== 1 && !S.playing, now = hits[0].fresh || hits[1].fresh || hits[2].fresh || barFresh || inN !== inSeen || t - S.glitchT0 < S.glitchLen || t < S.toastUntil;
     restN ^= 1; if (calm && !now && restN && !A.punchArt.live(au, at)) return; inSeen = inN }
   const E0 = AU.shaped(S.engine, sndB(), shapeNow(), ((labPage() || slotLab(S.engine, S.sound[S.engine])) || {}).env), energy = clamp(1 - (E0.a - .01) / .3, .35, 1);

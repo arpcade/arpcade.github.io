@@ -196,7 +196,7 @@ function buildChord(rootPc, qualityIndex, base) {
    The progressions are the standard ones taught and used everywhere, written in Roman numerals so they work in any key. Every chord of every
    progression is checked (tests/progressions_test.js) to lie inside the scale it belongs to — the key's own major or natural minor, or, where a
    progression names it, the harmonic minor (its major V) or the dorian (its major IV). */
-/* (Build 69) the bones: eight to a scale, each called what musicians call it (its numerals where it has no other name); the two twelve-bar forms and the line cliché name the notes they add to the key */
+/* (Build 69) the bones: nine to a scale, each called what musicians call it (its numerals where it has no other name); the two twelve-bar forms and the line cliché name the notes they add to the key */
 const SCALES = {major: [0, 2, 4, 5, 7, 9, 11], minor: [0, 2, 3, 5, 7, 8, 10], harmonic: [0, 2, 3, 5, 7, 8, 11], dorian: [0, 2, 3, 5, 7, 9, 10], minorV: [0, 2, 3, 5, 7, 8, 10, 11],
   twelveBar: [0, 2, 3, 4, 5, 7, 9, 10, 11], minorTwelveBar: [0, 2, 3, 5, 6, 7, 8, 10, 11], cliche: [0, 2, 3, 5, 7, 8, 9, 10, 11]};   // (Build 69) major + the ♭3 and ♭7 of IV7 and I7 · minor + the ♭5 of VI7 and the leading tone of V7 · minor + the falling 7, ♭7 and 6
 const MODES = ['MAJOR', 'MINOR'];
