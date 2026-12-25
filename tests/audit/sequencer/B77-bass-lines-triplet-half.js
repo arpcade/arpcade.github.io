@@ -1,0 +1,10 @@
+(async () => { try { const G = ARP.game, S = G.S, RA = ARP.arp, tap = k => { G.press(k); G.release(k) }, keep = G.capture(); if (S.screen === 'boot') G.enterPlay(); if (S.playing) tap('select');
+  /* (Build 77) OCTAVES, WALK, DUB and PULSE are written in eighths and play the same line at every RATE: on TRIPLET at HALF the arp steps past every second swung eighth, and those notes were never played (WALK two notes a bar) */
+  const bad = [], seen = []; try { G.applyFactory(G.factory[0]); if (S.playing) tap('select'); Object.assign(S, {engine: 2, auto: false, src: 0, plen: 1, chance: 0, poly: 0, swing: 0, user: false, bpm: 120, key: 9, mode: 1, slots: [[57, 60, 64]], orders: [[]], slot: 0, cbars: [1], bass: 2, cx: 4});
+    const line = rate => { S.rate = rate; const L = G.bass.lanes(), mul = RA.RATES[rate].mul, perBar = Math.round(L.grid / mul), tick = 60 / S.bpm / (L.grid === 12 ? 3 : 4), o = []; let st = null;
+      for (let n = 0; n < 4 * perBar; n++) st = G.bass.step(n, n * tick * mul, L, mul, perBar, tick, st, () => true, (m, v, d, hold, dt) => o.push((n * mul + (dt || 0) / tick).toFixed(2) + ':' + m + ':' + (d / tick).toFixed(2))); return o };
+    for (const id of RA.PATTERNS.map(p => p.id)) { S.pattern = RA.PATTERNS.findIndex(p => p.id === id); for (const bl of [1, 2, 3, 4]) { S.bln = bl; const full = line(1), half = line(0), dbl = line(2), nm = ['', 'OCTAVES', 'WALK', 'DUB', 'PULSE'][bl];
+        if (id === 'triplet') seen.push(nm + ' ' + half.length + ' of ' + full.length); if (half.join(' ') !== full.join(' ')) bad.push(id + ' ' + nm + ' at HALF plays ' + half.length + ' of the ' + full.length + ' notes it plays at NORMAL'); if (dbl.join(' ') !== full.join(' ')) bad.push(id + ' ' + nm + ' at DOUBLE differs from NORMAL') } }
+  } finally { G.loadPatch(keep) }
+  return (bad.length ? 'FAIL ' : 'ok ') + 'B77 the four written bass lines play the same notes at HALF, NORMAL and DOUBLE on every groove (TRIPLET at HALF, four bars: ' + seen.join(' · ') + ')' + (bad.length ? ': ' + bad.slice(0, 8).join(' · ') : '')
+} catch (e) { return 'FAIL B77 bass-lines-triplet-half threw: ' + String(e && e.message || e).slice(0, 160) } })()
