@@ -20,6 +20,10 @@ if [ "$1" = store ]; then sed '/android.permission.INTERNET/d' AndroidManifest.x
 # the game, exactly as the website ships it (minus web-only extras)
 cp ../index.html ../manifest.webmanifest build/assets/www/
 cp -R ../js build/assets/www/js
+# (Build 76) the owner's build only: his private pack of saves, if there is one, goes in beside the game. It lives outside the repo and never enters a plain or store build
+PACK=${ARP_PACK:-$HOME/Documents/Arpcade-private/pack.js}
+if $OWN && [ -f "$PACK" ]; then cp "$PACK" build/assets/www/js/pack.js; sed -i '' 's|<script src="js/main.js"></script>|<script src="js/pack.js"></script><script src="js/main.js"></script>|' build/assets/www/index.html; grep -q 'js/pack.js' build/assets/www/index.html || exit 1; fi
+if ! $OWN && { [ -f build/assets/www/js/pack.js ] || grep -q 'js/pack.js' build/assets/www/index.html; }; then echo "a private pack in a public build: stopped"; exit 1; fi
 mkdir build/assets/www/img; for f in device.jpg logo-mark.svg favicon-32.png icon-192.png icon-512.png; do cp ../img/$f build/assets/www/img/; done
 $BT/aapt2 compile --dir res -o build/res/res.zip
 $BT/aapt2 link $DBG -I $JAR --manifest build/AndroidManifest.xml -A build/assets build/res/res.zip --java build/gen -o build/base.apk --min-sdk-version 24 --target-sdk-version 36

@@ -8,3 +8,5 @@ AUDIT_BRIEF.md
 scripts/local.env
 # a bare run of scripts/artifact_stage.py stages here
 .artifact/
+# the owner's private pack of saves never enters this repo (Build 76)
+js/pack.js

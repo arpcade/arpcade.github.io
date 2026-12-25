@@ -30,6 +30,11 @@ say(/VERSION = 'arpcade-\d+'/.test(sw) && FILES.length > 10, 'sw.js names its re
 { const re = new RegExp('game ?' + 'boy', 'i'), where = ['index.html', 'privacy.html', 'README.md', 'manifest.webmanifest'].concat(walk('js'), walk('scripts'), walk('tests'), walk('android'), walk('ios')).filter(f => /\.(html|js|mjs|json|md|sh|py|java|xml|swift|plist|pbxproj|txt|webmanifest|gradle|kt)$/.test(f) && has(f)), hit = where.filter(f => re.test(rd(f)));
   say(!hit.length && where.length > 30, 'the handheld is never called by another maker\'s name (' + where.length + ' files read)', 'another maker\'s handheld is named in: ' + hit.join(', ')) }
 
+/* the owner's pack of saves (js/pack.js) stays private: not tracked, not named by the page or the offline list, never written into the source */
+{ const git = cp.spawnSync('git', ['ls-files'], {cwd: ROOT, encoding: 'utf8'}).stdout.split('\n'), named = ['index.html', 'sw.js'].filter(f => rd(f).includes('pack.js')), set = walk('js').filter(f => /ARP_PACK\s*=[^=]/.test(rd(f)));
+  say(!git.some(f => /(^|\/)pack\.js$/.test(f)) && !has('js/pack.js') && !named.length && !set.length && rd('.gitignore').includes('js/pack.js'), 'the owner\'s pack of saves is nowhere in this repo', 'the owner\'s pack of saves is in the public repo: ' + named.concat(set).join(', '));
+  say(/if \$OWN && \[ -f "\$PACK" \]/.test(rd('android/build.sh')) && rd('android/build.sh').includes('a private pack in a public build: stopped'), 'android/build.sh knows the pack belongs to the owner\'s build only', 'android/build.sh lost its pack guard') }
+
 /* the platform's own guards */
 say(/rel="icon"/.test(rd('privacy.html')), 'privacy.html names its icon', 'privacy.html has no icon link (the browser would ask the site for /favicon.ico)');
 { const cfg = (rd('android/AndroidManifest.xml').match(/configChanges="([^"]*)"/) || [])[1] || '', miss = ['fontScale', 'locale', 'layoutDirection', 'colorMode', 'assetsPaths'].filter(k => !cfg.split('|').includes(k));

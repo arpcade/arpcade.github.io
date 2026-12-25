@@ -5,14 +5,14 @@ plus the scripts and the images it loads, at the same relative paths. No service
 when registering fails) and no web manifest. The staged folder is republished after every release, so the artifact always matches
 arpcade.github.io and the apps.
 
-  python3 scripts/artifact_stage.py OUT_DIR      → OUT_DIR/index.html, OUT_DIR/js/*.js, OUT_DIR/img/…, and OUT_DIR/files.txt (the published paths)
+  python3 scripts/artifact_stage.py OUT_DIR [--pack FILE]      → OUT_DIR/index.html, OUT_DIR/js/*.js, OUT_DIR/img/…, and OUT_DIR/files.txt (the published paths)
 """
 import os, re, shutil, sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 IMAGES = ['img/device.jpg', 'img/logo-mark.svg', 'img/favicon-32.png', 'img/apple-touch-icon.png']
 
-def main(out):
+def main(out, pack=None):
     src = open(os.path.join(ROOT, 'index.html'), encoding='utf-8').read()
     head = src[src.index('<head>') + len('<head>'):src.index('</head>')]
     body = src[src.index('<body>') + len('<body>'):src.rindex('</body>')]
@@ -67,6 +67,8 @@ def main(out):
              ' db.doc("tests/zac").get().then(s => { if (s && s.exists && window.ARP && window.ARP.testEditsMerge) window.ARP.testEditsMerge((s.data() || {}).edits); teReady = true }, () => { teReady = true }) })()</script>\n')
     # (Build 69) the staged preview is the owner's: his ratings and TEST are on there, and nowhere on the website (set before the game's scripts run)
     body = '<script>window.ARP_OWNER = true;</script>\n' + body
+    if pack:
+        tag = '<script src="js/main.js"></script>'; assert body.count(tag) == 1; body = body.replace(tag, '<script src="js/pack.js"></script>\n' + tag)
     page = head.strip() + '\n' + body.strip() + '\n'
     assert page.lstrip().startswith('<meta name="viewport"') or '<title>' in page[:8000], 'the title must sit in the first 8 KB'
     # (Build 67 audit) only a folder this script staged before (it holds files.txt, index.html and js/) or an empty one is cleared: a mistyped OUT_DIR must never cost a real folder
@@ -79,6 +81,9 @@ def main(out):
     for f in sorted(os.listdir(os.path.join(ROOT, 'js'))):
         if f.endswith('.js'):
             shutil.copy(os.path.join(ROOT, 'js', f), os.path.join(out, 'js', f)); files.append('js/' + f)
+    # (Build 76) --pack FILE: the owner's private pack of saves (a script kept outside this repo) goes in beside the game. Only ever for a preview nobody else can open
+    if pack:
+        shutil.copy(pack, os.path.join(out, 'js', 'pack.js')); files.append('js/pack.js')
     for f in IMAGES:
         shutil.copy(os.path.join(ROOT, f), os.path.join(out, f)); files.append(f)
     for f in files:   # every file the page asks for must be staged
@@ -89,4 +94,6 @@ def main(out):
     print('staged', len(files), 'files in', out)
 
 if __name__ == '__main__':
-    main(sys.argv[1] if len(sys.argv) > 1 else os.path.join(ROOT, '.artifact'))
+    a = sys.argv[1:]; pk = None
+    if '--pack' in a: i = a.index('--pack'); pk = a[i + 1]; del a[i:i + 2]
+    main(a[0] if a else os.path.join(ROOT, '.artifact'), pk)

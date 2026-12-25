@@ -132,7 +132,7 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
-			shellScript = "# the game, exactly as the website ships it (minus web-only extras), into the app as its www folder\nset -e\nDEST=\"$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH/www\"\nrm -rf \"$DEST\"; mkdir -p \"$DEST/img\"\ncp \"$SRCROOT/../index.html\" \"$SRCROOT/../manifest.webmanifest\" \"$DEST/\"\ncp -R \"$SRCROOT/../js\" \"$DEST/js\"\nfor f in device.jpg logo-mark.svg favicon-32.png icon-192.png icon-512.png apple-touch-icon.png; do cp \"$SRCROOT/../img/$f\" \"$DEST/img/\"; done\n";
+			shellScript = "# the game, exactly as the website ships it (minus web-only extras), into the app as its www folder\nset -e\nDEST=\"$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH/www\"\nrm -rf \"$DEST\"; mkdir -p \"$DEST/img\"\ncp \"$SRCROOT/../index.html\" \"$SRCROOT/../manifest.webmanifest\" \"$DEST/\"\ncp -R \"$SRCROOT/../js\" \"$DEST/js\"\nfor f in device.jpg logo-mark.svg favicon-32.png icon-192.png icon-512.png apple-touch-icon.png; do cp \"$SRCROOT/../img/$f\" \"$DEST/img/\"; done\n# (Build 76) the owner's build only: his private pack of saves, kept outside the repo, goes in beside the game\nPACK=\"$HOME/Documents/Arpcade-private/pack.js\"\nif [ \"$ARP_OWNER\" = YES ] && [ -f \"$PACK\" ]; then cp \"$PACK\" \"$DEST/js/pack.js\"; sed -i '' 's|<script src=\"js/main.js\"></script>|<script src=\"js/pack.js\"></script><script src=\"js/main.js\"></script>|' \"$DEST/index.html\"; fi\n";
 		};
 /* End PBXShellScriptBuildPhase section */
 
