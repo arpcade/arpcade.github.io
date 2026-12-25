@@ -1,0 +1,17 @@
+[
+ {
+  "wait": 800
+ },
+ {
+  "eval": "(async()=>{const G=ARP.game,S=G.S,bad=[],w=ms=>new Promise(r=>setTimeout(r,ms)),tap=k=>{G.press(k);G.release(k)};\nif(S.screen==='boot')G.enterPlay();if(S.playing)tap('select');\ntry{/* (Build 78, Zac 12-25: \"offer the chords' own round\") EXPORT BARS left on ROUND is kept in the settings like the five lengths */\nS.exportBars=5;await w(2300);let o=null;try{o=JSON.parse(localStorage.getItem('arpcade.v1'))}catch(e){}if(!o||o.exportBars!==5)bad.push('the kept settings do not hold ROUND ('+(o&&o.exportBars)+')')}\ncatch(e){bad.push('threw '+String(e&&e.message||e).slice(0,100))}\nreturn (bad.length?'FAIL '+bad.join('; '):'ok')+' B78 EXPORT BARS on ROUND is kept in the settings'})()"
+ },
+ {
+  "reload": true
+ },
+ {
+  "wait": 900
+ },
+ {
+  "eval": "(async()=>{const G=ARP.game,S=G.S,bad=[],w=ms=>new Promise(r=>setTimeout(r,ms)),tap=k=>{G.press(k);G.release(k)};\nif(S.screen==='boot')G.enterPlay();if(S.playing)tap('select');\n/* the next start: BARS is still ROUND (with AUTO off the file is 16 bars until AUTO walks the chords again) */\nif(S.exportBars!==5)bad.push('after a restart BARS is back at '+S.exportBars+' (it was left on ROUND, 5)');\nS.exportBars=2;await w(2300);\nreturn (bad.length?'FAIL '+bad.join('; '):'ok')+' B78 EXPORT BARS stays on ROUND after a restart'})()"
+ }
+]
