@@ -1695,6 +1695,10 @@ const lineBars = s => s.split('|').map(b => b.split(' ').map(x => { const [y, c]
 function lineOk(s) { return typeof s === 'string' && s.length < 4000 && s.split('|').length <= 16 && s.split('|').every(b => b.split(' ').every(x => /^([0-9]|1[0-5])\.(-?[#b]?([1-9]|1\d|2[0-4])|(~-?([0-9]|[1-3]\d)){1,6})\.(\d{1,3})(\.[1-9])?(:[0-9+r/.]*)?$/.test(x) || (x === '-' && b === '-'))) ? s : '' }
 function lineSeed(s) { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619) >>> 0; return 1000 + h % 1000000000 }
 const lineOn = () => !!S.line && dirId() === 'tune' && S.machSeed === lineSeed(S.line);
+/* (Build 77) A LINE OF YOUR OWN AWAY FROM TUNE: its pattern number is far past 99, another machine played that number, VARIATION printed all of its digits, and one touch
+   lost it for good. Turned away from TUNE on YOURS, the number becomes the one VARIATION counts it as (1 to 99); back on TUNE that number is YOURS again */
+const lineNo = () => 1 + (lineSeed(S.line) - 1) % 99;
+function lineTurn() { if (!S.line) return; if (dirId() !== 'tune') { if (S.machSeed === lineSeed(S.line)) S.machSeed = lineNo() } else if (S.machSeed === lineNo()) S.machSeed = lineSeed(S.line) }
 const rootOf = c => { let r = null; try { r = T.nameChord(c, keyCtx()).root } catch (e) {} return r == null ? pcOf(Math.min(...c)) : r };
 /* a written line's note: in the key; over another chord than the first, a note that is leaned on (on a beat, or held) goes to the nearest note of that chord */
 function lineNote([pos, deg, len, , acc, , semi], P) { const c = chordNow().length ? chordNow() : P, pcs = new Set(c.map(pcOf)), bass = S.engine === 0, now = rootOf(c), first = notesOn() || !S.slots[0] || !S.slots[0].length ? now : rootOf(S.slots[0]), rt = bass ? now : first;
@@ -1756,7 +1760,7 @@ function lifeOf(f, id) { const c = v => Math.max(0, Math.min(10, v | 0)); if (f.
 const nSimple = () => R.DIRECTIONS.findIndex(d => MM[d.id]);   // the simple directions come first in the list
 const machName = id => (R.DIRECTIONS.find(d => d.id === id) || {}).name || '';
 /* ◀▶ on the play screen: the machines while one is driving, else the simple directions */
-function stepDir(d) { const L = R.DIRECTIONS.length, was = machOn(); S.dir = (S.dir + d + L) % L; S.chNew = true; if (!machOn()) S.dirSimple = S.dir; else if (!was) S.machLast = machOn(); mst.key = ''; figRestart() }   // (Build 66, Zac 12-18: combined) ◀▶ walks them all — the directions, then the machines — and round again
+function stepDir(d) { const L = R.DIRECTIONS.length, was = machOn(); S.dir = (S.dir + d + L) % L; lineTurn(); S.chNew = true; if (!machOn()) S.dirSimple = S.dir; else if (!was) S.machLast = machOn(); mst.key = ''; figRestart() }   // (Build 66, Zac 12-18: combined) ◀▶ walks them all — the directions, then the machines — and round again
 /* (Build 67 audit) THE PASS THAT IS SOUNDING, as the machine really plays it: from the machine's own copy at that pass's first step, with the true step numbers, the
    groove's hits, CHANCE's rests and DRIFT as it falls. One truth for the PATTERN page's steps and the DIRECTION page's figure — both used to play "a pass" from
    wherever the machine stood, numbered from 0, so the picture slid along with the playhead and showed neither a machine's own rests nor CHANCE's.
@@ -2332,7 +2336,7 @@ const pickOf = (n, count, get, put, box, more) => Object.assign({n, k: 'pick', c
 /* WHICH NOTE, ONE CHOOSER (Build 66, Zac 12-18: "please combine MACHINE and DIRECTION" · "so you open pattern. scroll over to GROOVE. select your
    groove. then down to MACHINE these are DIRECTION and MACHINE options"): all 34, the 9 directions then the 25 machines, (Build 69) on DIRECTION
    alone, as its header; a machine's VARIATION (1–99) beside DRIFT. */
-function pickDir(i) { S.chNew = true; if (i < nSimple()) { S.dir = i; S.dirSimple = i } else { if (!machOn()) S.dirSimple = S.dir; S.dir = i } mst.key = ''; figRestart() }   // (Build 72) a new direction or machine starts on the next bar line
+function pickDir(i) { S.chNew = true; if (i < nSimple()) { S.dir = i; S.dirSimple = i } else { if (!machOn()) S.dirSimple = S.dir; S.dir = i } lineTurn(); mst.key = ''; figRestart() }   // (Build 72) a new direction or machine starts on the next bar line
 const noteCtl = box => pickOf('DIRECTION', () => R.DIRECTIONS.length, () => S.dir, pickDir, box, {word: () => R.DIRECTIONS[S.dir].name});
 const varNow = () => machOn() ? S.machSeed : takeN();   // (Build 73) VARIATION plays on everything: a machine's pattern number, a direction's take
 const varCtl = box => pickOf('VARIATION', () => S.line && dirId() === 'tune' ? 100 : 99, () => lineOn() ? 99 : (varNow() - 1) % 99, i => { if (machOn()) S.machSeed = i === 99 ? lineSeed(S.line) : i + 1; else S.take = i + 1; S.chNew = true; mst.key = ''; figRestart() }, box);
