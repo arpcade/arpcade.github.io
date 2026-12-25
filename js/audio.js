@@ -1020,10 +1020,14 @@ Audio.prototype.setFx = function (k, v, force) { if (!(k in FXP_DEF) || (!force 
   else if (k === 'fres') for (const f of [fx.djf.lp, fx.djf.hp]) f.Q.setTargetAtTime(m.fres, t, .03);
   else if (k === 'wspd' || k === 'etime') this.rates();
   else if (k === 'mspd') { this.rates(); const P = this.plan; if (fx.trem.node && P) fx.trem.node.parameters.get('rate').setValueAtTime(m.mspd / P.pulse, t); else this.trem() }
-  else if (k === 'efb') { const xd = (this.wets.delay || 0) / 100, f = m.efb(.4 + .25 * (this.wets.ping || 0) / 100, v); if (xd) fx.delay.fb.gain.setTargetAtTime(m.efb(.3 + .3 * xd, v), t, .05); if (this.wets.ping) { fx.ping.fl.gain.setTargetAtTime(f, t, .05); fx.ping.fr.gain.setTargetAtTime(f, t, .05) } }
+  else if (k === 'efb') { const xd = (this.wets.delay || 0) / 100, f = m.efb(.4 + .25 * (this.wets.ping || 0) / 100, v, LOOP_TOP); if (xd) fx.delay.fb.gain.setTargetAtTime(m.efb(.3 + .3 * xd, v, LOOP_TOP), t, .05); if (this.wets.ping) { fx.ping.fl.gain.setTargetAtTime(f, t, .05); fx.ping.fr.gain.setTargetAtTime(f, t, .05) } }
   else if (k === 'vsize' || k === 'vtone' || k === 'vpre') { const n = fx.verb.node; if (n) { n.parameters.get('size').setTargetAtTime((2.4 + 2 * (this.wets.verb || 0) / 100) * m.vsize, t, .1); n.parameters.get('damp').setTargetAtTime(Math.max(800, Math.min(16000, 5200 * m.vtone)), t, .1); const pp = n.parameters.get('pre'); if (pp) pp.setValueAtTime(m.vpre, t) } }
   else if (this.wets.rpt > 0 && !this.rptHeld) { this.repeatOff(); this.repeat(this.wets.rpt) } };   // SLICE · FADE · EVERY: the bar that is playing is planned again
-Audio.prototype.fxm = function (o) { const p = o ? Object.assign({}, this.fxp, o) : this.fxp, e2 = (v, k) => Math.pow(2, (v - 5) / k); return {dtone: e2(p.dtone, 2.5), dcut: e2(p.dtone, p.dtone <= 5 ? 2.5 : 25 / 3), dtilt: (p.dtone - 5) / 5, fres: p.fres === 5 ? 3 : p.fres < 5 ? -3 + 1.2 * p.fres : 3 + 2.4 * (p.fres - 5), mspd: SPD[p.mspd] || 1, vsize: e2(p.vsize, 4), vtone: e2(p.vtone, 2.5), vpre: p.vpre <= 5 ? .0042 * p.vpre : .021 + .0128 * (p.vpre - 5), efb: (f0, v) => v === 5 ? f0 : v < 5 ? f0 * v / 5 : f0 + (.9 - f0) * (v - 5) / 5} };   // (Build 69) each dial's number as the sound reads it (at 5, or the middle: as designed)
+Audio.prototype.fxm = function (o) { const p = o ? Object.assign({}, this.fxp, o) : this.fxp, e2 = (v, k) => Math.pow(2, (v - 5) / k); return {dtone: e2(p.dtone, 2.5), dcut: e2(p.dtone, p.dtone <= 5 ? 2.5 : 25 / 3), dtilt: (p.dtone - 5) / 5, fres: p.fres === 5 ? 3 : p.fres < 5 ? -3 + 1.2 * p.fres : 3 + 2.4 * (p.fres - 5), mspd: SPD[p.mspd] || 1, vsize: e2(p.vsize, 4), vtone: e2(p.vtone, 2.5), vpre: p.vpre <= 5 ? .0042 * p.vpre : .021 + .0128 * (p.vpre - 5), efb: (f0, v, top) => { if (v === 5) return f0; if (v < 5) return f0 * v / 5; if (!top || v <= 7) return f0 + (.9 - f0) * (v - 5) / 5; const f7 = f0 + (.9 - f0) * .4; return f7 + (top - f7) * (v - 7) / 3 }} };   // (Build 69) each dial's number as the sound reads it (at 5, or the middle: as designed)
+/* (Build 77 audit) the most that goes round the old DELAY and PING PONG. Their loop's two filters lift a little at their corners (1.2 times, at 340 Hz and 2.5 kHz), so
+   with FEEDBACK at 9 a round came back as loud as it left and at 10 louder: the echoes never died, and grew by themselves. Up to 7 the dial is as it was; from there
+   it now runs to .8 at 10 (8, 9 and 10 still three lengths, each fading). The new echoes have no such filters and keep the whole range */
+const LOOP_TOP = .8;
 Audio.prototype.fxAll = function () { for (const k in this.fxp) if (this.fxp[k] !== FXP_DEF[k] && !RPT_DIALS.includes(k)) this.setFx(k, this.fxp[k], true) };   // (Build 69) a new graph takes the dials that are not as designed
 /* (Build 72, Zac 12-21: "make sure that it's all working properly") ...and now really does: setFx skips a dial that has not moved, so the new graph (a fresh sound
    engine, or the audio thread's effects arriving) kept RESONANCE, DRIVE's TONE, REVERB's TONE and PRE-DELAY at their defaults while their dials showed
@@ -1086,8 +1090,8 @@ Audio.prototype.setWet = function (id, w, hit) {   // (hit: a d-pad press on REP
       if (w > 0 && hit === 'dial' && !(w0 > 0) && this.punch(w, true, false, 0, true)) { after = this.rptRoll.until; this.rptLast = 0 }
       if (w > 0) this.repeat(w, after) } break;   // held: a punch, right on the beat (bounded by the level); otherwise the bar plan   // held: played by hand (a new level only re-cuts the slice if its length changes)   // re-planned for the bar that is playing (from the next grid step), so the dial answers at once
     case 'trem': mix(w ? 1 : 0, w ? 0 : 1); this.trem(); break;   // 10% = a gentle pulse, 100% = a full chop, never louder than dry
-    case 'delay': mix(x * .8, 1); if (s.fb) s.fb.gain.setTargetAtTime(this.fxm().efb(.3 + .3 * x, this.fxp.efb), t, .05); break;   // more dial = louder AND longer: 3 to 7 audible repeats
-    case 'ping': mix(x * .8, 1); if (s.fl) { const f = this.fxm().efb(.4 + .25 * x, this.fxp.efb); s.fl.gain.setTargetAtTime(f, t, .05); s.fr.gain.setTargetAtTime(f, t, .05) } break;   // (Build 69) x DELAY's FEEDBACK
+    case 'delay': mix(x * .8, 1); if (s.fb) s.fb.gain.setTargetAtTime(this.fxm().efb(.3 + .3 * x, this.fxp.efb, LOOP_TOP), t, .05); break;   // more dial = louder AND longer: 3 to 7 audible repeats
+    case 'ping': mix(x * .8, 1); if (s.fl) { const f = this.fxm().efb(.4 + .25 * x, this.fxp.efb, LOOP_TOP); s.fl.gain.setTargetAtTime(f, t, .05); s.fr.gain.setTargetAtTime(f, t, .05) } break;   // (Build 69) x DELAY's FEEDBACK
     case 'verb': mix(x * .9, 1 - x * .25); if (s.node) s.node.parameters.get('size').setTargetAtTime((2.4 + 2 * x) * this.fxm().vsize, t, .1); break;   // (Build 69) x REVERB's SIZE   // (2.30) more reverb = a bigger room, 2.4 s → 4.4 s
   }
 };
@@ -1192,8 +1196,8 @@ Audio.prototype.lvSet = function (id, w, at, tc) { const x = Math.abs(w) / 100, 
 // taken over from its dial (or its top has moved)
 Audio.prototype.lvOn = function (id, X) { const s = this.fx[id], t = this.ac.currentTime, L = this.lv[id] || (this.lv[id] = {any: false}), first = L.X === undefined; if (L.X === X) return; L.X = X; if (PLUS[id]) return; const x = X / 100, back = first && this.wets[id] ? .2 : .03, set = (p, v, at = t, tc = .02) => { if (p) { p.cancelScheduledValues(t); p.setTargetAtTime(v, at, tc) } };
   if (id === 'crush') { const bits = Math.round((16 - 13 * Math.pow(x, .55)) * 2) / 2; if (bits !== s.bits) { crushTo(s, crushCurve(bits), t < .05 || !s.on); s.bits = bits } }
-  else if (id === 'delay') { set(s.wet.gain, x * .8, t, back); set(s.fb.gain, this.fxm().efb(.3 + .3 * x, this.dl.efb ? this.dlAt('efb', t) : this.fxp.efb), t, .05) }
-  else if (id === 'ping') { set(s.wet.gain, x * .8, t, back); const f = this.fxm().efb(.4 + .25 * x, this.dl.efb ? this.dlAt('efb', t) : this.fxp.efb); set(s.fl.gain, f, t, .05); set(s.fr.gain, f, t, .05) }
+  else if (id === 'delay') { set(s.wet.gain, x * .8, t, back); set(s.fb.gain, this.fxm().efb(.3 + .3 * x, this.dl.efb ? this.dlAt('efb', t) : this.fxp.efb, LOOP_TOP), t, .05) }
+  else if (id === 'ping') { set(s.wet.gain, x * .8, t, back); const f = this.fxm().efb(.4 + .25 * x, this.dl.efb ? this.dlAt('efb', t) : this.fxp.efb, LOOP_TOP); set(s.fl.gain, f, t, .05); set(s.fr.gain, f, t, .05) }
   else if (id === 'verb') { set(s.wet.gain, x * .9, t, back); if (s.node) set(s.node.parameters.get('size'), (2.4 + 2 * x) * this.fxm({vsize: this.dl.vsize ? this.dlAt('vsize', t) : this.fxp.vsize}).vsize, t, .1) } };
 // let go: back to what the dial says
 Audio.prototype.lvOff = function (id) { if (!this.lv[id]) return; const t = this.ac.currentTime; for (const p of this.lvPars(id)) p.cancelScheduledValues(t); const L = this.lv[id]; delete this.lv[id]; if (PLUS[id] && L.c) { const c = plusPar(this, PLUS[id][0], 'c' + PLUS[id][1]); if (c) { c.cancelScheduledValues(t); c.setTargetAtTime(0, t, .05) } } this.setWet(id, this.wets[id], 'settle') };
@@ -1233,7 +1237,7 @@ Audio.prototype.dlList = function (k, v) { const fx = this.fx, m = this.fxm({[k]
   else if (k === 'mspd') r = [[fx.flang.lfo.frequency, B / 4 * SPD[v]], [fx.phase.lfo.frequency, B / 8 * SPD[v]], [np('phase', 'rate'), B / 8 * SPD[v]], [P && np('trem', 'rate'), P && SPD[v] / P.pulse, 0, 1], [pp('mot', 'spd'), SPD[v], 1]];
   else if (k === 'slice') r = [[pp('stt', 'sl'), SLICE[v] / 4, 1]]; else if (k === 'fade') r = [[pp('stt', 'fd'), v / 10, 1]]; else if (k === 'every') r = [[pp('stt', 'ev'), EVERY[v], 1]];
   else if (k === 'etime') r = [[pp('dly', 'time'), ETIME[v], 1]];
-  else if (k === 'efb') r = [[fx.delay.fb.gain, m.efb(.3 + .3 * X('delay'), v)], [fx.ping.fl.gain, m.efb(.4 + .25 * X('ping'), v)], [fx.ping.fr.gain, m.efb(.4 + .25 * X('ping'), v)], [pp('dly', 'fb'), m.efb(.5, v), 1]];
+  else if (k === 'efb') r = [[fx.delay.fb.gain, m.efb(.3 + .3 * X('delay'), v, LOOP_TOP)], [fx.ping.fl.gain, m.efb(.4 + .25 * X('ping'), v, LOOP_TOP)], [fx.ping.fr.gain, m.efb(.4 + .25 * X('ping'), v, LOOP_TOP)], [pp('dly', 'fb'), m.efb(.5, v), 1]];
   else if (k === 'vsize') r = [[np('verb', 'size'), (2.4 + 2 * X('verb')) * m.vsize], [pp('rvb', 'size'), m.vsize, 1]];
   else if (k === 'vtone') r = [[np('verb', 'damp'), lim(5200 * m.vtone, 800, 16000)], [pp('rvb', 'damp'), lim(5200 * m.vtone, 800, 16000), 1]];
   else if (k === 'vpre') r = [[np('verb', 'pre'), m.vpre], [pp('rvb', 'pre'), m.vpre, 1]];
