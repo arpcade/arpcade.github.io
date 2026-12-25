@@ -2285,12 +2285,12 @@ A.guard = () => Object.assign({}, guard);
    limiter measures how busy the audio thread is (js/audio.js); past LOAD_HI of it, four fewer notes may ring on each engine but the bass, and only notes
    already letting go fade (the quietest, in 10 ms: never one still sounding, the newest, a held or a MONO note). Below LOAD_OK for three seconds they come
    back two at a time. Where the load is fine, or not measured (a computer), it never acts */
-const LOAD_HI = .75, LOAD_EVO = .84, LOAD_OK = .62, LOAD_SETTLE = 2.5, shed = {ok: 0, trips: 0, last: -99, peak: 0, t0: 0};   // (LOAD_SETTLE: the first seconds of play are not read — measured on the Mangmi, a first play reads 0.77 for a moment while the audio thread readies its code, then 0.55)
+const LOAD_HI = .75, LOAD_EVO = .84, LOAD_OK = .62, LOAD_SETTLE = 2.5, shed = {ok: 0, trips: 0, last: -99, peak: 0, t0: 0, n: 0, said: -99};   // (LOAD_SETTLE: the first seconds of play are not read — measured on the Mangmi, a first play reads 0.77 for a moment while the audio thread readies its code, then 0.55)
 au.onLoad = ld => { const w = performance.now() / 1000; shed.peak = Math.max(shed.peak, ld);
   if (!S.playing || document.hidden) { shed.ok = 0; shed.t0 = w; au.lite = false; au.evoEase(false); if (au.voiceSoft() < 24) au.voiceUnshed(24); return } if (w - shed.t0 < LOAD_SETTLE) return;
   au.lite = ld > LOAD_HI || (!!au.lite && !(ld < LOAD_OK));   // and while it is that busy, a punch let go rings out sooner (ECHO THROW, WASH: js/audio.js)
   if (ld > LOAD_EVO && !au.ease && Object.values(au.evo).some(v => v)) { au.evoEase(true); A.log('ease', {load: +ld.toFixed(2)}) }
-  if (ld > LOAD_HI) { shed.ok = 0; shed.trips++; shed.last = w; au.voiceShed(4); A.log('shed', {load: +ld.toFixed(2), soft: au.voiceSoft()}) }
+  if (ld > LOAD_HI) { shed.ok = 0; shed.trips++; shed.last = w; au.voiceShed(4); shed.n++; if (w - shed.said >= 5) { shed.said = w; A.log('shed', {load: +ld.toFixed(2), soft: au.voiceSoft(), n: shed.n}); shed.n = 0 } }   // (Build 78) one line in five seconds at the most, n = the readings it stands for: a line for every reading, four a second, wiped the 400-line diary in under two minutes of a busy spell
   else if (ld < LOAD_OK && au.voiceSoft() < 24) { if (++shed.ok >= 12) { shed.ok = 0; au.voiceUnshed(2) } }
   else shed.ok = 0 };
 A.shed = () => Object.assign({soft: au.voiceSoft(), load: au.loadNow()}, shed);
