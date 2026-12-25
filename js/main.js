@@ -118,7 +118,7 @@ Object.assign(PUNCH_NAME, {dtone: 'DRIVE TONE', fres: 'RESONANCE', wspd: 'WAH SP
 const PK_FLAV = Object.keys(PUNCH_NAME).sort((a, b) => PUNCH_NAME[a] < PUNCH_NAME[b] ? -1 : 1);
 const PUNCHKEYS = ['a', 'b', 'x', 'y', 'up', 'down', 'left', 'right'], PK_DEF = {a: 'octave', b: 'echo', x: 'repeat', y: 'filter', up: 'freeze', down: 'tape', left: 'gate', right: 'wash'}, PK_GLYPH = {a: 'A', b: 'B', x: 'X', y: 'Y', up: '▲', down: '▼', left: '◀', right: '▶'};   // (Build 70) on the play screen the front of the handheld is all punches
 /* (Build 70) THE SHOULDERS ON THE PLAY SCREEN, in one table (flip it here): the bumpers step the complexity, the triggers the chords */
-const SHOULDERS = {l: ['cx', -1], r: ['cx', 1], l2: ['chord', -1], r2: ['chord', 1]}, SH_WORD = {cx: 'COMPLEXITY', chord: 'CHORD'};   // (BUTTONS reads its words from here too)
+const SHOULDERS = {l: ['cx', -1], r: ['cx', 1], l2: ['chord', -1], r2: ['chord', 1]}, SH_WORD = {cx: 'COMPLEXITY', chord: 'CHORD'}; A.shoulders = SHOULDERS;   // (BUTTONS reads its words from here too)   // (Build 77) for the tests
 const RACKKEYS = ['a', 'b', 'x', 'y'], NOTE_LO = 36, NOTE_HI = 84, MAX_NOTES = 8, NOTES_LO = 60, MAX_LIT = 12;   // NOTES: two octaves from middle C, up to twelve lit   // chords live on the editor's four octaves; RANGE moves them anywhere
 /* settings survive between visits (this browser only); a blocked or empty store just means defaults */
 /* (Build 67 audit) the drum beats' data sits above the settings loader, which checks a stored beat against this list (it once sat below it, and the loader stopped there on every start) */
@@ -4063,14 +4063,14 @@ function pgButtons() {   // (Build 62, the menu law · 13-Buttons)
   hi.uline(PX + 6.5, PY + 89, PX + PW - 6.5, PY + 89, HAIR);
   /* the whole instrument on one card, in two columns */
   const tri = (x, y, dir) => { const g = hi.pen(WHITE); g.fillStyle = g.strokeStyle; g.beginPath(); if (dir === 'u') { g.moveTo(x, y - 1.6); g.lineTo(x + 1.9, y + 1.2); g.lineTo(x - 1.9, y + 1.2) } else if (dir === 'd') { g.moveTo(x, y + 1.6); g.lineTo(x + 1.9, y - 1.2); g.lineTo(x - 1.9, y - 1.2) } else if (dir === 'l') { g.moveTo(x - 1.6, y); g.lineTo(x + 1.2, y - 1.9); g.lineTo(x + 1.2, y + 1.9) } else { g.moveTo(x + 1.6, y); g.lineTo(x - 1.2, y - 1.9); g.lineTo(x - 1.2, y + 1.9) } g.closePath(); g.fill() };
-  [[['HOLD ABXY', 'PUNCH FX'], ['LB · RB', SH_WORD[SHOULDERS.r[0]]], ['LT · RT', SH_WORD[SHOULDERS.r2[0]]], ['START', 'MENU'], [padSticks === 1 ? 'STICK' : 'R STICK', 'SWIRL']], [['HOLD DPAD', 'PUNCH FX'], ['SELECT', 'PLAY · STOP'], ['●', 'RANDOMIZE'], [padSticks === 1 ? 'STICK' : 'STICKS', 'SHAPE PUNCH'], ['HOLD LT/RT', 'AUTO']]].forEach((col, ci) => {   // (Build 70) the front all punches: the bumpers the complexity, the triggers the chords; holding a punch, the sticks shape it
+  [[['HOLD ABXY', 'PUNCH FX'], ['LB · RB', SH_WORD[SHOULDERS.r[0]]], ['LT · RT', SH_WORD[SHOULDERS.r2[0]]], ['START', 'MENU'], [padSticks === 1 ? 'STICK' : 'R STICK', 'SWIRL']], [['HOLD DPAD', 'PUNCH FX'], ['SELECT', 'PLAY · STOP'], ['●', 'RANDOMIZE'], [padSticks === 1 ? 'STICK' : 'STICKS', 'SHAPE PUNCH'], ['HOLD ' + (SHOULDERS.r2[0] === 'chord' ? 'LT/RT' : 'LB/RB'), 'AUTO']]].forEach((col, ci) => {   // (Build 70) the front all punches: the bumpers the complexity, the triggers the chords; holding a punch, the sticks shape it   // (Build 77) AUTO's shoulders are read from the table too, as the two rows above and the play screen's hint are (it was written out: HOLD LT/RT)
     const x0 = PX + (ci ? 104.5 : 6.5), x1 = x0 + 88.5, vx = x0 + (ci ? 36.5 : 40.7);
     col.forEach(([k, v], r) => { const y = PY + 97 + r * 16.5;
       if (k === 'HOLD DPAD') { const w = hi.text('HOLD', x0, y - 2.1, {c: WHITE, sc: .61, track: .4}), c0 = x0 + w + 6; tri(c0, y - 3.1, 'u'); tri(c0, y + 3.1, 'd'); tri(c0 - 3.1, y, 'l'); tri(c0 + 3.1, y, 'r') }   // (Build 70) the d-pad, drawn
       else if (k === '●') hi.udisc(x0 + 2, y, 1.4, WHITE);
       else hi.text(k, x0, y - 2.1, {c: WHITE, sc: .61, track: .4});
       /* (Build 67 audit) where the letters are drawn larger (a small screen) the words no longer fit a shared left edge — HOLD ABXY ran into EFFECTS and STOP lost its P — so there each word ends at its column's right edge */
-      if (hi.scOf(.61) > .61 || k === 'HOLD LT/RT') hi.text(v, x1, y - 2.5, TX(LIGHT, {track: .45, align: 'r'})); else hi.text(fitW(v, x1 - vx, .714, .45), vx, y - 2.5, TX(LIGHT, {track: .45})); hi.uline(x0, y + 8.25, x1, y + 8.25, HAIR) }) });
+      if (hi.scOf(.61) > .61 || v === 'AUTO') hi.text(v, x1, y - 2.5, TX(LIGHT, {track: .45, align: 'r'})); else hi.text(fitW(v, x1 - vx, .714, .45), vx, y - 2.5, TX(LIGHT, {track: .45})); hi.uline(x0, y + 8.25, x1, y + 8.25, HAIR) }) });
 }
 function pgResume(L) {
   const cx = PC, cy = PY + 78, c = L.on && L.ph < .2 ? EMB : HL;
