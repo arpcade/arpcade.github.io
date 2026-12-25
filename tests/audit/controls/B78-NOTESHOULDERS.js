@@ -1,0 +1,15 @@
+(async()=>{const P=ARP.audio.Audio.prototype,n0=P.note;try{const G=ARP.game,S=G.S,bad=[],J=JSON.stringify,keep=G.capture(),tap=k=>{G.press(k);G.release(k)},w=ms=>new Promise(r=>setTimeout(r,ms)),ks={screen:S.screen,notes:S.notes.slice(),src:S.src,playing:S.playing};if(S.screen==='boot')G.enterPlay();if(S.playing)tap('select');await w(300);
+let heard=[];P.note=function(t,m){if(this===G.au)heard.push(m);return n0.apply(this,arguments)};
+const cv=document.getElementById('hi'),tapAt=(gx,gy)=>{const r=cv.getBoundingClientRect(),o={pointerId:7,pointerType:'touch',isPrimary:true,bubbles:true,cancelable:true,button:0,buttons:1,clientX:r.left+gx/320*r.width,clientY:r.top+gy/240*r.height};cv.dispatchEvent(new PointerEvent('pointerdown',o));dispatchEvent(new PointerEvent('pointerup',Object.assign({},o,{buttons:0})))};
+const SH=ARP.shoulders||{},CH=Object.keys(SH).filter(k=>SH[k][0]==='chord');if(CH.length!==2)bad.push('the chord shoulders are '+J(CH));
+const set=src=>{S.progIdx=-1;S.progSig='';S.slots=[[48,52,55],[53,57,60],[55,59,62]];S.orders=[[],[],[]];S.cbars=[];S.slot=0;S.auto=false;S.screen='play';S.src=src;S.notes=src?[60,64,67]:[];heard=[]};
+/* 1: NOTES, stopped: LT and RT sound your NOTES, as in Build 76, and the hidden chord stays */
+for(const k of CH){set(1);tap(k);await w(250);if(S.slot!==0)bad.push('NOTES, stopped, '+k+': the hidden chord moved to '+(S.slot+1));if(!heard.length)bad.push('NOTES, stopped, '+k+': nothing sounded');else if(heard.some(m=>![0,4,7].includes(((m%12)+12)%12)))bad.push('NOTES, stopped, '+k+': sounded '+J(heard)+', not the NOTES')}
+/* 2: NOTES, stopped, a finger on the bottom left: the same */
+set(1);tapAt(50,228);await w(250);if(S.slot!==0)bad.push('NOTES, a finger on the bottom left: the hidden chord moved to '+(S.slot+1));if(!heard.length)bad.push('NOTES, a finger on the bottom left: nothing sounded');if(S.playing)tap('select');
+/* 3: NOTES, playing: a tap does not step the hidden chord, a hold does not turn AUTO on */
+set(1);tap('select');await w(200);for(const k of CH){S.slot=0;tap(k);await w(100);if(S.slot!==0)bad.push('NOTES, playing, '+k+': the hidden chord moved to '+(S.slot+1));G.press(k);await w(700);G.release(k);if(S.auto)bad.push('NOTES, playing, hold '+k+': AUTO came on');S.auto=false}tap('select');await w(100);
+/* 4: CHANGES as before: a tap steps the chord, a hold is AUTO */
+set(0);tap(CH[1]);await w(250);if(S.slot!==1)bad.push('CHANGES, RT: chord '+(S.slot+1)+' (want 2)');set(0);G.press(CH[1]);await w(700);G.release(CH[1]);if(!S.auto)bad.push('CHANGES, hold RT: AUTO stayed off');
+P.note=n0;G.loadPatch(keep);S.notes=ks.notes;S.src=ks.src;S.auto=false;if(S.playing!==ks.playing)tap('select');S.screen=ks.screen==='boot'?'play':ks.screen;
+return (bad.length?'FAIL '+bad.join('; '):'ok')+' LT · RT while the arp plays your NOTES (Build 78): the chords under them and AUTO stay as they are; stopped, LT and RT and a finger on the bottom left still sound your NOTES, as in Build 76; with CHANGES a tap steps and a hold is AUTO'}catch(e){P.note=n0;return 'FAIL B78-NOTESHOULDERS the check itself broke: '+(e&&e.stack||e)}})()

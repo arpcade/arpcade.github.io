@@ -2757,7 +2757,7 @@ function press(k, rep) { inN++;   // (Build 71) a press is answered on the very 
   if (s === 'arcade') { arcPress(k, rep); return }   // (Build 66) every button belongs to the game: START quits, SELECT is SETTINGS
   if (s === 'play') {
     if (PUNCHKEYS.includes(k)) { if (!rep) punchOn(k); return }   // (Build 70) A B X Y and the d-pad punch in; the direction and the groove are the menu's
-    const sh = SHOULDERS[k]; if (sh) { if (!rep) { if (sh[0] === 'cx') S.cx = Math.max(1, Math.min(8, S.cx + sh[1])); else { chordStep(sh[1]); autoHold(k) } } return }   // (the corner shows the complexity, the bottom left the chord: no pop-up)
+    const sh = SHOULDERS[k]; if (sh) { if (!rep) { if (sh[0] === 'cx') S.cx = Math.max(1, Math.min(8, S.cx + sh[1])); else if (notesOn() || notesRest()) { if (!S.playing) preview() } else { chordStep(sh[1]); autoHold(k) } } return }   // (the corner shows the complexity, the bottom left the chord: no pop-up)   // (Build 78) while the arp plays your NOTES there is no chord to step: the chords under them and AUTO stay as they are (they moved unseen, and a hold turned AUTO on); stopped, the press still sounds your NOTES
     if (k === 'select') play(!S.playing);
     else if (k === 'start') pause();
     return;
@@ -2984,7 +2984,7 @@ function screenClick(e) { const [x, y] = screenPoint(e), s = S.screen, now = now
     return pianoClick(e) }
   if (s === 'play') {
     if (y < 20 || (y < LIVE[1] + LIVE[3] && x > LIVE[0] && x < LIVE[0] + LIVE[2])) { if (x < 112) return nextEngine(); if (x > 232 || (x > LIVE[0] + LIVE[2] + 4 && y < 13 && S.presetName)) /* (Build 77) the whole wave box, down to its bottom edge (below y 20 it started and stopped the music), and the whole of a long name (22 letters begin at x 192) */ return openTempo(y < 13 && S.presetName ? 'SAVES' : 'TEMPO'); /* (Build 67 audit) the preset's name opens PRESETS, the tempo under it TEMPO */ if (x > LIVE[0] - 4 && x < LIVE[0] + LIVE[2] + 4) openTempo('SOUND'); return }   // top bar: the engine's name = next engine · the wave = SOUND (Build 76) · the tempo = the menu
-    if (y > 208) { if (x < 110) { if (y < 220 && S.slots.length > 1 && !notesOn() && !notesRest()) { S.auto = !S.auto; chordBars = 0; return } return chordStep(1) }   // the small line = AUTO, the chord under it = the next chord
+    if (y > 208) { if (x < 110) { if (notesOn() || notesRest()) { if (!S.playing) preview(); return } /* (Build 78) your NOTES: no chord to step, by finger as by LT · RT */ if (y < 220 && S.slots.length > 1) { S.auto = !S.auto; chordBars = 0; return } return chordStep(1) }   // the small line = AUTO, the chord under it = the next chord
       if (x > 190) { if (y < 220) { stepDir(1); S.cfD = nowS() } else S.cx = S.cx % 8 + 1 } return }   // (Build 70: by themselves — the shoulders and the d-pad do other things on this screen now)   // (Build 62) the direction on top, the level under it   // bottom strip: the chord = next chord · the level = one more (round again after 8) · the direction = next
     return tapKey('select') }
   if (s === 'menu' && y < 18 && x > W - 70) return openTempo();   // the BPM in the corner opens TEMPO, wherever you are
