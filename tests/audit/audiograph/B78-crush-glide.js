@@ -1,0 +1,14 @@
+(async () => { const G = ARP.game, S = G.S, au = G.au, AU = ARP.audio; let keep = null, fxp0 = null, wets0 = null; const R0 = Math.random; try { const bad = [], out = [];
+  /* (Build 78, Zac 12-25: "all dials need to do something and be heard right when you start turning") BITCRUSH held from 10 up glides a value at a time: its depth went down in half
+     bits, so the sound moved once every 7 to 12 values (18 real settings behind 100 numbers). Each value and the one after it, rendered through EXPORT: a step under -58 dB is as good as
+     not heard. At 10 and below the depth is exactly as it was (every preset sits there) */
+  if (S.screen === 'boot') G.enterPlay(); if (S.playing) { G.press('select'); G.release('select') } keep = G.capture(); fxp0 = Object.assign({}, au.fxp); wets0 = Object.assign({}, au.wets);
+  G.applyFactory(G.factory.find(f => f.name === 'ROOFTOP PIANO') || G.factory[0]); S.plen = 1; S.line = ''; S.auto = false; S.drums = 0; S.exportBars = 0; for (const id in au.wets) if (au.wets[id]) au.setWet(id, 0); for (const k in AU.FXP_DEF) if (au.fxp[k] !== AU.FXP_DEF[k]) au.setFx(k, AU.FXP_DEF[k]); for (const u in au.evo) au.setEvo(u, 0);
+  const file = async () => { let s = 7; Math.random = () => (s = (s * 16807) % 2147483647) / 2147483647; try { return await G.exportLoop() } finally { Math.random = R0 } };
+  const apart = (a, b) => { let d = 0, q = 0; for (let c = 0; c < 2; c++) { const x = a.ch[c], y = b.ch[c], n = Math.min(x.length, y.length); for (let i = 0; i < n; i++) { d += (x[i] - y[i]) * (x[i] - y[i]); q += x[i] * x[i] + y[i] * y[i] } } return d ? 10 * Math.log10(2 * d / q) : -999 };
+  const old = x => Math.round((16 - 13 * Math.pow(x, .55)) * 2) / 2, at = v => { au.setWet('crush', AU.fxToWet('crush', v)); return au.fx.crush.bits };
+  for (const v of [1, 3, 5, 9, 10]) { const b = at(v), o = old(AU.fxToWet('crush', v) / 100); if (b !== o) bad.push('BITCRUSH ' + v + ' is ' + b + ' bits where it was ' + o) }
+  const R = {}; for (const v of [10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 40, 41, 70, 71, 98, 99, 100]) { at(v); R[v] = await file() }
+  for (const [a, b] of [[10, 11], [11, 12], [12, 13], [13, 14], [14, 15], [15, 16], [16, 17], [17, 18], [18, 19], [19, 20], [40, 41], [70, 71], [98, 99], [99, 100]]) { const d = apart(R[a], R[b]); out.push(a + '>' + b + ' ' + d.toFixed(0)); if (!(d > -58)) bad.push('BITCRUSH ' + a + ' to ' + b + ' is not heard (' + d.toFixed(1) + ' dB)') }
+  return (bad.length ? 'FAIL ' : 'ok ') + 'B78 BITCRUSH glides from 10 up, every value heard (dB a step: ' + out.join(' · ') + ')' + (bad.length ? ' — ' + bad.join(' · ') : '')
+} catch (e) { return 'FAIL B78 crush-glide threw: ' + String(e && e.message || e).slice(0, 200) } finally { Math.random = R0; if (wets0) for (const id in wets0) if (au.wets[id] !== wets0[id]) au.setWet(id, wets0[id]); if (fxp0) for (const k in fxp0) au.setFx(k, fxp0[k]); if (keep) G.loadPatch(keep) } })()

@@ -130,6 +130,10 @@ function echoLine(ac, max, v, long) { const i = ac.createGain(), o = ac.createGa
 function crushTo(s, c, silent) { if (s.swT && !silent) { s.next = c; return } if (silent) { clearTimeout(s.swT); s.swT = 0; s.next = null; s.ws[s.wi].curve = c; return }
   const t = s.wet.context.currentTime, a = s.wi, b = 1 - a; s.ws[b].curve = c; s.wi = b; for (const [k, v] of [[a, 0], [b, 1]]) { const p = s.wg[k].gain; p.cancelScheduledValues(t); p.setValueAtTime(1 - v, t + .003); p.linearRampToValueAtTime(v, t + .015) }
   s.swT = setTimeout(() => { s.swT = 0; const n = s.next; s.next = null; if (n) crushTo(s, n) }, 25) }
+/* (Build 78, Zac 12-25: "all dials need to do something and be heard right when you start turning. just like any hardware") BITCRUSH'S DEPTH GLIDES: above level 50 (10 on the dial)
+   its bits went down in half steps, so the sound moved once every 7 to 12 values and stood still between. Up there the depth is now continuous, 7 bits at 50 to 3 at 100: every value
+   is a little more crushed than the one before. At 50 and below it is exactly as it was (half steps), where every preset sits */
+const crushBits = x => x <= .5 ? Math.round((16 - 13 * Math.pow(x, .55)) * 2) / 2 : 7 - 4 * (Math.pow(x, .55) - Math.pow(.5, .55)) / (1 - Math.pow(.5, .55));
 const crushCurve = bits => { const q = Math.pow(2, bits - 1), MU = 255, L = Math.log(1 + MU); return curve(v => { const c = Math.sign(v) * Math.log(1 + MU * Math.min(1, Math.abs(v))) / L, r = Math.round(c * q) / q; return Math.sign(r) * (Math.pow(1 + MU, Math.abs(r)) - 1) / MU }, 16384) };
 function curve(fn, n) { const c = new Float32Array(n || 2048); for (let i = 0; i < c.length; i++) { const x = i / (c.length - 1) * 2 - 1; c[i] = fn(x) } return c }
 
@@ -1078,7 +1082,7 @@ Audio.prototype.setWet = function (id, w, hit) {   // (hit: a d-pad press on REP
     case 'crush': {   /* BITCRUSH, eased in (Zac 12-15: "like 10% is already super intense ... ease that in more"). The dial no longer blends in a fixed
          6-step crush: it sets HOW crushed — about 12 bits at 10% (a faint grain), 9 at 30%, 7 at 50%, 3 at 100% — and the crushed sound replaces
          the clean one. Its tone filter opens wide at the bottom of the dial and closes as it climbs. */
-      const bits = Math.round((16 - 13 * Math.pow(x, .55)) * 2) / 2;
+      const bits = crushBits(x);   // (Build 78) see crushBits
       /* (2.27) quantized on a μ-law curve, the way classic samplers companded: the grit is the same, but a quiet or steady sound (a pure square)
          keeps its levels instead of rounding away to silence at the bottom of the dial — and silence stays silence (no offset) */
       if (w > 0 && bits !== s.bits) { crushTo(s, crushCurve(bits), early || !was); s.bits = bits }
@@ -1219,7 +1223,7 @@ Audio.prototype.lvSet = function (id, w, at, tc) { const x = Math.abs(w) / 100, 
     case 'verb': to(s.send.gain, u); to(s.dry.gain, 1 - x * .25); break } };
 // taken over from its dial (or its top has moved)
 Audio.prototype.lvOn = function (id, X) { const s = this.fx[id], t = this.ac.currentTime, L = this.lv[id] || (this.lv[id] = {any: false}), first = L.X === undefined; if (L.X === X) return; L.X = X; if (PLUS[id]) return; const x = X / 100, back = first && this.wets[id] ? .2 : .03, set = (p, v, at = t, tc = .02) => { if (p) { p.cancelScheduledValues(t); p.setTargetAtTime(v, at, tc) } };
-  if (id === 'crush') { const bits = Math.round((16 - 13 * Math.pow(x, .55)) * 2) / 2; if (bits !== s.bits) { crushTo(s, crushCurve(bits), t < .05 || !s.on); s.bits = bits } }
+  if (id === 'crush') { const bits = crushBits(x); if (bits !== s.bits) { crushTo(s, crushCurve(bits), t < .05 || !s.on); s.bits = bits } }
   else if (id === 'delay') { set(s.wet.gain, x * .8, t, back); set(s.fb.gain, this.fxm().efb(.3 + .3 * Math.min(1, x), this.dl.efb ? this.dlAt('efb', t) : this.fxp.efb, LOOP_TOP), t, .05) }   // (Build 77) a thrown echo's lift (HUP, up to 3.2 times on BASS) is for its level alone: in this sum it put more round the loop than came out of it (1.04 to 1.26), every round louder for as long as the button was held. As much goes round as with the dial at its top
   else if (id === 'ping') { set(s.wet.gain, x * .8, t, back); const f = this.fxm().efb(.4 + .25 * Math.min(1, x), this.dl.efb ? this.dlAt('efb', t) : this.fxp.efb, LOOP_TOP); set(s.fl.gain, f, t, .05); set(s.fr.gain, f, t, .05) }
   else if (id === 'verb') { set(s.wet.gain, x * .9, t, back); if (s.node) set(s.node.parameters.get('size'), (2.4 + 2 * x) * this.fxm({vsize: this.dl.vsize ? this.dlAt('vsize', t) : this.fxp.vsize}).vsize, t, .1) } };
