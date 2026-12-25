@@ -14,6 +14,8 @@ for f in fontScale locale layoutDirection colorMode assetsPaths; do case "|${cfg
 [ -z "$miss" ] && say ok "AndroidManifest.xml: a font size, language, colour mode or theme change does not restart the game" || say FAIL "AndroidManifest.xml: configChanges lacks$miss"
 # M4: before Android 10 the bridge says the file went to the app's own folder
 grep -q 'return "ok-app"' $R/android/src/io/github/arpcade/MainActivity.java && grep -q "'ok-app'" $R/js/main.js && say ok "EXPORT before Android 10: the app answers ok-app and the game knows the word" || say FAIL "EXPORT before Android 10 is announced as Downloads again"
+# (Build 78) EXPORT's biggest file: running out of memory in the bridge answers "fail" (COULD NOT SAVE), it does not close the app
+sed -n '/public String save(/,/export failed/p' $R/android/src/io/github/arpcade/MainActivity.java | grep -q 'catch (Throwable e)' && say ok "Android EXPORT: a memory failure while saving says the export failed instead of closing the app" || say FAIL "Android EXPORT: Bridge.save catches Exception only, so running out of memory closes the app"
 # M2: the worker hands every file on marked ask-again, asks the site which release it holds, and revalidates on install
 grep -q "h.set('Cache-Control', 'no-cache')" $R/sw.js && grep -q "const ask = " $R/sw.js && grep -q "cache: 'no-cache'})))" $R/sw.js && say ok "sw.js keeps its one-release-per-load parts (the browser probe M2_sw_probe.mjs proves the behaviour)" || say FAIL "sw.js lost a part of the one-release-per-load rule"
 [ -f $R/.nojekyll ] && say ok ".nojekyll is present" || say FAIL ".nojekyll is missing"

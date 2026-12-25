@@ -394,7 +394,7 @@ public class MainActivity extends Activity {
                 java.io.File dir = new java.io.File(getExternalFilesDir(null), "exports"); dir.mkdirs();
                 try (java.io.FileOutputStream o = new java.io.FileOutputStream(new java.io.File(dir, new java.io.File(name).getName()))) { o.write(data); }   // (the bare file name: it can only land in this folder)
                 return "ok-app";   // (Build 67 audit) not Downloads: the game is told, so it names the true place instead of SAVED TO DOWNLOADS
-            } catch (Exception e) { Log.w("ARPCADE", "export failed: " + e); return "fail"; }
+            } catch (Throwable e) { Log.w("ARPCADE", "export failed: " + e); return "fail"; }   // (Build 78) Throwable: running out of memory on the biggest file (BARS 16 at a slow tempo) says COULD NOT SAVE instead of closing the app
         }
     }
 }
