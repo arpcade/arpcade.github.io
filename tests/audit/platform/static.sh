@@ -72,4 +72,17 @@ H=$R/android/src/io/github/arpcade/HomeActivity.java; miss=
 grep -q 'onPause() {.*HomeActivity.left(this, true);' $J || miss="$miss the-leaving-kept"; grep -q 'onResume() { super.onResume(); if (web == null) { recreate(); return; } front = true; HomeActivity.left(this, false);' $J || miss="$miss the-return-forgets-it"
 grep -qF 'if (gone || now - quitAt < 3000' $H || miss="$miss the-home-screen-asks"; grep -qF '.getAppTasks()' $H && grep -qF 'k.getClassName().equals(MainActivity.class.getName())' $H || miss="$miss the-task-looked-for"; grep -qF 'b != boot(this)' $H || miss="$miss a-moment-from-before-a-restart"
 [ -z "$miss" ] && say ok "Android: in ARPCADE MODE a swipe in the recent-apps screen leaves ARPCADE closed, on Android's own home screen" || say FAIL "Android: ARPCADE swiped away in the recent-apps screen opens again at once ($miss )"
+# (Build 78) THE iPHONE BUILD STOPS FOR THE PACK AS ANDROID'S DOES: Xcode's "Copy the game" phase, taken from the project file and run as Xcode runs it, in a
+# stand-in folder with a made-up pack (never his): a js/pack.js in a build that is not the owner's stops it; an owner's build that cannot name the pack stops;
+# a clean public build and the owner's build with his pack go through, the owner's naming the pack once
+X=$T/ios; mkdir -p $X/src/ios $X/src/js $X/src/img $X/home/Documents/Arpcade-private
+plutil -convert json -o - $R/ios/Arpcade.xcodeproj/project.pbxproj 2>/dev/null | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const o=JSON.parse(s).objects;for(const k in o)if(o[k].isa==="PBXShellScriptBuildPhase"&&o[k].name==="Copy the game")process.stdout.write(o[k].shellScript)})' > $X/phase.sh
+cp $R/index.html $X/src/; echo '{}' > $X/src/manifest.webmanifest; echo "const VERSION = 'check';" > $X/src/js/main.js; for f in device.jpg logo-mark.svg favicon-32.png icon-192.png icon-512.png apple-touch-icon.png; do : > $X/src/img/$f; done
+iph() { rm -rf $X/out; mkdir -p $X/out; env -i PATH=/usr/bin:/bin HOME=$X/home SRCROOT=$X/src/ios TARGET_BUILD_DIR=$X/out UNLOCALIZED_RESOURCES_FOLDER_PATH=Arpcade.app ARP_OWNER=$1 /bin/sh $X/phase.sh 2>&1 }
+miss=; [ -s $X/phase.sh ] || miss="$miss the-phase-not-found"
+o=$(iph NO) || miss="$miss a-clean-public-build-stopped"; [ -f $X/out/Arpcade.app/www/js/pack.js ] && miss="$miss a-pack-in-a-clean-public-build"
+echo '/* a made-up pack for this check */' > $X/src/js/pack.js; o=$(iph NO) && miss="$miss a-stray-pack-went-into-a-public-build"; print -r -- "$o" | grep -q 'a private pack in a public build: stopped' || miss="$miss not-said"; rm $X/src/js/pack.js
+echo '/* a made-up pack for this check */' > $X/home/Documents/Arpcade-private/pack.js; o=$(iph YES) || miss="$miss the-owner's-build-stopped"; [ "$(grep -o 'js/pack.js' $X/out/Arpcade.app/www/index.html 2>/dev/null | wc -l | tr -d ' ')" = 1 ] || miss="$miss the-owner's-page-does-not-name-the-pack-once"
+sed 's|<script src="js/main.js"></script>|<script defer src="js/main.js"></script>|' $R/index.html > $X/src/index.html; o=$(iph YES) && miss="$miss an-owner's-build-without-the-pack-named-went-through"
+[ -z "$miss" ] && say ok "iPhone: the build stops if a private pack would go into a public app, and an owner's build that cannot name it stops (the phase was run)" || say FAIL "iPhone: the build lets a private pack into a public app ($miss )"
 rm -rf $T; exit $bad
