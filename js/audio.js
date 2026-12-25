@@ -1255,7 +1255,8 @@ Audio.prototype.dlRun = function (k, from) { const ac = this.ac; if (!ac || !thi
   for (const q in this.held) { const h = this.held[q]; if (k in h.q.d) { if (h.a > t) pts.push(h.a); if (h.b < Infinity && h.b > t) pts.push(h.b) } }
   pts.sort((a, b) => a - b); let last = null; for (const a of pts) { const v = this.dlAt(k, a + 2e-4); if (v !== last) { this.dlSet(k, v, a, held ? .02 : .12); last = v } } };
 /* a new bar: the kinds with EVOLUTION up are planned for it, and the processors in the path are told where it stands */
-Audio.prototype.fxBar = function (t0) { if (!this.ac || !this.fx.delay) return; for (const u of PLUS_ALL) { if (this.evo[u] > 0) { for (const k of KINDS[u].dl) this.dlRun(k, t0); for (const id of KINDS[u].fx) this.lvRun(id, t0) } if (this.fx[u + '+'].live) this.posRun(u, t0) } };
+Audio.prototype.fxBar = function (t0) { if (!this.ac || !this.fx.delay) return; for (const u of PLUS_ALL) { if (this.evo[u] > 0) { for (const k of KINDS[u].dl) this.dlRun(k, t0); for (const id of KINDS[u].fx) this.lvRun(id, t0) } if (this.fx[u + '+'].live) this.posRun(u, t0) }
+  for (const k in this.held) { const h = this.held[k]; if (h.q.turn > 1 && h.b > t0 && !(this.evo[KIND[h.q.id]] > 0)) this.lvRun(h.q.id, t0) } };   // (Build 77 audit) a held punch that turns by the beat (EVERY) is planned sixteen beats ahead (lvRun): held longer it fell silent with the button still down. Every bar line plans it on
 // the music has stopped (or takes a new tempo): the bars planned are off
 Audio.prototype.fxDrop = function () { this.plans = []; if (!this.ac || !this.fx.delay) return; const t = this.ac.currentTime; for (const u of PLUS_ALL) { const p = plusPar(this, u, 'pos'); if (p) { const v = p.value; p.cancelScheduledValues(0); p.setValueAtTime(v, t) } } for (const id in this.lv) this.lvRun(id); for (const k in this.dl) this.dlRun(k) };
 // EVOLUTION's knob, a kind each
