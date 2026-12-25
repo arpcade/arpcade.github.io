@@ -1872,7 +1872,7 @@ function figHome() { phraseHome(picker); picker.root = bassRoot(); LEAK.leak = A
 /* (Build 72) steps planned but not yet heard, taken back to be planned again (a new sound, the OCTAVE JUMP, a pattern change, ARCADE's far road): the
    clock and the note picker as they stood on step i; a restart planned among them is planned again; the ghosts those steps sent are taken back, and the
    ghosts of earlier steps that fall among them sound again */
-function stepBack(i) { const e = stepLog[i]; nextT = e.nt; stepNo = e.n; picker.i = e.pi; picker.walk = e.pw; picker.seed = e.ps; picker.bag = e.pb ? e.pb.slice() : null; picker.root = !!e.pr; barNo = e.bar; chordBars = e.cb || 0; bassSt = e.bh || null; bassLog = bassLog.filter(q => q.t < e.t - 1e-4);
+function stepBack(i) { const e = stepLog[i]; nextT = e.nt; stepNo = e.rs ? e.rs.n : e.n;   /* (Build 78) a step that started the figure again: from the step it was, as the first time (the PAD held on its old count was measured on the new one, and lost a move) */ picker.i = e.pi; picker.walk = e.pw; picker.seed = e.ps; picker.bag = e.pb ? e.pb.slice() : null; picker.root = !!e.pr; barNo = e.bar; chordBars = e.cb || 0; bassSt = e.bh || null; bassLog = bassLog.filter(q => q.t < e.t - 1e-4);
   const r = stepLog.slice(i).find(x => x.rs); if (r) { const o = JSON.parse(r.rs.m); for (const q in mst) delete mst[q]; Object.assign(mst, o); Object.assign(LEAK, JSON.parse(r.rs.l)); figPend = true }
   if (picker.gq) { const t = e.t - 1e-4; picker.gq = picker.gq.filter(g => g.src < t); for (const g of picker.gq) if (g.at >= t) g.done = false }
   stepLog.length = i }
@@ -2198,6 +2198,9 @@ function padRound(i) { const key = S.slots.join('/') + '|' + S.slots.map((_, q) 
   try { for (let n = 0; n < Math.min(1024, g * 9); n++) { if (n > 0 && ++cb >= barsOf(S.slot)) { cb = 0; S.slot = (S.slot + 1) % S.slots.length } st = bassStep(n, 0, null, 1, 1, 0, st, () => true, () => {}, barsOf(S.slot) - cb); o.push(st.m) } } finally { S.bmv = m0; S.slot = s0 }
   return padMemo.v[i] = o.join() }
 const bassRest = () => { if (bassSt && bassSt.id && bassSt.c === au.cutsN) au.releaseHeld(0, bassSt.id); bassSt = null };
+/* (Build 78) the bars are counted afresh (a new DIRECTION or VARIATION starts the figure on a bar line, a new RATE or groove counts from the bar it falls in): the PAD's last move is
+   counted on the new count. ob: this bar on the old count, b: on the new · line: on its bar line. A move that was due comes on the new count's first line of MOVES at or after it: never lost, and never before its bars (it moved early) */
+function padAgain(ob, b, line) { const N = BASS_MV[S.bmv]; if (!bassSt || !bassSt.id || S.bass !== 1 || !N) return; const d = (Math.floor(bassSt.mb / N) + 1) * N - ob + b; bassSt = Object.assign({}, bassSt, {mb: Math.ceil(Math.max(d, line ? b : b + 1) / N) * N - N}) }
 const bassHear = () => { if (!S.playing || !bassOn()) return -1; const t = au.heard(); let m = -1; for (const q of bassLog) { if (q.t > t) break; m = t < q.t + q.d ? q.m : -1 } return m };
 function schedule() {
   // the echoes are counted in the groove's own steps (a note you try with Y while stopped echoes in time too)
@@ -2218,7 +2221,7 @@ function schedule() {
       if (b0 !== S.bpm) { const nt = 60 / S.bpm / (g0 === 12 ? 3 : 4), k = nt / clockTick, T0 = Math.min(nextT, drumT); nextT = T0 + (nextT - T0) * k; drumT = T0 + (drumT - T0) * k; clockTick = nt }   // (the pivot is whichever comes first, the arp's next step or the next tick: all before it at the old speed, all after at the new)
       /* a new GRID or RATE: both re-counted from the bar line the drums are in (an arp step that falls just before it stays in the old bar) */
       if (r0 !== S.rate || g0 !== grid) { const bar = drumT - (drumNo % clockGrid) * clockTick, nd = Math.ceil((drumT - bar) / tick - 1e-6); drumNo = nd; drumT = bar + nd * tick;
-        let n = Math.ceil((nextT - bar) / step - 1e-6); nextT = bar + n * step; while (n < 0) n += perBar; stepNo = n } }
+        let n = Math.ceil((nextT - bar) / step - 1e-6); const n0 = stepNo, t0 = nextT, po = Math.round(g0 / R.RATES[r0].mul), bs = perBar * step; nextT = bar + n * step; while (n < 0) n += perBar; stepNo = n; padAgain(Math.floor(n0 / po) + Math.round((nextT - (n % perBar) * step - t0 + (n0 % po) * bs / po) / bs), Math.floor(n / perBar), n % perBar === 0) } }   // (Build 78) and the PAD's last move with them
     clockKey = key; clockTick = tick; clockGrid = grid }
   // a stall (device busy) must never be "caught up" by firing every missed note at once — skip ahead cleanly instead
   /* (Build 77) judged by when the step SOUNDS, its swing counted (a press that planned a swung note again put it back at its straight place, already past: taken for a stall, the note was skipped) — and after ONE CLOCK above, so a late pass that also sees a new tempo, grid or RATE skips on the new grid (it skipped on the old one with the new step length: arp and drums stayed a fraction of a step apart until the next STOP) */
@@ -2237,7 +2240,7 @@ function schedule() {
     const sw = arpSwing(stepNo * mul, swing, tick, L), t0 = nextT + sw;   // the arp's swing, read off the shared grid
     let rs = null;
     if (stepNo % perBar === 0) { if (autoRun() && barNo > 0 && ++chordBars >= barsOf(S.slot)) { chordBars = 0; S.slot = (S.slot + 1) % S.slots.length; P = pool(); order = drawnOrder() }   // the chords step on by themselves
-      if (figPend) { figPend = false; rs = {m: JSON.stringify(mst), l: JSON.stringify(LEAK)}; stepNo = 0; figHome() }   // (Build 72) the figure from its beginning, on this bar line (rs: what it was, should this step be planned again)
+      if (figPend) { figPend = false; rs = {m: JSON.stringify(mst), l: JSON.stringify(LEAK), n: stepNo}; padAgain(Math.floor(stepNo / perBar), 0, true); stepNo = 0; figHome() }   // (Build 72) the figure from its beginning, on this bar line (rs: what it was, should this step be planned again) · (Build 78) n: the step it was, so a step planned again starts the figure again from the same place
       barNo++; barTimes.push(t0); barPk = {n: stepNo, i: picker.i, walk: picker.walk, seed: picker.seed, bag: picker.bag && picker.bag.slice()}; if (arc.on) arc.bars.push({t: t0, len: perBar * step, n: barNo}); au.bar(t0, perBar * step, step, 60 / S.bpm / au.tapeSpeed() / (grid === 12 ? 3 : 2), swing > .5, tick, barNo - 1) }   // each bar line: REPEAT and TREMOLO are planned for this bar, on its grid
     const ck = chordSig(); if (ck !== strAt) tuneStr(t0); if (bassRoot() && stepLog.length && stepLog[stepLog.length - 1].ck !== ck) { picker.i = 0; picker.walk = 0; picker.bag = null; picker.root = true }   // (Build 72) A BASS THAT LANDS: a new chord starts the line again, its first note the chord's root (emitStep)
     stepLog.push(Object.assign({t: t0, n: stepNo, grid, dur: step, ck}, snap, rs ? {rs} : null));
