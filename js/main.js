@@ -895,7 +895,7 @@ function swingAt(pos, sw, tick, u, tri) { if (sw <= .5) return 0; u = u || 1;
    rhythm) from what it writes in four bars, LOCKED; a drum beat playing keeps it at 1 */
 const swUnitMemo = {k: '', v: 1};
 function swingUnit(L) { if (S.drums && !S.drumMute) { swUnitMemo.none = false; swUnitMemo.k = ''; return 1 } const mul = R.RATES[S.rate].mul, ln = L.lanes[0], pb = barSteps(L), did = R.DIRECTIONS[S.dir].id, own = !!MM[did] && machOwn(did, ln.n),
-    key = [S.pattern, S.cx, S.poly, S.rate, S.user ? (S.ustep || []).join('') : '', own ? did + ':' + S.machSeed + ':' + S.engine + ':' + ln.n : ''].join('|');
+    key = [S.pattern, S.cx, S.poly, S.rate, S.user ? (S.ustep || []).join('') : '', MM[did] && !S.user ? did + ':' + S.machSeed + ':' + S.engine + ':' + ln.n + ':' + (own ? 1 : 0) : ''].join('|');   // (Build 77) every machine is named, with its variation: one that rests on some of the groove's steps (TANGLE, BERLIN, TURING) shared its key with the plain directions, and the swing of what played before stayed
   if (swUnitMemo.k === key) return swUnitMemo.v; const at = [];
   if (MM[did] && !S.user) { const M = MM[did], P = [48, 52, 55, 59, 60, 64, 67, 71].map(m => m + SHIFT[S.engine]), keep = JSON.stringify(mst);   // a MACHINE: where it really strikes (it may rest on the groove's steps)
     try { const r = {}; M.init(r, S.machSeed, ln.n); for (let t = 0; t < 4 * pb; t++) { const hd = own || !!ln.hits[t % ln.n]; M.tick(r, t, ln.n, 0, hd, P); if (!hd) continue; const o = M.out(r, t, t % ln.n, P, ln.n, 0); if (o && (o.notes.length || o.second !== undefined)) at.push((t % pb) * mul) } } catch (e) {}
