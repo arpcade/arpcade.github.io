@@ -2386,7 +2386,7 @@ const evoDial = u => ({n: 'EVOLUTION', k: 'value', repeat: true, fx: 'evo-' + u,
 /* the six kinds as a row of tabs (◀▶ walk them, each shown as you land), and A B X Y's punches (A grabs one, ◀▶ pick its punch; one taken by another button swaps with it) */
 const fxTab2 = () => hi.scOf(.55) > .6, fxTabR = i => fxTab2() ? [6.5 + (i % 3) * 62.25, 2 + Math.floor(i / 3) * 13, 62.25, 12] : [6.5 + i * 186.75 / 6, 3, 186.75 / 6, 14];   // (where the letters are drawn larger, two rows of three)
 const FX_TAB = pickOf('KIND', () => FXC.length, () => S.fxCat, i => { S.fxCat = i }, () => fxTab2() ? [6.5, 2, 186.75, 25] : [6.5, 3, 186.75, 14], {stop: true, hit: (x, y) => FXC.findIndex((c, i) => { const r = fxTabR(i); return x >= r[0] && x <= r[0] + r[2] && y >= r[1] && y <= r[1] + r[3] }),
-  row: {n: () => FXC.length, at: () => S.fxCat, go: i => { S.fxCat = i }, rect: fxTabR, hint: '◀▶ EFFECT · ▲▼ MOVE'}});
+  row: {n: () => FXC.length, at: () => S.fxCat, go: i => { S.fxCat = i }, rect: fxTabR, line: true, hint: '◀▶ EFFECT · ▲▼ MOVE'}});   // (Build 77) line: the six are ONE line however they are drawn. In two rows ▼ from DRIVE, FILTER or MOTION landed on the tab underneath and changed the kind: their dials could never be reached with the arrows
 const pkBox = i => [6.5 + (i % 4) * 47.69, 114 + Math.floor(i / 4) * 26, 43.69, 24];   // (Build 70) the eight in two rows: A B X Y, then the d-pad
 /* (Build 76, Zac 12-24: "if I move one, it changes and swaps with another. I don't want that at all") each button's punch is its own; two buttons may have the same one. "click over one at a time alphabetically, or ... hold it down and fly through" */
 const FX_PUNCH = PUNCHKEYS.map((k, i) => Object.assign(pickOf('PUNCH ' + PK_GLYPH[k], () => PK_FLAV.length, () => PK_FLAV.indexOf(S.punchMap[k]), j => { S.punchMap = Object.assign({}, S.punchMap, {[k]: PK_FLAV[j]}) }, () => pkBox(i), {keep: ['punchMap'], word: () => PUNCH_NAME[S.punchMap[k]]}), {pk: k}));
@@ -3013,7 +3013,7 @@ function navMove(cs, c, k, rep) { const vert = k === 'up' || k === 'down';
   if (k === 'right' && !rep && c.n === 'ENGINE' && MENU[S.menuIdx].k === 'ENGINE' && toSounds(cs, true)) return;   // (Build 72, Zac 12-21: "if I'm at bass and I click over to the right, it should go over to suborbit") ▶ from an engine: the first sound of its list
   if (c.row) { const R = c.row, n = R.n(), i = R.at(), rects = [...Array(n).keys()].map(R.rect), from = i >= 0 && i < n ? rects[i] : c.box();
     if (R.zero && k === 'left' && i === 0) { R.go(-1); return } if (R.zero && k === 'right' && i < 0) { R.go(0); return }
-    const j = i >= 0 ? nearIn(rects, from, k) : -1; if (j >= 0) { R.go(j); return }
+    const j = i < 0 ? -1 : R.line ? (vert ? -1 : k === 'right' ? (i + 1 < n ? i + 1 : -1) : i - 1) : nearIn(rects, from, k); if (j >= 0) { R.go(j); return }   // (Build 77) a row marked `line` is walked in its own order by ◀▶ alone: ▲▼ always leave it
     if (rep) return; const b = boxNext(cs, S.ctl, k, c.hdr ? c.box() : from); if (b >= 0) { S.ctl = b; return } if (k === 'left') menuBack(); return }   // (Build 69) a header row is left from the whole header, as its frame is drawn
   if (c.grid && c.k === 'pick') { const g = c.grid, n = c.count(), i = Math.max(0, c.get()), col = Math.floor(i / g.rows), row = i % g.rows, cols = Math.ceil(n / g.rows); let nx = -1;
     if (k === 'down' && row < g.rows - 1 && i + 1 < n) nx = i + 1; else if (k === 'up' && row > 0) nx = i - 1;
