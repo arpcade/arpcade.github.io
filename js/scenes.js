@@ -586,7 +586,7 @@ function sigil(x, c, st, cx, cy, r) { const bars = c.bars || 0, b = Math.floor(b
    The flock is the music. Every note runs through the birds as a wave of wingbeats (low notes at one end of the flock, high
    notes at the other); the way the arp travels turns the flock; a new chord, direction or level scatters them, and they
    settle into a new figure. Light tells the rest: complexity is the time of day. ───────── */
-const TIDE_SKY = [22, 38];   // (Build 68) the band of sky above the flock: the only place the PADS world's stars are drawn — (Build 71) and no shooting star crosses it
+const TIDE_SKY = [32, 48];   // (Build 68) the band of sky above the flock: the only place the PADS world's stars are drawn — (Build 71) and no shooting star crosses it — (Build 78, Zac 12-25: "move the stars a touch lower") just under the punch list's row, where they sat among the names (REVERB read REVERB+); it was 22 to 38
 /* THE TWINKLING STARS (Build 71, Zac 12-20: "I don't know if I'm loving the shooting stars on this setting sun one ... Maybe we just focus more on the twinkling
    stars"): twelve mirrored pairs in the band above the flock, one for each of the twelve notes counted from the chord's root — the root innermost, then
    outward a semitone at a time, in two loose rows — so a melody walks along them. Every note that sounds makes its pair glint and fade: as bright as it is
