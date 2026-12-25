@@ -39,10 +39,25 @@ public class HomeActivity extends Activity {
         long now = SystemClock.uptimeMillis(), before = homeAt; homeAt = now;
         String other = mode(this);
         if (other.isEmpty()) { android(); sync(this, false); return; }
-        if (now - quitAt < 3000 || now - before < 1200 || failing()) { android(); return; }
+        boolean gone = swiped();
+        if (gone || now - quitAt < 3000 || now - before < 1200 || failing()) { android(); return; }
         if (now - leftAt > 1200) { game(this); return; }
         Intent i = getPackageManager().getLaunchIntentForPackage(other);
         if (i == null || !go(this, i)) android();
+    }
+    /* (Build 78, Zac 12-25: "a swipe leaves it closed") ARPCADE swiped away in the recent-apps screen (or CLEAR ALL) opened again at once: Android goes
+       home, more than 1.2 s after ARPCADE left the front, and the swipe takes the process (leftAt and quitAt with it), so this screen took it for Home from
+       anywhere else. Now the moment ARPCADE leaves the front stays on disk until it is back in front or this screen next shows; if ARPCADE's task is gone
+       by then, it was closed from recent apps: Android's own home screen, as after QUIT. (A moment from before the device restarted does not count.) */
+    static void left(Context c, boolean out) { try { SharedPreferences.Editor e = c.getSharedPreferences("home", MODE_PRIVATE).edit(); if (out) e.putLong("out", SystemClock.elapsedRealtime()).putInt("boot", boot(c)); else e.remove("out"); e.apply(); } catch (Exception x) { } }
+    private static int boot(Context c) { return Settings.Global.getInt(c.getContentResolver(), Settings.Global.BOOT_COUNT, -1); }
+    private boolean swiped() {
+        SharedPreferences p = getSharedPreferences("home", MODE_PRIVATE); long out = p.getLong("out", -1); int b = p.getInt("boot", -2); p.edit().remove("out").commit();
+        if (out < 0 || out > SystemClock.elapsedRealtime() || b != boot(this)) return false;
+        try { for (android.app.ActivityManager.AppTask t : ((android.app.ActivityManager) getSystemService(ACTIVITY_SERVICE)).getAppTasks()) {
+            try { ComponentName k = t.getTaskInfo().baseIntent.getComponent(); if (k != null && k.getClassName().equals(MainActivity.class.getName())) return false; } catch (Exception x) { } } }
+        catch (Exception x) { return false; }   // (not knowing: as before)
+        return true;
     }
     /* if ARPCADE could not stay open (three starts from here within half a minute of each other), Android's home screen comes instead: never a loop */
     private boolean failing() {

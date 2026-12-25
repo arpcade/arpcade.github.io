@@ -66,4 +66,10 @@ if [ -z "$miss" ] && command -v swift >/dev/null 2>&1; then
   { echo 'import Foundation'; echo 'enum L {'; grep -F 'static func parts(_ v: String) -> [Int]' $I; echo '}'; echo 'var o = ""; for (have, built) in [("arpcade-77","77"),("arpcade-78","77"),("arpcade-76","77"),("","77"),("arpcade-77.1","77"),("arpcade-100","99")] { o += L.parts(built).lexicographicallyPrecedes(L.parts(have)) ? "1" : "0" }; print(o, terminator: "")'; } > $T/P.swift
   got=$(swift $T/P.swift 2>/dev/null); [ "$got" = 010011 ] && ran="$ran (and on the iPhone)" || miss="$miss iOS:parts()-answered-$got-not-010011"; fi
 [ -z "$miss" ] && say ok "Android and iPhone: an installed build plays its own files unless a strictly newer release was downloaded$ran" || say FAIL "a downloaded copy with the same build number hides the app's own files ($miss )"
+# (Build 78) ARPCADE MODE: ARPCADE swiped away in the recent-apps screen stays closed. The moment it leaves the front is kept on disk (a swipe takes the process
+# and the moment with it), the return to the front forgets it, and the home screen that finds ARPCADE's task gone since then opens Android's own home screen
+H=$R/android/src/io/github/arpcade/HomeActivity.java; miss=
+grep -q 'onPause() {.*HomeActivity.left(this, true);' $J || miss="$miss the-leaving-kept"; grep -q 'onResume() { super.onResume(); if (web == null) { recreate(); return; } front = true; HomeActivity.left(this, false);' $J || miss="$miss the-return-forgets-it"
+grep -qF 'if (gone || now - quitAt < 3000' $H || miss="$miss the-home-screen-asks"; grep -qF '.getAppTasks()' $H && grep -qF 'k.getClassName().equals(MainActivity.class.getName())' $H || miss="$miss the-task-looked-for"; grep -qF 'b != boot(this)' $H || miss="$miss a-moment-from-before-a-restart"
+[ -z "$miss" ] && say ok "Android: in ARPCADE MODE a swipe in the recent-apps screen leaves ARPCADE closed, on Android's own home screen" || say FAIL "Android: ARPCADE swiped away in the recent-apps screen opens again at once ($miss )"
 rm -rf $T; exit $bad
