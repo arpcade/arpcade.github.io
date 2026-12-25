@@ -2076,14 +2076,14 @@ async function wav24(ch, sr) { const n = ch[0].length, out = new Uint8Array(44 +
   return out }
 /* the same notes as a standard MIDI file (one track, tempo included). A note that is struck again before it has ended is cut at the new strike, as a
    keyboard would send it. */
-function midiFile(notes, secs, sig, ks) { const PPQ = 480, tick = t => Math.max(0, Math.round(t / (60 / S.bpm) * PPQ)), end = Math.max(1, tick(secs)), ev = [], open = {};
+function midiFile(notes, secs, sig, ks, bpm = S.bpm) { const PPQ = 480, tick = t => Math.max(0, Math.round(t / (60 / bpm) * PPQ)), end = Math.max(1, tick(secs)), ev = [], open = {};
   /* (Build 67 audit) a note that starts past the loop's end (a ghost of the last steps) is written where the audio has it — wrapped to the start;
      two notes of one pitch on one tick (the line and a side lane, a ghost on a played note) become ONE note, the louder and the longer — they
      used to cancel each other, and about a tenth of the notes were missing from the file */
   notes.filter(q => q.t < 2 * secs - 1e-9).map(q => q.t >= secs - 1e-9 ? Object.assign({}, q, {t: q.t - secs}) : q).sort((a, b) => a.t - b.t).forEach(q => { const a = Math.min(end - 1, tick(q.t)), e = {a, b: Math.min(end, Math.max(a + 1, tick(q.t + q.d))), m: q.m, c: q.ch || 0, v: Math.max(1, Math.min(127, Math.round(q.v * 127)))}, o = e.c * 128 + q.m;   // (Build 73) c: the BASS under it is on MIDI channel 2
     if (open[o] && open[o].a === a) { open[o].v = Math.max(open[o].v, e.v); open[o].b = Math.max(open[o].b, e.b); return } if (open[o] && open[o].b > a) open[o].b = a; open[o] = e; ev.push(e) });
   const list = []; for (const e of ev) { if (e.b <= e.a) continue; list.push([e.a, 1, 0x90 | e.c, e.m, e.v], [e.b, 0, 0x80 | e.c, e.m, 0]) } list.sort((x, y) => x[0] - y[0] || x[1] - y[1]);
-  const vlq = k => { const b = [k & 127]; while (k >>= 7) b.unshift((k & 127) | 128); return b }, us = Math.round(60e6 / S.bpm), trk = [0, 0xFF, 0x03, 7, 65, 82, 80, 67, 65, 68, 69, 0, 0xFF, 0x51, 3, us >> 16 & 255, us >> 8 & 255, us & 255, 0, 0xFF, 0x58, 4, (sig || [4, 2])[0], (sig || [4, 2])[1], 24, 8].concat(ks ? [0, 0xFF, 0x59, 2, ks[0] & 255, ks[1] ? 1 : 0] : []);
+  const vlq = k => { const b = [k & 127]; while (k >>= 7) b.unshift((k & 127) | 128); return b }, us = Math.round(60e6 / bpm), trk = [0, 0xFF, 0x03, 7, 65, 82, 80, 67, 65, 68, 69, 0, 0xFF, 0x51, 3, us >> 16 & 255, us >> 8 & 255, us & 255, 0, 0xFF, 0x58, 4, (sig || [4, 2])[0], (sig || [4, 2])[1], 24, 8].concat(ks ? [0, 0xFF, 0x59, 2, ks[0] & 255, ks[1] ? 1 : 0] : []);
   let last = 0; for (const e of list) { trk.push(...vlq(e[0] - last), e[2], e[3], e[4]); last = e[0] } trk.push(...vlq(Math.max(0, end - last)), 0xFF, 0x2F, 0);
   const L4 = k => [k >>> 24 & 255, k >>> 16 & 255, k >>> 8 & 255, k & 255]; return new Uint8Array([0x4D, 0x54, 0x68, 0x64, ...L4(6), 0, 0, 0, 1, PPQ >> 8, PPQ & 255, 0x4D, 0x54, 0x72, 0x6B, ...L4(trk.length), ...trk]) }
 /* hand the files over: the Android app saves them to Downloads/ARPCADE, the iPhone app opens the share sheet, a phone's browser shares them, and a
@@ -2098,7 +2098,7 @@ async function deliver(files) { const b64 = async f => { let out = ''; for (let 
 /* the bar as a time signature [beats, 2^n note]: every groove is 4/4 except ODD METER, whose 14-step bar is 7/8 — at every RATE (2.45.1: a bar is
    a bar; RATE only changes how many arp notes fall in it). TRIPLET is 4/4 played in triplets (the tempo counts quarter notes) */
 const timeSig = () => R.PATTERNS[S.pattern].grid === 14 ? [7, 3] : [4, 2];
-async function exportLoop() { const r = await renderLoop(), name = exportName(); return {name, secs: r.secs, sr: r.sr, n: r.n, ch: r.ch, notes: r.notes, wav: await wav24(r.ch, r.sr), mid: midiFile(r.notes, r.secs, timeSig(), notesOn() ? null : [T.keySig(S.key, S.mode), S.mode])} }   // (the key signature when the chords are in a key; NOTES has a root, not a key)
+async function exportLoop() { const name = exportName(), bpm = S.bpm, sig = timeSig(), ks = notesOn() ? null : [T.keySig(S.key, S.mode), S.mode], r = await renderLoop(); /* (Build 77) the name and the MIDI's tempo, bar and key are read at the press, with the loop: read after the render they described whatever had been turned meanwhile, not the audio */ return {name, secs: r.secs, sr: r.sr, n: r.n, ch: r.ch, notes: r.notes, wav: await wav24(r.ch, r.sr), mid: midiFile(r.notes, r.secs, sig, ks, bpm)} }   // (the key signature when the chords are in a key; NOTES has a root, not a key)
 async function exportNow() { if (S.exporting) return; S.exporting = true; S.exportMsg = 'RENDERING'; S.exportMsgUntil = Infinity;
   try { const x = await exportLoop(); S.exportMsg = await deliver([{name: x.name + '.wav', type: 'audio/wav', bytes: x.wav}, {name: x.name + '.mid', type: 'audio/midi', bytes: x.mid}]) } catch (e) { S.exportMsg = 'COULD NOT EXPORT'; A.exportError = String(e && e.message || e) }
   S.exporting = false; S.exportMsgUntil = nowS() + 4 }
