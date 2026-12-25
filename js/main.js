@@ -3220,10 +3220,10 @@ function padProfile(id, mapping, native) { id = id || ''; const low = id.toLower
   return {fam, print, codes, raw: codes === 'raw' ? RAW[fam] || null : null, name, xinput: /xinput/.test(low)} }
 const padKeyOf = p => (p === nativePad ? 'app|' + (nativePad.name || '') : p.id || '');
 /* where A is on the controller in hand: the player's own choice for it, else what its maker prints, else LAYOUT */
-function layOf(p, pr) { const own = (S.padLay || {})[padKeyOf(p)]; if (own) return own; if (p === nativePad && nativePad.print) return nativePad.print; return pr.print || S.layout }
+function layOf(p, pr) { const own = (S.padLay || {})[padKeyOf(p)]; if (own) return own; if (p === nativePad && nativePad.print) return nativePad.print; return pr.print || (pr.codes === 'letters' ? 'bottom' : S.layout) }   // (Build 78) a pad read by its letters with no known print starts from A ON THE BOTTOM, the letters as they come (it said A ON THE RIGHT, and the first step did nothing)
 function faceOf(p, pr) { const lay = layOf(p, pr);
   if (pr.raw) { const sw = (S.padLay || {})[padKeyOf(p)] && lay !== (pr.print || 'right'); return sw ? {a: pr.raw.b, b: pr.raw.a, x: pr.raw.y, y: pr.raw.x} : {a: pr.raw.a, b: pr.raw.b, x: pr.raw.x, y: pr.raw.y} }   // (Build 67 audit) the player's own LAYOUT for this pad swaps a raw table's letters too
-  if (pr.codes === 'letters') { const swap = (S.padLay || {})[padKeyOf(p)] && lay !== (pr.print || 'bottom'); return swap ? {a: 1, b: 0, x: 3, y: 2} : {a: 0, b: 1, x: 2, y: 3} }
+  if (pr.codes === 'letters') { const swap = (S.padLay || {})[padKeyOf(p)] && lay !== ((p === nativePad && nativePad.print) || pr.print || 'bottom'); return swap ? {a: 1, b: 0, x: 3, y: 2} : {a: 0, b: 1, x: 2, y: 3} }   // (Build 78) measured from where the app says A is printed, as layOf is (in the iPhone app a Switch Pro or Joy-Con had its first LAYOUT step dead and then A and B swapped under A ON THE RIGHT)
   return lay === 'bottom' ? {a: 0, b: 1, x: 2, y: 3} : {a: 1, b: 0, x: 3, y: 2} }
 let padActive = null, padTold = {}, padRest = {}, padRest0 = {}; const padLast = {}, padKnown = {};   // (Build 67 audit) padKnown: seen on this page before · padRest0: in view a frame ago with nothing down
 const padTouched = p => p.buttons.some(b => b && (b.pressed || b.value > .5)) || [0, 1, 2, 3].some(k => Math.abs(p.axes[k] || 0) > .5 && Math.abs(p.axes[k] || 0) <= 1.01);

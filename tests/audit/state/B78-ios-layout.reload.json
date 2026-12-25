@@ -1,0 +1,20 @@
+[
+ {
+  "wait": 800
+ },
+ {
+  "eval": "(location.replace(location.href.split(\"?\")[0]+\"?skipintro&ios\"),\"ok B78 iPhone LAYOUT step 1: the page opens again as the iPhone app\")"
+ },
+ {
+  "wait": 2500
+ },
+ {
+  "eval": "(async()=>{if(!/[?&]ios(&|$)/.test(location.search)||!window.ARP||!ARP.game)return 'FAIL B78 the page did not open as the iPhone app ('+location.search+')';\nconst G=ARP.game,S=G.S,N=ARP.native,bad=[],fr=n=>new Promise(r=>{let i=0;const f=()=>++i>=n?r():requestAnimationFrame(f);requestAnimationFrame(f)});\nif(S.screen==='boot')G.enterPlay();const keep={map:S.punchMap,padLay:S.padLay,layout:S.layout};S.naming=null;S.pickList=null;S.recipe=false;S.editing=false;S.screen='play';S.mlv=0;S.held=null;\nS.punchMap={a:'octave',b:'echo',x:'repeat',y:'filter',up:'freeze',down:'tape',left:'gate',right:'wash'};const name={octave:'A',echo:'B',repeat:'X',filter:'Y'};\nconst fired=()=>Object.keys(S.punch).filter(k=>S.punch[k]).map(k=>name[k]||name[S.punchMap[k]]||k).join('');\nconst which=async i=>{N.button(i,true);await fr(3);const p=fired();N.button(i,false);await fr(3);return p};\nconst c=G.ctls('BUTTONS')[0],said=()=>c.get()?'BOTTOM':'RIGHT';\n/* the app hands over the controller's buttons by the LETTER printed on them (0 = A, 1 = B, 2 = X, 3 = Y); A ON THE BOTTOM puts the game's A on the bottom button */\nconst pads=[['right','Pro Controller'],['bottom','Xbox Wireless Controller'],['','Nimbus']],out=[];\nfor(const [print,nm] of pads){N.pad(print,nm);S.padLay={};S.layout='right';await fr(2);const seen=[];\n  for(let step=0;step<3;step++){if(step)c.put(c.get()?0:1);await fr(2);const lay=said(),got=(await which(0))+(await which(1))+(await which(2))+(await which(3));\n    const printedAt=print==='right'?'RIGHT':'BOTTOM',want=lay===printedAt?'ABXY':'BAYX';seen.push(lay+':'+got);\n    if(got!==want)bad.push(nm+' step '+step+': the page says A ON THE '+lay+' but the letters A B X Y play '+got+' (should be '+want+')');\n    if(step&&seen[step-1].split(':')[1]===got)bad.push(nm+' step '+step+': LAYOUT changed and nothing did')}\n  out.push(nm+' '+seen.join(' '))}\nS.punchMap=keep.map;S.padLay=keep.padLay;S.layout=keep.layout;G.padView(false);await fr(2);\nreturn (bad.length?'FAIL '+bad.join('; ')+' ['+out.join(' | ')+']':'ok')+' BUTTONS LAYOUT IN THE iPHONE APP (Build 78): the app hands over the letters printed on the controller, so A ON THE RIGHT and A ON THE BOTTOM follow the print (a Switch Pro or Joy-Con has A on the right, an Xbox or an unknown pad at the bottom) and every step does what the page says (the first step used to do nothing and the next swapped A and B under A ON THE RIGHT)'})()"
+ },
+ {
+  "eval": "(location.replace(location.href.split(\"?\")[0]+\"?skipintro\"),\"ok B78 iPhone LAYOUT step 3: back to the page\")"
+ },
+ {
+  "wait": 1500
+ }
+]
