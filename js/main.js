@@ -2768,7 +2768,7 @@ function press(k, rep) { inN++;   // (Build 71) a press is answered on the very 
         else if (c.rateOf && (k === 'left' || k === 'right')) { if (!rep) { const [kind, key] = c.rateOf(); rateBy(kind, key, k === 'right' ? 1 : -1) } }   // (Build 65) a list of sounds: ▲▼ the sound (you hear it), ◀▶ its rating — as in the LAB
         else if (c.k === 'cbars' && dir) { if (!rep) cbarsKey(k) }
         else if (c.grid && dir) { if (!rep || k === 'up' || k === 'down') gridMove(c, k) }   // (Build 66) holding ▲▼ steps on
-        else if (dir && c.k === 'pick' && (!rep || c.count() > 4)) { if (!rep || c.get() + dd >= 0 && c.get() + dd < c.count()) applyStep(c, dd) }   // (Build 72) held, a choice stops at the end of its list, as the menu does: it never goes round and round
+        else if (dir && c.k === 'pick' && (!rep || c.count() > 4)) { let q = c.get() + dd; if (rep && c.skip) while (q >= 0 && q < c.count() && c.skip(q)) q += dd; /* (Build 77) the end of what is offered: with its first values passed over (EXPORT BARS, BASS MOVES) a held arrow went round after all */ if (!rep || q >= 0 && q < c.count()) applyStep(c, dd) }   // (Build 72) held, a choice stops at the end of its list, as the menu does: it never goes round and round
         else if (dir && c.k === 'value' && (!rep || c.repeat)) c.step(dd, !!rep)
         else if (dir && c.k === 'keys') c.step(k === 'up' || k === 'down' ? 12 * dd : dd)
         else if (k === 'a' && !rep) { if (c.k === 'keys') c.toggle(c.cur ? c.cur() : S.ncur); else editEnd(c, false) }
