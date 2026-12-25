@@ -3289,7 +3289,7 @@ function drawPlay(t, c) {
     { const ax = 10.5 + S.slots.length * 5.5, aw = hi.text('AUTO', ax, 213.8, {c: S.auto ? EMB : DIM, sc: .5, track: .5});
       /* (Build 75, Zac 12-24: "after the word auto on the home screen, you'll need to say hold RT or whatever it is in parentheses next to it") how to turn it on, while it is off
          and there are chords to walk (on a phone the shoulders are the top corners of the screen, named the same) */
-      if (!S.auto && S.slots.length > 1) { const hw = '(HOLD ' + (SHOULDERS.r2[0] === 'chord' ? 'RT' : 'RB') + ')'; const tr = hi.scOf(.5) > .5 ? 0 : .5; if (ax + aw + 2.5 + hi.textW(hw, .5) + (hw.length - 1) * tr <= 8 + CORNER_W) hi.text(hw, ax + aw + 2.5, 213.8, {c: DIM, sc: .5, track: tr}) } } }
+      if (!S.auto && S.slots.length > 1) { let hw = '(HOLD ' + (SHOULDERS.r2[0] === 'chord' ? 'RT' : 'RB') + ')'; const tr = hi.scOf(.5) > .5 ? 0 : .5, fits = () => ax + aw + 2.5 + hi.textW(hw, .5) + (hw.length - 1) * tr <= 8 + CORNER_W; if (!fits()) hw = hw.replace('HOLD ', ''); /* (Build 77) eight chords and large letters left no room and the hint was dropped: there it is its short form, (RT) */ if (fits()) hi.text(hw, ax + aw + 2.5, 213.8, {c: DIM, sc: .5, track: tr}) } } }
   big(notesRest() ? '--' : chordName(), 8, 222.5, undefined, 100);   // (Build 69) NOTES with nothing lit rests: no chord is named
   /* (Build 76, Zac 12-24: "that whole thing should be in its own little white rectangle, just to visually separate it from its surrounding information") the step, the note
      and the eight cells in a frame of their own, the twin of the sound's at the top */

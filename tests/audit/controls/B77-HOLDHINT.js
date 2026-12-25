@@ -1,0 +1,11 @@
+(async()=>{const P=ARP.gfx.Hi.prototype,ot=P.text;try{const G=ARP.game,S=G.S,bad=[],J=JSON.stringify,tap=k=>{G.press(k);G.release(k)},fr=n=>new Promise(r=>{let i=0;const f=()=>++i>=(n||2)?r():requestAnimationFrame(f);requestAnimationFrame(f)}),keep=G.capture(),kc={ownChords:S.ownChords?J(S.ownChords):null,progSig:S.progSig,slot:S.slot,screen:S.screen,playing:S.playing};if(S.screen==='boot')G.enterPlay();if(S.playing){S.screen='play';tap('select')}
+const said=async()=>{const s=[];await fr(2);P.text=function(t,x,y,o){o=o||{};t=String(t);s.push({s:t,x,r:x+this.textW(t,o.sc)+(o.track||0)*(t.length-1)});return ot.apply(this,arguments)};try{await fr(4)}finally{P.text=ot}return s};
+const all=[[48,52,55],[50,53,57],[52,55,59],[53,57,60],[55,59,62],[57,60,64],[59,62,65],[48,52,55,59]];
+for(let n=1;n<=8;n++)for(const auto of [false,true]){S.src=0;S.notes=[];S.progIdx=-1;S.progSig='';S.slots=all.slice(0,n).map(c=>c.slice());S.orders=S.slots.map(()=>[]);S.cbars=[];S.auto=auto&&n>1;S.slot=0;S.screen='play';S.mlv=0;S.toast='';S.toastUntil=0;
+ const t=await said(),h=t.filter(q=>/^\((HOLD )?R[TB]\)$/.test(q.s)),want=n>1&&!auto;
+ if(!t.some(q=>q.s==='AUTO'))bad.push(n+' chords: the play screen does not write AUTO');
+ if(want&&!h.length)bad.push(n+' chords, AUTO off: no hint after AUTO (how to turn it on)');if(!want&&h.length)bad.push(n+' chords, AUTO '+(auto?'on':'off')+': the hint "'+h[0].s+'" is shown');
+ if(want&&h.length&&n<8&&!/HOLD/.test(h[0].s))bad.push(n+' chords: the hint lost its HOLD ("'+h[0].s+'")');
+ for(const q of h)if(q.r>111.05)bad.push(n+' chords: the hint "'+q.s+'" runs to '+q.r.toFixed(1)+', past its corner (111)')}
+G.loadPatch(keep);S.ownChords=kc.ownChords?JSON.parse(kc.ownChords):null;S.progSig=kc.progSig;S.slot=Math.min(kc.slot,S.slots.length-1);S.screen=kc.screen==='boot'?'play':kc.screen;if(S.playing!==kc.playing){S.screen='play';tap('select');S.screen=kc.screen==='boot'?'play':kc.screen}
+return (bad.length?'FAIL '+bad.join('; '):'ok')+' the hint after AUTO on the play screen (Build 77): with two to eight chords and AUTO off it is always there (HOLD RT; with eight chords and large letters its short form), inside its corner; never with one chord or with AUTO on'}catch(e){P.text=ot;return 'FAIL B77-HOLDHINT the check itself broke: '+(e&&e.stack||e)}})()
