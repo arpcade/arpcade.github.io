@@ -2290,11 +2290,12 @@ A.guard = () => Object.assign({}, guard);
    in full; and the easing of EVOLUTION ends after eight calm seconds, once per sound (eased again, it stays eased: it does not flap). (Build 77's
    held try also kept the count that last tripped the guard and never climbed back to it; that memory learned from counts the guard itself had just cut, and
    left the thinning for good in ordinary play: it is not kept) */
-const LOAD_HI = .75, LOAD_EVO = .84, LOAD_OK = .62, LOAD_UP = .69, LOAD_SETTLE = 2.5, shed = {ok: 0, trips: 0, last: -99, peak: 0, t0: 0, n: 0, said: -99, snd: '', calm: 0, eases: 0, ups: 0, evo0: -99};   // (LOAD_SETTLE: the first seconds of play are not read — measured on the Mangmi, a first play reads 0.77 for a moment while the audio thread readies its code, then 0.55)
+const LOAD_HI = .75, LOAD_EVO = .84, LOAD_OK = .62, LOAD_UP = .69, LOAD_SETTLE = 2.5, shed = {ok: 0, trips: 0, last: -99, peak: 0, t0: 0, n: 0, said: -99, snd: '', calm: 0, eases: 0, ups: 0, evo0: -99, hot: -99};   // (LOAD_SETTLE: the first seconds of play are not read — measured on the Mangmi, a first play reads 0.77 for a moment while the audio thread readies its code, then 0.55)
 au.onLoad = ld => { const w = performance.now() / 1000; shed.peak = Math.max(shed.peak, ld);
-  const fresh = () => { shed.ok = 0; shed.calm = 0; shed.eases = 0; shed.ups = 0; au.evoEase(false); if (au.voiceSoft() < 24) au.voiceUnshed(24) };
+  const fresh = () => { shed.ok = 0; shed.calm = 0; shed.eases = 0; shed.ups = 0; shed.hot = -99; au.evoEase(false); if (au.voiceSoft() < 24) au.voiceUnshed(24) };
   if (!S.playing || document.hidden) { shed.t0 = w; au.lite = false; fresh(); return } if (w - shed.t0 < LOAD_SETTLE) return;
   { const sn = S.engine + ':' + S.sound[S.engine] + ':' + S.lab + ':' + S.presetName; if (sn !== shed.snd) { shed.snd = sn; fresh() } }   // (Build 78) another sound, or another preset on the same one: what it can carry is found out anew
+  if (ld > LOAD_OK) shed.hot = w;   // (Build 78) near the limit: the BEDS world draws at 30 a second for the next eight seconds (drawFrame)
   au.lite = ld > LOAD_HI || (!!au.lite && !(ld < LOAD_OK));   // and while it is that busy, a punch let go rings out sooner (ECHO THROW, WASH: js/audio.js)
   /* (Build 78) a heavy preset starts EVOLUTION eased: over LOAD_OK in the first four seconds after EVOLUTION comes up, it starts one effect at a time. Measured on the
      Mangmi: SUN ON WATER (0.60) with all six at 50 overran the audio thread at once (one dropout), and the easing came only after the first reading over LOAD_EVO */
@@ -4622,7 +4623,11 @@ function drawFrame() {
     /* the picture costs what it costs. If it's heavy for this device (or a menu covers it), the world and the effects' bending of it
        are redrawn every other frame, while the panels, the controls and the music stay at full speed. A held frame costs almost nothing:
        the art canvas is simply left as it is, and only the fine layer's lines are put back under the panels. */
-    const half = S.screen !== 'play' || artMs > (artHalf ? 8 : 10); artHalf = half; frameNo++;
+    let half = S.screen !== 'play' || artMs > (artHalf ? 8 : 10); artHalf = half; frameNo++;
+    /* (Build 78, Zac 12-25: "drop to 30 only near the limit") the BEDS world playing is drawn every other frame for eight seconds after the sound reads over LOAD_OK.
+       Measured on the Mangmi: its picture at 60 a second costs the sound about 0.09 of its audio thread, the difference between the heaviest pads crossing LOAD_HI
+       (and losing notes) and not. A punch's picture keeps it at 60 while it shows; the panels and the lettering stay at 60 */
+    if (!half && S.engine === 1 && S.playing && performance.now() / 1000 - shed.hot < 8 && !A.punchArt.live(au, at)) half = true;
     if (frameNo % 60 === 0) { const w0 = vec.out.width; vec.fit(); hi.fit(); if (vec.out.width !== w0) artCover = -1 }   // (Build 67 audit) a new size is taken BEFORE the text layer is cleared: resizing a canvas resets it, and the frame that followed was drawn unscaled in a corner
     hi.clear(); hints.length = 0;
     /* (Build 67 audit) nothing is drawn where nothing can be seen. The MENU's own ground covers the whole screen and ARCADE plays on black: for both the art layer is
