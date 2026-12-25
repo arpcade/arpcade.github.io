@@ -1,0 +1,9 @@
+(async () => { try { const G = ARP.game, S = G.S, tap = k => { G.press(k); G.release(k) }, keep = G.capture(); if (S.screen === 'boot') G.enterPlay(); if (S.playing) tap('select');
+  /* (Build 77) EXPORT with a PAD: the file holds the bars PLAY starts with. The kept pass began where the first had left the PAD's round, so a 2-bar file of MOVES 1 BAR held the round's third and fourth notes */
+  const bad = [], seen = []; try { G.applyFactory(G.factory[0]); if (S.playing) tap('select'); Object.assign(S, {engine: 2, auto: false, src: 0, plen: 1, chance: 0, poly: 0, swing: 0, user: false, pattern: 0, cx: 4, rate: 1, bpm: 150, key: 9, mode: 1, bassSnd: 11, drums: 0, slots: [[57, 60, 64]], orders: [[]], cbars: [1], slot: 0, bass: 1});
+    const live = bars => { const L = G.bass.lanes(), mul = ARP.arp.RATES[S.rate].mul, perBar = Math.round(L.grid / mul), tick = 60 / S.bpm / 4, o = []; let st = null, last = null; for (let n = 0; n < bars * perBar; n++) { st = G.bass.step(n, n * tick * mul, L, mul, perBar, tick, st, () => true, () => {}); if (st.m !== last) { o.push(Math.floor(n / perBar) + ':' + st.m); last = st.m } } return o.join(' ') };
+    for (const [mv, eb, bars] of [[1, 1, 2], [1, 2, 4], [2, 2, 4], [3, 3, 8]]) { S.bmv = mv; S.exportBars = eb; const x = await ARP.testsApi.renderLoop(), bs = x.secs / bars, file = x.notes.filter(q => q.ch === 1).sort((a, b) => a.t - b.t).map(q => Math.round(q.t / bs) + ':' + q.m).join(' '), want = live(bars), tag = 'MOVES ' + [0, 1, 2, 4][mv] + ', ' + bars + ' bars';
+      seen.push(tag + ' ' + file); if (file !== want) bad.push(tag + ': the file holds ' + file + ', PLAY starts with ' + want) }
+  } finally { G.loadPatch(keep) }
+  return (bad.length ? 'FAIL ' : 'ok ') + 'B77 EXPORT with a PAD holds the bars PLAY starts with (bar:note · ' + seen.join(' · ') + ')' + (bad.length ? ': ' + bad.join(' · ') : '')
+} catch (e) { return 'FAIL B77 export-pad-round threw: ' + String(e && e.stack || e).slice(0, 260) } })()
