@@ -25,7 +25,7 @@ grep -q 'return Owner.ON && (getApplicationInfo().flags & android.content.pm.App
 grep -q 'ARP_LIVE_UPDATE=YES ARP_OWNER=YES build' $R/scripts/lockin.sh && say ok "LOCK IN: the iPhone test build is the owner's" || say FAIL "LOCK IN does not build the iPhone as the owner's"
 python3 $R/scripts/artifact_stage.py $T/own >/dev/null 2>&1 && grep -q 'window.ARP_OWNER = true' $T/own/index.html && say ok "the staged preview is the owner's" || say FAIL "the staged preview does not set the owner flag"
 # (Build 77) QUIT ENDS THE GAME: what onCreate sets up, onDestroy takes down (the page closed, both watchers let go), and nothing asks a closed page for anything
-J=$R/android/src/io/github/arpcade/MainActivity.java; D=$(sed -n '/protected void onDestroy()/,/super.onDestroy()/p' $J)
+J=$R/android/src/io/github/arpcade/MainActivity.java; D=$(sed -n '/private void closePage()/,/super.onDestroy()/p' $J)
 miss=; for w in unregisterInputDeviceListener unregisterContentObserver 'removeView(' '.destroy()' 'web = null'; do print -r -- "$D" | grep -qF -- "$w" || miss="$miss $w"; done
 grep -qF 'private void js(String code) { if (web == null) return;' $J || miss="$miss js()"; grep -qF 'private void hideBars() { if (web == null) return;' $J || miss="$miss hideBars()"
 [ -z "$miss" ] && say ok "Android: QUIT closes the page and lets go of both watchers; nothing is left running beside the next open" || say FAIL "Android: QUIT leaves the game running (MainActivity.onDestroy lacks:$miss)"
@@ -37,4 +37,9 @@ miss=; grep -qF 'hide(android.view.WindowInsets.Type.systemBars())' $J || miss="
 miss=; grep -qF 'private void letGo() { hatX = 0; hatY = 0; trigL = false; trigR = false; js("ARP.native.reset()"); }' $J || miss="$miss letGo()"; grep -q 'onInputDeviceRemoved(int id) {.*letGo();' $J || miss="$miss a-controller-removed"
 grep -q 'onWindowFocusChanged(boolean f) {.*else letGo();' $J || miss="$miss the-focus-lost"; grep -qF 'if (e.getDevice() != null && !e.getDevice().isVirtual()) {' $J || miss="$miss a-virtual-device-announced"
 [ -z "$miss" ] && say ok "Android: a controller dropping out or a lost window focus lets go of everything held; a Back swipe is not taken for the controller" || say FAIL "Android: a stick, hat or trigger can stay held (MainActivity lacks:$miss)"
+# (Build 77) THE PAGE'S OWN PROCESS TAKEN AWAY (memory ran out): the app no longer dies with it. In front, the game starts again on a fresh page; in the background the
+# dead page is closed and the fresh one waits for the return; a page that dies within ten seconds of opening closes the game instead (never a loop)
+miss=; grep -qF 'public boolean onRenderProcessGone(WebView v, android.webkit.RenderProcessGoneDetail d) {' $J && grep -qF 'closePage(); if (soon) finishAndRemoveTask(); else if (front) recreate(); return true; }' $J || miss="$miss onRenderProcessGone"
+grep -qF 'onResume() { super.onResume(); if (web == null) { recreate(); return; } front = true;' $J || miss="$miss the-return-to-a-closed-page"; grep -qF 'front = false; if (web != null) web.onPause(); }' $J || miss="$miss the-pause-of-a-closed-page"
+[ -z "$miss" ] && say ok "Android: when the system takes the page's process away the game comes back on a fresh page instead of the app dying" || say FAIL "Android: the app dies with the page's process (MainActivity lacks:$miss)"
 rm -rf $T; exit $bad

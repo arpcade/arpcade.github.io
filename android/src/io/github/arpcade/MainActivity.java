@@ -134,7 +134,7 @@ public class MainActivity extends Activity {
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         // test builds (./build.sh) let the Mac inspect and time the game on the device; store builds (./build.sh store) switch that off by themselves
         WebView.setWebContentsDebuggingEnabled((getApplicationInfo().flags & android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0);
-        web = new WebView(this);
+        web = new WebView(this); pageAt = android.os.SystemClock.uptimeMillis();
         web.setBackgroundColor(0xFF000000);
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true);
@@ -154,6 +154,8 @@ public class MainActivity extends Activity {
         web.setWebViewClient(new WebViewClient() {
             // the game never leaves its own files: any other address is simply not opened (the bridge to this app is for our pages alone)
             @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) { return !r.getUrl().toString().startsWith("file:///android_asset/www/"); }
+            @Override public boolean onRenderProcessGone(WebView v, android.webkit.RenderProcessGoneDetail d) { final boolean soon = android.os.SystemClock.uptimeMillis() - pageAt < 10000; Log.i("ARPCADE", "the page's process is gone" + (soon ? ", ten seconds after it opened: closing" : front ? ": starting again" : ": a fresh page at the return"));
+                closePage(); if (soon) finishAndRemoveTask(); else if (front) recreate(); return true; }   // (Build 77) see THE PAGE'S OWN PROCESS TAKEN AWAY
             @Override public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest r) {
                 String u = r.getUrl().toString(), pre = "file:///android_asset/www/";
                 if (!liveOn || !liveMain.exists() || !u.startsWith(pre) || !liveIsNewer()) return null;   // the downloaded copy only if it is at least as new as the one built in
@@ -250,20 +252,26 @@ public class MainActivity extends Activity {
        allocated, and the next open started a second game beside it (one more with every QUIT). Now what onCreate set up is taken down here: both watchers are
        let go and the page is closed. Everything that talks to the page asks first whether it is still there */
     private android.hardware.input.InputManager.InputDeviceListener padWatch; private android.database.ContentObserver flipWatch;
+    private void closePage() { final WebView w = web; web = null;
+        if (w != null) try { if (w.getParent() instanceof android.view.ViewGroup) ((android.view.ViewGroup) w.getParent()).removeView(w); w.destroy(); } catch (Exception e) { } }
     @Override protected void onDestroy() { alive = false;
         try { if (padWatch != null) ((android.hardware.input.InputManager) getSystemService(INPUT_SERVICE)).unregisterInputDeviceListener(padWatch); } catch (Exception e) { }
         try { if (flipWatch != null) getContentResolver().unregisterContentObserver(flipWatch); } catch (Exception e) { }
-        final WebView w = web; web = null;
-        if (w != null) try { if (w.getParent() instanceof android.view.ViewGroup) ((android.view.ViewGroup) w.getParent()).removeView(w); w.destroy(); } catch (Exception e) { }
+        closePage();
         super.onDestroy(); }
+    /* (Build 77) THE PAGE'S OWN PROCESS TAKEN AWAY. When memory runs out Android can end the process that draws the page; unanswered, that ended the whole app
+       (ARPCADE vanished). Now the dead page is closed and the game starts again on a fresh one (the settings are saved every two seconds): at once when the game is in
+       front, at the return when it is in the background (nothing is loaded while the device is short of memory). A page that dies within ten seconds of opening
+       closes the game instead: never a loop. (Android 8 and up; before that the system has no such message) */
+    private long pageAt = 0; private boolean front = false;
     /* (Build 73) was it a CABLE that woke the device? What it is plugged into is read when the game goes away and when it comes back: if a cable has arrived meanwhile, the
        music stays stopped (Zac 12-22: plugging in his handheld woke it, and the music began again while the device was busy: "big crunchy glitch sounds"). */
     private int plugAway = -1;
     private int plugged() { try { android.content.Intent i = registerReceiver(null, new android.content.IntentFilter(android.content.Intent.ACTION_BATTERY_CHANGED));
         return i == null ? -1 : i.getIntExtra(android.os.BatteryManager.EXTRA_PLUGGED, -1); } catch (Exception e) { return -1; } }
     @Override protected void onPause() { super.onPause(); plugAway = plugged(); HomeActivity.leftAt = android.os.SystemClock.uptimeMillis(); js("(ARP.native.away?ARP.native.away():ARP.native.reset())");   // (Build 65) silent at once, nothing held
-        hatX = 0; hatY = 0; trigL = false; trigR = false; web.onPause(); }   // nothing stays held while the game is in the background
-    @Override protected void onResume() { super.onResume(); web.onResume(); boolean cable = plugAway == 0 && plugged() > 0; plugAway = -1; js("ARP.native.back&&ARP.native.back(" + (cable ? "'cable'" : "") + ")"); hideBars(); web.postDelayed(this::hideBars, 400); web.postDelayed(this::hideBars, 1500); new Thread(this::liveUpdate).start(); }   // back from the background: look for a new release again
+        hatX = 0; hatY = 0; trigL = false; trigR = false; front = false; if (web != null) web.onPause(); }   // nothing stays held while the game is in the background
+    @Override protected void onResume() { super.onResume(); if (web == null) { recreate(); return; } front = true; web.onResume(); boolean cable = plugAway == 0 && plugged() > 0; plugAway = -1; js("ARP.native.back&&ARP.native.back(" + (cable ? "'cable'" : "") + ")"); hideBars(); web.postDelayed(this::hideBars, 400); web.postDelayed(this::hideBars, 1500); new Thread(this::liveUpdate).start(); }   // back from the background: look for a new release again
 
     /* Android button codes → the game's standard pad positions (0 bottom, 1 right, 2 left, 3 top face buttons). */
     private static int slot(int code) {
