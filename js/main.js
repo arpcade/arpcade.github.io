@@ -341,7 +341,7 @@ function saveAct(k) { const i = S.saveSel, has = !!saves[i], t = nowS(), say = t
   if (S.bank && k === 'a' && facChanged()) { if (t > (S.facSaveUntil || 0)) { S.facSaveUntil = t + 2.5; say('A AGAIN TO SAVE'); return } S.facSaveUntil = 0; say(facSave(S.facSel) ? 'SAVED' : 'COULD NOT SAVE'); return }   // (Build 66, developer) A twice writes your changes over this FACTORY preset
   if (S.bank) { if (k === 'a') { S.undo = S.hear ? S.hear.p : capture(); testDrop(); S.hear = null; loadFactory(S.facSel); say('LOADED') } else if (k === 'x') { S.recipe = true; S.recSel = 0 } return }   // X: OPEN RECIPE   // FACTORY: A loads it; nothing here can be written over
   if (k === 'a' && has) { S.undo = S.hear ? S.hear.p : capture(); testDrop(); S.hear = null; lastRecipe = -1; loadPatch(saves[i].patch); S.presetName = saves[i].name; S.replaceUntil = 0; S.userLoaded = i; say('LOADED'); return }
-  if (has && t > S.replaceUntil) { S.replaceUntil = t + 2.5; return }
+  if (has && t > S.replaceUntil) { S.replaceUntil = t + 2.5; S.saveMsgUntil = 0; return }   // (Build 77) the question takes the place of a SAVED or LOADED still showing (it stayed hidden behind it, and X looked like a save)
   const was = saves[i]; saves[i] = slotOf({patch: capture(), name: was && was.name}); S.replaceUntil = 0; S.hear = null;   // saving what you hear keeps it
   if (saves[i] && storeSaves()) { S.presetName = saves[i].name; const same = S.userLoaded === i && !!was; S.userLoaded = i; say('SAVED'); if (!same) startNaming(i) } else { saves[i] = was; say('COULD NOT SAVE') } }
 /* NAMING A SAVE (Zac 12-15: "when you click a slot to save you should be able to name it"). Arcade high-score style, so it works on a handheld
