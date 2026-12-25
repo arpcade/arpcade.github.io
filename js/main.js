@@ -906,7 +906,7 @@ function swingUnit(L) { if (S.drums && !S.drumMute) { swUnitMemo.none = false; s
   let v = 0; for (const u of [1, 2, 4, 8]) if (at.some(x => Math.abs(x % (2 * u) - u) < 1e-6)) { v = u; break } swUnitMemo.none = !v;   // (none: every note on a beat line — nothing to swing)
   swUnitMemo.k = key; return swUnitMemo.v = v || 1 }
 const grooveFeel = () => { const L = lanesNow(); return L.grid === 12 ? .5 : Math.max(L.swing || .5, (S.drums && BEATS[S.drums].sw) || 0) };   // the swing the groove (or its beat) has of its own
-const arpSwing = (pos, sw, tick, L) => swingAt(pos, sw, tick, swingUnit(L), L.grid === 12);
+const arpSwing = (pos, sw, tick, L) => swingAt(pos % L.grid, sw, tick, swingUnit(L), L.grid === 12);   // (Build 77) by the place in the bar: on ODD METER (seven eighths a bar) the pairs ran on across the bar line, and every second bar began on the late half — its ONE late, its bar handed to the effects too long, the next too short (a 16- or 12-step bar holds whole pairs: nothing changes there)
 const drumStep = (grid, q) => grid === 12 ? 4 * Math.floor(q / 3) + q % 3 : q;   // a tick of the grid → the step of the sixteen-step beat played on it
 let clockTick = 0, clockGrid = 16;
 let stepNo = 0, nextT = 0, clockKey = ''; const picker = new R.Picker(), pickNew = () => { Object.assign(picker, new R.Picker()); picker.bag = null; picker.onceKey = null }; /* (Build 67 audit) the dice as they are on a fresh start: a preset on a RANDOM direction plays the same notes every time it is loaded */ const events = []; const barTimes = []; const stepLog = [];
