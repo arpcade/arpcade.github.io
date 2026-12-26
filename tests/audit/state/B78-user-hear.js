@@ -16,7 +16,7 @@ try{/* (Build 78, Zac 12-25: "Yes, Y HEARs USER presets too") a slot holding ano
    /* an empty slot: Y plays or stops what you have, as before */
    if(S.playing)tap('select');pg();S.saveSel=i+1;await frame();if(!slot(i+1)){h=await hint();if(!/Y PLAY/.test(h))bad.push('on an empty slot the hint bar reads "'+h+'"')}
    /* the slot goes again (held X, then X) */
-   pg();await frame();key('keydown','KeyS');await w(800);key('keyup','KeyS');await frame();tap('x');await frame()}}}
+   pg();await frame();key('keydown','Digit6');await w(800);key('keyup','Digit6');await frame();tap('x');await frame()}}}
 catch(e){bad.push('threw '+String(e&&e.message||e).slice(0,120))}
-key('keyup','KeyS');S.userLoaded=-1;if(st0===null)localStorage.removeItem(SK);else localStorage.setItem(SK,st0);await back();
+key('keyup','Digit6');S.userLoaded=-1;if(st0===null)localStorage.removeItem(SK);else localStorage.setItem(SK,st0);await back();
 return (bad.length?'FAIL '+bad.join('; '):'ok')+' B78 Y on a kept USER slot HEARs it (Y STOP · A KEEP), B brings your own sound back as it was, A keeps the slot; an empty slot still says Y PLAY'})()

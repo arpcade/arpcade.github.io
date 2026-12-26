@@ -2,7 +2,7 @@
 if(S.screen==='boot')G.enterPlay();const wasPlaying=S.playing;if(wasPlaying)tap('select');
 const ui={screen:S.screen,menuIdx:S.menuIdx,mlv:S.mlv,ctl:S.ctl,bank:S.bank,saveSel:S.saveSel,presetName:S.presetName},st0=localStorage.getItem(SK),slot=i=>{try{return (JSON.parse(localStorage.getItem(SK)||'[]')||[])[i]||null}catch(e){return null}};
 let seen=[];P.clear=function(){seen=[];return oc.apply(this,arguments)};P.text=function(s){seen.push(String(s));return ot.apply(this,arguments)};const says=x=>seen.includes(x);
-const holdX=async ms=>{key('keydown','KeyS');await w(ms);await frame();const s=seen.slice();key('keyup','KeyS');await frame();return s};
+const holdX=async ms=>{key('keydown','Digit6');await w(ms);await frame();const s=seen.slice();key('keyup','Digit6');await frame();return s};
 try{/* (Build 78, Zac 12-25: "Delete with hold X; rename freely") an empty slot near the end, saved and named as it stands */
  const i=96;S.screen='menu';S.menuIdx=M.findIndex(m=>m.k==='SAVES');S.mlv=1;S.ctl=G.ctls('SAVES').findIndex(c=>c.k==='saves');S.bank=0;S.recipe=false;S.saveSel=i;S.replaceUntil=0;S.saveMsgUntil=0;S.userLoaded=-1;await frame();
  if(slot(i))bad.push('slot '+(i+1)+' was not empty to start with');else{tap('x');await frame();if(S.naming)tap('a');await frame();const s0=slot(i);if(!s0)bad.push('X on an empty slot did not save it');else{
@@ -18,5 +18,5 @@ try{/* (Build 78, Zac 12-25: "Delete with hold X; rename freely") an empty slot 
   /* held X, then nothing: the question goes and nothing is deleted */
   if(!slot(i)){tap('x');await frame();if(S.naming)tap('a');await frame();S.saveMsgUntil=0;S.replaceUntil=0;await frame();await holdX(800);await w(2700);await frame();tap('x');await frame();if(!slot(i))bad.push('X long after the question had gone deleted the slot');S.replaceUntil=0;await frame();await holdX(800);tap('x');await frame()}}}}
 catch(e){bad.push('threw '+String(e&&e.message||e).slice(0,120))}
-finally{P.text=ot;P.clear=oc;key('keyup','KeyS');S.naming=null;S.replaceUntil=0;S.saveMsgUntil=0;S.userLoaded=-1;if(st0===null)localStorage.removeItem(SK);else localStorage.setItem(SK,st0);Object.assign(S,ui);if(wasPlaying&&!S.playing)tap('select');await frame()}
+finally{P.text=ot;P.clear=oc;key('keyup','Digit6');S.naming=null;S.replaceUntil=0;S.saveMsgUntil=0;S.userLoaded=-1;if(st0===null)localStorage.removeItem(SK);else localStorage.setItem(SK,st0);Object.assign(S,ui);if(wasPlaying&&!S.playing)tap('select');await frame()}
 return (bad.length?'FAIL '+bad.join('; '):'ok')+' B78 a USER save: X held asks X AGAIN TO DELETE · A RENAME; X again empties the slot, A renames it without saving over its sound; one X still asks to replace'})()
