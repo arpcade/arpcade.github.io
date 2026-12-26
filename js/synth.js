@@ -240,7 +240,10 @@ function dsp() {
          onset?"). Every note starts on its step and ends when the pattern says. An attack longer than the note is fitted inside it: the rise takes the
          whole note and arrives exactly as it ends; and the further ATTACK is turned past that point, the later the rise blooms (aw bends the straight
          rise into a curve that hangs back). Notes used to be held on until a long attack had finished, which ran them into each other. */
-      { const a = 1 / this.aInc / sr, hold = this.off / sr; this.au = 0; this.aw = 0; if (a > hold) { this.aInc = 1 / Math.max(this.off, Math.round(aMin * sr)) /* (Build 67 audit) a note shorter than the quarter-cycle floor still rises no faster than the floor */; this.aw = Math.min(1, (a / hold - 1) / 3) } }
+      { const a = 1 / this.aInc / sr, hold = this.off / sr; this.au = 0; this.aw = 0; this.ap = 1; if (a > hold) { this.aInc = 1 / Math.max(this.off, Math.round(aMin * sr)) /* (Build 67 audit) a note shorter than the quarter-cycle floor still rises no faster than the floor */; this.aw = Math.min(1, (a / hold - 1) / 3); if (ev.E.b) this.ap = Math.min(1, Math.max(4 * hold, ev.E.b) / a) } }
+      /* (Build 78, Zac 12-25: "all dials need to do something and be heard right when you start turning. just like any hardware") ATTACK turned above as designed (E.b, the
+         sound's own attack: js/audio.js shaped) on a note too short for it: as on any ADSR, the rise never gets to the top before the note ends, and the slower the attack the
+         lower it gets (ap). Its curve hung back as far as it goes from four times the note on, so the top steps of the dial were one sound */
     }
     /* THE PLUCKED STRING (Build 65, Zac 12-18: "a nylon guitar for the lead that has some artifacts and reversals in it" · an upright for the bass):
        Karplus–Strong. A burst of noise, softened like a fingertip (not a pick) and shaped by where along the string it is plucked, goes round a delay
@@ -356,7 +359,7 @@ function dsp() {
     // (Build 68) a budget handheld needed more than a core for one LEAD preset: each oscillator now runs its 16 samples in one pass, summed in the same order — the same output, sample for sample, at about half the work
     render(L, R, from, to) {
       const P = this.P, sr = this.sr, drive = P.d || 0, osc = this.osc, no = osc.length, noise = this.noise, nn = noise.length, fs = this.fs;
-      const ft = this.ft === 'ladder' ? 1 : this.ft === 'formant' ? 2 : this.ft === 'svf' ? 3 : 0, Es = this.E.s, dK = this.dK, rK = this.rK, aInc = this.aInc, aw = this.aw, off = this.off;
+      const ft = this.ft === 'ladder' ? 1 : this.ft === 'formant' ? 2 : this.ft === 'svf' ? 3 : 0, Es = this.E.s, dK = this.dK, rK = this.rK, aInc = this.aInc, aw = this.aw, ap = this.ap, off = this.off;
       const b0 = P.b || 0, sdb = drive ? sat(drive * b0) : 0, sd = drive ? sat(drive) : 0, grit = P.grit, lab = !!this.ev.lab, dust = P.dust, tr = P.tr, trh = tr ? tr[1] * .5 : 0, trw = tr ? TAU * tr[0] : 0;
       const warm = this.warm, wD = warm > 1 ? sat(warm * .35) : 0, udr = this.udr, uD = udr ? sat(udr * .35) : 0, dpc = this.dpc, tilt = P.tilt, tc = this.tc, tk = this.tk, tn = this.tn, pb = this.pb, un = this.un, us = this.us, uc = this.uc;
       const ch = this.ch, ch0 = ch ? ch[0] : 0, ch1 = ch ? ch[1] : 0, ch2 = ch ? ch[2] : null, ch3 = ch ? (ch[3] || 0) : 0, gk = this.gk, bite = this.bite, bk = this.bk, dcc = this.dcc, f5 = ft === 2 ? P.f[5] : 0;
@@ -402,7 +405,7 @@ function dsp() {
         if (stage === 1 && !fading && (off < n || off >= n + seg)) { const w = env - Es; let q = w; for (let j = 0; j < seg; j++) { q *= dK; AE[j] = (Es + q) * lv * fade } env = Es + q }
         else for (let j = 0; j < seg; j++) {
           if (n + j === off) stage = 3;
-          if (stage === 0) { au += aInc; if (au >= 1) { env = 1; stage = 1 } else env = aw ? au * (1 - aw + aw * au * au) : au }
+          if (stage === 0) { au += aInc; if (au >= 1) { env = ap; stage = 1 } else env = (aw ? au * (1 - aw + aw * au * au) : au) * ap }
           else if (stage === 1) env = Es + (env - Es) * dK;
           else if (stage === 3) { env *= rK; if (env < 1e-4) { m = j; dead = true; break } }   // a voice is let go at -80 dB (it was held to -100: a fifth more work on long tails for nothing anyone hears)
           if (fading) { if (fw > 0) fw--; else { fade -= fading; if (fade <= 0) { m = j; dead = true; break } } }
