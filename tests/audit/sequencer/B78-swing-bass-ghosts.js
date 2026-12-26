@@ -1,0 +1,8 @@
+(async () => { const G = ARP.game, S = G.S, R = ARP.arp; let keep = null; const mute0 = S.drumMute; try {
+  /* (Build 78) with a beat on, the arp in quarters and the beat muted, the GHOSTS and the BASS on ARP still strike off the beat lines: SWING moves them, and never says NOTHING TO SWING over them */
+  if (S.screen === 'boot') G.enterPlay(); if (S.playing) { G.press('select'); G.release('select') } keep = G.capture();
+  const bad = [], SW = G.ctls('PATTERN').find(c => c.n === 'SWING'), P = id => R.PATTERNS.findIndex(p => p.id === id); let n = 0;
+  for (const [pat, off, what, o] of [['straight', 2, 'BASS OCTAVES', {bass: 2, bln: 1}], ['straight', 2, 'BASS DUB', {bass: 2, bln: 3}], ['straight', 2, 'ECHO', {ghost: 1}], ['straight', 1, 'MIRROR', {ghost: 5}], ['triplet', 2, 'BASS DUB', {bass: 2, bln: 3}], ['straight', 0, 'no bass, no ghosts', {}]]) for (const mute of [true, false]) {
+    Object.assign(S, {engine: 2, dir: 0, user: false, pattern: P(pat), rate: 1, cx: 1, poly: 0, chance: 0, plen: 1, ghost: 0, bass: 0, bln: 0, drums: G.beats.findIndex(b => b.name === 'HOUSE'), drumLv: 0, swLock: 0, swing: 5}, o); S.drumMute = mute; n++;
+    const says = SW.dead(), at = G.swingStep(off); if (off ? says || !(at > .01) : !says) bad.push(pat + ' ' + what + (mute ? ' muted' : ' sounding') + ': ' + (says ? 'says ' + says : 'no stop') + ', step ' + off + ' swings ' + at.toFixed(2)) }
+  return (bad.length ? 'FAIL ' : 'ok ') + 'B78 SWING reaches the BASS and the GHOSTS under a beat: ' + n + ' set-ups' + (bad.length ? ' (' + bad.slice(0, 4).join(' · ') + ')' : '') } catch (e) { return 'FAIL threw ' + e.message } finally { S.drumMute = mute0; if (keep) G.loadPatch(keep) } })()

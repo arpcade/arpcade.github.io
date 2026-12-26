@@ -1,0 +1,35 @@
+(async () => { const G = ARP.game, S = G.S, R = ARP.arp; let keep = null; const k0 = {screen: S.screen === 'boot' ? 'play' : S.screen, menuIdx: S.menuIdx, mlv: S.mlv, ctl: S.ctl, editing: S.editing}; try {
+  /* (Build 78, Zac 12-25: "all dials need to do something and be heard right when you start turning") Y MUTE on DRUMS only silences the beat: the arp swings on the same pairs, sounding or muted, sixteenths or eighths as an MPC swings · with the beat muted every SWING value is heard, or the dial says NOTHING TO SWING where nothing is off the grid (never a value that turns with nothing heard) · a save kept with a beat before Build 78 loads at its own SWING and plays as it did (it came back at 50%, the beat's own shuffle gone) until SWING is turned */
+  if (S.screen === 'boot') G.enterPlay(); if (S.playing) { G.press('select'); G.release('select') } keep = G.capture();
+  const bad = [], beat = n => G.beats.findIndex(b => b.name === n), SW = G.ctls('PATTERN').find(c => c.n === 'SWING'), mul = () => R.RATES[S.rate].mul, base = {engine: 2, dir: 0, gate: 5, poly: 0, chance: 0, ghost: 0, bpm: 120, slots: [[55, 59, 62]], orders: [[]], slot: 0, auto: false, octs: [0, null, null], src: 0, plen: 1, life: 0, take: 1, was: 0, user: false, bass: 0, lab: -1, drumLv: 2, swLock: 0, drumMute: false, swing: 0};
+  let moved = 0, live = 0, stops = 0, deadv = 0, n = 0;
+  for (const bn of ['HOUSE', 'GARAGE', 'DEEP HOUSE']) { const b = beat(bn); if (b < 1) continue; for (const pat of ['straight', 'swing', 'triplet']) for (const rate of [0, 1, 2]) for (const cx of [1, 2, 4, 6, 8]) {
+    Object.assign(S, base, {drums: b, pattern: R.PATTERNS.findIndex(p => p.id === pat), rate, cx}); n++;
+    const ks = [...new Set(G.simNotes(2).notes.map(q => q.k))], at = () => ks.map(k => +(k * mul() + G.swingStep(k)).toFixed(4)).join();
+    for (let v = 0; v < 8; v++) { S.swing = v; S.drumMute = false; const a = at(); S.drumMute = true; if (at() !== a) { moved++; if (moved < 4) bad.push(bn + ' ' + pat + ' ' + R.RATES[rate].name + ' ' + cx + ' SWING ' + v + ': Y MUTE moves the arp') } }
+    S.drumMute = true; const vals = [...Array(8).keys()].filter(v => !SW.skip(v)), d = (S.swing = vals[0], SW.dead());
+    if (d) { stops++; continue } for (let i = 1; i < vals.length; i++) { S.swing = vals[i - 1]; const a = at(); S.swing = vals[i]; if (at() === a) { deadv++; if (deadv < 4) bad.push(bn + ' ' + pat + ' ' + R.RATES[rate].name + ' ' + cx + ' muted: SWING ' + vals[i - 1] + ' to ' + vals[i] + ' is not heard') } else live++ } } }
+  /* the reviewer's FAILURE 1: LEAD, UP, STRAIGHT, one chord, 120 BPM, COMPLEXITY 1, RATE HALF, HOUSE 2, muted */
+  /* FAILURE 2: a Build 77 save with GARAGE (its own shuffle), COMPLEXITY 4, SWING OFF; and HOUSE at 62% */
+  for (const [bn, sw] of [['GARAGE', 0], ['HOUSE', 3]]) { const b = beat(bn); if (b < 1) { bad.push('no beat ' + bn); continue }
+    Object.assign(S, base, {drums: b, pattern: R.PATTERNS.findIndex(p => p.id === 'straight'), rate: 1, cx: 4, swing: sw}); const o = JSON.parse(JSON.stringify(G.capture())); delete o.dial78clock; delete o.dial78swing; delete o.swLock; G.loadPatch(o);
+    const s = G.swingNow(), want = x => x % 2 ? (s - .5) * 2 : 0, off = [];
+    for (const mute of [false, true]) { S.drumMute = mute; for (let x = 0; x < 32; x++) if (Math.abs(G.swingStep(x) - want(x)) > 1e-6) off.push((mute ? 'muted ' : '') + 'step ' + x) }
+    S.drumMute = false; if (S.swing !== sw || S.swLock !== b || off.length) bad.push('a Build 77 save with ' + bn + ' at SWING ' + sw + ' loads at ' + S.swing + ', ' + (off.length ? off.length + ' steps off its old swing (' + off.slice(0, 3).join(', ') + ')' : 'its swing kept') + (S.swLock !== b ? ', no lock' : ''));
+    const k = SW.get(); SW.put(Math.min(7, k + 2)); if (S.swLock) bad.push(bn + ': turning SWING keeps the old lock') }
+  /* (the review of round two) a save kept with a beat before Build 78 (the lock), loaded as LOAD does, then the beat muted: its first SWING click turned with nothing heard
+     (the lock held the arp on sixteenth pairs and the dial never said NOTHING TO SWING); and over a beat sounding with nothing off its beat lines the dial turned unheard.
+     Every first click each way, through the menu's own A, arrow, A: heard (the arp's notes and, sounding, the beat's hits), or the dial stays and says why */
+  const PI = G.menu.findIndex(m => m.k === 'PATTERN'), SWi = G.ctls('PATTERN').indexOf(SW), tap = k => { G.press(k); G.release(k) }, dst = (g, q) => g === 12 ? 4 * Math.floor(q / 3) + q % 3 : q;
+  const heard = () => { const t = [...new Set(G.simNotes(2).notes.filter(q => !q.g).map(q => q.t))], a = t.map(k => G.swingStep(k).toFixed(4)).join(' '); if (S.drumMute) return a; const L = G.bass.lanes(), B = G.beats[S.drums].lv[S.drumLv], h = [];
+    for (let i = 0; i < L.grid; i++) if (Object.keys(B).some(k => Array.isArray(B[k]) && B[k].includes(dst(L.grid, i)))) h.push(G.swingStep(i / mul()).toFixed(4)); return a + ' | ' + h.join(' ') };
+  const tally = {}; let unheard = 0;
+  for (const kept of [true, false]) for (const mute of [true, false]) for (const bn of ['HOUSE', 'GARAGE', 'TECHNO', 'BOOM BAP']) for (const lv of [0, 2]) for (const pat of ['straight', 'swing', 'triplet', 'dotted']) for (const rate of [0, 1, 2]) for (const cx of [1, 2, 4, 8]) for (let v0 = 0; v0 < 8; v0++) for (const d of ['up', 'down']) {
+    Object.assign(S, base, {drums: beat(bn), drumLv: lv, pattern: R.PATTERNS.findIndex(p => p.id === pat), rate, cx, swing: v0}); if (SW.skip(v0)) continue;
+    if (kept) { const o = JSON.parse(JSON.stringify(G.capture())); delete o.dial78clock; delete o.dial78swing; delete o.swLock; G.loadPatch(o); if (S.swing !== v0) continue } S.drumMute = mute;
+    const h0 = heard(), lk = S.swLock; Object.assign(S, {screen: 'menu', menuIdx: PI, mlv: 1, ctl: SWi, editing: false}); tap('a'); let r = 'refused';
+    if (S.editing) { tap(d); const v1 = S.swing; tap('a'); r = v1 === v0 ? 'stays' : heard() === h0 ? 'UNHEARD' : 'heard' } S.editing = false; S.screen = 'play'; tally[r] = (tally[r] || 0) + 1;
+    if (r === 'UNHEARD' && ++unheard < 4) bad.push((kept ? 'a kept save' + (lk ? ' (lock)' : '') : 'set by hand') + ', ' + bn + ' ' + lv + (mute ? ' muted' : ' sounding') + ', ' + pat + ' ' + R.RATES[rate].name + ' ' + cx + ': SWING ' + v0 + ' ' + d + ' is not heard') }
+  if (!tally.heard || unheard) bad.push('first clicks: ' + JSON.stringify(tally));
+  return (bad.length ? 'FAIL ' : 'ok ') + 'B78 Y MUTE leaves the arp alone and every SWING value is heard: ' + n + ' set-ups, moved by Y MUTE ' + moved + ', muted ' + live + ' steps heard, ' + deadv + ' unheard, ' + stops + ' honest stops · first clicks from kept saves and by hand, muted and sounding: ' + (tally.heard || 0) + ' heard, ' + unheard + ' unheard, ' + (tally.refused || 0) + ' NOTHING TO SWING, ' + (tally.stays || 0) + ' stay' + (bad.length ? ' (' + bad.join(' · ') + ')' : '')
+} catch (e) { return 'FAIL B78 mute swing threw: ' + String(e && e.message || e).slice(0, 160) } finally { S.drumMute = false; if (keep) G.loadPatch(keep); Object.assign(S, k0) } })()
