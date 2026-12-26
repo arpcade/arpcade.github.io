@@ -330,7 +330,7 @@ Audio.prototype.wire = function (offline) { this.lv = {}; this.dl = {}; this.hel
   const post = g(Math.pow(10, -1.71 / 20));   // the browser's limiter adds 1.71 dB of make-up gain at these settings: taken back out, so every level sits exactly where it was tuned.
   /* LOUDNESS: the +4 dB lift comes from the look-ahead limiter (enableLimiter, 2.6); this browser limiter is the stage it replaces, kept for devices without worklets. */
   this.dest = ac.createGain(); this.dest.connect(ac.destination);   // (Build 59) THE LAST VOLUME: every sound leaves through it, so a hidden or closed page fades out instead of being cut
-  this.master = g(MASTER * Math.pow(10, (this.levelDb || 0) / 20)); this.glue = glue; node.connect(glue); glue.connect(this.master); this.master.connect(lim); lim.connect(post); post.connect(clip); clip.connect(this.dest);   // (Build 60) master × LEVEL: the preset's own volume
+  this.master = g(MASTER * Math.pow(10, ((this.levelDb || 0) + (this.hidDb || 0)) / 20)); this.glue = glue; node.connect(glue); glue.connect(this.master); this.master.connect(lim); lim.connect(post); post.connect(clip); clip.connect(this.dest);   // (Build 60) master × LEVEL: the preset's own volume
   this.analyser = ac.createAnalyser(); this.analyser.fftSize = 1024; clip.connect(this.analyser);
   this.tail = {lim, clip};   // (enableLimiter swaps this stage for the look-ahead limiter)
   /* THE DRUM BUS (2.23, Zac 12-15: "4 knobs underneath to twist ... FILTER. DISTORTION ... the master compression I hear in the OP-XY for drums
@@ -358,7 +358,7 @@ Audio.prototype.wire = function (offline) { this.lv = {}; this.dl = {}; this.hel
     /* (Build 66, Zac 12-18: "room for 4 more effects on the drum page. reverb. delay. volume") after the low cut: VOLUME (±12 dB, centre = as it was);
        then two sends — REVERB into its own hall (the game's reverb processor, a smaller room; it costs nothing while nothing reaches it) and DELAY, a
        dotted-eighth echo in time with the tempo, each repeat darker and thinner — summed back in with the dry drums. TUNE pitches the whole kit. */
-    D.vol = g(1); D.mix = g(1); if (offline) D.cut[D.cut.length - 1].connect(D.vol); else D.lazy = true; D.vol.connect(D.mix);   // (Build 68) live, the drums' own chain joins the mix at its first hit (drum): until then every one of its forty-odd nodes would only work silence, all the while
+    D.vol = g(1); D.mix = g(Math.pow(10, -(this.hidDb || 0) / 20)); if (offline) D.cut[D.cut.length - 1].connect(D.vol); else D.lazy = true; D.vol.connect(D.mix);   // (Build 68) live, the drums' own chain joins the mix at its first hit (drum): until then every one of its forty-odd nodes would only work silence, all the while
     D.vSend = g(0); D.vRet = g(1); D.vol.connect(D.vSend); D.vRet.connect(D.mix);
     D.eSend = g(0); D.eDl = echoLine(ac, 2, .75 * 60 / this.bpm); D.eFb = g(.36); D.eHp = ac.createBiquadFilter(); D.eHp.type = 'highpass'; D.eHp.frequency.value = 320; D.eLp = ac.createBiquadFilter(); D.eLp.type = 'lowpass'; D.eLp.frequency.value = 4200; D.eRet = g(.8);
     D.vol.connect(D.eSend); D.eSend.connect(D.eDl.i); D.eDl.o.connect(D.eHp); D.eHp.connect(D.eLp); D.eLp.connect(D.eFb); D.eFb.connect(D.eDl.i); D.eLp.connect(D.eRet); D.eRet.connect(D.mix);
@@ -994,7 +994,12 @@ Audio.prototype.releaseHeld = function (eng, id) { const sn = this.synthNodes &&
 /* A NEW SOUND AT ONCE (Build 49): the old sound's notes fade in ~12 ms, the ones not yet begun are dropped; a new sound never glides in from the old one's last note */
 /* HUSH (Build 59): the last volume to silence in 20 ms (on = true) or back up in 30 ms — so leaving the page never ends on a cut, a click or a buzz */
 /* LEVEL (Build 60): the preset's volume in dB, -12 … +6, glided so a change never clicks */
-Audio.prototype.setLevel = function (db) { this.levelDb = db || 0; const m = this.master; if (!m || !this.ac) return; m.gain.setTargetAtTime(MASTER * Math.pow(10, this.levelDb / 20), this.ac.currentTime, .03) };
+Audio.prototype.setLevel = function (db) { this.levelDb = db || 0; const m = this.master; if (!m || !this.ac) return; m.gain.setTargetAtTime(MASTER * Math.pow(10, (this.levelDb + (this.hidDb || 0)) / 20), this.ac.currentTime, .03) };
+/* (Build 78, Zac 12-25: "they need to have some uniform strength and output") THE HIDDEN LEVEL, beside LEVEL at the master, as a Nord or Serum patch keeps its own
+   output level: the sound's own trim (every sound at its default settings at one loudness) plus the patch's own (a FACTORY preset or a TEST at one loudness).
+   The drums keep theirs: the same dB is taken back off them before they join the mix. Offline (EXPORT) it is set at once, before the file renders */
+Audio.prototype.setHid = function (db) { db = db || 0; if (db === (this.hidDb || 0)) return; this.hidDb = db; const m = this.master, ac = this.ac, D = this.dk; if (!m || !ac) return; const v = MASTER * Math.pow(10, ((this.levelDb || 0) + db) / 20), w = Math.pow(10, -db / 20);
+  if (this.offline) { m.gain.value = v; if (D && D.mix) D.mix.gain.value = w; return } m.gain.setTargetAtTime(v, ac.currentTime, .03); if (D && D.mix) D.mix.gain.setTargetAtTime(w, ac.currentTime, .03) };
 Audio.prototype.hush = function (on, fast) { const ac = this.ac, d = this.dest; if (!ac || !d) return; const t = ac.currentTime, p = d.gain; if (p.cancelAndHoldAtTime) p.cancelAndHoldAtTime(t); else { p.cancelScheduledValues(t); p.setValueAtTime(p.value, t) } p.linearRampToValueAtTime(on ? 0 : 1, t + (on ? (fast ? .004 : .02) : .03)) };   // (Build 65) fast: 4 ms, for leaving the app — silent before the phone can freeze the sound mid-note
 /* THE PAGE IS GOING (Build 61): no time for a fade — the output goes silent on the very next block, leaves the speakers, and the sound system is
    closed, so the last sliver of sound can never be left repeating as a buzz (Zac 12-17, closing the ARPCADE artifact: "a loud high buzz") */
