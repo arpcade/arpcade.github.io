@@ -66,6 +66,7 @@ const B_GONE = {'0:0': 8, '0:1': 'L4', '0:10': 'L30', '0:11': 'L16', '2:8': 'L95
 const LAB_TWIN = [2, 0, 2, 6, 1, 7, 11, 1, 2, 1, 7, 11, 0, 6, 6, 1, 11, 1, 2, 6, 2, 2, 2, 2, 1, 6, 6, 2, 5, 2, 12, 0, 1, 11, 1, 12, 10, 11, 6, 10, 11, 8, 1, 9, 10, 11, 1, 6, 4, 9, 2, 12, 1, 6, 8, 1, 11, 3, 4, 11, 6, 11, 5, 1, 6, 0, 9, 5, 9, 1, 1, 11, 7, 8, 0, 0, 11, 9, 11, 5, 1, 11, 8, 11, 1, 0, 1, 11, 11, 9, 10, 1, 0, 11, 9, 8, 9, 1, 9, 4, 1, 4, 9, 7, 8, 12, 0, 10, 12];
 [0, 2, 12, 6, 11, 0, 4, 3, 5, 11, 3].forEach((b, i) => { LAB_TWIN[120 + i] = b });   // the slow beds
 [11, 6, 0, 0, 4, 8, 6, 2, 3, 11, 11].forEach((b, i) => { LAB_TWIN[131 + i] = b });   // (Build 73) the five sampled sounds, then the overtone bank's six
+[9, 9, 11, 4, 3, 6, 2, 4, 9, 8, 7].forEach((b, i) => { LAB_TWIN[142 + i] = b });   // (Build 79) the deep eleven, L142 to L152 (js/lab.js): SWAP79 seats them, each with a trim of its own
 const NSOUND = [...Array(SLOTS[0].length).keys()];   // every seat: the 33 the list shows (NVIS), then the ones only older saves open
 /* (Build 78, Zac 12-25: "they need to have some uniform strength and output") ONE STRENGTH, as the greats ship a factory library (Nord, Serum: every sound
    trimmed, every patch its own output level). LV78_TRIM: each of the 99 sounds' trim in dB, so every one at its default settings sits at -12.5 LUFS (measured
