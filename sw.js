@@ -1,6 +1,6 @@
 /* ARPCADE offline: everything the game needs is cached on first visit, so it plays with no internet.
    Bump VERSION on every release so players get the new files. */
-const VERSION = 'arpcade-77';
+const VERSION = 'arpcade-78';
 const FILES = ['./', 'index.html', 'privacy.html', 'manifest.webmanifest', 'js/sfx.js', 'js/theory.js', 'js/arp.js', 'js/synth.js', 'js/effects.js', 'js/audio.js', 'js/gfx.js', 'js/retro.js', 'js/scenes.js', 'js/punchart.js', 'js/lab.js', 'js/samples.js', 'js/main.js',
   'img/device.jpg', 'img/icon-192.png', 'img/icon-512.png', 'img/apple-touch-icon.png', 'img/favicon-32.png', 'img/icon-maskable-512.png', 'img/logo-mark.svg'];
 // (Build 67 audit) asked afresh from the site, file by file, past the browser's own short-term copy: an unchanged file is confirmed with a short answer instead of being downloaded again, and a new release is never stored from ten-minute-old files
