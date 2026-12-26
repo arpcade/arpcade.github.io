@@ -15,8 +15,8 @@
     G.loadPatch(at(9, true)); const new9 = await take();
     if (!(rms(old9) - rms(new9) > 3)) bad.push('a save kept before Build 78 at ATTACK 9 plays as the new rise (' + (rms(old9) - rms(new9)).toFixed(1) + ' dB louder, it rises to the top)');
     if (diff(old9, old9b) !== -999) bad.push('kept again and read back, it changed (' + diff(old9, old9b).toFixed(1) + ' dB)');
-    /* a FACTORY edit kept before Build 78 */
-    { const sh = (f.shape || [5, 5, 5, 5]).slice(); sh[2] = 9; ARP.factoryEditsMerge({[f.name]: {at: '9999-guard', sv: 2, st: keep.st, eng: f.eng, snd: f.snd, shape: sh}}) }
+    /* a FACTORY edit kept before Build 78 (at the preset's own level, so that ATTACK alone is compared) */
+    { const sh = (f.shape || [5, 5, 5, 5]).slice(); sh[2] = 9; ARP.factoryEditsMerge({[f.name]: {at: '9999-guard', sv: 2, st: keep.st, eng: f.eng, snd: f.snd, lvl78: f.lvl78, shape: sh}}) }
     G.applyFactory(F.find(x => x.name === f.name)); const ed9 = await take();
     if (diff(ed9, old9) > -60) bad.push('a FACTORY edit kept before Build 78 at ATTACK 9 does not play as kept (' + diff(ed9, old9).toFixed(1) + ' dB from the old save)');
     { const c = G.ctls('SOUND').find(x => x.n === 'ATTACK'); c.step(1); c.step(-1); const tb = await take(); if (!(diff(tb, new9) === -999)) bad.push('ATTACK turned there and back on it is not on the new rise (' + diff(tb, new9).toFixed(1) + ' dB from it)') }
