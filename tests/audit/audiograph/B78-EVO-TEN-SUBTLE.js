@@ -1,0 +1,11 @@
+(async () => { const G = ARP.game, S = G.S, au = G.au, TA = ARP.testsApi, R0 = Math.random; let keep = null; try { const bad = [], rep = [];
+  /* (Build 78, Zac 12-25: "10 should be very subtle") at 10 EVOLUTION threw whole effects in for a beat: steps 3 to 10 dB over the music on DRIVE, MOTION, STUTTER and DELAY. Now no sixteenth
+     at 10, on any kind, differs from the sound without it by more than -12 dB (its energy against the music's mean a step). Through EXPORT, STITCHWORK at 120 dry, four bars */
+  if (S.screen === 'boot') G.enterPlay(); if (S.playing) { G.press('select'); G.release('select') } keep = G.capture();
+  G.applyFactory(G.factory.find(f => f.name === 'STITCHWORK') || G.factory[0]); S.evo78 = []; S.drums = 0; S.auto = false; S.plen = 1; S.bpm = 120; au.setTempo(120); S.exportBars = 2; for (const id in au.wets) if (au.wets[id]) au.setWet(id, 0); for (const u in au.evo) au.setEvo(u, 0);
+  const file = async evo => { for (const u in au.evo) au.setEvo(u, evo[u] || 0); let s = 7; Math.random = () => (s = (s * 16807) % 2147483647) / 2147483647; try { return await TA.renderLoop() } finally { Math.random = R0 } };
+  const dry = await file({}), st = Math.round(60 / 120 / 4 * dry.sr), n = Math.floor(dry.n / st); let D = 0; for (let c = 0; c < 2; c++) for (let j = 0; j < n * st; j++) D += dry.ch[c][j] ** 2; D /= n;
+  const top = w => { let mx = -999; for (let i = 0; i < n; i++) { let q = 0; for (let c = 0; c < 2; c++) for (let j = i * st; j < (i + 1) * st; j++) q += (w.ch[c][j] - dry.ch[c][j]) ** 2; mx = Math.max(mx, 10 * Math.log10(q / D + 1e-30)) } return mx };
+  for (const u of ['drv', 'flt', 'mot', 'stt', 'dly', 'rvb']) { const m = top(await file({[u]: 10})); rep.push(u + ' ' + m.toFixed(1)); if (m > -12) bad.push(u + ': a step at ' + m.toFixed(1) + ' dB') }
+  return (bad.length ? 'FAIL ' : 'ok ') + 'B78 EVOLUTION 10 is very subtle: its loudest sixteenth on each kind, against the music (no more than -12 dB): ' + rep.join(' · ') + (bad.length ? ' — ' + bad.join(' · ') : '')
+} catch (e) { return 'FAIL B78 EVO-TEN-SUBTLE threw: ' + String(e && e.message || e).slice(0, 200) } finally { Math.random = R0; for (const u in au.evo) au.setEvo(u, 0); if (keep) G.loadPatch(keep) } })()

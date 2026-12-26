@@ -1,0 +1,10 @@
+(() => { try { const AU = ARP.audio, bad = [], rep = [], K = Object.keys(AU.KINDS), BARS = 16;
+  /* (Build 78, Zac 12-25) with more than one kind up, the kinds took turns: two kinds to each two bars, so a second knob turned up took half of the first one's movement away (more knobs, less of
+     each). Now each kind keeps its own depth: what a kind does is the same alone or with all six up, and turning more knobs up only adds. A save kept on the old maths (au.evo78) still takes
+     turns, with the other old kinds alone. The audio graph's own maths, no sound */
+  const rows = (a, u) => { const o = []; for (let b = 0; b < BARS; b++) { const P = {t0: b * 2, len: 2, unit: .125, pulse: .25, swing: false, tick: .125, no: b}; a.plans = [P]; for (let i = 0; i < 16; i++) o.push(a.evoRow(u, P, P.t0 + i * .125 + 1e-3).join()) } return o.join('|') };
+  for (const e of [30, 50, 90]) { let same = 0; for (const u of K) { const one = new AU.Audio(); one.evo[u] = e; const all = new AU.Audio(); for (const q of K) all.evo[q] = e; if (rows(one, u) === rows(all, u)) same++; else bad.push(u + ' at ' + e + ' moves less with the others up') } rep.push(e + ': ' + same + ' of 6 kinds the same alone or with all six') }
+  { const one = new AU.Audio(), two = new AU.Audio(), mix = new AU.Audio(); one.evo78 = two.evo78 = ['mot', 'rvb', 'dly']; mix.evo78 = ['mot']; for (const a of [one, two, mix]) a.evo.mot = 50; for (const a of [two, mix]) a.evo.rvb = a.evo.dly = 50;
+    if (rows(one, 'mot') === rows(two, 'mot')) bad.push('two kinds on the old maths no longer take turns'); if (rows(one, 'mot') !== rows(mix, 'mot')) bad.push('a kind on the old maths takes turns with a new one'); rep.push('old kinds take turns with old kinds alone') }
+  return (bad.length ? 'FAIL ' : 'ok ') + 'B78 EVOLUTION: more knobs up is more sound: ' + rep.join(' · ') + (bad.length ? ' — ' + bad.slice(0, 8).join(' · ') : '')
+} catch (e) { return 'FAIL B78 EVO-MORE-IS-MORE threw: ' + String(e && e.message || e).slice(0, 200) } })()

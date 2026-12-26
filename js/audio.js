@@ -1145,11 +1145,13 @@ const foldAt = (L, old) => { if (L <= 2.7 || old) { const o = L <= 2.7 ? foldOld
    did, on the old dial (10 = 35) and the old curve, read onto the new one (a punch past the old top as it was, drive held at 1), so it sounds as it was kept — until WAVEFOLD or
    DRIVE EVOLUTION is turned. fxW / fxD: fxToWet / fxToDial as an effect is lifted (m: a punch's lift); lvQ: a level as heard, for how fine a planned move is kept (lvRun) */
 const fxW = (old, id, d, m = 1) => id === 'fold' && old ? foldNew(fxToWet(id, d, 35) * m) : fxToWet(id, d) * m, fxD = (old, id, w) => id === 'fold' && old ? fxToDial(id, foldOld(w), 35) : fxToDial(id, w);
+const fxWR = (old, id, d) => id === 'fold' && old ? foldNew(Math.abs(fxToWetR(id, d, 35))) : fxToWetR(id, d);   // (Build 78) fxW, not rounded: EVOLUTION's own (see evoAt79)
 const lvQ = (au, id, w) => id !== 'fold' ? w : w <= 2.7 ? foldOld(w) : au.foldOld ? 100 + 100 * (w - 2.7) : 97.3 + w;
 Audio.prototype.setOld = function (fold, res) { if (this.foldOld !== fold) { this.foldOld = fold; if (this.ac && this.fx.delay && this.lv.fold) this.lvRun('fold') } if (this.resOld !== res) { this.resOld = res; if (this.ac && this.fx.delay) this.resTo() } };   // (js/main.js, fx78)
 /* (Build 78) RESONANCE on VOWEL, TOUCH and STRINGS (see setFx): 1 at 5, and for a sound kept before it reached them (resOld) 1 at any number, as it was kept, until RESONANCE is turned */
 Audio.prototype.resTo = function () { const p = plusPar(this, 'flt', 'res'); if (!p) return; const t = this.ac.currentTime, r = this.resOld ? 1 : Math.pow(10, (this.fxm().fres - 3) / 20); p.cancelScheduledValues(t); if (t < .05) p.setValueAtTime(r, 0); else p.setTargetAtTime(r, t, .03) };
 const fxToWet = (id, d, k0) => { const a = Math.min(100, Math.abs(d)), k = k0 || fxK(id, d < 0), w = a <= 10 ? a * k / 10 : k + (a - 10) * (100 - k) / 90; return Math.sign(d) * Math.round(w * 10) / 10 || 0 };
+const fxToWetR = (id, d, k0) => { const a = Math.min(100, Math.abs(d)), k = k0 || fxK(id, d < 0); return Math.sign(d) * (a <= 10 ? a * k / 10 : k + (a - 10) * (100 - k) / 90) };   // (Build 78) the same, not rounded to a tenth: EVOLUTION moves by less (see evoAt79)
 const fxToDial = (id, w, k0) => { const a = Math.min(100, Math.abs(w)), k = k0 || fxK(id, w < 0); return a ? Math.sign(w) * Math.max(1, Math.round(a <= k ? a * 10 / k : 10 + (a - k) * 90 / (100 - k))) : 0 };
 // the six kinds: the effects of each, and the dials that shape them
 const KINDS = {drv: {fx: ['dist', 'fuzz', 'tube', 'crush', 'smpl', 'fold'], dl: ['dtone']}, flt: {fx: ['djf', 'vowel', 'touch', 'wah', 'strng'], dl: ['fres', 'wspd']}, mot: {fx: ['chor', 'phase', 'flang', 'rotor', 'trem', 'pump'], dl: ['mspd']},
@@ -1171,7 +1173,7 @@ function evoPick(k, q, n) { const bag = b => { const a = [...Array(n).keys()]; f
    comes back: all of them at once is mud, and more than a handheld can compute. A phrase too short for that many turns has more of them at a time, so no knob is ever left out.
    Which turn of its own a kind is on in stretch kk, or -1 while it rests */
 function evoTurn(kk, i, m, N, ease) { const A = Math.min(m, Math.max(ease ? 1 : 2, Math.ceil(m / N))); for (let a = 0; a < A; a++) { const q = kk * A + a; if (evoPick(97, q, m) === i) return Math.floor(q / m) } return -1 }
-function evoAt(u, e, pos, loop, ups, ease) { const F = KINDS[u].fx, k = PLUS_ALL.indexOf(u), n = F.length, m = ups ? ups.length : 1, out = new Array(n).fill(0), PH = loop % 2 ? 4 : 8, N = loop * 4 / PH, off = EVO_OFF[Math.min(ease || m > 2 ? 0 : m > 1 ? 1 : 3, Math.floor(3.2 * e))], len = PH * EVO_LEN, k0 = Math.floor(pos / PH), fr = pos - Math.floor(pos);
+function evoAt78(u, e, pos, loop, ups, ease) { const F = KINDS[u].fx, k = PLUS_ALL.indexOf(u), n = F.length, m = ups ? ups.length : 1, out = new Array(n).fill(0), PH = loop % 2 ? 4 : 8, N = loop * 4 / PH, off = EVO_OFF[Math.min(ease || m > 2 ? 0 : m > 1 ? 1 : 3, Math.floor(3.2 * e))], len = PH * EVO_LEN, k0 = Math.floor(pos / PH), fr = pos - Math.floor(pos);
   for (let j = 0; j < off.length; j++) for (let d = 0; d < 2; d++) { const at = pos - (k0 - d + off[j]) * PH; if (at < 0 || at >= len) continue;
     const kk = modn(k0 - d, N), tn = m > 1 ? evoTurn(kk, ups.indexOf(u), m, N, ease) : kk; if (tn < 0) continue; const i = (evoPick(k, tn * off.length + j, n) + (u === 'drv' ? 1 : 0)) % n, id = F[i], x = at / len, way = hsh(k, kk, j, 2), sw = Math.pow(Math.sin(Math.PI * x), 2); let v;
     if (way < .3) v = sw * (1 - .22 * fr); else if (way < .48) v = x < .8 ? Math.pow(x / .8, 2.2) : Math.pow(1 - (x - .8) / .2, 1.5); else if (way < .74) v = sw * (.3 + .7 * Math.pow(1 - fr, 1.6));
@@ -1179,10 +1181,62 @@ function evoAt(u, e, pos, loop, ups, ease) { const F = KINDS[u].fx, k = PLUS_ALL
     v *= (u === 'drv' ? Math.pow(EVO_TOP(e), .35) : EVO_TOP(e)) * (.55 + .45 * hsh(k, kk, j, 1)) * (u === 'drv' ? EVO_KD[id] : EVO_K[id]); if (v < .012) v = 0; if (id === 'djf' && hsh(k, kk, j, 3) < .4) v = -v; if (Math.abs(v) > Math.abs(out[i])) out[i] = v }   // (FILTER: a minus here is the high pass, see lvAt)
   return out }
 const EVO_STEP = {wspd: 1, mspd: 1, slice: 1, every: 1, etime: 1, vpre: 1};   // these change on a bar line, a step at a time; the others drift, each on its own long wave
-function evoDial(k, v, e, pos, loop) { const i = Object.keys(FXP_DEF).indexOf(k), top = FXP_MAX[k] || 10, w = Math.pow(e, .6);
+function evoDial78(k, v, e, pos, loop) { const i = Object.keys(FXP_DEF).indexOf(k), top = FXP_MAX[k] || 10, w = Math.pow(e, .6);
   if (EVO_STEP[k]) { const b = modn(Math.floor(pos / 4 + 1e-6), loop); return hsh(i, b, 71) < .1 + .4 * e ? lim(v + (hsh(i, b, 72) < .5 ? -1 : 1) * (k === 'vpre' ? 1 + Math.round(3 * w) : 1), 0, top) : v }
   const c = Math.max(1, Math.round(loop * 4 / (13 + 6 * (i % 3)))); return lim(v + (.4 + 4.1 * w) * Math.sin(TAU_ * (pos * c / (loop * 4) + hsh(i, 73))), 0, top) }
 const TAU_ = Math.PI * 2;
+/* (Build 78, Zac 12-25: "when that knob is used ... the movement of all the other knobs ... is musical. Make sure that it matches the rhythm of the arpeggio. 100 should be insane. 50 should be cool.
+   10 should be very subtle") EVOLUTION, drawn again. It climbed in stairs (a second hand at 32, a third at 63, a fourth at 94: DRIVE and MOTION up to 15 dB louder between 25 and 50), was too
+   loud at 10 on four kinds, moved its shaping dials on waves of 3.2, 4.9 and 6.4 bars that never met a bar line, and the kinds took turns (more knobs up, less of each). Now every kind is
+   heard alike at every point of the knob, along one curve measured through EXPORT (a mean difference from the sound without it of -34 + 32 * sqrt(knob) dB: 1 -31, 10 -24, 50 -11, 100 -2),
+   each effect lifted to the peak its own measured curve (EVO_CAL) says, and all of it on the master grid in four-bar phrases, in layers that come in with the knob, as the greats move a sound:
+     BREATH (from 1) one effect a phrase swells from nothing on the phrase line to its peak on bar 3's downbeat and back (Korg wavestate / modwave motion lanes);
+     SPRING (15 to 45, in by then) a second effect kicked on every bar's downbeat, falling away over the bar with one bounce (a Serum envelope retriggered each bar);
+     PULSE (40 to 70) a third effect ducking on every beat (the OP-1's synced LFO, Ableton's beat-synced Auto Pan);
+     CHAOS (65 to 100) every effect, a random pattern on the sixteenths that comes round every two bars, and a fill on the phrase's last beat (Elektron's random LFO with trig sync).
+   Each kind keeps its own depth: more knobs up is more sound. Nothing here ever moves the clock. A save from before this (no evo79) keeps each kind on the maths above (evoAt78,
+   evoDial78) until that kind's knob is turned: au.evo78 lists them */
+const EVO_D = [5, 10, 20, 35, 50, 75, 100], EVO_CAL = {dist: [-27.9, -22, -19, -15.5, -12.9, -10, -8.2], fuzz: [-25.8, -19.8, -13.3, -7.6, -4.3, -1.5, -.5], tube: [-35.2, -29.2, -21.5, -13.9, -9.2, -5, -3.1],
+  crush: [-30.5, -25.3, -23.6, -21.6, -17.9, -11.8, -5.8], smpl: [-37.3, -28.9, -19.2, -10, -5.2, -.6, 2.3], fold: [-26.6, -25.7, -26.4, -26.8, -24.7, -19.8, -15.9], djf: [-21.6, -12.9, -9.6, -3.3, 2.6, 2.9, .9], 'djf-': [-29.3, -21.7, -18.2, -12.4, -7, .5, 3.5],
+  vowel: [-23.7, -17.6, -11.5, -6.7, -4, -1.5, -.5], touch: [-22.1, -16.1, -10.2, -5.4, -2.4, -1.7, -2.3], wah: [-19.3, -13.7, -10.9, -8, -6, -3.5, -1.8], strng: [-24, -19.1, -14, -9.9, -7.2, -4, -1.7],
+  chor: [-21.9, -16.2, -10.7, -6.5, -4.3, -2.5, -2], phase: [-19.2, -13.3, -10.2, -7, -4.7, -2, -.1], flang: [-19.1, -14.7, -10.2, -6.4, -4.4, -2.9, .6], rotor: [-8.9, -3.9, -.4, -.1, -.1, -.3, -.3], trem: [-28.9, -22.9, -16.9, -12, -8.9, -7.4, -5], pump: [-30.2, -24, -17.6, -12.3, -9, -5.7, -4.2],
+  rpt: [-2.7, -2.7, -2.7, -2.5, -2.2, 1.3, 3.8], rvrs: [-15, -6.8, -4.4, -1.3, -.2, 1.7, 2.8], half: [-22.3, -11.7, -3.5, -2.2, .1, 2.2, 3.1], glit: [-9.6, -7.3, -4, -1.7, -.4, 1.8, 3.1],
+  delay: [-13.4, -7.4, -5, -2.3, -.4, 1.6, 2.6], ping: [-15.3, -9.2, -6.6, -3.7, -1.7, .4, 1.7], techo: [-17, -12.7, -8.4, -5, -3, -1, .2], back: [-18.5, -14.1, -9.8, -6.3, -4.1, -1.6, .1], cloud: [-22.6, -18.3, -14, -10.5, -8.3, -5.8, -4.1],
+  verb: [-21.4, -15, -11.8, -8.4, -5.8, -2.5, 0], shim: [-21.1, -16.7, -12.3, -8.6, -6.1, -2.8, -.2], sprng: [-18.3, -13.9, -9.5, -5.8, -3.5, -.8, 1.2], bloom: [-19.4, -15.1, -10.9, -7.6, -5.6, -3.6, -2.4]};   // each effect held at a dial (5 ... 100) through EXPORT, its mean difference from the sound without it, dB (FILTER: djf the high pass, djf- the low)
+const EVO_T = e => -34 + 32 * Math.sqrt(e), EVO_PK = {}, EVO_G = [[.1, 1.3], [.25, 1.25], [.5, 1.15], [.6, 1.4], [.75, 1.4], [1, 1]];   // the mean aimed at · a gesture's peak, as a share of the way from the dial to 100 (worked out once) · STUTTER's own lift, below
+/* (measured through EXPORT, as the curves were) STUTTER is heard by how often it plays, not by how loud: a REVERSE or HALF TIME takes a place (a beat) more for every so much of its level, a part of one
+   ghosted. Its peaks are lifted by this much (EVO_G, by the knob; under 10 a little less every point, so each point still plays a little more), DELAY's lifted at the bottom and trimmed near the top, FILTER's trimmed at the bottom, so all sit on the one curve and no step at 10 stands out */
+const EVO_UP = {stt: e => { if (e < .1) return 1.3 * Math.pow(Math.max(e, .01) / .1, -.2); for (let i = 1; i < EVO_G.length; i++) if (e <= EVO_G[i][0]) return EVO_G[i - 1][1] + (EVO_G[i][1] - EVO_G[i - 1][1]) * (e - EVO_G[i - 1][0]) / (EVO_G[i][0] - EVO_G[i - 1][0]); return 1 }, dly: e => (1.25 - .25 * evoSS(.01, .2, e)) * (1 - .35 * evoSS(.7, 1, e)), flt: e => .86 + .14 * evoSS(.1, .3, e)};
+function evoPeak(id, e) { const q = id + '|' + e; if (EVO_PK[q] !== undefined) return EVO_PK[q]; const c = EVO_CAL[id], db = EVO_T(e) + 3 * (1 - 1.6 * e), up = EVO_UP[KIND[id === 'djf-' ? 'djf' : id]]; let d = 100;   /* the peak stands 3 dB over the mean at the bottom, under it at the top */
+  if (db <= c[0]) d = 5 * Math.pow(10, (db - c[0]) / 20); else for (let i = 1; i < EVO_D.length; i++) if (db <= c[i]) { d = EVO_D[i - 1] + (EVO_D[i] - EVO_D[i - 1]) * (db - c[i - 1]) / Math.max(.01, c[i] - c[i - 1]); break }   // (under the first point the difference follows the level)
+  return EVO_PK[q] = lim(d * (up ? up(e) : 1), 0, 100) / 100 }
+const evoSS = (a, b, x) => { const t = lim((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t) };
+/* where a bar stands: B its place in the live round of 64 bars (a file keeps the bar numbers it was cut from, folded on its own length so it loops), PL the phrase (four bars; a file of
+   another length is one phrase of its own), inP the bar within it, ph the phrase's number */
+function evoWhere(no, au) { const L = au.evoLoop || EVO_LOOP, f0 = au.evoLoop ? au.evoFrom || 0 : 0, rel = modn(no - f0, L), B = modn(f0 + rel, EVO_LOOP), PL = L % 4 ? L : 4, inP = modn(rel, PL); return {B, L, PL, inP, ph: Math.floor((f0 + rel - inP) / 4)} }
+function evoAt79(u, e, no, i, n, au) { const F = KINDS[u].fx, nf = F.length, ku = PLUS_ALL.indexOf(u), out = new Array(nf).fill(0), {B, PL, inP, ph} = evoWhere(no, au), bt = 4 * (i + .5) / n, x = (inP * 4 + bt) / (PL * 4), nr = u === 'stt' && e > .8 ? Math.ceil((e - .8) / .4 * PL - 1e-9) : 0, rOn = nr > (inP === PL - 1 ? 0 : PL === 4 ? [3, 1, 2][inP] : inP + 1), skip = j => u === 'stt' && (F[j] === 'rpt' ? !rOn : F[j] === 'glit' && e < .4);
+  const hp = j => F[j] === 'djf' && hsh(ku, ph, 3, j) < .4, put = (j, v) => { const id = F[j], h = hp(j), w = v * evoPeak(id === 'djf' && !h ? 'djf-' : id, e) * (h ? -1 : 1); if (Math.abs(w) > Math.abs(out[j])) out[j] = w };   // (FILTER: a minus is the high pass, see lvAt)
+  let f1 = evoPick(ku, ph, nf); if (skip(f1)) f1 = 1 + modn(ph, 2);   /* STUTTER under 40 breathes a REVERSE or a HALF TIME. REPEAT plays whole bars at any level: from 81 it takes the turnaround (a fill every
+     four bars), from 91 bar 2 as well (Elektron's conditional trigs, Ableton's Beat Repeat); the others fill every bar by then */
+  put(f1, Math.pow(Math.sin(Math.PI * x), 2));   // BREATH
+  if (au.ease) return out;   // (the load guard: the breath alone)
+  if (rOn) put(F.indexOf('rpt'), 1);
+  const w2 = evoSS(.15, .45, e); if (w2 > 0) { const j = modn(f1 + 1 + Math.floor(hsh(ku, ph, 7) * (nf - 1)), nf); if (!skip(j)) put(j, w2 * Math.exp(-bt / 1.3) * (.8 + .2 * Math.cos(Math.PI * bt))) }   // SPRING
+  const w3 = evoSS(.4, .7, e); if (w3 > 0) { const j = modn(f1 + 2 + Math.floor(hsh(ku, ph, 8) * (nf - 2)), nf); if (!skip(j)) put(j, w3 * Math.pow(1 - (bt - Math.floor(bt)), 1.6)) }   // PULSE
+  const w4 = evoSS(.65, 1, e); if (w4 > 0) { const st = modn(B, 2) * n + i; for (let j = 0; j < nf; j++) if (!skip(j) && hsh(ku, j, st, 11) < .2 + .25 * w4) put(j, w4 * (.35 + .5 * hsh(ku, j, st, 12)));   // CHAOS
+    if (inP === PL - 1 && bt >= 3) for (let j = 0; j < nf; j++) if (!skip(j)) put(j, w4) }   // and the fill
+  return out }
+/* the shaping dials: the smooth ones swing both ways round where they are set, +-(0.3 + 4.2 * knob^1.5) points, a cycle every 8, 4, 2 or 1 bars as the knob goes up (each dial a quarter
+   cycle from the last), with an eighth-note wobble from 75; FEEDBACK and FADE only go up (FEEDBACK never into its runaway). The stepped ones keep still up to 20, move on a phrase's last bar
+   (the turnaround) up to 60 and on any bar above; ECHO's TIME only to its musical neighbours */
+const EVO_DL = {efb: 'up', fade: 'up', wspd: 'st', mspd: 'st', slice: 'st', every: 'st', etime: 'st', vpre: 'st'};
+function evoDial79(k, v, e, no, beat, au) { const i = Object.keys(FXP_DEF).indexOf(k), top = FXP_MAX[k] || 10, {B, L, PL, inP} = evoWhere(no, au);
+  if (EVO_DL[k] === 'st') { if (e < .2) return v; const late = e < .6; if (late && inP !== PL - 1) return v; if (hsh(i, B, 71) >= (late ? .6 * (e - .2) / .4 : .25 + .5 * (e - .6) / .4)) return v;
+    const st = k === 'vpre' ? 1 + Math.round(3 * e) : k === 'etime' ? (v === 2 ? (hsh(i, B, 72) < .5 ? 1 : 3) - v : hsh(i, B, 72) < .5 ? -1 : 1) : (hsh(i, B, 72) < .5 ? -1 : 1) * (e > .9 && hsh(i, B, 73) < .3 ? 2 : 1); return lim(v + st, 0, top) }
+  let per = [8, 4, 2, 1][Math.min(3, Math.floor(e * 4))]; while (L % per) per /= 2;   // (a file shorter than the cycle, or of another length, takes the next that fits: it loops)
+  let m = Math.sin(2 * Math.PI * ((modn(B, per) * 4 + beat) / (per * 4) + [0, .25, .5][i % 3])); if (e > .75) m = m * .75 + .25 * (2 * hsh(i, modn(B, 2), Math.floor(beat * 2), 74) - 1) * evoSS(.75, 1, e);
+  const A = .3 + 4.2 * Math.pow(e, 1.5); return EVO_DL[k] === 'up' ? lim(v + A * .5 * (1 + m), 0, k === 'efb' ? Math.max(v, 8.5) : top) : lim(v + A * m, 0, top) }
+const evoOld = (au, u) => !!au.evo78 && au.evo78.indexOf(u) >= 0;
 /* AN EFFECT ON A BUTTON. The stick at rest is the punch as it was made; left and right is how much, up and down its character: for the new effects the one each was
    given (js/effects.js), for the others the dial beside them. Held as a punch, a shaping dial brings the effect it shapes in with it, and left and right turns it */
 const HMID = {fuzz: .6, tube: .72, crush: .75, dist: .62, fold: .66, glit: .7, shim: .65, bloom: .7, smpl: .7, cloud: .72, techo: .72, back: .75, delay: .72, ping: .72, verb: .72, chor: .72, rotor: .75, trem: .62, pump: .72, touch: .72, strng: .66, wah: .7, vowel: .72};
@@ -1206,14 +1260,14 @@ const canHold = k => k !== 'djf' && k !== 'rpt' && !!KIND[k];   // (FILTER and R
 // the bars planned around a moment: the one it is in, and the next when it is known
 Audio.prototype.planAt = function (t) { const P = this.plans; for (let i = P.length - 1; i >= 0; i--) if (t >= P[i].t0 - 1e-6 && t < P[i].t0 + P[i].len + .05) return P[i]; return null };
 Audio.prototype.beatAt = function (P, t) { return P.no * 4 + 4 * lim((t - P.t0) / P.len, 0, .99999) };
-Audio.prototype.evoRow = function (u, P, t) { const e = this.evo[u] / 100, loop = this.evoLoop || EVO_LOOP, n = lim(Math.round(P.len / P.tick), 8, 32), i = Math.min(n - 1, Math.floor((t - P.t0) / P.len * n + 1e-3)), ups = PLUS_ALL.filter(q => this.evo[q] > 0), key = [u, e, loop, P.no, n, i, ups, this.ease].join(), C = this.evoC || (this.evoC = new Map());
-  let r = C.get(key); if (!r) { if (C.size > 900) C.clear(); r = evoAt(u, e, modn(P.no, loop) * 4 + 4 * (i + .3) / n, loop, ups, this.ease); C.set(key, r) } return r };
+Audio.prototype.evoRow = function (u, P, t) { const e = this.evo[u] / 100, loop = this.evoLoop || EVO_LOOP, n = lim(Math.round(P.len / P.tick), 8, 32), i = Math.min(n - 1, Math.floor((t - P.t0) / P.len * n + 1e-3)), old = evoOld(this, u), ups = old ? PLUS_ALL.filter(q => this.evo[q] > 0 && evoOld(this, q)) : 0, key = [u, e, loop, P.no, n, i, ups, this.ease, old ? '' : this.evoFrom || 0].join(), C = this.evoC || (this.evoC = new Map());   // (Build 78) a kind kept on the old maths takes turns with the other old ones alone
+  let r = C.get(key); if (!r) { if (C.size > 900) C.clear(); r = old ? evoAt78(u, e, modn(P.no, loop) * 4 + 4 * (i + .3) / n, loop, ups, this.ease) : evoAt79(u, e, P.no, i, n, this); C.set(key, r) } return r };
 // an effect's level at a moment: the dial's, raised by EVOLUTION, or a held punch's when that is more
 Audio.prototype.lvAt = function (id, t, still) { const b = this.wets[id], u = KIND[id]; let w = b; const P = this.evo[u] > 0 && !still ? this.planAt(t) : null;
-  if (P) { const v = this.evoRow(u, P, t)[KINDS[u].fx.indexOf(id)]; if (v) { const d0 = Math.abs(fxD(this.foldOld, id, b)), sg = id !== 'djf' ? 1 : b ? Math.sign(b) : v < 0 ? 1 : -1, x = fxW(this.foldOld, id, sg * (d0 + (100 - d0) * Math.abs(v))); if (Math.abs(x) > Math.abs(w)) w = x } }
+  if (P) { const v = this.evoRow(u, P, t)[KINDS[u].fx.indexOf(id)]; if (v) { const d0 = Math.abs(fxD(this.foldOld, id, b)), sg = id !== 'djf' ? 1 : b ? Math.sign(b) : v < 0 ? 1 : -1, x = (evoOld(this, u) ? fxW : fxWR)(this.foldOld, id, sg * (d0 + (100 - d0) * Math.abs(v))); if (Math.abs(x) > Math.abs(w)) w = x } }
   for (const k in this.held) { const h = this.held[k]; if (h.q.id === id && t >= h.a - 1e-6 && t < h.b - 1e-6) { if (h.q.turn > 1 && this.plan && modn(Math.floor((t - h.a) * this.bpm / 60 + 1e-3), h.q.turn) !== 0) continue; const hw = heldW(this, h.q); if (Math.abs(hw) > Math.abs(w) || id === 'djf') w = hw } } return w };
 // a shaping dial at a moment, the same way
-Audio.prototype.dlAt = function (k, t) { const u = KIND[k], P = this.evo[u] > 0 ? this.planAt(t) : null; let v = this.fxp[k]; if (P) v = evoDial(k, v, this.evo[u] / 100, modn(P.no, this.evoLoop || EVO_LOOP) * 4 + this.beatAt(P, t) - P.no * 4, this.evoLoop || EVO_LOOP);
+Audio.prototype.dlAt = function (k, t) { const u = KIND[k], P = this.evo[u] > 0 ? this.planAt(t) : null; let v = this.fxp[k]; if (P) v = evoOld(this, u) ? evoDial78(k, v, this.evo[u] / 100, modn(P.no, this.evoLoop || EVO_LOOP) * 4 + this.beatAt(P, t) - P.no * 4, this.evoLoop || EVO_LOOP) : evoDial79(k, v, this.evo[u] / 100, P.no, this.beatAt(P, t) - P.no * 4, this);
   for (const q in this.held) { const h = this.held[q]; if (k in h.q.d && t >= h.a - 1e-6 && t < h.b - 1e-6) v = h.q.d[k] } return v };
 Audio.prototype.dlNow = function (k) { return this.dl[k] && this.plan ? this.dlAt(k, this.plan.t0 + .001) : this.fxp[k] };   // (the bar REPEAT is being planned for)
 /* (Build 78, Zac 12-25: "a punch always lifts its effect at least halfway from its dial to 100") a punch raised its effect to a level of its own (60 to 75 on the dial), so on a dial at or
@@ -1222,7 +1276,7 @@ Audio.prototype.dlNow = function (k) { return this.dl[k] && this.plan ? this.dlA
 const heldW = (au, q) => q.f === undefined ? q.w : Math.max(q.w, fxW(au.foldOld, q.id, (d => d + (100 - d) * q.f * Math.min(1, q.l))(Math.abs(fxD(au.foldOld, q.id, au.wets[q.id] || 0)))));   // (an echo a sound thins goes that much less of the way)
 const heldOn = (au, id, t) => Object.keys(au.held).some(k => au.held[k].q.id === id && au.held[k].b > t), heldDl = (au, d, t) => Object.keys(au.held).some(k => d in au.held[k].q.d && au.held[k].b > t);
 // the most an effect can reach as things stand: BITCRUSH's depth and an echo's return stay at that, and the level moves underneath
-Audio.prototype.lvTop = function (id, t) { const b = Math.abs(this.wets[id]), e = this.evo[KIND[id]] / 100; let X = b; if (e > 0 && this.plans.length) { const d0 = fxToDial(id, b); X = Math.max(X, fxToWet(id, d0 + (100 - d0) * EVO_TOP(e) * EVO_K[id])) } for (const k in this.held) { const h = this.held[k]; if (h.q.id === id && h.b > t) X = Math.max(X, Math.abs(heldW(this, h.q))) } return X };
+Audio.prototype.lvTop = function (id, t) { const b = Math.abs(this.wets[id]), e = this.evo[KIND[id]] / 100; let X = b; if (e > 0 && this.plans.length) { const d0 = fxToDial(id, b); X = Math.max(X, fxToWet(id, d0 + (100 - d0) * (evoOld(this, KIND[id]) ? EVO_TOP(e) * EVO_K[id] : Math.max(evoPeak(id, e), id === 'djf' ? evoPeak('djf-', e) : 0)))) } for (const k in this.held) { const h = this.held[k]; if (h.q.id === id && h.b > t) X = Math.max(X, Math.abs(heldW(this, h.q))) } return X };
 const plusPar = (au, u, n) => { const s = au.fx[u + '+'], q = s && s.node; return q ? q.parameters.get(n) : null };
 /* (Build 77) HOW LONG A NEW ECHO OR HALL GOES ON BY ITSELF once its level is down, in seconds: its place in the line is kept that long. It was 6 s for the echoes and 9 for the halls whatever the
    dials said, so a long FEEDBACK, TIME or SIZE was cut off in the middle. Measured on the processors, from the level reaching 0 until nothing is left (-94 dB), plus the six seconds one then takes to
@@ -1257,7 +1311,8 @@ Audio.prototype.lvRun = function (id, from) { const ac = this.ac; if (!ac || !th
   if (!e && !hs.length) return this.lvOff(id); this.lvOn(id, this.lvTop(id, t)); const L = this.lv[id], q = PLUS[id], early = t < .05;
   const pts = [[t, 0]]; if (e) this.plans.forEach((P, k) => { const n = lim(Math.round(P.len / P.tick), 8, 32), nx = this.plans[k + 1]; for (let i = 0; i < n; i++) { const a = P.t0 + i * P.len / n; if (a > t + .002 && (!nx || a < nx.t0 - .002)) pts.push([a, P.len / n]) } });
   for (const h of hs) { if (h.a > t) pts.push([h.a, 0]); if (h.b < Infinity) pts.push([h.b, 0]); if (h.q.turn > 1) { const B = 60 / this.bpm, end = Math.min(h.b, t + 16 * B); for (let a = h.a + Math.ceil(Math.max(0, t - h.a) / B - 1e-3) * B; a < end - .001; a += B) if (a > t + .001) pts.push([a, 0]) } }
-  pts.sort((a, b) => a[0] - b[0]); const W = []; let last = null, any = false; for (const [a, st] of pts) { const w = this.lvAt(id, a + 2e-4); if (w) any = true; if (last !== null && Math.abs(lvQ(this, id, w) - lvQ(this, id, last)) < (w ? .5 : 1e-6)) continue; W.push([a, w, st ? st * (last === null || Math.abs(w) > Math.abs(last) ? .22 : .42) : e && !hs.length ? .04 : .012]); last = w }
+  pts.sort((a, b) => a[0] - b[0]); const W = [], tol = e && !evoOld(this, KIND[id]) ? .01 : .5; let last = null, any = false; for (const [a, st] of pts) { const w = this.lvAt(id, a + 2e-4); if (w) any = true; if (last !== null && Math.abs(lvQ(this, id, w) - lvQ(this, id, last)) < (w ? tol : 1e-6)) continue;   // (Build 78) under EVOLUTION a hundredth of a point counts: half a point made EVOLUTION 5 to 10 one level on a faint effect
+  W.push([a, w, st ? st * (last === null || Math.abs(w) > Math.abs(last) ? .22 : .42) : e && !hs.length ? .04 : .012]); last = w }
   L.was = from > now ? !!L.any : false; L.any = any;
   if (q) this.plusGate(q[0]); else this.lvGate(id, any || L.was, early);
   for (const p of this.lvPars(id)) p.cancelScheduledValues(t);
@@ -1642,6 +1697,6 @@ Audio.prototype.meter = function () {
   return {rms: Math.min(1, Math.sqrt(s / this.abuf.length) * 3.2), low: band(1, 8), mid: band(8, 60), high: band(60, 260), wave: this.abuf};
 };
 
-A.audio = { ENGINES, RACKS, CHAIN, SLICE, ETIME, SPD, Audio, PLUS, KINDS, KIND, HDIAL, HSIDE, canHold, heldAsk, evoAt, fxK, fxToWet, fxToDial, pkRung, tapeWob, RPT_EDGES, RPT_LAD, GATE_EDGES, ECHO_EDGES, OCT_EDGES, ENV, shaped, dialSide, dialPos, dialVal, holdFor, DEF_SHAPE, TRIM, PHONE_BASS, FXP_DEF, FXP_MAX, SLICE, smpWave, loopExtra: () => LOOP_EXTRA };
+A.audio = { ENGINES, RACKS, CHAIN, SLICE, ETIME, SPD, Audio, PLUS, KINDS, KIND, HDIAL, HSIDE, canHold, heldAsk, evoAt: evoAt78, fxK, fxToWet, fxToDial, pkRung, tapeWob, RPT_EDGES, RPT_LAD, GATE_EDGES, ECHO_EDGES, OCT_EDGES, ENV, shaped, dialSide, dialPos, dialVal, holdFor, DEF_SHAPE, TRIM, PHONE_BASS, FXP_DEF, FXP_MAX, SLICE, smpWave, loopExtra: () => LOOP_EXTRA };
 A.audio.foldOld = foldOld; A.audio.foldNew = foldNew;   // (Build 78) WAVEFOLD's old curve inside the new (js/main.js, foldSettle; the worlds)
 })(typeof window !== 'undefined' ? (window.ARP = window.ARP || {}) : (globalThis.ARP = globalThis.ARP || {}));
