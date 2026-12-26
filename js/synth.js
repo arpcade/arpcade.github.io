@@ -245,7 +245,7 @@ function dsp() {
       if (this.hd) for (let k = 0; k < this.noise.length; k++) if (P.n[k][4] > 0 && P.n[k][4] < .06) this.noise[k].lv *= Math.pow(2, 1.2 * this.hd);   // (Build 79) the hammer, the pick, the finger
       this.bv = 1; this.bk = Math.exp(-1 / (.012 * sr)); this.dcz = 0; this.dcz2 = 0; this.dcc = 1 - Math.exp(-TAU * 10 / sr);   // the bite's decay · a 10 Hz DC blocker for a lopsided drive
       this.pb = (ev.pb || 0) * .12; this.hph = 0; this.f0inc = ev.f / sr; this.hk = this.hkOf(ev.f); this.hkStep = 1 / (sr * .015);   // the four overtones start at the first one a small speaker plays (~260 Hz): 2–5 for an A2, 7–10 for an E1
-      this.gl = ev.gl || null; this.glc = null; this.gz = 1;   // (Build 79) A WRITTEN CUT (gl, js/audio.js)
+      this.gl = ev.gl || null; this.glc = null; this.gz = ev.eng === 0 ? 0 : 1; this.gz1 = 0;   // (Build 79) A WRITTEN CUT (gl, js/audio.js)
       this.ch = ev.ch; this.gv = ev.ch && ev.ch[2] && !ev.ch[2][0] ? 0 : 1; this.gk = 1 - Math.exp(-1 / (sr * .004));   // CHOP (LAB): a gate in time with the tempo, its edges softened (4 ms)
       this.env = 0; this.stage = 0; this.E = ev.E; this.off = Math.max(1, Math.round((ev.off - ev.t) * sr)); this.hold = ev.hold;
       /* (Build 66, Zac 12-18: "a high popping click at every bar reset" — LOCKED ORBIT's accented A0 on a phone speaker) NO NOTE RISES FASTER THAN A
@@ -357,7 +357,7 @@ function dsp() {
       const moved = cents !== this.c0 || g !== this.g0 || ev.f !== this.f9; this.c0 = cents; this.g0 = g; this.f9 = ev.f;   // (Build 76) a pitch that stands still is worked out once, not 3000 times a second
       for (let i = 0; i < this.osc.length; i++) { const o = this.osc[i]; if (o.lvT !== undefined) { o.lv += (o.lvT - o.lv) * .15; if (Math.abs(o.lvT - o.lv) < 1e-7) { o.lv = o.lvT; o.lvT = undefined } } if (moved || o.det !== o.d0) { o.d0 = o.det; o.inc = (ev.f * o.mul * g * Math.pow(2, (cents + o.det) / 1200) + (o.hz || 0)) / sr } o.lvNow = o.ae ? o.lv * (o.ae[1] + (o.ae[0] - o.ae[1]) * Math.exp(-t / o.ae[2])) : o.lv; if (o.type === 'fm') o.minc = o.inc * o.ratio;
         if (o.am) o.lvNow *= 1 - o.am[1] * (.5 + .5 * Math.sin(TAU * o.am[0] * t + o.amp));   // (Build 65) BREATHING: this partial swells and fades on its own slow cycle — a resynthesised sound that keeps evolving
-        if (o.gc && this.glc) o.lvNow *= o.gc[this.glc[4]];   // (Build 79) a written cut's colour
+        if (o.gc && this.glc) { const w = o.gc[this.glc[4]]; o.gcN = o.gcN === undefined ? w : o.gcN + (w - o.gcN) * .05; o.lvNow *= o.gcN }   // (Build 79) a written cut's colour
         if (o.sm) o.lvNow *= 1 - o.sm[1] * slow(o.sm, t + this.t0, this.sp); if (o.si) o.ig = 1 - o.si[1] * slow(o.si, t + this.t0, this.sp); if (o.sw) o.wv = o.sw[1] * (2 * slow(o.sw, t + this.t0, this.sp) - 1);   // (THE SLOW LIFE)
         if (o.type === 'pno' && o.pi !== o.inc && (!o.pi || !(o.pk++ & 3))) this.pnTurn(o);   // (a bend, a wow: the pointers' speeds are worked out again every 64 samples, and only while the pitch moves)
         if (o.type === 'bank' && !(o.pk++ & 3)) this.bankTick(o);
@@ -492,8 +492,8 @@ function dsp() {
           YM[j] += pb * o }
         if (tr) for (let j = 0; j < m; j++) AE[j] *= 1 - trh * (1 - Math.sin(trw * ((n + j) / sr)));
         if (ch) for (let j = 0; j < m; j++) { const xc = (n + j) / sr * ch0 + ch3, ph = xc % 1, on = ch2 ? ch2[Math.floor(xc) % ch2.length] && ph < ch1 : ph < ch1; gv += ((on ? 1 : 0) - gv) * gk; AE[j] *= gv }   // a chop pattern: which sixteenths sound, each re-struck
-        if (this.gl) { const hz = this.gl[0], cs = this.gl[1], gk2 = this.gk * 1.6; let z = this.gz; for (let j = 0; j < m; j++) { const x = (n + j) / sr * hz + 2e-3, p = x - Math.floor(x), k = cs[Math.floor(x) & 15][0];   // shapes: 0 rest · 1 full, a breath before the next · 2 short · 3 held into the next · 4 two halves · 5 backwards: it swells and is cut · 6 struck, falling · 7 backwards, softly
-          const v = k === 0 ? 0 : k === 1 ? (p < .86 ? 1 : 0) : k === 2 ? (p < .38 ? 1 : 0) : k === 3 ? 1 : k === 4 ? (p < .3 || (p > .5 && p < .8) ? 1 : 0) : k === 5 ? (p < .94 ? p * p * 1.3 : 0) : k === 7 ? (p < .94 ? p * p * .78 : 0) : Math.exp(-4.5 * p); z += (v - z) * gk2; AE[j] *= z } this.gz = z }
+        if (this.gl) { const hz = this.gl[0], cs = this.gl[1], low = this.ev.eng === 0, gk2 = low ? this.gk * 2 : this.gk * 1.6, gk3 = this.gk * 1.1; let z = this.gz, z1 = this.gz1 || 0; for (let j = 0; j < m; j++) { const x = (n + j) / sr * hz + 2e-3, p = x - Math.floor(x), k = cs[Math.floor(x) & 15][0];   // shapes: 0 rest · 1 full, a breath before the next · 2 short · 3 held into the next · 4 two halves · 5 backwards: it swells and is cut · 6 struck, falling · 7 backwards, softly
+          const v = k === 0 ? 0 : k === 1 ? (p < .86 ? 1 : 0) : k === 2 ? (p < .38 ? 1 : 0) : k === 3 ? 1 : k === 4 ? (p < .3 || (p > .5 && p < .8) ? 1 : 0) : k === 5 ? (p < .94 ? p * p * 1.3 : 0) : k === 7 ? (p < .94 ? p * p * .78 : 0) : Math.exp(-4.5 * p); if (low) { const kq = v > z1 ? gk2 : gk3; z1 += (v - z1) * kq; z += (z1 - z) * kq } /* (Zac 12-26: "theres a little tick/pop sound throughout, dont want that") a low note cut in 3 ms ticks: a bass's pieces come and go on a rounder edge */ else z += (v - z) * gk2; AE[j] *= z } this.gz = z; this.gz1 = z1 }
         if (bite && bv > 1e-9) for (let j = 0; j < m; j++) { AE[j] *= 1 + bite * bv; bv *= bk }
         if (this.bank) for (let j = 0; j < m; j++) { const sd = SI[j] * Math.SQRT1_2, a = AE[j], y = YM[j]; L[i + j] += (y * pl + sd) * a; R[i + j] += (y * pr - sd) * a }
         else for (let j = 0; j < m; j++) { const y = YM[j] * AE[j]; L[i + j] += y * pl; R[i + j] += y * pr }
