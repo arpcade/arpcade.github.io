@@ -19,7 +19,7 @@
       const c = firstAfter(at); out.push('SETTINGS closed: ' + name(c)); if (c !== ck(2)) bad.push('SETTINGS') }
     if (S.screen === 'arcade') tap('start'); S.screen = 'play'; if (S.playing) tap('select'); await w(500);
     // HEAR ended after Y STOP: your own chord comes back
-    set(); seen.clear(); tap('select'); await w(2700); S.screen = 'menu'; S.menuIdx = G.menu.findIndex(m => m.k === 'SAVES'); S.mlv = 0; tap('a'); S.bank = 1; S.facSel = 0; tap('y'); await w(1500); tap('y'); await w(600); at = au.now(); tap('b'); S.screen = 'play'; S.mlv = 0; await w(1500);
+    set(); seen.clear(); tap('select'); await w(2700); S.screen = 'menu'; S.menuIdx = G.menu.findIndex(m => m.k === 'SAVES'); S.mlv = 0; tap('a'); S.bank = 1; S.facSel = G.lastPreset() === 0 ? 1 : 0; tap('y');   /* (not the preset you are on: Y would stop it) */ await w(1500); tap('y'); await w(600); at = au.now(); tap('b'); S.screen = 'play'; S.mlv = 0; await w(1500);
     { const c = firstAfter(at); out.push('HEAR ended: ' + name(c) + (S.playing ? '' : ', stopped')); if (!c || c === ck(0) || name(c) === 'another chord' || !S.playing) bad.push('HEAR') }
   } catch (e) { bad.push('threw: ' + String(e && e.message || e).slice(0, 160)) } finally { if (iv) clearInterval(iv); try { delete document.hidden } catch (e) {} if (S.screen === 'arcade') tap('start'); S.screen = 'play'; S.hear = null; if (S.playing) tap('select'); if (keep) G.loadPatch(keep); Object.assign(S, k0) }
   return (bad.length ? 'FAIL ' : 'ok ') + 'B78 a resume goes on on its own chord, never the first — ' + out.join(' · ') + (bad.length ? ' (wrong: ' + bad.join(', ') + ')' : '') })()

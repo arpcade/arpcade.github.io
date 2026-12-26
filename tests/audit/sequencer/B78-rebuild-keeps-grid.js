@@ -3,9 +3,9 @@
      three places in the bar (the runaway watch, the watchdog and a tap that did not wake the sound all rebuild it). The bar lines afterwards fall on the bar lines before, carried on (the music came
      back on a bar line of its own 0.1 s after the rebuild: 180 to 820 ms off the old ones) */
   if (S.screen === 'boot') G.enterPlay(); if (ARP.arcade && ARP.arcade.on) ARP.arcade.on = false; S.screen = 'play'; S.held = null; if (S.playing) { tap('select'); await w(300) } keep = G.capture();
-  const V = {t: au.now() + 500, bars: []}; let wall = performance.now(); for (const k of ['now', 'heard', 'note', 'drum', 'bar', 'clockPair']) real[k] = au[k];
-  au.now = () => V.t; au.heard = () => V.t; au.note = () => {}; au.drum = () => {}; au.bar = t0 => { if (!V.bars.some(b => Math.abs(b - t0) < 1e-6)) V.bars.push(t0) }; if (real.clockPair) au.clockPair = () => [V.t, performance.now()];
-  iv = setInterval(() => { const n = performance.now(); V.t += (n - wall) / 1000; wall = n }, 2);
+  const T0 = au.now() + 500, W0 = performance.now(), V = {get t() { return T0 + (performance.now() - W0) / 1000 }, bars: []};   // (the virtual clock read off the wall itself, never a step behind it: a busy machine delays any timer)
+  for (const k of ['now', 'heard', 'note', 'drum', 'bar', 'clockPair']) real[k] = au[k];
+  au.now = () => V.t; au.heard = () => V.t; au.note = () => {}; au.drum = () => {}; au.bar = t0 => { if (!V.bars.some(b => Math.abs(b - t0) < 1e-6)) V.bars.push(t0) }; if (real.clockPair) au.clockPair = () => { const p = performance.now(); return [T0 + (p - W0) / 1000, p] };
   const bpm = G.ctls('TEMPO').find(c => c.n === 'BPM'), out = [], bad = [];
   for (const ph of [0, .23, .61]) { if (S.playing) { tap('select'); await w(300) } Object.assign(S, {engine: 2, dir: 0, cx: 6, pattern: 0, user: false, rate: 1, swing: 0, drums: 1, drumMute: false, lab: -1, bass: 0}); while (S.bpm !== 120) bpm.step(S.bpm < 120 ? 1 : -1, true);
     V.bars.length = 0; tap('select'); await w((3.1 + ph) * 1000); const b0 = V.bars.slice().sort((a, b) => a - b)[0], at = V.t; G.rebuild('B78 guard'); await w(3000);
