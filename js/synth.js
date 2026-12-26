@@ -189,15 +189,25 @@ function dsp() {
      played, a little faster or slower, so it lands exactly on the note. A recording cut into pieces (a sung line) has a row of pieces at every pitch, and the note says which it wants:
      ev.cut = [piece, backwards 0/1, where in it to begin 0..1, octaves up or down]. Backwards, a piece is timed to arrive at its own beginning just as the note ends. */
   const SMP = {};
+  /* (Build 79) RECORDINGS BY LOUDNESS, as a sampled piano has them: a zone is [the note, its takes, and if it has any softer layers [[the hardest velocity it answers, its takes], … softest first]]. The takes are for
+     everything harder than those. Layers are cut level with each other: the velocity sets how loud, the layer only which strike. A zone without layers plays its takes at any velocity, as it always did */
+  /* what opening a family's tone adds to its loudness, in dB from the middle to the hardest strike (measured on the 99 sounds: tone only, one level), taken back in the voice, so a strike is as loud as its velocity says */
+  const hardQ = (P, eng) => { const t = P.o.map(o => Array.isArray(o) ? o[0] : o.t); return t.includes('ks') ? 3.5 : t.includes('smp') ? 2.6 : t.includes('bank') || t.includes('pno') ? 2 : eng === 0 ? .3 /* a bass is loud by its fundamental */ : t.some(k => k === 'saw' || k === 'pulse' || k === 'sq' || k === 'fm') ? 1.3 : .7 };
+  const takesOf = (z, v) => { if (z[2]) for (const q of z[2]) if (v <= q[0]) return q[1]; return z[1] };
   const UQ = [1.93185, 1.41421, .51764];   // six poles, flat up to the corner (the bass under an arp)
   class Voice {
     constructor(ev, sr) {
-      this.at = 0; this.gNow = 1; this.fdt = 0; this.fm1 = null; this.fm2 = null; this.fnorm = 1; this.a1 = 0; this.a2 = 0; this.a3 = 0; this.sk = 0; this.bank = 0; this.lgFrom = 0; this.lgT = undefined; this.lgDur = 0; this.hkTo = undefined; this.hkx = 0; this.dk = undefined; this.da = 0; this.tkT = undefined; this.tnT = 1; this.warmT = 0; this.vibT = 0; this.fcG = 1; this.un = ev.under ? 1 : 0; this.us = [0, 0, 0, 0, 0, 0]; this.uc = [0, 0, 0, 0, 0, 0, 0, 0, 0]; this.c0 = NaN; this.g0 = NaN; this.f9 = NaN; this.f8 = NaN; this.kt0 = null; this.ktV = 1; this.kt1 = NaN; this.pf1 = null; this.fnK = 0; this.fnE = 1;   // (Build 67 audit) every field a voice may ever carry, from the start
+      this.at = 0; this.gNow = 1; this.fdt = 0; this.fm1 = null; this.fm2 = null; this.fnorm = 1; this.a1 = 0; this.a2 = 0; this.a3 = 0; this.sk = 0; this.bank = 0; this.lgFrom = 0; this.lgT = undefined; this.lgDur = 0; this.hkTo = undefined; this.hkx = 0; this.dk = undefined; this.da = 0; this.tkT = undefined; this.tnT = 1; this.warmT = 0; this.vibT = 0; this.fcG = 1; this.un = ev.under ? 1 : 0; this.us = [0, 0, 0, 0, 0, 0]; this.uc = [0, 0, 0, 0, 0, 0, 0, 0, 0]; this.c0 = NaN; this.g0 = NaN; this.f9 = NaN; this.f8 = NaN; this.kt0 = null; this.ktV = 1; this.kt1 = NaN; this.pf1 = null; this.fnK = 0; this.fnE = 1; this.hd = 0; this.hdT = undefined; this.hdL = 0; this.hc = 1; this.ht = 1; this.hn = 1; this.hl = 0; this.hx = 0; this.hw = 0;   // (Build 67 audit) every field a voice may ever carry, from the start
       this.ev = ev; this.sr = sr; this.t = 0; this.n = 0; this.lv = ev.lv; this.done = false; this.fade = 1; this.fading = 0; this.fw = 0;
       const sh = ev.sh, tone = (sh[0] - 5) / 5, punch = (sh[1] - 5) / 5, tail = (sh[3] - 5) / 5, P = Object.assign({}, PATCH0, patchFor(ev, tone, punch, tail));
       this.P = P; this.drift = 0; this.wander = rnd() * 100; this.vv = P.v ? (Array.isArray(P.v[0]) ? P.v : [P.v]) : null;   // (the vibratos, listed once)
       /* (Build 66) VIBRATO (0 = none … 10 = ±40 cents, 5.4 Hz, easing in over a third of a second) and DRIVE (0 = none … 10: a warm saturation, level held) */
       { const vb = Number.isFinite(sh[7]) ? sh[7] / 10 : 0, dr = Number.isFinite(sh[8]) ? sh[8] / 10 : 0; this.vib = 40 * Math.pow(vb, 1.4); this.udr = dr > 0 ? 1 + 7 * Math.pow(dr, 1.3) : 0; this.dpi = 0; this.dpo = 0; this.dpc = 1 - Math.exp(-1 / (sr * .03)) }
+      /* (Build 79, Zac 12-26: "every attack is hitting at 100") HOW HARD A NOTE IS STRUCK REACHES ITS TONE (ev.hd, -1 soft … 1 hard; none: the voice exactly as it was). As on the greats: the TB-303's
+         accent opens the filter with the level and works on a slid note too; a Nord's and an Elektron's velocity goes to amp and filter; a piano's felt is stiffer the faster it lands (Askenfelt, KTH), so the
+         high overtones come up. Each family takes it where it is played: a filter opens, a bell's FM bites, felt hardens, a fingertip turns into a nail, a pure tone warms; the pick and hammer noise and a soft
+         note's onset follow; and one gentle tilt above the note itself for the sounds with nothing else to open. */
+      if (ev.hd !== undefined) { this.hd = clamp(ev.hd, -1, 1); this.hw = 1 - Math.exp(-TAU * clamp(3 * ev.f, 400, 3200) / sr); this.hardOf(); this.hardFm(P, this.hd); this.hq = hardQ(P, ev.eng); this.lv *= Math.pow(10, -this.hq * this.hd / 20) }
       this.t0 = ev.t; this.sp = (ev.midi || 60) * .618034 % 1; this.sg = 1; this.sq = 0;   // (THE SLOW LIFE) the note's place on the one clock, and its own point in the cycles
       const p = clamp(ev.pan, -1, 1); this.pl = Math.cos((p + 1) * Math.PI / 4); this.pr = Math.sin((p + 1) * Math.PI / 4);
       this.osc = [];
@@ -214,11 +224,12 @@ function dsp() {
         if (o.mul * Math.pow(2, o.det / 1200) < .6 && (o.type === 'sq' || o.type === 'saw' || o.type === 'pulse')) { o.lv *= o.type === 'saw' ? .64 : 1.2; o.type = 'sine' } }
       // filter state: SVF (ic1, ic2) or ladder (s1..s4)
       for (const o of this.osc) if (o.type === 'fm') { o.ie = 1; o.ik = Math.exp(-1 / (Math.max(.001, o.fall) * sr)) }   // an FM index falls from i0 to i1: kept as a running value
-      for (const o of this.osc) { if (o.am) o.amp = rnd() * TAU; if (o.type === 'ks') this.ksInit(o, ev.f, sr); if (o.type === 'pno') this.pnInit(o, ev.f, ev.vel || .8, sr); if (o.type === 'smp') this.smpInit(o, ev, sr); if (o.type === 'bank') { this.bankInit(o); this.bank = 1 } }   // (Build 65) a breathing partial starts from its own point · a string is plucked
+      for (const o of this.osc) { if (o.am) o.amp = rnd() * TAU; if (o.type === 'ks') this.ksInit(o, ev.f, sr); if (o.type === 'pno') this.pnInit(o, ev.f, (ev.vel || .8) * Math.pow(2, 1.5 * this.hd), sr); if (o.type === 'smp') this.smpInit(o, ev, sr); if (o.type === 'bank') { this.bankInit(o); this.bank = 1 } }   // (Build 65) a breathing partial starts from its own point · a string is plucked
       this.gi = 0; this.gh = 0;   // (Build 65) grit: the held sample
       this.fs = [0, 0, 0, 0]; this.G = 0; this.k = 0; this.ft = P.f ? P.f[0] : '';
       this.noise = (P.n || []).map(n => { const w = Math.tan(Math.PI * clamp(n[0], 30, sr * .45) / sr), k = 1 / n[1], a1 = 1 / (1 + w * (w + k)), a2 = w * a1;   // (Build 68) a noise band never moves: its filter is worked out once here (it was worked out again every 16 samples, to the same numbers)
         return {hz: n[0], q: n[1], lv: n[2] * Math.sqrt(sr / 48000), a: n[3], d: n[4], post: n[5], pre: n[6], ic1: 0, ic2: 0, dv: 1, dk: n[4] ? Math.exp(-1 / (n[4] * sr)) : 1, a1, a2, a3: w * a2, k, sm: n[7] || null, g: 1} });
+      if (this.hd) for (let k = 0; k < this.noise.length; k++) if (P.n[k][4] > 0 && P.n[k][4] < .06) this.noise[k].lv *= Math.pow(2, 1.2 * this.hd);   // (Build 79) the hammer, the pick, the finger
       this.bv = 1; this.bk = Math.exp(-1 / (.012 * sr)); this.dcz = 0; this.dcz2 = 0; this.dcc = 1 - Math.exp(-TAU * 10 / sr);   // the bite's decay · a 10 Hz DC blocker for a lopsided drive
       this.pb = (ev.pb || 0) * .12; this.hph = 0; this.f0inc = ev.f / sr; this.hk = this.hkOf(ev.f); this.hkStep = 1 / (sr * .015);   // the four overtones start at the first one a small speaker plays (~260 Hz): 2–5 for an A2, 7–10 for an E1
       this.ch = ev.ch; this.gv = ev.ch && ev.ch[2] && !ev.ch[2][0] ? 0 : 1; this.gk = 1 - Math.exp(-1 / (sr * .004));   // CHOP (LAB): a gate in time with the tempo, its edges softened (4 ms)
@@ -232,10 +243,11 @@ function dsp() {
       /* PUNCH, the same gesture on every sound (2.34): above 5 a short, tight transient at the start of the note (the bite); below 5 the start is
          softened. TONE's TILT (sounds marked tilt): the console-style bright/dark control — the top is lifted or lowered around 1.2 kHz, and the
          level is held (it changes the colour, not the volume). */
-      this.bite = Math.max(0, punch) * .9; this.soft = Math.max(0, -punch) * .035; this.tk = Math.pow(2, tone * 1.4 * (P.tilt || 0)); this.tn = this.tk > 1 ? 1 / Math.pow(this.tk, .35) : 1; this.warm = P.warm ? 1 + 3 * Math.max(0, tone) * P.warm : 0; this.tl = 0; this.tc = 1 - Math.exp(-TAU * 1200 / sr);
+      this.bite = Math.max(0, punch) * .9; this.soft = Math.max(0, -punch) * .035; this.tk = Math.pow(2, tone * 1.4 * (P.tilt || 0)); this.tn = this.tk > 1 ? 1 / Math.pow(this.tk, .35) : 1; this.warm = P.warm ? 1 + 3 * Math.max(0, tone) * P.warm + this.hl : this.hl ? 1 + this.hl : 0; this.tl = 0; this.tc = 1 - Math.exp(-TAU * 1200 / sr);
       // (WARMTH, for pure tones: TONE above 5 grows real harmonics with a soft saturation, level held)
       if (this.soft) this.aInc = 1 / Math.max(1, Math.max(aMin, ev.E.a + this.soft) * sr);
       else if (punch > 0 && ev.E.a > .03) this.aInc = 1 / Math.max(1, Math.max(aMin, ev.E.a * (1 - .75 * punch)) * sr);   // a pad's punch: a snappier start
+      if (this.hd < 0) this.aInc = 1 / (1 / this.aInc + .006 * this.hd * this.hd * sr); else if (this.hd > 0) this.bite += .3 * this.hd;   // (Build 79) a soft touch speaks up to 6 ms more gently, from the same instant; a hard one bites
       /* A SLOW ATTACK NEVER MOVES OR STRETCHES A NOTE (Zac 12-16: "it should still keep intact the starting position of every note right? just slower
          onset?"). Every note starts on its step and ends when the pattern says. An attack longer than the note is fitted inside it: the rise takes the
          whole note and arrives exactly as it ends; and the further ATTACK is turned past that point, the later the rise blooms (aw bends the straight
@@ -249,7 +261,7 @@ function dsp() {
        Karplus–Strong. A burst of noise, softened like a fingertip (not a pick) and shaped by where along the string it is plucked, goes round a delay
        line one period long; each time round it is darkened a little (a one-pole low-pass: the damping) and loses a little (so it rings for its T60,
        shorter on higher strings). ks = [damping 0..1, T60 seconds at 110 Hz, softness 0..1, pluck position 0..0.5]. */
-    ksInit(o, f, sr) { const [damp, t60, soft, pick] = o.ks, size = Math.ceil(sr / 18) + 4, b = new Float32Array(size), n = Math.max(4, Math.min(size - 2, Math.round(sr / f))), pk = Math.max(1, Math.round(n * pick));
+    ksInit(o, f, sr) { const [damp, t60, soft0, pick] = o.ks, soft = this.hd ? 1 - clamp((1 - soft0) * Math.pow(2, 1.6 * this.hd), .03, 1) : soft0, size = Math.ceil(sr / 18) + 4, b = new Float32Array(size), n = Math.max(4, Math.min(size - 2, Math.round(sr / f))), pk = Math.max(1, Math.round(n * pick));
       let lp = 0, mean = 0, mx = 1e-9; for (let i = 0; i < n; i++) { lp += (1 - soft) * ((rnd() * 2 - 1) - lp); b[i] = lp }
       for (let i = n - 1; i >= pk; i--) b[i] -= b[i - pk];
       for (let i = 0; i < n; i++) mean += b[i]; mean /= n; for (let i = 0; i < n; i++) { b[i] -= mean; mx = Math.max(mx, Math.abs(b[i])) } for (let i = 0; i < n; i++) b[i] /= mx;
@@ -268,11 +280,13 @@ function dsp() {
         A.push([m / Math.sqrt(c), Math.exp(-6.9 / (T * .42 * sr)), 0, a * g * .74, 0, 0]); A.push([m * Math.sqrt(c), Math.exp(-6.9 / (T * 1.5 * sr)), 0, a * g * .3, 0, 0]) }
       o.pa = A; o.pi = 0; o.pk = 0 }
     smpInit(o, ev, sr) { const S = SMP[o.ks]; o.zb = null; if (!S) return; const c = ev.cut || null, up = c && c[3] ? Math.pow(2, c[3]) : 1, m = 69 + 12 * Math.log2(ev.f * o.mul / 440); let z = S.z[0]; for (const q of S.z) if (Math.abs(q[0] - m) < Math.abs(z[0] - m)) z = q;
-      const n = z[1].length, r = z[1][(((c ? c[0] : 0) + (o.w || 0)) % n + n) % n], len = r[1]; o.zb = S.d; o.z0 = r[0]; o.z1 = r[0] + (r[2] || len - 1); o.zl = r[3] || 0; o.zg = r[4] || 1; o.zr = S.sr / (440 * Math.pow(2, (z[0] - 69) / 12)) * up; o.zo = 0;
+      const tk = takesOf(z, ev.va === undefined ? ev.vel : ev.va), n = tk.length, r = tk[(((c ? c[0] : 0) + (o.w || 0)) % n + n) % n], len = r[1]; o.zb = S.d; o.z0 = r[0]; o.z1 = r[0] + (r[2] || len - 1); o.zl = r[3] || 0; o.zg = r[4] || 1; o.zr = S.sr / (440 * Math.pow(2, (z[0] - 69) / 12)) * up; o.zo = 0;
       const skip = (c ? c[2] || 0 : 0) * len; if (c && c[1]) { o.zd = -1; o.zp = Math.min(o.z0 + len - 2, o.z0 + Math.max(.06 * S.sr, (ev.off - ev.t) * ev.f * o.mul * o.zr)) } else { o.zd = 1; o.zp = o.z0 + skip;
         /* a string is loudest where it is plucked: a cut begun further in, or an octave up, came 4 to 9 dB under the others. What its first .2 s has lost is measured on the recording and three quarters of it given back (never more than 9 dB) */
         if (skip || up !== 1) { const w = ev.f * o.mul * o.zr * .2, e = (at, n) => { const h = Math.max(1, n / 256); let q = 0, k = 0; for (let x = at; x < at + n && x < o.z1; x += h) { const v = S.d[x | 0]; q += v * v; k++ } return k ? q / k : 0 }, e0 = e(o.z0, w / up), e1 = e(o.zp, w); if (e1 > 0 && e0 > e1) o.zg *= Math.min(2.8, Math.pow(e0 / e1, .375)) } }
       if (o.zd < 0 || skip) o.zo = 1 }   // (zo: begun in the middle of a wave, so it fades in over 3 ms)
+    hardOf() { const h = this.hd; this.hc = Math.pow(2, (h > 0 ? .8 : 1.1) * h); this.ht = Math.pow(2, (h > 0 ? .7 : 1) * h) }   // the filter's reach and the tilt's
+    hardFm(P, h) { const k = Math.pow(2, .8 * h); for (const o of P.o) if (Array.isArray(o)) { if (o[0] === 'fm') { o[4] *= k; o[5] *= k } } else if (o.t === 'fm') { o.i0 *= k; o.i1 *= k } this.hl = h <= 0 ? 0 : P.warm ? 2 * h * P.warm : this.ev.eng && P.o.every(o => /^(sine|tri)$/.test(Array.isArray(o) ? o[0] : o.t)) ? 1.5 * h : 0 }   // a bell's bite, a pure tone's warmth
     pnTurn(o) { for (const q of o.pa) { const w = TAU * o.inc * q[0]; q[4] = Math.cos(w) * q[1]; q[5] = Math.sin(w) * q[1] } o.pi = o.inc }
     bankInit(o) { const M = BANKS[o.ks[0]] || BANKS.casc, n = M.h.length, z = () => new Float64Array(n); o.bk = {M, n, h: M.h, l: M.l, d: M.d || null, o: M.o || null, c: null, W: z(), A: z(), Q: z(), S: z(), P: z(), x: z(), y: z(), cs: z(), sn: z(), a: z(), da: z(), s: z(), ds: z(), on: new Uint8Array(n), inc: 0, br: 0, e0: 0, k: 0}; o.br = o.ks[1] || 0 }
     /* the bank's levels and places, once every 64 samples: the motion asked, evened out, eased (4 ms, so a strike or a cut never clicks), and handed to the loop as straight ramps */
@@ -291,6 +305,7 @@ function dsp() {
     legato(ev, at) { const sr = this.sr, dn = this.n > 0 ? at : Math.max(0, at - (this.at || 0));   // (Build 57) a voice that has played a block already: the new note lands exactly `at` samples into this one
       this.lgFrom = this.ev.f * (this.gNow || 1); this.lgT = (this.n + dn) / sr; this.lgDur = ev.gs > 0 ? ev.gs : .02;
       this.ev = Object.assign({}, this.ev, {f: ev.f, midi: ev.midi, t: ev.t, off: ev.off, gf: 0, gs: 0}); this.off = this.n + dn + Math.max(1, Math.round((ev.off - ev.t) * sr)); this.hold = ev.hold;
+      if (ev.hd !== undefined) { const o = this.ev, k = o.hd === undefined ? 1 : o.va / o.vel; if (this.lv0 === undefined) this.lv0 = this.lv * Math.pow(10, (this.hq || 0) * this.hd / 20) / k; if (this.hq === undefined) this.hq = hardQ(this.P, ev.eng); const h = clamp(ev.hd, -1, 1); this.hdT = [h, this.lv0 * ev.va / ev.vel * Math.pow(10, -this.hq * h / 20)]; if (!this.hw) this.hw = 1 - Math.exp(-TAU * clamp(3 * ev.f, 400, 3200) / sr) }   // (Build 79) DYNAMICS on a slid note, as the TB-303's accent: the level the tie began with, times this note's own touch
       this.hkTo = this.hkOf(ev.f); this.hkx = 0; if (this.ft === 'formant' && ev.msw) this.fnK = this.fnorm }   // (Build 57) the phone-bass overtones change over by a crossfade, never a jump (a jump was the pop on MONO glides) · (Build 78) and on a vowel sound turned to MONO the vowel bands' level glides too (see control)
     /* THE PHONE-BASS OVERTONES ARE THE NOTE'S OWN OCTAVES (Build 65, Zac 12-18, LOW TIDE DUB: "I need an explanation for what's going on with this
        monophonic issue"). They were four harmonics in a row from the first a small speaker plays — 5, 6, 7 and 8 of a low A are C#, E, G and A: an A7
@@ -299,19 +314,20 @@ function dsp() {
        That is for a MONO sound. A POLY one keeps the old four in a row (Zac 12-18: "if I change it to polyphonic, then hey, I'm open to abstraction and
        harmonics and mud more because I've triggered it on"). */
     reshape(sh, E) { const sr = this.sr, s0 = SEED[0], tone = (sh[0] - 5) / 5, punch = (sh[1] - 5) / 5, tail = (sh[3] - 5) / 5, P = this.P;   // (Build 68) a dial turned while it sounds: the voice takes the new shape at once, levels gliding (control) — the attack and PUNCH belong to the next note
-      const P2 = Object.assign({}, PATCH0, patchFor(Object.assign({}, this.ev, {sh: sh.slice(), E}), tone, punch, tail)); SEED[0] = s0;   // (the noise numbers are put back: no later note is changed by it)
+      const P2 = Object.assign({}, PATCH0, patchFor(Object.assign({}, this.ev, {sh: sh.slice(), E}), tone, punch, tail)); if (this.hw) this.hardFm(P2, this.hd); SEED[0] = s0;   // (the noise numbers are put back: no later note is changed by it)
       { const a = P.f, b = P2.f, t = this.t; if (a && b && a[0] !== 'formant' && b[0] === a[0]) { const cOf = f => f[2] * Math.pow(f[1] / f[2], Math.exp(-t / f[3])); this.fcG = clamp(this.fcG * cOf(a) / cOf(b), .05, 20) } }
       P.f = P2.f; P.kt = P2.kt; P.fl = P2.fl; P.d = P2.d; P.b = P2.b; P.grit = P2.grit; P.dust = P2.dust; P.tilt = P2.tilt; P.warm = P2.warm; P.sl = P2.sl; if (P.f) this.ft = P.f[0];
       for (let i = 0; i < this.osc.length && i < P2.o.length; i++) { const o = this.osc[i], q = P2.o[i], arr = Array.isArray(q), ty = arr ? q[0] : q.t; if (ty !== o.type) continue;
         o.lvT = arr ? q[1] : q.lv; if (ty === 'pulse') o.w = arr ? q[3] : q.w; if (ty === 'fm') { o.i0 = arr ? q[4] : q.i0; o.i1 = arr ? q[5] : q.i1 } if (ty === 'bank' && q.ks) o.br = q.ks[1]; if (ty === 'ks' && !arr && q.ks) { o.kd = clamp(q.ks[0], .05, 1); o.kt = q.ks[1] } }
-      if (P2.n) for (let k = 0; k < this.noise.length && k < P2.n.length; k++) this.noise[k].lv = P2.n[k][2] * Math.sqrt(sr / 48000);
-      this.tkT = Math.pow(2, tone * 1.4 * (P2.tilt || 0)); this.tnT = this.tkT > 1 ? 1 / Math.pow(this.tkT, .35) : 1; this.warmT = P2.warm ? 1 + 3 * Math.max(0, tone) * P2.warm : 0;
+      if (P2.n) for (let k = 0; k < this.noise.length && k < P2.n.length; k++) this.noise[k].lv = P2.n[k][2] * Math.sqrt(sr / 48000) * (this.hd && P2.n[k][4] > 0 && P2.n[k][4] < .06 ? Math.pow(2, 1.2 * this.hd) : 1);
+      this.tkT = Math.pow(2, tone * 1.4 * (P2.tilt || 0)); this.tnT = this.tkT > 1 ? 1 / Math.pow(this.tkT, .35) : 1; this.warmT = P2.warm ? 1 + 3 * Math.max(0, tone) * P2.warm + this.hl : this.hl ? 1 + this.hl : 0;
       { const vb = Number.isFinite(sh[7]) ? sh[7] / 10 : 0, dr = Number.isFinite(sh[8]) ? sh[8] / 10 : 0; this.vibT = 40 * Math.pow(vb, 1.4); this.udr = dr > 0 ? 1 + 7 * Math.pow(dr, 1.3) : 0 }
       this.E = E; this.dK = Math.exp(-1 / Math.max(1, E.d * sr)); this.rK = Math.exp(-1 / Math.max(1, E.r / 3 * sr)) }
     hkOf(f) { return Math.max(2, Math.pow(2, Math.ceil(Math.log2(260 / f)))) }   // (Build 66) octaves of the note only, MONO and POLY alike: the same note, never a chord or a second tone
     ot(k, q) { return 1.19 * sinT(k * q) + .71 * sinT(2 * k * q) + .36 * sinT(4 * k * q) }   // (Build 76: q in turns)
     control() {   // every 16 samples: pitch (drift, vibrato, glide), filter coefficients
       const ev = this.ev, t = this.t, P = this.P, sr = this.sr, vv = this.vv;
+      if (this.hdT !== undefined && t >= this.lgT) { const a = this.hdT[0] - this.hd, b = this.hdT[1] - this.lv; this.hd += a * .15; this.lv += b * .15; if (Math.abs(a) < 1e-3 && Math.abs(b) < 1e-5) { this.hd = this.hdT[0]; this.lv = this.hdT[1]; this.hdT = undefined } this.hardOf() }   // (Build 79) a tied note takes its own touch, over about 10 ms
       let cents = this.drift;   // (Build 69) TRUE PITCH: no random offset per note and no slow drift; a sound wobbles only where it is built as tape, or when the VIBRATO dial asks
       if (vv) for (let q = 0; q < vv.length; q++) { const x = vv[q], hz = x[0], c = x[1], after = x[2]; if (t > after) cents += (after ? Math.min(1, (t - after) / .25) : 1) * c * Math.sin(TAU * hz * (after ? t - after : t + ev.t)) /* (Build 69) a tape's wow (one that starts with the note) runs on one clock for every voice, at its full depth from the start, as one tape does: notes played together stay in tune with each other, and no note is pulled sharp by its wow starting upward */ }
       if (this.vib) cents += Math.min(1, t / .33) * this.vib * Math.sin(TAU * 5.4 * t + this.wander);
@@ -341,7 +357,7 @@ function dsp() {
          hearing on bright, high notes */
       /* LIFE (2.36): a pad's filter (or a voice's vowels) drifts very slowly — each voice at its own speed and from its own point, so a held chord keeps
          breathing. fl = [Hz, depth in octaves]. */
-      if (P.kt !== this.kt0 || ev.f !== this.f8) { this.kt0 = P.kt; this.f8 = ev.f; this.ktV = P.kt ? Math.pow(ev.f / P.kt[0], P.kt[1]) : 1 } const kt = this.ktV * (P.fl ? Math.pow(2, P.fl[1] * Math.sin(TAU * P.fl[0] * this.flr * t + this.flp)) : 1) * slf;   // KEY TRACKING (2.34): the filter follows the note, so a sound keeps its character from the bottom of the range to the top
+      if (P.kt !== this.kt0 || ev.f !== this.f8) { this.kt0 = P.kt; this.f8 = ev.f; this.ktV = P.kt ? Math.pow(ev.f / P.kt[0], P.kt[1]) : 1 } const kt = this.ktV * (P.fl ? Math.pow(2, P.fl[1] * Math.sin(TAU * P.fl[0] * this.flr * t + this.flp)) : 1) * slf * (this.hw && this.ft !== 'formant' ? this.hc : 1);   // KEY TRACKING (2.34): the filter follows the note, so a sound keeps its character from the bottom of the range to the top
       if (P.f) { const pf = P.f, type = pf[0];
         // (vowels follow high notes up, never down onto a low note's fundamental)
         if (type === 'formant') { const kv = Math.max(kt, P.fl ? .85 : 1), F1 = pf[1], F2 = pf[2], q1 = pf[3], q2 = pf[4], g2 = pf[5], f1 = F1 * kv, f2 = F2 * kv; this.fm1 = this.bp(f1, q1, this.fm1); this.fm2 = this.bp(f2, q2, this.fm2);   // (Build 68) the two bands' numbers are written into the same small lists every time: nothing new is made on the audio thread
@@ -349,7 +365,7 @@ function dsp() {
              response — and evened out, so the voice is equally loud on every vowel and every note */
           let E = 0; const NH = Math.min(64, Math.max(16, Math.ceil(2.5 * Math.max(f1, f2) / ev.f))); /* (Build 67 audit) the sum runs as far as the vowel bands reach: on a low note they sit on harmonics 20 to 60, and stopping at 16 judged the voice quiet and turned it up 13 dB */ for (let n = 1; n <= NH; n++) { const fq = ev.f * n; if (fq > sr * .45) break; const h = this.bpMag(fq / f1, 1 / q1) + g2 * this.bpMag(fq / f2, 1 / q2); E += h * h / (n * n) * (1 + 1.5 * fq * fq / (fq * fq + 2.25e6)) }   // (weighted the way the ear hears: 1.5–5 kHz counts louder)
           this.fnorm = clamp(Math.sqrt(.6 / (E + 1e-6)), .06, 4); if (this.fnK) { this.fnE = this.fnK / this.fnorm; this.fnK = 0 } if (this.fnE !== 1) { this.fnorm *= this.fnE; this.fnE = 1 + (this.fnE - 1) * .93; if (Math.abs(this.fnE - 1) < 1e-4) this.fnE = 1 } }   // (Build 78, Zac 12-25) a hand-over on a vowel sound turned to MONO (STONE CHAPEL): the level eases to the new note's as the cutoff does after a dial (fcG), no step in one sample — a sound MONO as designed (PRISM) is left as it was
-        else { const c0 = pf[1], c1 = pf[2], tau = pf[3], res = pf[4], fe = Math.exp(-t / tau); if (fe < 1e-7 && kt === this.kt1 && pf === this.pf1 && this.fcG === 1) return; this.kt1 = fe < 1e-7 && this.fcG === 1 ? kt : NaN; this.pf1 = pf; let fc = clamp(c1 * Math.pow(c0 / c1, fe) * kt, 20, Math.min(16000, sr * .45));
+        else { const lowest = this.hd < 0 ? 1.3 * ev.f * g : 0; const c0 = pf[1], c1 = pf[2], tau = pf[3], res = pf[4], fe = Math.exp(-t / tau); if (fe < 1e-7 && kt === this.kt1 && pf === this.pf1 && this.fcG === 1) return; this.kt1 = fe < 1e-7 && this.fcG === 1 ? kt : NaN; this.pf1 = pf; let fc = clamp(c1 * Math.pow(c0 / c1, fe) * kt, 20, Math.min(16000, sr * .45)); if (fc < lowest) fc = Math.max(fc, Math.min(lowest, fc / this.hc));   /* (Build 79) a soft touch never closes the filter under the note */
           if (this.fcG !== 1) { fc = clamp(fc * this.fcG, 20, Math.min(16000, sr * .45)); this.fcG = 1 + (this.fcG - 1) * .93; if (Math.abs(this.fcG - 1) < 1e-4) this.fcG = 1 }   // (Build 68) after a dial: the cutoff eases from where it was (about 20 ms)
           const w = Math.tan(Math.PI * fc / sr), ease = 1 - .75 * clamp((fc - 8000) / 8000, 0, 1);
           if (type === 'ladder') { this.G = w / (1 + w); this.k = res * 3.9 * ease } else { const k = 2 - 2 * res * .98 * ease; this.a1 = 1 / (1 + w * (w + k)); this.a2 = w * this.a1; this.a3 = w * this.a2; this.sk = k } } }
@@ -435,6 +451,7 @@ function dsp() {
         if (udr) for (let j = 0; j < m; j++) { const x0 = YM[j]; let ym = sat(x0 * udr) / uD * .35; dpi += (x0 * x0 - dpi) * dpc; dpo += (ym * ym - dpo) * dpc; YM[j] = ym * Math.sqrt((dpi + 1e-9) / (dpo + 1e-9)) }   /* (Build 67 audit) the level really is held: the driven sound is brought back to the power it had going in (it moved from -6 to +8 dB, sound by sound) */   // (Build 66) DRIVE   // unity at the voice's working level (about 0.35), so warmth adds harmonics, not loss
         if (post) for (let j = 0; j < m; j++) YM[j] += PO[j];
         if (tilt) for (let j = 0; j < m; j++) { const xt = YM[j]; tl += (xt - tl) * tc; YM[j] = (tl + (xt - tl) * tk) * tn }
+        if (this.hw && this.ht !== 1) { const hw = this.hw, ht = this.ht; let hx = this.hx; for (let j = 0; j < m; j++) { const xt = YM[j]; hx += (xt - hx) * hw; YM[j] = hx + (xt - hx) * ht } this.hx = hx }   // (Build 79) the touch's tilt
         if (un) for (let j = 0; j < m; j++) { let ym = YM[j]; for (let q = 0; q < 6; q += 2) { const c = q * 1.5, v3 = ym - us[q + 1], v1 = uc[c] * us[q] + uc[c + 1] * v3, v2 = us[q + 1] + uc[c + 1] * us[q] + uc[c + 2] * v3; us[q] = 2 * v1 - us[q]; us[q + 1] = 2 * v2 - us[q + 1]; ym = v2 } YM[j] = ym }
         if (pb) for (let j = 0; j < m; j++) { this.hph += this.f0inc; if (this.hph >= 1) this.hph -= 1; const q = this.hph;   // PHONE BASS (2.41): four quiet overtones of the note (see js/audio.js)
           let o = this.ot(this.hk, q); if (this.hkTo !== undefined && this.hkTo !== this.hk && (n + j) / sr >= this.lgT) { this.hkx = Math.min(1, this.hkx + this.hkStep); o += (this.ot(this.hkTo, q) - o) * this.hkx; if (this.hkx >= 1) { this.hk = this.hkTo; this.hkx = 0 } }

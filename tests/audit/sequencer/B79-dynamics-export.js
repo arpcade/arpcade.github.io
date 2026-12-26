@@ -1,0 +1,13 @@
+(async () => { try { const G = ARP.game, S = G.S, bad = [], seen = []; if (S.screen === 'boot') G.enterPlay(); if (S.playing) { G.press('select'); G.release('select') } const keep = G.capture();
+  /* (Build 79) DYNAMICS in the EXPORT: the MIDI file's velocities are the strikes you hear (the hardest is 127), its notes and their places are the ones of DYNAMICS 0, and the sound handed over is as loud, within 1.5 dB */
+  const strikes = mid => { let p = 22, st = 0, tick = 0; const out = []; const vl = () => { let v = 0, b; do { b = mid[p++]; v = v * 128 + (b & 127) } while (b & 128); return v };
+    while (p < mid.length) { tick += vl(); if (mid[p] & 128) st = mid[p++]; if (st === 0xFF) { p++; const n = vl(); p += n; continue } const m = mid[p++], v = mid[p++]; if ((st & 0xF0) === 0x90 && v) out.push([tick, m, v]) } return out };
+  const level = ch => { let e = 0, n = 0; for (const c of ch) for (let i = 0; i < c.length; i += 3) { e += c[i] * c[i]; n++ } return 10 * Math.log10(e / n + 1e-15) };
+  try { const f = G.factory.find(q => q.eng === 2 && !q.dyn && (q.plen || 1) === 1 && !q.drums) || G.factory[0]; G.applyFactory(f); S.slots = S.slots.slice(0, 1); S.orders = S.orders.slice(0, 1); S.slot = 0; S.bpm = 150;
+    S.dyn = 0; const a = await G.exportLoop(); S.dyn = 8; const b = await G.exportLoop(), A = strikes(a.mid), B = strikes(b.mid), pat = (a.notes.length, x => x.map(q => q[0] + ':' + q[1]).join()), top = Math.max(...B.map(q => q[2])), low = Math.min(...B.map(q => q[2])), A0 = A.filter(q => q[0] < B[B.length - 1][0] + 1);
+    if (A.length < 4 || B.length < A.length) bad.push('set-up: ' + A.length + ' and ' + B.length + ' notes'); if (pat(B.slice(0, A.length)) !== pat(A)) bad.push('the file\'s notes moved'); if (top !== 127) bad.push('the hardest strike is ' + top); if (!(top / low > 2)) bad.push('velocities only ' + low + ' to ' + top);
+    if (new Set(B.map(q => q[2])).size < Math.min(8, new Set(B.map(q => q[0])).size)) bad.push('only ' + new Set(B.map(q => q[2])).size + ' velocities');
+    const d = level(b.ch) - level(a.ch); if (typeof OfflineAudioContext === 'function' && level(a.ch) > -100 && !(Math.abs(d) <= 1.5)) bad.push('the file is ' + d.toFixed(2) + ' dB louder'); seen.push(f.name + ', velocities ' + low + ' to ' + top + ', ' + d.toFixed(2) + ' dB')
+  } finally { G.loadPatch(keep) }
+  return (bad.length ? 'FAIL ' : 'ok ') + 'B79 DYNAMICS reaches the EXPORT: the MIDI velocities and the sound (' + seen.join('') + ')' + (bad.length ? ': ' + bad.join(' · ') : '')
+} catch (e) { return 'FAIL B79 dynamics-export threw: ' + String(e && e.stack || e).slice(0, 260) } })()
