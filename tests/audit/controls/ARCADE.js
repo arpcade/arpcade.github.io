@@ -7,7 +7,7 @@ page('ARCADE');await fr(2);cv.dispatchEvent(new WheelEvent('wheel',Object.assign
 page('ARCADE');tap('start');await fr(2);if(S.screen!=='play')bad.push('START on the ARCADE row went to '+S.screen+' (want: the menu closes)');if(S.screen==='arcade'){G.press('start');await fr(2)}
 /* the one pointer way in: the A on the bottom line */
 page('ARCADE');await fr(3);tapAt(85,230);await fr(3);if(S.screen!=='arcade')bad.push('a tap on "A PLAY" did not start the game ('+S.screen+')');
-if(S.screen==='arcade'){key('Equal','=');key('Minus','-');key('KeyT','t');key('KeyT','t');key('Digit5','5');if(S.bpm!==bpm)bad.push('inside ARCADE a tempo shortcut changed the tempo ('+bpm+' → '+S.bpm+')');
+if(S.screen==='arcade'){key('BracketRight',']');key('BracketLeft','[');key('KeyT','t');key('KeyT','t');key('Digit5','5');if(S.bpm!==bpm)bad.push('inside ARCADE a tempo shortcut changed the tempo ('+bpm+' → '+S.bpm+')');
  tap('start');await fr(3);if(S.screen!=='menu')bad.push('START in ARCADE went to '+S.screen+' (want the menu)');tap('start');await fr(3);if(S.screen!=='play')bad.push('START again went to '+S.screen+' (want: the menu closes, not ARCADE again)')}
 page('ARCADE');tap('a');await fr(3);if(S.screen!=='arcade')bad.push('A on the ARCADE row did not start the game');if(S.screen==='arcade'){tap('start');await fr(3)}
 S.screen='play';S.mlv=0;if(S.playing)tap('select');if(S.bpm!==bpm){S.bpm=bpm;G.au.setTempo(bpm)}await fr(3);

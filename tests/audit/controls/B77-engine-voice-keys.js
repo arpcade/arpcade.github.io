@@ -1,4 +1,4 @@
-(async()=>{const G=ARP.game,S=G.S,M=G.menu,bad=[],fr=n=>new Promise(r=>{let i=0;const f=()=>++i>=(n||2)?r():requestAnimationFrame(f);requestAnimationFrame(f)}),tap=k=>{G.press(k);G.release(k)};
+(async()=>{ARP.keyNames(false);/* (Build 79) the letters: a computer shows its keys */const G=ARP.game,S=G.S,M=G.menu,bad=[],fr=n=>new Promise(r=>{let i=0;const f=()=>++i>=(n||2)?r():requestAnimationFrame(f);requestAnimationFrame(f)}),tap=k=>{G.press(k);G.release(k)};
 if(S.screen==='boot')G.enterPlay();const keep=G.capture();S.naming=null;S.pickList=null;S.recipe=false;S.editing=false;
 /* (Build 77) ENGINE with the cursor in the list of 33 sounds: the page itself says which bumpers set MONO and POLY (each half of the box wears its key), since the arrows reach that row only past the last sound */
 for(const e of [1,2]){S.engine=e;S.screen='menu';S.menuIdx=M.findIndex(m=>m.k==='ENGINE');S.mlv=0;tap('a');S.ctl=G.ctls('ENGINE').findIndex(c=>c.n==='SOUND');await fr(3);

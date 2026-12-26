@@ -54,6 +54,8 @@ body.full .cant,body.phone .cant,body.appmode .cant{position:fixed;left:0;right:
 .z.down{background:rgba(0,0,0,.34);box-shadow:inset 0 3px 6px rgba(0,0,0,.5)}
 .z.p.down{background:none}.z.p.down:after{content:"";position:absolute;left:12%;right:12%;top:30%;bottom:22%;border-radius:99px;background:rgba(0,0,0,.4);transform:rotate(-34deg)}
 .z.c.down{transform:scale(.97)}
+/* (Build 79) on a computer the shell wears the keys in place of its letters: the same picture without them, the keys set in the same spots, the same grey and the same thin hand. #stick waits for the new art */
+#stick{display:none}.over{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;display:none}.over text{font:300 39px "Helvetica Neue",Helvetica,Arial,sans-serif;text-anchor:middle;fill:#878581}.over .pad text{font-size:34px;fill:#75736f}body.keysOn .dev{background-image:url(img/device-keys.jpg)}body.keysOn .over{display:block}body.full .dev{background-image:none!important}body.full .over{display:none!important}
 .z:focus-visible{box-shadow:0 0 0 2px var(--ember)}
 /* CONTROLS (Zac 12-15): closed until someone presses CONTROLS; one sheet over the page, on a computer and a phone alike */
 .ctlbtn{margin:14px auto 0;display:block;background:none;border:1px solid #303034;border-radius:99px;color:var(--mute);font:700 10px/1 ui-monospace,"SF Mono",Menlo,monospace;letter-spacing:.24em;padding:8px 14px 7px;cursor:pointer}
@@ -250,6 +252,8 @@ body.phone,body.appmode{touch-action:none}
     <button class="z c" data-k="b" aria-label="b" style="left:71.781%;top:73.058%;width:8.683%;height:6.106%"></button>
     <button class="z p" data-k="select" aria-label="select" style="left:36.826%;top:83.235%;width:10.180%;height:4.821%"></button>
     <button class="z p" data-k="start" aria-label="start" style="left:51.048%;top:83.235%;width:10.180%;height:4.821%"></button>
+    <button class="z c" id="stick" aria-label="joystick" style="left:14.9%;top:82.9%;width:18%;height:12.88%"></button>
+    <svg class="over" viewBox="0 0 1336 1867" aria-hidden="true"><text x="891" y="1409">5</text><text x="1017" y="1284">6</text><text x="1017" y="1534">7</text><text x="1143" y="1409">8</text><text x="668" y="1265">R</text><g class="pad"><text x="203" y="1309">1</text><text x="319" y="1194">2</text><text x="319" y="1427">3</text><text x="435" y="1309">4</text></g><text transform="translate(604 1656) rotate(-38)" y="13">S</text><text transform="translate(797 1656) rotate(-38)" y="13">ESC</text></svg>
     <button class="z s shlb" data-k="l2" aria-label="left trigger" style="left:1.5%;top:1.4%;width:14.2%;height:4%"></button><span class="lbl" style="left:1.5%;width:14.2%">LT</span>
     <button class="z s shl" data-k="l" aria-label="left bumper" style="left:17.814%;top:0.107%;width:8.683%;height:2.785%"></button><span class="lbl" style="left:17.814%;width:8.683%">LB</span>
     <button class="z s shr" data-k="r" aria-label="right bumper" style="left:73.503%;top:0.107%;width:8.533%;height:2.785%"></button><span class="lbl" style="left:73.503%;width:8.533%">RB</span>
@@ -310,19 +314,20 @@ body.phone,body.appmode{touch-action:none}
     <div class="row"><span class="keys"><kbd class="w">WHEEL</kbd></span><span>Scroll: through the menu, a value under the pointer, or the complexity while playing. Drag a dial up or down to turn it</span></div>
   </div>
   <div class="grp kbd"><h2>Keyboard</h2>
-    <div class="row"><span class="keys quad"><kbd>↑</kbd><kbd>↓</kbd><kbd>←</kbd><kbd>→</kbd></span><span>D-pad</span></div>
-    <div class="row"><span class="keys quad"><kbd class="o">D</kbd><kbd>X</kbd><kbd>S</kbd><kbd>Z</kbd></span><span>A · B · X · Y, the same diamond as the buttons: S top, Z left, D right, X bottom</span></div>
-    <div class="row"><span class="keys"><kbd>Q</kbd><kbd>W</kbd><kbd>E</kbd><kbd>R</kbd></span><span>LT · LB · RB · RT, the four shoulders in order</span></div>
-    <div class="row"><span class="keys"><kbd class="w">SPACE</kbd></span><span>Select: play / stop</span></div>
-    <div class="row"><span class="keys"><kbd class="w">ENTER</kbd></span><span>Start: the menu. In the menu, Enter opens and sets</span></div>
-    <div class="row"><span class="keys"><kbd class="w">ESC</kbd></span><span>In the menu, back. From the list, back to playing</span></div>
-    <div class="row"><span class="keys"><kbd>H</kbd></span><span>● the randomizer</span></div>
+    <div class="row"><span class="keys quad"><kbd>1</kbd><kbd>2</kbd><kbd>3</kbd><kbd>4</kbd></span><span>D-pad: left, up, down, right</span></div>
+    <div class="row"><span class="keys quad"><kbd>5</kbd><kbd>6</kbd><kbd>7</kbd><kbd class="o">8</kbd></span><span>Y · X · B · A</span></div>
+    <div class="row"><span class="keys quad"><kbd>9</kbd><kbd>0</kbd><kbd>-</kbd><kbd>=</kbd></span><span>LT · LB · RB · RT</span></div>
+    <div class="row"><span class="keys"><kbd>S</kbd></span><span>Select: play / stop</span></div>
+    <div class="row"><span class="keys"><kbd class="w">ESC</kbd></span><span>Start: the menu, and back to playing</span></div>
+    <div class="row"><span class="keys"><kbd>R</kbd></span><span>● the randomizer</span></div>
+    <div class="row"><span class="keys"><kbd class="w">STICK</kbd></span><span>Hold the mouse on the joystick and move it: SWIRL. Hold a number at the same time and it plays that effect</span></div>
     <div class="row"><span class="keys"><kbd>F</kbd></span><span>The handheld or full screen (VISUAL in the menu)</span></div>
   </div>
   <div class="grp kbd"><h2>Shortcuts</h2>
-    <div class="row"><span class="keys"><kbd class="w">1 - 8</kbd></span><span>Complexity, straight to that level</span></div>
-        <div class="row"><span class="keys"><kbd class="w">TAB</kbd></span><span>Next engine</span></div>
-    <div class="row"><span class="keys"><kbd>-</kbd><kbd>=</kbd></span><span>Tempo down / up. With SHIFT, by 5</span></div>
+    <div class="row"><span class="keys quad"><kbd>↑</kbd><kbd>↓</kbd><kbd>←</kbd><kbd>→</kbd></span><span>D-pad too. ENTER opens and sets, BACKSPACE goes back</span></div>
+    <div class="row"><span class="keys"><kbd class="w">SPACE</kbd></span><span>Play / stop</span></div>
+    <div class="row"><span class="keys"><kbd class="w">TAB</kbd></span><span>Next engine</span></div>
+    <div class="row"><span class="keys"><kbd>[</kbd><kbd>]</kbd></span><span>Tempo down / up. With SHIFT, by 5</span></div>
     <div class="row"><span class="keys"><kbd>T</kbd></span><span>Tap the tempo</span></div>
     <div class="row"><span class="keys"><kbd>M</kbd></span><span>Menu, and back</span></div>
   </div>

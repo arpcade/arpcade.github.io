@@ -2793,6 +2793,7 @@ const CTL = {
               varCtl(() => [103, 152, 90.5, 18])],   // (Build 60/62: a machine's number, 1–99)
   RANGE: [0, 1, 2].map(r => pickOf('KEYBOARD ' + (r + 1), () => 7, () => OCTS.indexOf(S.octs[r]), i => { S.octs[r] = S.octs[r] === null && OCTS[i] !== null ? octFree(r) : OCTS[i]; if (S.octLock) S.octLock[r] = null; S.kb78 = true }, () => rngBox(r),   // (Build 62, the menu law · 09-Range)   // (Build 53) a keyboard switched on comes in at 0   // (Build 78, Zac 12-25) the arrows stop at -3 and +3 and say so (OFF was the eighth place, one press on, and the next came back near 0: down went up). OFF is Y alone; an arrow on an OFF keyboard brings it in
           {ok: i => OCTS[i] !== null ? S.octs[r] === null || (octReach(OCTS[i]) && !octTaken(r, OCTS[i])) : S.octs.some((o, k) => k !== r && o !== null), skip: i => OCTS[i] !== null && S.octs[r] !== null && octTaken(r, OCTS[i]) && octReach(OCTS[i]),
+           tap: px => { const d = px >= 33.5 && px < 46 ? -1 : px >= 177 ? 1 : 0; if (d) octClick(r, d); return !!d },
            okWhy: i => OCTS[i] === null ? 'ONE KEYBOARD STAYS ON' : octTaken(r, OCTS[i]) && octReach(OCTS[i]) ? 'KEYBOARD ' + (S.octs.findIndex((o, k) => k !== r && o === OCTS[i]) + 1) + ' IS THERE' : OCTS[i] < 0 ? 'LOWEST' : 'HIGHEST', upIsMore: true, stop: true, end: LOHI})).concat(pickOf('BASS', () => 4, () => BASS_ORD.indexOf(S.bass), i => { S.bass = BASS_ORD[i]; if (S.bass === 1 && !S.bmv && (!S.auto || S.slots.length < 2 || notesOn())) S.bmv = 1 /* (Build 78) MOVES left on CHORDS while the chords do not walk by themselves (one chord, or AUTO off as every preset loads): a PAD that never moves is the DRONE again, so it comes in at 1 BAR */ }, () => rngBox(3), {upIsMore: true, keep: ['bmv'] /* (Build 78) B CANCEL puts MOVES back too */, navBox: k => k === 'down' ? [6.5, 90.25, 186.5, 22.4] : null /* (Build 77) down from the third keyboard lands on BASS, the row's first box, with PAD or ARP on too (it landed on MOVES / LINE, the box nearest the middle) */, tap: px => { if (px < 49) applyStep(CTL.RANGE[3], 1); else blOpen(); return true }, tapBox: () => S.bass === 1 || S.bass === 2 ? rngBox(3) : [6.5, 90.25, 186.5, 22.4]}),
           pickOf('BASS MOVES', () => S.bass === 1 ? 6 : 5, () => S.bass === 1 ? S.bmv : S.bln, i => { if (S.bass === 1) S.bmv = i; else S.bln = i }, () => rngBox(4), {upIsMore: true, tapBox: () => [48.5, 90.25, 144.5, 22.4], tap: px => { if (px < 91) applyStep(CTL.RANGE[4], 1); else blOpen(); return true },
             skip: i => S.bass === 1 && ((!i && S.bmv > 0 && (S.slots.length < 2 || notesOn())) || (i !== S.bmv && S.auto && S.slots.length > 1 && !notesOn() && padRound(i) === padRound(S.bmv)))})),   // (Build 76) how often PAD moves, or which line ARP plays: there only while one of them is on · CHORDS is passed over while there is only one · (Build 78) and with AUTO on, a value that plays what the one you are on plays (padRound)   // (Build 73) BASS, under BEDS and LEAD only (ctlsOf): a finger on its left half steps OFF, PAD, ARP; on the sound's name it opens the list   // at least one keyboard stays on · ▲ = an octave up (Zac 12-15: they were the wrong way round)
@@ -2915,6 +2916,11 @@ function engineA() { const T = S.test, h = hovNow();
 function hoverHold() { const e = S.engine, s0 = S.sound[e], o0 = S.octs, h = hovNow(); if (h !== s0) { S.sound[e] = h; S.octs = recRange() } try { previewHold(h !== s0 ? {e, s: h, own: s0} : null) } finally { S.sound[e] = s0; S.octs = o0 } }
 function yPage(it) { if (it.k === 'ENGINE') { if (!S.playing) hoverHold() } else if (it.k === 'RANGE') octToggle(S.ctl); else if (it.k === 'DRUMS') drumMute(); else if (Y_HEAR.includes(it.k)) previewHold() }   // (Build 67 audit) Y hears on the sound pages only — where the bottom line says so, and as on their rows of the list
 const yHint = it => it.k === 'DRUMS' ? ' · Y ' + (S.drumMute ? 'UNMUTE' : 'MUTE') : it.k === 'RANGE' ? S.ctl > 2 ? (S.bass ? ' · Y OFF' : ' · Y ON') : (S.octs[S.ctl] === null ? ' · Y ON' : S.octs.some((o, q) => q !== S.ctl && o !== null) ? ' · Y OFF' : '') /* (Build 67 audit) the keyboard goes OFF and ON; the last one that is on cannot go, so nothing is offered */ : it.k === 'ENGINE' ? (S.playing ? '' : ' · Y HEAR') : Y_HEAR.includes(it.k) ? ' · Y HEAR' : '';
+/* (Build 79, Zac 12-26: "a little orange plus … a little orange minus. You click those to go up or down") the - and + beside a RANGE keyboard: an octave down or up, past the octaves the
+   other keyboards are on; one past the highest, or below the lowest, is OFF, and one more comes in at the other end */
+function octClick(r, d) { const o0 = S.octs[r], L = OCTS.filter(o => o !== null && (o === o0 || (octReach(o) && !octTaken(r, o)))), i = o0 === null ? (d > 0 ? 0 : L.length - 1) : L.indexOf(o0) + d, off = i < 0 || i >= L.length;
+  if (off && (o0 === null || !S.octs.some((o, k) => k !== r && o !== null))) return toast('ONE KEYBOARD STAYS ON');
+  if (S.octLock) S.octLock[r] = null; S.kb78 = true; S.octMem = S.octMem || [0, 1, 2]; if (off) S.octMem[r] = o0; S.octs[r] = off ? null : L[i]; S.octSel = r; S.ctl = r; if (!S.playing) preview() }
 function octToggle(r) { if (S.octLock && r >= 0 && r < 3) S.octLock[r] = null; if (r >= 0 && r < 3) S.kb78 = true; if (r > 2 && S.engine) { if (S.bass) { S.bassMem = S.bass; S.bass = 0; S.ctl = 3 } else S.bass = S.bassMem || 3; return } if (r < 0 || r > 2) return; S.octMem = S.octMem || [0, 1, 2];
   if (S.octs[r] !== null) { if (!S.octs.some((o, k) => k !== r && o !== null)) return toast('ONE KEYBOARD STAYS ON'); S.octMem[r] = S.octs[r]; S.octs[r] = null }
   else S.octs[r] = octFree(r); S.octSel = r; if (!S.playing) preview() }   // (Build 53, Zac 12-16: "when you first activate to turn on another RANGE synth, bring it in at 0")
@@ -3237,17 +3243,25 @@ function replanFrom(from) { if (!au.ready() || !S.playing) return; const i = ste
 function punchesOff() { for (const k of PUNCHKEYS) punchOff(k); S.held = null }
 
 /* inputs: keyboard (desktop testing), gamepad (Nova / controllers), the drawn buttons, and touch */
-/* THE KEYBOARD (2.25.1: Z S X D make the same shape as the four face buttons): the face buttons are the diamond
-   S (top = X) · Z (left = Y) · D (right = A) · X (bottom = B), and the four shoulders are the top row in order: Q W E R = LT LB RB RT. */
-const KEYS = {ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', s: 'x', z: 'y', d: 'a', x: 'b', q: 'l2', w: 'l', e: 'r', r: 'r2', h: 'home', ' ': 'select', Enter: 'start', Escape: 'start'};
-/* (Build 62) by the key's PLACE first (e.code), so the diamond and the shoulders sit in the same spots on a German, French, Russian or Greek
-   keyboard; the letter is the fallback */
-const CODES = {ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', KeyS: 'x', KeyZ: 'y', KeyD: 'a', KeyX: 'b', KeyQ: 'l2', KeyW: 'l', KeyE: 'r', KeyR: 'r2', KeyH: 'home', Space: 'select', Enter: 'start', NumpadEnter: 'start', Escape: 'start'};
+/* THE KEYBOARD (Build 79, Zac 12-26: "all of the expressive clicks are that top row of a keyboard"): 1 2 3 4 = the d-pad, left up down right · 5 6 7 8 = Y X B A ·
+   9 0 - = are LT LB RB RT · S = SELECT · R = the randomizer · ESC = START. The mouse is free for the joystick while a number is held. (Arrows, Enter, Space and Backspace stay as they were; the old
+   letters Q W E Z X D H are gone.) By the key's PLACE first (e.code), so the row is the same row on a German or French keyboard; what it types is the fallback */
+const KEYS = {ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', 1: 'left', 2: 'up', 3: 'down', 4: 'right', 5: 'y', 6: 'x', 7: 'b', 8: 'a', 9: 'l2', 0: 'l', '-': 'r', '=': 'r2', s: 'select', r: 'home', ' ': 'select', Enter: 'start', Escape: 'start'};
+const CODES = {ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', Digit1: 'left', Digit2: 'up', Digit3: 'down', Digit4: 'right', Digit5: 'y', Digit6: 'x', Digit7: 'b', Digit8: 'a', Digit9: 'l2', Digit0: 'l', Minus: 'r', Equal: 'r2', KeyS: 'select', KeyR: 'home', Space: 'select', Enter: 'start', NumpadEnter: 'start', Escape: 'start'};
+/* WHICH NAMES THE BUTTONS WEAR (Build 79): on a computer the keys that play them, everywhere else and as soon as a controller is used the letters */
+const KEYCAP = {A: '8', B: '7', X: '6', Y: '5', LT: '9', LB: '0', RB: '-', RT: '=', START: 'ESC', SELECT: 'S'}; let keysOn = false;
+const deskHere = () => { const b = document.body.classList; try { return !b.contains('inapp') && !b.contains('phone') && matchMedia('(any-hover:hover) and (any-pointer:fine)').matches } catch (e) { return false } };
+function keyNames(on) { on = !!on && deskHere(); if (on === keysOn) return; keysOn = on; document.body.classList.toggle('keysOn', on); document.querySelectorAll('.lbl').forEach(l => { const t = l.dataset.t = l.dataset.t || l.textContent; l.textContent = on ? KEYCAP[t] || t : t }) }
+const wordsOf = t => keysOn ? t.replace(/ABXY/, '5 - 8').replace(/\b(LT|RT|LB|RB|START|SELECT)\b/g, m => KEYCAP[m]) : t;   // the same in a written line
+const capOf = k => keysOn && KEYCAP[k] || k; A.keyNames = keyNames;
+/* THE JOYSTICK ON THE DRAWN HANDHELD (Build 79): held with the mouse or a finger and moved; let go, it springs back. No key moves it. It is read as the one stick of a small handheld is */
+let mstick = null, mstWas = false;
+function stickUp() { if (!mstick) return; mstick = null; const k = document.getElementById('stick-cap'); if (k) k.style.transform = '' }
 const keyHeld = new Map();   // the button each physical key pressed, so its release lets go of that same button even if the screen changed in between
 const down = new Map(), padPrev = {};
 const nativePad = {connected: false, id: 'native', index: 0, mapping: 'standard', buttons: Array.from({length: 17}, () => ({pressed: false, value: 0})), axes: [0, 0, 0, 0]};
 /* let go of everything: the window lost focus, the page was hidden, or the controller vanished (a key-up that never arrives must not leave a rack open or an arrow repeating) */
-function releaseAll() { autoHoldEnd(); S.yDeleted = true; for (const f of [...fingers.values()]) f.up(); if (S.swirlXY) swirlStick(0, 0);
+function releaseAll() { autoHoldEnd(); stickUp(); S.yDeleted = true; for (const f of [...fingers.values()]) f.up(); if (S.swirlXY) swirlStick(0, 0);
   for (const k of [...down.keys()]) { down.delete(k); release(k) } for (const k in padPrev) padPrev[k] = false; keyHeld.clear();
   nativePad.buttons.forEach(b => { b.pressed = false; b.value = 0; b.pending = false }); nativePad.axes = [0, 0, 0, 0]; padKey = null;   // (padKey: a controller button still physically down is treated as 'held at connect', not pressed again)
   punchesOff() }
@@ -3258,22 +3272,21 @@ addEventListener('blur', () => { const b = document.body.classList; if (b.contai
 addEventListener('focus', unhush);
 /* in the menus a keyboard works like a keyboard (Zac 12-15: "clicking through everything on a mouse and keyboard feels kinda unusable"): Enter = A (open,
    set), Esc or Backspace = B (back; from the menu list, back to playing). On the play screen Enter and Esc still open the menu. */
-function keyFor(e) { const c = e.code || '', k = e.key || ''; if (S.screen === 'menu' || S.screen === 'chords' || S.screen === 'lib') { if (k === 'Enter' || c === 'NumpadEnter') return 'a'; if (k === 'Escape') return S.screen === 'menu' ? 'esc' : 'b'; if (k === 'Backspace') return 'b' }
+function keyFor(e) { const c = e.code || '', k = e.key || ''; if (S.screen === 'menu' || S.screen === 'chords' || S.screen === 'lib') { if (k === 'Enter' || c === 'NumpadEnter') return 'a'; if (k === 'Backspace') return 'b' }
   return CODES[c] || (/^Key[A-Z]$/.test(c) ? undefined : KEYS[k] || KEYS[k.length === 1 ? k.toLowerCase() : '']) }   // (Build 67 audit) a letter key answers by its PLACE alone: on a keyboard laid out another way no stray key becomes a button (the letter still serves a key that names no place)
-/* COMPUTER SHORTCUTS (Zac 12-15), on top of the handheld's buttons: 1–8 complexity · (H = the centre button = randomize) · Tab next engine · − / = tempo (Shift: by 5) ·
-   T tap tempo · M menu. (Naming a save, or the CONTROLS sheet being open, takes the keys first.) */
-addEventListener('keydown', e => { if (e.metaKey || e.ctrlKey || e.altKey || e.repeat && !['-', '=', '_', '+'].includes(e.key) || S.naming || S.screen === 'boot' || S.screen === 'arcade') return;   // (Build 67 audit) inside ARCADE no shortcut touches the tempo or the music
-  const play = S.screen === 'play', k = e.key, c = e.code || '', dig = /^(Digit|Numpad)([1-8])$/.exec(c); let did = true;   // (Build 62) by place: the number row and the keypad, on any keyboard
-  if ((dig || /^[1-8]$/.test(k)) && play) S.cx = dig ? +dig[2] : +k;
-  else if (k === 'Tab') { if (play) nextEngine() }
-  else if (c === 'Minus' || c === 'Equal' || c === 'NumpadSubtract' || c === 'NumpadAdd' || k === '-' || k === '_' || k === '=' || k === '+') { setBpm(S.bpm + (c === 'Minus' || c === 'NumpadSubtract' || k === '-' || k === '_' ? -1 : 1) * (e.shiftKey ? 5 : 1)) }
+/* COMPUTER SHORTCUTS (Zac 12-15), beside the handheld's buttons: Tab next engine · [ ] tempo (Shift: by 5) · T tap tempo · M menu. (Naming a save, or the CONTROLS sheet being open, takes the keys first.)
+   (Build 79) the numbers and - = are the buttons now: the tempo moved to [ ], the complexity is on LB RB as on the handheld */
+addEventListener('keydown', e => { if (e.metaKey || e.ctrlKey || e.altKey || e.repeat && !['BracketLeft', 'BracketRight'].includes(e.code) || S.naming || S.screen === 'boot' || S.screen === 'arcade') return;   // (Build 67 audit) inside ARCADE no shortcut touches the tempo or the music
+  const play = S.screen === 'play', k = e.key, c = e.code || ''; let did = true;
+  if (k === 'Tab') { if (play) nextEngine() }
+  else if (c === 'BracketLeft' || c === 'BracketRight') { setBpm(S.bpm + (c === 'BracketLeft' ? -1 : 1) * (e.shiftKey ? 5 : 1)) }
   else if (c === 'KeyT' || k === 't' || k === 'T') { tapTempo() }
   else if ((c === 'KeyM' || k === 'm' || k === 'M') && !e.repeat) { if (play) pause(); else if (S.screen === 'menu') resume() }
   else did = false;
   if (did) { e.preventDefault(); e.stopImmediatePropagation() } });
 addEventListener('keydown', e => { if (e.metaKey || e.ctrlKey || e.altKey) return; const k = keyFor(e);
   if (!k) { if (S.screen === 'boot' && S.boot.phase === 'wait' && !e.repeat && !/^(Shift|Control|Alt|Meta|CapsLock|Tab|F\d*|f)$/.test(e.key || '')) { au.unlock(); startIntro() } return }   // (Build 77) PRESS ANY BUTTON: every key of a keyboard starts the launch, as the SOUND button does (only the seventeen keys that are buttons did; F keeps its own job, the view)
-  e.preventDefault();
+  e.preventDefault(); keyNames(true);
   if (e.repeat) return;   // (Build 62) a held key is one press — the game repeats held arrows itself; a held Esc no longer reopens the menu
   au.unlock(); keyHeld.set(e.code || e.key, k);
   if (down.has(k)) return; down.set(k, {t: nowS(), last: nowS(), scr: S.screen}); padAge = evAge(e); press(k); padAge = 0 });
@@ -3297,6 +3310,11 @@ document.querySelectorAll('[data-k]').forEach(b => { gameTouch(b);
   const up = () => { fingers.delete(b); b.classList.remove('down'); if (!down.has(k)) return; down.delete(k); release(k) };
   b.addEventListener('pointerup', up); b.addEventListener('pointercancel', up); b.addEventListener('lostpointercapture', up);
 });
+{ const st = document.getElementById('stick'), cap = document.getElementById('stick-cap'); if (st) { gameTouch(st); let id = null, x0 = 0, y0 = 0, R = 1;
+  st.addEventListener('pointerdown', e => { if (e.pointerType === 'mouse' && e.button !== 0) return; e.preventDefault(); try { st.setPointerCapture(e.pointerId) } catch (x) {} au.unlock(); const b = st.getBoundingClientRect(); id = e.pointerId; x0 = e.clientX; y0 = e.clientY; R = Math.max(18, b.width * .55); mstick = [0, 0] });
+  st.addEventListener('pointermove', e => { if (e.pointerId !== id || !mstick) return; let x = (e.clientX - x0) / R, y = (e.clientY - y0) / R; const h = Math.hypot(x, y); if (h > 1) { x /= h; y /= h } mstick = [x, y]; if (cap) cap.style.transform = 'translate(' + (x * 38).toFixed(1) + 'px,' + (y * 38).toFixed(1) + 'px)' });
+  const end = e => { if (e.pointerId === id) { id = null; stickUp() } }; for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) st.addEventListener(ev, end) } }
+addEventListener('pointerdown', e => { if (e.pointerType === 'mouse') keyNames(true) }, true); keyNames(true);
 const hear = document.getElementById('hear');
 if (hear) hear.addEventListener('click', () => { au.unlock(); hear.classList.add('on'); hear.querySelector('span').textContent = 'Sound on';
   if (S.screen === 'boot') { if (S.boot.phase === 'wait') startIntro() } else if (!S.playing) play(true) });
@@ -3552,7 +3570,8 @@ function pollPad() {
   padHere = !!p; padActive = p; if (!nativePad.connected && padSeen !== padHere) { padSeen = padHere; applyLayout() }
   const key = p ? (p === nativePad ? 'app' : p.index + ':' + (p.id || '')) : null;
   if (padKey !== null && key !== padKey) { for (const k in padPrev) if (padPrev[k]) { padPrev[k] = false; down.delete(k); release(k) } }   // the controller dropped out or another took over: its buttons are let go
-  if (!p) { padKey = null; stickNow = []; if (S.swirlXY) swirlStick(0, 0); return }   // (Build 69) a controller gone: SWIRL goes home
+  if (p && p !== nativePad && padTouched(p)) keyNames(false);
+  if (!p) { padKey = null; if (mstick) { mstWas = true; padSticks = 1; punchSticks(mstick, 1); return } if (mstWas) { mstWas = false; punchSticks([0, 0], 1) } stickNow = []; if (S.swirlXY) swirlStick(0, 0); return }   // (Build 69) a controller gone: SWIRL goes home
   const fresh = padKey !== key && p !== nativePad, first = fresh && !padKnown[key], held0 = fresh && !!padKnown[key] && !padRest0[key]; padKey = key; padKnown[key] = true;   // (the apps send real press/release edges, so nothing to guard)   // (Build 67 audit) held0: a pad that comes back, or takes over, with buttons already down — a browser shows a pad at its first press, and that press counts
   const pr = padProfile(p.id, p.mapping, p === nativePad), F = faceOf(p, pr), R = pr.raw;
   if (fresh && !padTold[padKeyOf(p)]) { padTold[padKeyOf(p)] = true; const lay = layOf(p, pr); if (pr.print || (S.padLay || {})[padKeyOf(p)]) toast(lay === 'bottom' ? 'A ON THE BOTTOM, LIKE YOUR CONTROLLER' : 'A ON THE RIGHT, LIKE YOUR CONTROLLER') }
@@ -3573,7 +3592,7 @@ function pollPad() {
       if (!on) clickBad[n] = false; clickOn[n] = on }) }
   if (!R) { map[12] = 'up'; map[13] = 'down'; map[14] = 'left'; map[15] = 'right' }
   const axes = p.axes || [];
-  punchSticks(axes.length > 9 && R ? [axes[0], axes[1], axes[2], axes[5]] : axes, padSticks);
+  if (mstick) punchSticks(mstick, 1); else punchSticks(axes.length > 9 && R ? [axes[0], axes[1], axes[2], axes[5]] : axes, padSticks);
   /* the left stick is the d-pad too (Build 70: everywhere but the play screen, where the d-pad punches and the sticks are SWIRL and shape the punches; a pad whose axes ARE its d-pad keeps them): one direction at a time (the stronger one), pressed past 0.6 and let go under 0.4 */
   const sx = axes[0] || 0, sy = axes[1] || 0, free = !stickLock && (padSticks === 0 || S.screen !== 'play'), big = Math.max(Math.abs(sx), Math.abs(sy));
   const wide = stickDir === 'left' || stickDir === 'right' ? Math.abs(sx) * 1.25 > Math.abs(sy) : stickDir ? Math.abs(sx) > Math.abs(sy) * 1.25 : Math.abs(sx) > Math.abs(sy);   // (Build 67 audit) the arrow it is on keeps the stick until the other axis leads by a quarter: no flutter on a diagonal
@@ -3667,7 +3686,7 @@ function drawPlay(t, c) {
     for (const it of show) {
       if (it.pad) { const cx = x + 1.5 * u; [['', 0, 0], ['up', 0, -1], ['down', 0, 1], ['left', -1, 0], ['right', 1, 0]].forEach(([d, dx, dy]) => { const px = cx + dx * u - u / 2, py = y + dy * u - u / 2;
           hi.rect(px - .4, py - .4, u + .8, u + .8, INK); hi.rect(px, py, u, u, d && it.k.includes(d) ? EMB : d ? MID : DIM) }); x += 3 * u }   // the cross: its middle dark, an arm orange while held
-      else { hi.udisc(x + R, y, R, EMB); hi.text(it.k[0].toUpperCase(), x + R + .1, y - 1.75, {c: INK, sc: .5, align: 'c'}); x += 2 * R }   // a lit button, as on the EFFECTS page
+      else { hi.udisc(x + R, y, R, EMB); hi.text(capOf(it.k[0].toUpperCase()), x + R + .1, y - 1.75, {c: INK, sc: .5, align: 'c'}); x += 2 * R }   // a lit button, as on the EFFECTS page
       if (named) x += 2.5 + hi.text(nameOf(it), x + 2.5, y - 1.6, {c: WHITE, sc, track: tr, shadow: INK}); x += 5 }
     if (sw) { x += hi.text('SWIRL', x, y - 1.6, {c: WHITE, sc, track: tr, shadow: INK}) + 2; const cx = x + 3.2; hi.ucirc(cx, y, 3.2, INK, 255); hi.ucirc(cx, y, 2.6, LIGHT); hi.udisc(cx + sw[0] * 2.6, y + sw[1] * 2.6, .9, EMB) } }   // (Build 69) the right stick leaning: SWIRL, and where it leans in a small ring
   if (!S.playing && Math.floor(t * 2) % 2 === 0) { const s = 'SELECT ▶ PLAY';   // (Build 63, Zac 12-17: "I miss our old VHS looking SELECT - PLAY") outlined in black all round, so it reads over the lit planet, the sun and the solid alike
@@ -3686,7 +3705,7 @@ function drawPlay(t, c) {
     { const ax = 10.5 + S.slots.length * 5.5, aw = hi.text('AUTO', ax, 213.8, {c: S.auto ? EMB : DIM, sc: .5, track: .5});
       /* (Build 75, Zac 12-24: "after the word auto on the home screen, you'll need to say hold RT or whatever it is in parentheses next to it") how to turn it on, while it is off
          and there are chords to walk (on a phone the shoulders are the top corners of the screen, named the same) */
-      if (!S.auto && S.slots.length > 1) { let hw = '(HOLD ' + (SHOULDERS.r2[0] === 'chord' ? 'RT' : 'RB') + ')'; const tr = hi.scOf(.5) > .5 ? 0 : .5, fits = () => ax + aw + 2.5 + hi.textW(hw, .5) + (hw.length - 1) * tr <= 8 + CORNER_W; if (!fits()) hw = hw.replace('HOLD ', ''); /* (Build 77) eight chords and large letters left no room and the hint was dropped: there it is its short form, (RT) */ if (fits()) hi.text(hw, ax + aw + 2.5, 213.8, {c: DIM, sc: .5, track: tr}) } } }
+      if (!S.auto && S.slots.length > 1) { let hw = '(HOLD ' + capOf(SHOULDERS.r2[0] === 'chord' ? 'RT' : 'RB') + ')'; const tr = hi.scOf(.5) > .5 ? 0 : .5, fits = () => ax + aw + 2.5 + hi.textW(hw, .5) + (hw.length - 1) * tr <= 8 + CORNER_W; if (!fits()) hw = hw.replace('HOLD ', ''); /* (Build 77) eight chords and large letters left no room and the hint was dropped: there it is its short form, (RT) */ if (fits()) hi.text(hw, ax + aw + 2.5, 213.8, {c: DIM, sc: .5, track: tr}) } } }
   big(notesRest() ? '--' : chordName(), 8, 222.5, undefined, 100);   // (Build 69) NOTES with nothing lit rests: no chord is named
   /* (Build 76, Zac 12-24: "that whole thing should be in its own little white rectangle, just to visually separate it from its surrounding information") the step, the note
      and the eight cells in a frame of their own, the twin of the sound's at the top */
@@ -3790,16 +3809,17 @@ function hint(s, x, y, o) { const w = hi.text(s, x, y, o); hints.push({s, y, x0:
    outlined discs, the rest as small keys — centred, 11 apart; every hint stays a button for a finger or the mouse */
 const btnR = () => hi.scOf(.5) > .5 ? 4.15 : 3.75;   // (Build 64) a button's ring: a little roomier where the letter is drawn bigger (a small screen), so the letter sits centred with air round it
 function btnGlyph(k, x, cy) {   // draws the button for key word k with its left edge at x; returns its width
+  const kc = capOf(k);   // (Build 79) on a computer it wears the key that plays it
   if (/^[▲▼◀▶]+$/.test(k)) { const g = hi.pen(LIGHT), r = 4.2, a = 1.35; g.beginPath(); g.moveTo(x + r - a, cy - r); g.lineTo(x + r + a, cy - r); g.lineTo(x + r + a, cy - a); g.lineTo(x + 2 * r, cy - a); g.lineTo(x + 2 * r, cy + a); g.lineTo(x + r + a, cy + a); g.lineTo(x + r + a, cy + r); g.lineTo(x + r - a, cy + r); g.lineTo(x + r - a, cy + a); g.lineTo(x, cy + a); g.lineTo(x, cy - a); g.lineTo(x + r - a, cy - a); g.closePath(); g.stroke(); /* (Build 66, Zac 12-18: "MY D PAD on the sub menu screen fail to show which direction to click") the arms to press are filled */ if (k.includes('▲')) hi.rect(x + r - a, cy - r, 2 * a, r - a, LIGHT); if (k.includes('▼')) hi.rect(x + r - a, cy + a, 2 * a, r - a, LIGHT); if (k.includes('◀')) hi.rect(x, cy - a, r - a, 2 * a, LIGHT); if (k.includes('▶')) hi.rect(x + r + a, cy - a, r - a, 2 * a, LIGHT); return 2 * r }
-  if (k === 'A' || k === 'B' || k === 'X' || k === 'Y') { const r = btnR(); if (k === 'A') hi.udisc(x + r, cy, r, EMB); else hi.ucirc(x + r, cy, r, LIGHT); hi.text(k, x + r + .1, cy - 1.75, {c: k === 'A' ? INK : LIGHT, sc: .5, align: 'c'}); return 2 * r }
-  const w = hi.textW(k, .5) + 5; hi.frame(x, cy - 3.5, w, 7, LIGHT); hi.text(k, x + w / 2, cy - 1.75, {c: LIGHT, sc: .5, align: 'c'}); return w }
+  if (k === 'A' || k === 'B' || k === 'X' || k === 'Y') { const r = btnR(); if (k === 'A') hi.udisc(x + r, cy, r, EMB); else hi.ucirc(x + r, cy, r, LIGHT); hi.text(kc, x + r + .1, cy - 1.75, {c: k === 'A' ? INK : LIGHT, sc: .5, align: 'c'}); return 2 * r }
+  const w = hi.textW(kc, .5) + 5; hi.frame(x, cy - 3.5, w, 7, LIGHT); hi.text(kc, x + w / 2, cy - 1.75, {c: LIGHT, sc: .5, align: 'c'}); return w }
 /* WHERE THE BOTTOM LINE STANDS (Build 66, Zac 12-18: "they should probably be under the text ... choose and open all the way left. And then when you
    select a menu, put as many of the text options as you can with the right side of the page framing out its paragraph space"): it starts at x0 and
    stays inside x1 — on the list, under the list from its left edge; on a page, inside the page's frame from its left edge. When it is too long the gaps
    close up first, then MOVE goes (the arrows explain themselves), then the last words */
 function hintBar(s, cy, x0 = 6, x1 = 314) { let segs = s.split(' · ').map(seg => { const sp = seg.indexOf(' '), k = sp > 0 ? seg.slice(0, sp) : seg, w = sp > 0 ? seg.slice(sp + 1) : ''; return {k, w} }), keyed = q => /^([▲▼◀▶]+|A|B|X|Y|L|R|LB|RB|LT|RT|START|SELECT)$/.test(q.k);
   segs.forEach(q => { const t = q.w.split(' '); if (t.length > 1 && keyed({k: t[0]})) { q.g2 = t[0]; q.w = t.slice(1).join(' ') } });   // (Build 78) a second button inside one hint, drawn as a button too: LB RB CHORD, HOLD Y DELETE (the chord editor's lines)
-  const tw = q => hi.textW(q.w, .67) + (q.w.length - 1) * .5, gw = q => keyed(q) ? (/^[▲▼◀▶]+$/.test(q.k) ? 8.4 : /^[ABXY]$/.test(q.k) ? 2 * btnR() : hi.textW(q.k, .5) + 5) : hi.textW(q.k, .67) + (q.k.length - 1) * .5;
+  const tw = q => hi.textW(q.w, .67) + (q.w.length - 1) * .5, gw = q => keyed(q) ? (/^[▲▼◀▶]+$/.test(q.k) ? 8.4 : /^[ABXY]$/.test(q.k) ? 2 * btnR() : hi.textW(capOf(q.k), .5) + 5) : hi.textW(q.k, .67) + (q.k.length - 1) * .5;
   const g2w = q => q.g2 ? (keyed(q) ? 2 : 3) + gw({k: q.g2}) : 0, wid = q => keyed(q) || q.g2 ? gw(q) + g2w(q) + (q.w ? 4 + tw(q) : 0) : gw(q) + (q.w ? 3 + tw(q) : 0); let gap = 11, cut = 0; const total = () => segs.reduce((a, q) => a + wid(q), 0) + gap * (segs.length - 1);
   while (total() > x1 - x0 && gap > 6) gap -= .5;
   while (total() > x1 - x0 && segs.length > 1) { const mv = segs.findIndex(q => q.k === '▲▼◀▶' && q.w === 'MOVE'); segs.splice(mv >= 0 ? mv : segs.length - 1, 1); cut++ }
@@ -4128,7 +4148,7 @@ function pgEffects() { const C = FXC[S.fxCat], fd = S.field, n = C.d.length + 1,
   /* (Build 70) the eight punch buttons, two rows: the button on the left of its box, its punch beside it (white: a punch of the kind shown) */
   PUNCHKEYS.forEach((k, i) => { const [bx, by, bw, bh] = FX_PUNCH[i].box(), x = PX + bx, y = PY + by, cx = x + bw / 2, gy = y + 6.5, f = S.punchMap[k], on = fd === n + 1 + i, nm = PUNCH_NAME[f] || '--', lc = C.pk.includes(f) ? WHITE : LIGHT;
     hi.frame(x, y, bw, bh, HD);
-    if (k.length === 1) { if (k === 'a') hi.udisc(cx, gy, R0, EMB); else hi.ucirc(cx, gy, R0, lc); hi.text(PK_GLYPH[k], cx + .1, gy - 1.75, {c: k === 'a' ? INK : lc, sc: .5, align: 'c'}) }
+    if (k.length === 1) { if (k === 'a') hi.udisc(cx, gy, R0, EMB); else hi.ucirc(cx, gy, R0, lc); hi.text(capOf(PK_GLYPH[k]), cx + .1, gy - 1.75, {c: k === 'a' ? INK : lc, sc: .5, align: 'c'}) }
     else hi.text(PK_GLYPH[k], cx, gy - 3.5 * 1.4, {c: lc, sc: 1.4, align: 'c'});   // (Build 76, Zac 12-24: "those arrows are all too small") each arrow as big as the A B X Y rings above it
     const nc = on && S.editing ? EMB : lc, big = hi.scOf(.55) > .6, tk = big ? 0 : .4, aw = bw - 4, wOf = (q, sc) => hi.textW(q, sc) + Math.max(0, q.length - 1) * tk, ws = nm.split(' ');   // (Build 77) big: where the letters are drawn larger no name can shrink to fit, so the letters stand closer (as the dials' names do) and two lines sit lower and wider apart: PRE-DELAY and RESONANCE ran edge to edge, a second line sat in the button's ring
     let sc = .55; if (wOf(nm, sc) > aw && ws.length > 1) { while (sc > .42 && Math.max(...ws.map(q => wOf(q, sc))) > aw) sc -= .01; ws.forEach((q, r) => hi.text(q, cx, y + (big ? 12.2 + r * 6.1 : 11.6 + r * 6), TX(nc, {sc, track: tk, align: 'c'}))) }   // (a long name: on two lines)
@@ -4251,7 +4271,8 @@ function pgRange(L) {   // (Build 62, the menu law · 09-Range) three keyboards 
   for (let r = 0; r < 3; r++) { const y = PY + rngBox(r)[1], o = S.octs[r], act = o !== null, grab = S.field === r && S.editing;
     hi.frame(PX + 6.5, y, 186.5, h, HD);
     hi.text('OCT', PX + 13.5, y + ty, {c: act ? LIGHT : DIM, sc: .61, track: .65}); hi.text(octName(o), PX + 13.5, y + ty + 8.3, {c: act ? (grab ? EMB : WHITE) : DIM, sc: .96, track: .6});
-    keyboard(PX + 46, y + ky, 9.32, kh, lo + (act ? o : 0) * 12, new Set(act ? chord.map(m => m + o * 12) : []), playing, act, 2) }
+    keyboard(PX + 46, y + ky, 9.32, kh, lo + (act ? o : 0) * 12, new Set(act ? chord.map(m => m + o * 12) : []), playing, act, 2);
+    { const cy = y + ky + kh / 2, xm = PX + 39.6, xp = PX + 184.8; hi.uline(xm - 2.6, cy, xm + 2.6, cy, EMB); hi.uline(xp - 2.6, cy, xp + 2.6, cy, EMB); hi.uline(xp, cy - 2.6, xp, cy + 2.6, EMB) } }   // (Build 79) octClick
   if (four) { const y = PY + rngBox(3)[1], on = S.bass > 0, dial = S.bass === 1 || S.bass === 2, grab = S.field === 3 && S.editing, g2 = S.field === 4 && S.editing, C = bassCh(), pcs = bassNotes(C).map(k => C.root + k);   // (Build 73) the BASS underneath: how it plays, its notes on one octave, its sound · (Build 76) and how often it moves, or which line it plays
     hi.frame(PX + 6.5, y, 39, h, HD);
     hi.text('BASS', PX + 13.5, y + ty, {c: on ? LIGHT : DIM, sc: .61, track: .65}); hi.text(BASS_MODES[S.bass], PX + 13.5, y + ty + 8.3, {c: on ? (grab ? EMB : WHITE) : DIM, sc: S.bass === 3 ? .84 : .96, track: .5});
@@ -4479,9 +4500,9 @@ function pgButtons() {   // (Build 62, the menu law · 13-Buttons)
   [[['HOLD ABXY', 'PUNCH FX'], ['LB · RB', SH_WORD[SHOULDERS.r[0]]], ['LT · RT', SH_WORD[SHOULDERS.r2[0]]], ['START', 'MENU'], [padSticks === 1 ? 'STICK' : 'R STICK', 'SWIRL']], [['HOLD DPAD', 'PUNCH FX'], ['SELECT', 'PLAY · STOP'], ['●', 'RANDOMIZE'], [padSticks === 1 ? 'STICK' : 'STICKS', 'SHAPE PUNCH'], ['HOLD ' + (SHOULDERS.r2[0] === 'chord' ? 'LT/RT' : 'LB/RB'), 'AUTO']]].forEach((col, ci) => {   // (Build 70) the front all punches: the bumpers the complexity, the triggers the chords; holding a punch, the sticks shape it   // (Build 77) AUTO's shoulders are read from the table too, as the two rows above and the play screen's hint are (it was written out: HOLD LT/RT)
     const x0 = PX + (ci ? 104.5 : 6.5), x1 = x0 + 88.5, vx = x0 + (ci ? 36.5 : 40.7);
     col.forEach(([k, v], r) => { const y = PY + 97 + r * 16.5;
-      if (k === 'HOLD DPAD') { const w = hi.text('HOLD', x0, y - 2.1, {c: WHITE, sc: .61, track: .4}), c0 = x0 + w + 6; tri(c0, y - 3.1, 'u'); tri(c0, y + 3.1, 'd'); tri(c0 - 3.1, y, 'l'); tri(c0 + 3.1, y, 'r') }   // (Build 70) the d-pad, drawn
-      else if (k === '●') hi.udisc(x0 + 2, y, 1.4, WHITE);
-      else hi.text(k, x0, y - 2.1, {c: WHITE, sc: .61, track: .4});
+      if (k === 'HOLD DPAD' && !keysOn) { const w = hi.text('HOLD', x0, y - 2.1, {c: WHITE, sc: .61, track: .4}), c0 = x0 + w + 6; tri(c0, y - 3.1, 'u'); tri(c0, y + 3.1, 'd'); tri(c0 - 3.1, y, 'l'); tri(c0 + 3.1, y, 'r') }   // (Build 70) the d-pad, drawn
+      else if (k === '●' && !keysOn) hi.udisc(x0 + 2, y, 1.4, WHITE);
+      else hi.text(k === 'HOLD DPAD' ? 'HOLD 1 - 4' : k === '●' ? 'R' : wordsOf(k), x0, y - 2.1, {c: WHITE, sc: .61, track: .4});
       /* (Build 67 audit) where the letters are drawn larger (a small screen) the words no longer fit a shared left edge — HOLD ABXY ran into EFFECTS and STOP lost its P — so there each word ends at its column's right edge */
       if (hi.scOf(.61) > .61 || v === 'AUTO') hi.text(v, x1, y - 2.5, TX(LIGHT, {track: .45, align: 'r'})); else hi.text(fitW(v, x1 - vx, .714, .45), vx, y - 2.5, TX(LIGHT, {track: .45})); hi.uline(x0, y + 8.25, x1, y + 8.25, HAIR) }) });
 }

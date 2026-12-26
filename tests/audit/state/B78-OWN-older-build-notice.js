@@ -29,8 +29,8 @@ try{/* (Build 78, Zac 12-25: "Accept it, with a short notice") USER: saves on TU
   ARP.testEditsMerge({[tk]:Object.assign(x,{cx:8,mono:false,test:t.name,at:'9999-t',sv:2,st:G.capture().st})});await run('kept before Build 75 at COMPLEXITY 8 (POLY)',true)}}
 catch(e){bad.push('threw '+String(e&&e.message||e).slice(0,160))}
 /* everything goes back: the check saves (held X, then X), the edits as they were, the stores as they were found */
-await out();for(const i of made.sort((a,b)=>b-a)){pg(0,i);await frame();key('keydown','KeyS');await w(800);key('keyup','KeyS');await frame();tap('x');await frame()}
-key('keyup','KeyS');S.userLoaded=-1;if(BB>=0){ARP.factoryRevert('BACK BOOTH');if(fe0['BACK BOOTH'])ARP.factoryEditsMerge({'BACK BOOTH':fe0['BACK BOOTH']})}if(tk){ARP.testRevert(tk);if(te)ARP.testEditsMerge({[tk]:te})}
+await out();for(const i of made.sort((a,b)=>b-a)){pg(0,i);await frame();key('keydown','Digit6');await w(800);key('keyup','Digit6');await frame();tap('x');await frame()}
+key('keyup','Digit6');S.userLoaded=-1;if(BB>=0){ARP.factoryRevert('BACK BOOTH');if(fe0['BACK BOOTH'])ARP.factoryEditsMerge({'BACK BOOTH':fe0['BACK BOOTH']})}if(tk){ARP.testRevert(tk);if(te)ARP.testEditsMerge({[tk]:te})}
 [SK,PK,FK,TK].forEach((k,q)=>{if(ls0[q]===null)localStorage.removeItem(k);else localStorage.setItem(k,ls0[q])});S.toastUntil=0;await back();
 const same=(a,b)=>{const ka=Object.keys(a).sort();return J(ka)===J(Object.keys(b).sort())&&ka.every(k=>J(a[k])===J(b[k]))};if(!same(ARP.factoryEdits(),fe0)||!same(ARP.testEdits(),te0))bad.push('the FACTORY or TEST edits did not come back as they were');
 return (bad.length?'FAIL '+bad.join('; '):'ok')+' B78-OWN what was kept before Build 75 and comes back otherwise (COMPLEXITY 7-8 on an own-rhythm machine with a POLY sound, TANGLE above 1) says MADE ON AN OLDER BUILD: COMPLEXITY MOVED as it loads: a USER save on A and Y HEAR, a FACTORY row carrying such an edit on A and Y HEAR, a TEST carrying one as X plays it; what comes back the same, an edit from Build 75 on and a row as written say nothing'})()
