@@ -69,7 +69,7 @@ gate quality "file://$PWD/index.html?skipintro" 600 1000 tests/quality_gate.json
 # within 3.5 dB across its own recommended range), DIALS (TONE never moves the level more than 4 dB), EVEN (the 33 within 2.5 dB of each other),
 # EXTREMES (sane with every dial at either end), BLIP (TAIL 0 stops dead)
 for E in 0 1 2; do gate levels-$E "file://$PWD/index.html?skipintro&engine=$E" 600 1000 tests/levels_gate.json 900000; done
-grep -ho '→ "ok [A-Z]*:[^"]*' $T/quality.log $T/levels-0.log $T/levels-1.log $T/levels-2.log | sed 's/^[^"]*"/      /'
+grep -ho '→ "ok [A-Z]*:[^"]*' $T/quality.log $T/levels-0.log $T/levels-1.log $T/levels-2.log | sed 's/^[^"]*"/      /' | sort -u
 [ $CHECK = 1 ] && { echo "Every gate passed. Nothing was pushed (--check)."; exit 0; }
 [ -z "$(git status --porcelain)" ] || { git status --short; echo "there are files that are changed or new and not committed: commit them first, so what was tested is what goes out"; exit 1; }
 for f in $(grep -o "FILES = \[[^]]*\]" sw.js | grep -o "'[^']*'" | tr -d "'" | grep -v '^\./$'); do git cat-file -e HEAD:$f 2>/dev/null || { echo "$f is in sw.js FILES but is not committed: the offline install and the apps' update would fail on it"; exit 1; }; done
