@@ -789,6 +789,8 @@ Audio.prototype.muteDrums = function (on) { this.drumsMuted = !!on; if (this.dru
 /* (Build 66 audit) THE DRUMS CAN BE TAKEN BACK: every hit's levels are noted with their start; cutDrums silences the ones still to come (a stop with
    ARCADE's long plan pending, SETTINGS) — the hits already sounding ring out */
 Audio.prototype.dReg = function (p, t) { const L = this.dLive || (this.dLive = []); L.push([t, p]); if (L.length > 256) { const now = this.ac ? this.ac.currentTime : 0; this.dLive = L.filter(x => x[0] > now - 1) } };
+/* (Build 78) the hits from a time on taken back (a new tempo that turns on an earlier step): the ones before it ring as planned */
+Audio.prototype.cutDrumsFrom = function (from) { if (!this.ac || !this.dLive) return; const now = this.ac.currentTime, at = Math.max(now, from); this.dLive = this.dLive.filter(([t, p]) => { if (t >= from && t > now) { try { p.cancelScheduledValues(at); p.setValueAtTime(0, at) } catch (e) {} return false } return true }) };
 Audio.prototype.cutDrums = function () { if (!this.ac || !this.dLive) return; const now = this.ac.currentTime; for (const [t, p] of this.dLive) if (t > now) { try { p.cancelScheduledValues(now); p.setValueAtTime(0, now) } catch (e) {} } this.dLive = [] };
 /* (Build 77) BEAT OFF is a true bypass: the drums' chain joined the sound at its first hit (Build 68) and never left, so after one bar of a beat its forty nodes (the
    filters, the oversampled drive, the compressor, the echo loop, the low cut) worked silence for the rest of the session, and the idle graph cost nearly as much again.
