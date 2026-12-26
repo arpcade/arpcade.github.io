@@ -117,7 +117,7 @@ function dsp() {
   /* (Build 67 audit) ONE SHAPE FOR EVERY OSCILLATOR, VOICE AND PATCH: each is made with all of its fields at once, in one order, and none is added
      later — so the per-sample loop stays as fast after a hundred different sounds as it is on the first (measured: 3.7 times less work, the output
      the same sample for sample) */
-  const mkO = (type, lv, det, w, hz, mul, ratio, i0, i1, fall, ae, am, ks, raw, ph, pl, pr) => ({type, lv, det, w, hz, mul, ratio, i0, i1, fall, ae, am, ks, raw, ph, mph: 0, pl, pr, inc: 0, lvNow: lv, lvT: undefined, minc: 0, ie: 1, ik: 0, amp: 0, kb: null, kw: 0, klp: 0, kd: 0, kt: 0, kg: 0, kc: 0, kpd: 0, pa: null, pi: 0, pk: 0, sm: null, si: null, sw: null, ig: 1, wv: 0, bk: null, br: 0, zb: null, zp: 0, z0: 0, z1: 0, zl: 0, zr: 0, zd: 1, zo: 0, zg: 1, d0: NaN, mW: NaN, mC: 1, mS: 0, mx: NaN, my: NaN, sW: NaN, sC: 1, sS: 0, sx: NaN, sy: NaN});
+  const mkO = (type, lv, det, w, hz, mul, ratio, i0, i1, fall, ae, am, ks, raw, ph, pl, pr) => ({type, lv, det, w, hz, mul, ratio, i0, i1, fall, ae, am, ks, raw, ph, mph: 0, pl, pr, inc: 0, lvNow: lv, lvT: undefined, minc: 0, ie: 1, ik: 0, amp: 0, kb: null, kw: 0, klp: 0, kd: 0, kt: 0, kg: 0, kc: 0, kpd: 0, pa: null, pi: 0, pk: 0, sm: null, si: null, sw: null, ig: 1, wv: 0, bk: null, br: 0, zb: null, zp: 0, z0: 0, z1: 0, zl: 0, zr: 0, zd: 1, zo: 0, zg: 1, rh: 0, r1: 0, r2: 0, d0: NaN, mW: NaN, mC: 1, mS: 0, mx: NaN, my: NaN, sW: NaN, sC: 1, sS: 0, sx: NaN, sy: NaN});
   /* (Build 67 audit) EVERY NOTE STARTS FROM THE SAME POINT: the oscillators used to start wherever a dice roll put them, so a wave and the pure tone
      under it added on one note and cancelled on the next (the same note, 6 to 18 dB apart on 24 of the 99 sounds). Now the waves start in step with
      each other and a quarter-turn from a pure tone — the two neither add nor cancel, which is the average of what the dice gave */
@@ -164,7 +164,7 @@ function dsp() {
       const x = T / (2.1 + 2.3 * sp) + sp * 9, k = Math.floor(x), u = Math.min(1, (x - k) / .16), n = B.c.length, at = q => B.c[clamp(Math.round((n - 1) * (.5 + .34 * Math.sin(q * 1.9 + sp * 6) + .26 * Math.sin(q * .73 + sp * 11))), 0, n - 1)], q = u * u * (3 - 2 * u), c = at(k - 1) + (at(k) - at(k - 1)) * q, on = j => hsh(Math.floor(j / 2), Math.round(sp * 97)) < .5 ? .05 : 1, lv = on(k - 1) + (on(k) - on(k - 1)) * q, mouth = swell(T, 23, sp * .2);
       for (let i = 0; i < B.n; i++) { const z = (B.l[i] - c) / .08, h = B.h[i]; B.A[i] = (h < 4.5 ? .62 : h < 7.5 ? .06 + .5 * mouth : .02 + .08 * mouth) + 2.9 * lv * Math.exp(-z * z); B.Q[i] = i < 2 ? 0 : z * z < 3 ? .8 * (2 * sp - 1) : (i & 1 ? .4 : -.4) } }},
     /* a wide pad that is cut to pieces and heals: for a while it stands whole; then slices of it, on the beat, each a different colour and place, sixteen to a phrase; then whole again */
-    shred: {h: [.5, 1, 2, 3, 4, 5, 6, 8, 9, 10, 12, 16, 20, 24], w: [.5, .66, .5, .42, .38, .22, .32, .32, .2, .14, .26, .2, .08, .12], ev: .3, a(B, T, t, sp, v, lo) { const r = v.ev.bt || 4, k = Math.floor(t * r + 1e-4), ph = t * r - k, K = Math.round(v.t0 * r) + k, s = K & 15, bar = Math.floor(K / 64);
+    shred: {h: [.5, 1, 2, 3, 4, 5, 6, 8, 9, 10, 12, 16, 20, 24], w: [.5, .66, .5, .42, .38, .22, .32, .32, .2, .14, .26, .2, .08, .12], ev: .3, a(B, T, t, sp, v, lo) { const r = v.ev.bt || 4, k = Math.floor(t * r + 1e-4), ph = t * r - k, K = lo ? k : Math.round(v.t0 * r) + k, s = K & 15, bar = lo ? 0 : Math.floor(K / 64);
       const c = swell(T, 57, 0), d0 = clamp((c - .22) / .36, 0, 1), dep = lo || d0 * d0 * (3 - 2 * d0), open = swell(T, 37, sp * .2), col = Math.floor(hsh(s, bar) * 6), hole = s % 4 !== 0 && hsh(s + 31, bar) < .26, len = [1, .5, .8, 1][Math.floor(hsh(s + 63, bar) * 4)], gate = hole || ph > len * .94 ? 0 : 1, side = (hsh(s + 7, bar) * 2 - 1) * .9;
       for (let i = 0; i < B.n; i++) { const h = B.h[i], z = (B.l[i] - 2.4) / .55, m = col === 0 ? 1.15 : col === 1 ? (h < 3 ? 1.5 : .1) : col === 2 ? (h >= 8 ? 2.8 : h < 2 ? .3 : .15) : col === 3 ? (h === 1 || h === 3 || h === 5 || h === 9 ? 1.7 : .04) : col === 4 ? .3 + 2.2 * Math.exp(-z * z) : (h === 2 || h === 4 || h === 8 || h === 16 ? 2 : .06);
         B.A[i] = (1 - dep) * (h < 5 ? .8 : .12 + 1.3 * open) + dep * gate * m; B.Q[i] = i < 2 ? 0 : (1 - dep) * .8 * Math.sin(TAU * (i * .29 + T / 53)) + dep * side } }},
@@ -245,6 +245,7 @@ function dsp() {
       if (this.hd) for (let k = 0; k < this.noise.length; k++) if (P.n[k][4] > 0 && P.n[k][4] < .06) this.noise[k].lv *= Math.pow(2, 1.2 * this.hd);   // (Build 79) the hammer, the pick, the finger
       this.bv = 1; this.bk = Math.exp(-1 / (.012 * sr)); this.dcz = 0; this.dcz2 = 0; this.dcc = 1 - Math.exp(-TAU * 10 / sr);   // the bite's decay · a 10 Hz DC blocker for a lopsided drive
       this.pb = (ev.pb || 0) * .12; this.hph = 0; this.f0inc = ev.f / sr; this.hk = this.hkOf(ev.f); this.hkStep = 1 / (sr * .015);   // the four overtones start at the first one a small speaker plays (~260 Hz): 2–5 for an A2, 7–10 for an E1
+      this.gl = ev.gl || null; this.glc = null; this.gz = 1;   // (Build 79) A WRITTEN CUT (gl, js/audio.js)
       this.ch = ev.ch; this.gv = ev.ch && ev.ch[2] && !ev.ch[2][0] ? 0 : 1; this.gk = 1 - Math.exp(-1 / (sr * .004));   // CHOP (LAB): a gate in time with the tempo, its edges softened (4 ms)
       this.env = 0; this.stage = 0; this.E = ev.E; this.off = Math.max(1, Math.round((ev.off - ev.t) * sr)); this.hold = ev.hold;
       /* (Build 66, Zac 12-18: "a high popping click at every bar reset" — LOCKED ORBIT's accented A0 on a phone speaker) NO NOTE RISES FASTER THAN A
@@ -292,7 +293,7 @@ function dsp() {
       for (const [m, a, hz] of am) { if (a < top * .0012) continue; const T = t1 / (1 + dull * Math.pow(Math.max(0, hz - f) / 1000, 1.2)), c = Math.pow(2, beat / 1200);
         A.push([m / Math.sqrt(c), Math.exp(-6.9 / (T * .42 * sr)), 0, a * g * .74, 0, 0]); A.push([m * Math.sqrt(c), Math.exp(-6.9 / (T * 1.5 * sr)), 0, a * g * .3, 0, 0]) }
       o.pa = A; o.pi = 0; o.pk = 0 }
-    smpInit(o, ev, sr) { const S = SMP[o.ks]; o.zb = null; if (!S) return; const c = ev.cut || null, up = c && c[3] ? Math.pow(2, c[3]) : 1, m = 69 + 12 * Math.log2(ev.f * o.mul / 440); let z = S.z[0]; for (const q of S.z) if (Math.abs(q[0] - m) < Math.abs(z[0] - m)) z = q;
+    smpInit(o, ev, sr) { const S = SMP[o.ks]; o.zb = null; o.rh = ev.rh && ev.cut && ev.cut[1] ? 1 - Math.exp(-TAU * ev.rh / sr) : 0; o.r1 = 0; o.r2 = 0; if (!S) return; const c = ev.cut || null, up = c && c[3] ? Math.pow(2, c[3]) : 1, m = 69 + 12 * Math.log2(ev.f * o.mul / 440); let z = S.z[0]; for (const q of S.z) if (Math.abs(q[0] - m) < Math.abs(z[0] - m)) z = q;
       const tk = takesOf(z, ev.va === undefined ? ev.vel : ev.va), n = tk.length, r = tk[(((c ? c[0] : 0) + (o.w || 0)) % n + n) % n], len = r[1]; o.zb = S.d; o.z0 = r[0]; o.z1 = r[0] + (r[2] || len - 1); o.zl = r[3] || 0; o.zg = r[4] || 1; o.zr = S.sr / (440 * Math.pow(2, (z[0] - 69) / 12)) * up; o.zo = 0;
       const skip = (c ? c[2] || 0 : 0) * len; if (c && c[1]) { o.zd = -1; o.zp = Math.min(o.z0 + len - 2, o.z0 + Math.max(.06 * S.sr, (ev.off - ev.t) * ev.f * o.mul * o.zr)) } else { o.zd = 1; o.zp = o.z0 + skip;
         /* a string is loudest where it is plucked: a cut begun further in, or an octave up, came 4 to 9 dB under the others. What its first .2 s has lost is measured on the recording and three quarters of it given back (never more than 9 dB) */
@@ -347,6 +348,9 @@ function dsp() {
       let g = 1; if (this.lgT !== undefined) { const u = t - this.lgT; g = u <= 0 ? this.lgFrom / ev.f : u < this.lgDur ? Math.pow(this.lgFrom / ev.f, 1 - u / this.lgDur) : 1 }   // LEGATO: from the pitch it was sounding to the new note
       if (ev.gf && t < ev.gs) g = Math.pow(ev.gf / ev.f, 1 - t / ev.gs);   // (Build 66 audit: an `if (pb) … else` here switched the glide and the 808 drop off whenever the phone-bass overtones were on; f0inc follows g below)
       else if (!ev.gf && P.pe && t < P.pe[1]) g = Math.pow(P.pe[0], 1 - t / P.pe[1]);   // the pitch envelope (an 808 falling into its note); a glide replaces it
+      /* (Build 79, Zac 12-26: "if they glitch they should have a very clear pattern, no randomization … clear and memorable") A WRITTEN CUT: sixteen cells, one a sixteenth from the strike of the
+         note, the same every time. A cell = [its shape, its cutoff in octaves, its side -1..1, its octave] */
+      let glq = 0; if (this.gl) { const c = this.glc = this.gl[1][Math.floor(t * this.gl[0] + 2e-3) & 15]; g *= c[3]; glq = c[1]; const x = c[2]; this.pl = Math.cos((x + 1) * Math.PI / 4); this.pr = Math.sin((x + 1) * Math.PI / 4) }
       this.gNow = g;
       if (this.tkT !== undefined) { this.tk += (this.tkT - this.tk) * .15; this.tn += (this.tnT - this.tn) * .15; this.warm += (this.warmT - this.warm) * .15; this.vib += (this.vibT - this.vib) * .15;   // (Build 68) a dial just turned: tilt, warmth and vibrato glide to it (about 10 ms), never a step
         if (Math.abs(this.tkT - this.tk) + Math.abs(this.tnT - this.tn) + Math.abs(this.warmT - this.warm) + Math.abs(this.vibT - this.vib) < 1e-6) { this.tk = this.tkT; this.tn = this.tnT; this.warm = this.warmT; this.vib = this.vibT; this.tkT = undefined } }
@@ -363,6 +367,7 @@ function dsp() {
         this.sg = g; for (let i = 0; i < this.noise.length; i++) { const z = this.noise[i]; if (z.sm) z.g = 1 - z.sm[1] * slow(z.sm, T, this.sp) }
         if (S.w) { const x = clamp(ev.pan + S.w[1] * (2 * slow(S.w, T, this.sp) - 1), -1, 1); this.pl = Math.cos((x + 1) * Math.PI / 4); this.pr = Math.sin((x + 1) * Math.PI / 4) }
         if (S.f) { let c = 0; for (let i = 0; i < S.f.length; i++) c += S.f[i][1] * (2 * slow(S.f[i], T, this.sp * .25) - 1); slf = Math.pow(2, c) } }
+      if (glq) slf *= Math.pow(2, glq);
       this.fdt = this.osc.length ? this.osc[0].inc : ev.f / sr;
       if (this.un && moved) for (let q = 0; q < 3; q++) { const w = Math.tan(Math.PI * Math.min(3.15 * ev.f * g, sr * .4) / sr), a1 = 1 / (1 + w * (w + UQ[q])); this.uc[3 * q] = a1; this.uc[3 * q + 1] = w * a1; this.uc[3 * q + 2] = w * w * a1 }
       if (moved) this.f0inc = ev.f * g * Math.pow(2, cents / 1200) / sr;   // the note's own fundamental, for the phone-bass overtones (osc 0 may sit an octave off)
@@ -423,6 +428,8 @@ function dsp() {
               if (z) { const c2 = z[4], n2 = z[5]; let x2 = z[2], y2 = z[3]; for (let j = 0; j < seg; j++) { A[j] += (x + x2) * ol; const t = x * cs + y * sn, t2 = x2 * c2 + y2 * n2; y = y * cs - x * sn; y2 = y2 * c2 - x2 * n2; x = t; x2 = t2 } z[2] = x2; z[3] = y2 }
               else for (let j = 0; j < seg; j++) { A[j] += x * ol; const t = x * cs + y * sn; y = y * cs - x * sn; x = t }
               q[2] = x; q[3] = y } }
+          else if (ty === 'smp' && o.rh && o.zb) { const b = o.zb, st = dt * o.zr * o.zd, z0 = o.z0, z1 = o.z1, k = o.rh, sl = ol * o.zg / 32768; let p = o.zp, zo = o.zo, r1 = o.r1, r2 = o.r2; const zk = 1 / (sr * .003);   // (Build 79, Zac 12-26: "the mids and lows should be EQ'd out") a backwards piece, only its high end: two gentle high passes at rh
+            for (let j = 0; j < seg; j++) { if (p < z0 || p >= z1) break; const i0 = p | 0, u = p - i0; let y = b[i0] + (b[i0 + 1] - b[i0]) * u; if (zo > 0) { y *= 1 - zo; zo -= zk } if (st < 0 && p - z0 < 48) y *= (p - z0) / 48; r1 += (y - r1) * k; y -= r1; r2 += (y - r2) * k; y -= r2; A[j] += y * sl; p += st } o.zp = p; o.zo = zo; o.r1 = r1; o.r2 = r2 }
           else if (ty === 'smp') { const b = o.zb; if (!b) continue; const st = dt * o.zr * o.zd, z0 = o.z0, z1 = o.z1, zl = o.zl; let p = o.zp, zo = o.zo; const zk = 1 / (sr * .003), sl = ol * o.zg / 32768;
             for (let j = 0; j < seg; j++) { if (p < z0) break; if (p >= z1) { if (zl) p -= zl; else break } const i0 = p | 0, u = p - i0, ya = b[i0 - 1], yb = b[i0], yc = b[i0 + 1], yd = b[i0 + 2], c1 = .5 * (yc - ya), c2 = ya - 2.5 * yb + 2 * yc - .5 * yd, c3 = .5 * (yd - ya) + 1.5 * (yb - yc);
               let y = ((c3 * u + c2) * u + c1) * u + yb; if (zo > 0) { y *= 1 - zo; zo -= zk } if (st < 0 && p - z0 < 48) y *= (p - z0) / 48; A[j] += y * sl; p += st } o.zp = p; o.zo = zo }
@@ -484,6 +491,8 @@ function dsp() {
           YM[j] += pb * o }
         if (tr) for (let j = 0; j < m; j++) AE[j] *= 1 - trh * (1 - Math.sin(trw * ((n + j) / sr)));
         if (ch) for (let j = 0; j < m; j++) { const xc = (n + j) / sr * ch0 + ch3, ph = xc % 1, on = ch2 ? ch2[Math.floor(xc) % ch2.length] && ph < ch1 : ph < ch1; gv += ((on ? 1 : 0) - gv) * gk; AE[j] *= gv }   // a chop pattern: which sixteenths sound, each re-struck
+        if (this.gl) { const hz = this.gl[0], cs = this.gl[1], gk2 = this.gk * 1.6; let z = this.gz; for (let j = 0; j < m; j++) { const x = (n + j) / sr * hz + 2e-3, p = x - Math.floor(x), k = cs[Math.floor(x) & 15][0];   // shapes: 0 rest · 1 full, a breath before the next · 2 short · 3 held into the next · 4 two halves · 5 backwards: it swells and is cut · 6 struck, falling
+          const v = k === 0 ? 0 : k === 1 ? (p < .86 ? 1 : 0) : k === 2 ? (p < .38 ? 1 : 0) : k === 3 ? 1 : k === 4 ? (p < .3 || (p > .5 && p < .8) ? 1 : 0) : k === 5 ? (p < .94 ? p * p * 1.3 : 0) : Math.exp(-4.5 * p); z += (v - z) * gk2; AE[j] *= z } this.gz = z }
         if (bite && bv > 1e-9) for (let j = 0; j < m; j++) { AE[j] *= 1 + bite * bv; bv *= bk }
         if (this.bank) for (let j = 0; j < m; j++) { const sd = SI[j] * Math.SQRT1_2, a = AE[j], y = YM[j]; L[i + j] += (y * pl + sd) * a; R[i + j] += (y * pr - sd) * a }
         else for (let j = 0; j < m; j++) { const y = YM[j] * AE[j]; L[i + j] += y * pl; R[i + j] += y * pr }
