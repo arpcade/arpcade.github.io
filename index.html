@@ -33,16 +33,16 @@ header h1{margin:0;font-size:22px;letter-spacing:.42em;font-weight:700}
 header p{margin:6px 0 0;color:var(--mute);font-size:11px;letter-spacing:.24em}
 header p.hook{margin:10px 0 0;color:var(--ink);font-size:14px;letter-spacing:.26em}   /* the hook and the byline are one style: same face, size and spacing (Zac 12-16) */
 /* ── the handheld: Zac's device art, the game lives in its glass ── */
-.dev{position:relative;margin-bottom:110px;width:min(600px,100%,max(440px,calc((100svh - 300px) * .7156)));aspect-ratio:1336/1867;background:url(img/device.jpg) center/100% 100% no-repeat;user-select:none;-webkit-user-select:none;touch-action:none}
+.dev{position:relative;margin-bottom:110px;width:min(600px,100%,max(440px,calc((100svh - 300px) * .6466)));aspect-ratio:1336/2066;background:url(img/device.jpg) center/100% 100% no-repeat;user-select:none;-webkit-user-select:none;touch-action:none}
 /* (Build 67 audit) the handheld, the byline and CONTROLS must all be on the screen: 300px (not 250) is what the heading above and CONTROLS below really take;
    and in a window too short for the heading and a 440px handheld together (under 914px: every laptop), the heading steps aside, as it does on a phone
    (it keeps 20px of its room, so the shoulders' names above the handheld stay clear of the top of the page) */
-@media (max-height:913px){header{visibility:hidden;height:0;margin:0 0 20px;overflow:hidden}.dev{width:min(600px,100%,max(320px,calc((100svh - 168px) * .7156)))}}
+@media (max-height:913px){header{visibility:hidden;height:0;margin:0 0 20px;overflow:hidden}.dev{width:min(600px,100%,max(320px,calc((100svh - 168px) * .6466)))}}
 /* (Build 67 audit) one plain line where the game cannot run (scripts switched off, or an engine too old for it) instead of a dead black handheld with no word */
 .cant{display:none;max-width:520px;margin:0 auto 46px;padding:0 16px;text-align:center;color:var(--ink);font-size:13px;line-height:1.7;letter-spacing:.16em}
 noscript .cant{display:block}
 body.full .cant,body.phone .cant,body.appmode .cant{position:fixed;left:0;right:0;top:38%;z-index:70}   /* (where the game fills the screen the line lies over it) */
-.glass{position:absolute;left:8.907%;top:7.124%;width:82.111%;height:45.046%;background:#0c0c0d;display:flex;align-items:center}
+.glass{position:absolute;left:6.421%;top:4.814%;width:87.158%;height:42.27%;background:#0c0c0d;display:flex;align-items:center}
 .stack{position:relative;width:100%;aspect-ratio:4/3}
 #screen{position:absolute;inset:0;width:100%;height:100%;display:block;image-rendering:pixelated;image-rendering:crisp-edges}
 #hi{position:absolute;inset:0;width:100%;height:100%;display:block;cursor:pointer;touch-action:none}
@@ -52,10 +52,13 @@ body.full .cant,body.phone .cant,body.appmode .cant{position:fixed;left:0;right:
 .z{position:absolute;border:0;padding:0;margin:0;background:transparent;cursor:pointer;touch-action:none;outline:none}
 .z.c{border-radius:50%}.z.r{border-radius:6px}.z.p{border-radius:99px}.z.s{border-radius:6px 6px 0 0}
 .z.down{background:rgba(0,0,0,.34);box-shadow:inset 0 3px 6px rgba(0,0,0,.5)}
-.z.p.down{background:none}.z.p.down:after{content:"";position:absolute;left:12%;right:12%;top:30%;bottom:22%;border-radius:99px;background:rgba(0,0,0,.4);transform:rotate(-34deg)}
+.z.p.down{background:none}.z.p.down:after{content:"";position:absolute;left:12%;right:12%;top:30%;bottom:22%;border-radius:99px;background:rgba(0,0,0,.4)}
 .z.c.down{transform:scale(.97)}
-/* (Build 79) on a computer the shell wears the keys in place of its letters: the same picture without them, the keys set in the same spots, the same grey and the same thin hand. #stick waits for the new art */
-#stick{display:none}.over{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;display:none}.over text{font:300 39px "Helvetica Neue",Helvetica,Arial,sans-serif;text-anchor:middle;fill:#878581}.over .pad text{font-size:34px;fill:#75736f}body.keysOn .dev{background-image:url(img/device-keys.jpg)}body.keysOn .over{display:block}body.full .dev{background-image:none!important}body.full .over{display:none!important}
+/* (Build 79) the shell's names lie over the picture: the letters (.lets), or on a computer the keys in their very places (.keys, body.keysOn): the same grey, the same thin hand */
+.over{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}.over text{font:300 37px "Helvetica Neue",Helvetica,Arial,sans-serif;text-anchor:middle;fill:#8d8b87}.over .sm text{font-size:27px;letter-spacing:.04em}.over .pad text{font-size:33px;fill:#7b7975}
+.over .keys{display:none}body.keysOn .over .keys{display:inline}body.keysOn .over .lets{display:none}body.full .dev{background-image:none!important}body.full .over{display:none!important}
+/* the joystick: the cap from the same picture, over its empty well; it goes where the mouse or the thumb pulls it and springs back */
+#stick{cursor:grab}#stick:active{cursor:grabbing}.cap{position:absolute;pointer-events:none;transition:transform .09s ease-out}.held .cap{transition:none}#stick .cap{left:11.3%;top:12.27%;width:76.1%;height:76.1%;background:url(img/stick.png) center/100% 100% no-repeat}
 .z:focus-visible{box-shadow:0 0 0 2px var(--ember)}
 /* CONTROLS (Zac 12-15): closed until someone presses CONTROLS; one sheet over the page, on a computer and a phone alike */
 .ctlbtn{margin:14px auto 0;display:block;background:none;border:1px solid #303034;border-radius:99px;color:var(--mute);font:700 10px/1 ui-monospace,"SF Mono",Menlo,monospace;letter-spacing:.24em;padding:8px 14px 7px;cursor:pointer}
@@ -129,7 +132,7 @@ body.full .stack{width:100%;height:100%}
 /* on a phone (browser or app) the phone IS the handheld (Zac 12-16): it fills the width, sits dead centre, nothing else on the page */
 body.phone{padding:0;justify-content:center;min-height:100svh;height:100svh;overflow:hidden;background:#000}
 body.phone .testbar,body.phone header{display:none}
-body.phone .dev,body.appmode .dev{--dw:min(100vw,calc((100svh - 64px) * .7156));width:var(--dw);--up:max(0px,calc((100svh - var(--dw) * 1.3975) / 2))}   /* 64px stays free for the byline and CONTROLS under the handheld: on a short screen they used to hang off the bottom */
+body.phone .dev,body.appmode .dev{--dw:min(100vw,calc((100svh - 64px) * .6466));width:var(--dw);--up:max(0px,calc((100svh - var(--dw) * 1.5464) / 2))}   /* 64px stays free for the byline and CONTROLS under the handheld: on a short screen they used to hang off the bottom */
 /* the shoulders' printed names, just above each one; they light orange while held */
 .lbl{position:absolute;bottom:100%;margin-bottom:14px;text-align:center;font-size:10px;letter-spacing:.12em;color:#68635e;pointer-events:none;transition:color .08s}
 .z.s.down+.lbl{color:#fb5701}
@@ -146,7 +149,7 @@ body.phone .lbl,body.appmode .lbl{bottom:auto;top:calc(var(--up) / -2);transform
 body.phone .lbl:after,body.appmode .lbl:after{content:"";position:absolute;left:50%;top:calc(100% + 8px);width:1px;height:calc(var(--up) / 2 - 22px);background:currentColor;opacity:.45}
 body.full .lbl{display:none}
 @media (orientation:landscape){
-  body.phone:not(.turn) .dev,body.appmode:not(.turn) .dev{width:calc(86svh * .7156);--up:7svh;margin-top:7svh}
+  body.phone:not(.turn) .dev,body.appmode:not(.turn) .dev{width:calc(86svh * .6466);--up:7svh;margin-top:7svh}
   body.phone:not(.turn),body.appmode:not(.turn){justify-content:flex-start}
   body.phone:not(.turn) .phfoot,body.appmode:not(.turn) .phfoot{top:50%;left:100%;right:auto;width:max-content;margin-left:28px}
   body.phone:not(.turn) .lbl,body.appmode:not(.turn) .lbl{font-size:11px}
@@ -168,7 +171,7 @@ body{--vw:100vw;--vh:100svh}
 body.turn{--vw:100svh;--vh:100vw;position:fixed;left:50%;top:50%;width:var(--vw);height:var(--vh);min-height:0;transform:translate(-50%,-50%) rotate(-90deg)}
 body.turn.turnR{transform:translate(-50%,-50%) rotate(90deg)}
 body.turn.turnU{--vw:100vw;--vh:100svh;transform:translate(-50%,-50%) rotate(180deg)}   /* the phone turned all the way round: the page turns a half back */
-body.turn:not(.full) .dev{--dw:min(var(--vw),calc((var(--vh) - 64px) * .7156));--up:max(0px,calc((var(--vh) - var(--dw) * 1.3975) / 2))}
+body.turn:not(.full) .dev{--dw:min(var(--vw),calc((var(--vh) - 64px) * .6466));--up:max(0px,calc((var(--vh) - var(--dw) * 1.5464) / 2))}
 /* THE HORIZONTAL FULL SCREEN ON A PHONE (Build 65, Zac 12-18: "make the 4:3 screen take up as much of the iPhone screen as you can ... copy exactly how
    these buttons kind of look and feel. Same kind of shape ... some on the left, some on the right" · "just draw in that vectored style ... Similar to how
    you have LB, L, R, and RB, do the same thing for all the other ones"): the screen as tall as the phone, and the handheld's controls drawn in hairline
@@ -193,6 +196,8 @@ body.tpads .pads{display:block;position:fixed;inset:0;pointer-events:none;-webki
 .pl span{min-width:0;padding:9px 12px 8px;letter-spacing:.12em;font-size:12px}
 .pl.hm span{min-width:0;width:34px;height:34px;padding:0;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:11px;letter-spacing:0}
 .sb.down span,.pl.down span{color:var(--ember);border-color:var(--ember)}
+/* (Build 79) the joystick sideways: under the d-pad, in the same hairline; the other side keeps the same room, so the two pads stay level */
+.grip{--st:max(56px,min(96px,calc(var(--vh) - 2 * var(--bh) - var(--d) - 18px)))}.stk,.stk0{flex:none;width:var(--st);height:var(--st)}.stk{position:relative;padding:0;margin:0;border:1px solid #232325;border-radius:50%;background:transparent;touch-action:none;outline:none}.stk .cap{left:20%;top:20%;width:60%;height:60%;box-sizing:border-box;border:1px solid #3a3a3d;border-radius:50%;background:#0b0b0c}.stk.held .cap{border-color:var(--ember)}
 /* the pads, drawn: a cross in a ring (its arrows in its arms), and A B X Y in a diamond — A orange, as on the handheld */
 .disc{position:relative;flex:none;width:var(--d);height:var(--d)}
 .disc .w{position:absolute;inset:0}
@@ -223,14 +228,14 @@ body.phone,body.appmode{-webkit-user-select:none;user-select:none;-webkit-touch-
 body.phone,body.appmode{touch-action:none}
 /* browsers without the small-viewport unit (iPhones before iOS 15.4): the same sizes from the plain viewport height, so the handheld is never 0 wide */
 @supports not (height:1svh){
-  .dev{width:min(600px,100%,max(440px,calc((100vh - 300px) * .7156)))}
-  @media (max-height:913px){.dev{width:min(600px,100%,max(320px,calc((100vh - 168px) * .7156)))}}
+  .dev{width:min(600px,100%,max(440px,calc((100vh - 300px) * .6466)))}
+  @media (max-height:913px){.dev{width:min(600px,100%,max(320px,calc((100vh - 168px) * .6466)))}}
   body.phone{min-height:100vh;height:100vh}
   body.appmode{min-height:100vh}
-  body.phone .dev,body.appmode .dev{--dw:min(100vw,calc((100vh - 64px) * .7156));--up:max(0px,calc((100vh - var(--dw) * 1.3975) / 2))}
-  @media (orientation:landscape){body.phone:not(.turn) .dev,body.appmode:not(.turn) .dev{width:calc(86vh * .7156);--up:7vh;margin-top:7vh}}
+  body.phone .dev,body.appmode .dev{--dw:min(100vw,calc((100vh - 64px) * .6466));--up:max(0px,calc((100vh - var(--dw) * 1.5464) / 2))}
+  @media (orientation:landscape){body.phone:not(.turn) .dev,body.appmode:not(.turn) .dev{width:calc(86vh * .6466);--up:7vh;margin-top:7vh}}
   body.turn{width:100vh}
-  body.turn .dev{--dw:min(100vh,calc((100vw - 64px) * .7156));--up:max(0px,calc((100vw - var(--dw) * 1.3975) / 2))}
+  body.turn .dev{--dw:min(100vh,calc((100vw - 64px) * .6466));--up:max(0px,calc((100vw - var(--dw) * 1.5464) / 2))}
 }
 </style>
 </head>
@@ -241,23 +246,23 @@ body.phone,body.appmode{touch-action:none}
 <noscript><p class="cant">ARPCADE NEEDS JAVASCRIPT. TURN IT ON AND RELOAD THE PAGE.</p></noscript><p class="cant" id="cant">ARPCADE COULD NOT START IN THIS BROWSER. IT NEEDS A CURRENT ONE: UPDATE YOUR BROWSER AND RELOAD THE PAGE.</p>
 <div class="dev">
   <div class="glass"><div class="stack"><canvas id="screen" width="320" height="240" aria-hidden="true"></canvas><canvas id="world" aria-hidden="true"></canvas><canvas id="hi" role="img" aria-label="ARPCADE screen"></canvas></div></div>
-    <button class="z r" data-k="up" aria-label="up" style="left:20.060%;top:60.739%;width:7.485%;height:5.838%"></button>
-    <button class="z r" data-k="down" aria-label="down" style="left:20.060%;top:71.934%;width:7.485%;height:5.838%"></button>
-    <button class="z r" data-k="left" aria-label="left" style="left:11.901%;top:66.577%;width:8.159%;height:5.356%"></button>
-    <button class="z r" data-k="right" aria-label="right" style="left:27.545%;top:66.577%;width:8.159%;height:5.356%"></button>
-    <button class="z c" data-k="home" aria-label="home" style="left:46.407%;top:60.096%;width:7.186%;height:5.142%"></button>
-    <button class="z c" data-k="x" aria-label="x" style="left:71.781%;top:59.614%;width:8.683%;height:6.106%"></button>
-    <button class="z c" data-k="y" aria-label="y" style="left:62.350%;top:66.310%;width:8.608%;height:6.106%"></button>
-    <button class="z c" data-k="a" aria-label="a" style="left:81.213%;top:66.310%;width:8.757%;height:6.106%"></button>
-    <button class="z c" data-k="b" aria-label="b" style="left:71.781%;top:73.058%;width:8.683%;height:6.106%"></button>
-    <button class="z p" data-k="select" aria-label="select" style="left:36.826%;top:83.235%;width:10.180%;height:4.821%"></button>
-    <button class="z p" data-k="start" aria-label="start" style="left:51.048%;top:83.235%;width:10.180%;height:4.821%"></button>
-    <button class="z c" id="stick" aria-label="joystick" style="left:14.9%;top:82.9%;width:18%;height:12.88%"></button>
-    <svg class="over" viewBox="0 0 1336 1867" aria-hidden="true"><text x="891" y="1409">5</text><text x="1017" y="1284">6</text><text x="1017" y="1534">7</text><text x="1143" y="1409">8</text><text x="668" y="1265">R</text><g class="pad"><text x="203" y="1309">1</text><text x="319" y="1194">2</text><text x="319" y="1427">3</text><text x="435" y="1309">4</text></g><text transform="translate(604 1656) rotate(-38)" y="13">S</text><text transform="translate(797 1656) rotate(-38)" y="13">ESC</text></svg>
-    <button class="z s shlb" data-k="l2" aria-label="left trigger" style="left:1.5%;top:1.4%;width:14.2%;height:4%"></button><span class="lbl" style="left:1.5%;width:14.2%">LT</span>
-    <button class="z s shl" data-k="l" aria-label="left bumper" style="left:17.814%;top:0.107%;width:8.683%;height:2.785%"></button><span class="lbl" style="left:17.814%;width:8.683%">LB</span>
-    <button class="z s shr" data-k="r" aria-label="right bumper" style="left:73.503%;top:0.107%;width:8.533%;height:2.785%"></button><span class="lbl" style="left:73.503%;width:8.533%">RB</span>
-    <button class="z s shrb" data-k="r2" aria-label="right trigger" style="left:84.6%;top:1.4%;width:13.6%;height:4%"></button><span class="lbl" style="left:84.6%;width:13.6%">RT</span>
+    <button class="z r" data-k="up" aria-label="up" style="left:17.24%;top:55.752%;width:8.318%;height:5.473%"></button>
+    <button class="z r" data-k="down" aria-label="down" style="left:17.24%;top:66.603%;width:8.318%;height:5.473%"></button>
+    <button class="z r" data-k="left" aria-label="left" style="left:8.923%;top:61.225%;width:8.318%;height:5.378%"></button>
+    <button class="z r" data-k="right" aria-label="right" style="left:25.558%;top:61.225%;width:8.318%;height:5.378%"></button>
+    <button class="z c" data-k="home" aria-label="home" style="left:45.33%;top:59.055%;width:9.777%;height:6.322%"></button>
+    <button class="z c" data-k="x" aria-label="x" style="left:74.6%;top:55.48%;width:9.02%;height:5.83%"></button>
+    <button class="z c" data-k="y" aria-label="y" style="left:66.14%;top:60.9%;width:9.02%;height:5.83%"></button>
+    <button class="z c" data-k="a" aria-label="a" style="left:82.99%;top:60.9%;width:9.02%;height:5.83%"></button>
+    <button class="z c" data-k="b" aria-label="b" style="left:74.6%;top:66.38%;width:9.02%;height:5.83%"></button>
+    <button class="z p" data-k="select" aria-label="select" style="left:37.6%;top:68.5%;width:10.65%;height:4.5%"></button>
+    <button class="z p" data-k="start" aria-label="start" style="left:52.26%;top:68.5%;width:10.65%;height:4.5%"></button>
+    <button class="z c" id="stick" aria-label="joystick" style="left:18.335%;top:77.36%;width:22.618%;height:14.626%"><i class="cap"></i></button>
+    <svg class="over" viewBox="0 0 1336 2066" aria-hidden="true"><g class="lets"><text x="1057" y="1294">X</text><text x="944" y="1406">Y</text><text x="1169" y="1406">A</text><text x="1057" y="1519">B</text><g class="sm"><text x="573" y="1527">SELECT</text><text x="769" y="1527">START</text></g></g><g class="keys"><text x="1057" y="1294">6</text><text x="944" y="1406">5</text><text x="1169" y="1406">8</text><text x="1057" y="1519">7</text><g class="sm"><text x="671" y="1391">R</text><text x="573" y="1527">S</text><text x="769" y="1527">ESC</text></g><g class="pad"><text x="171" y="1332">1</text><text x="286" y="1219">2</text><text x="286" y="1446">3</text><text x="401" y="1332">4</text></g></g></svg>
+    <button class="z s shlb" data-k="l2" aria-label="left trigger" style="left:11.112%;top:-0.9%;width:11.017%;height:2.4%"></button><span class="lbl" style="left:11.112%;width:11.017%">LT</span>
+    <button class="z s shl" data-k="l" aria-label="left bumper" style="left:25.558%;top:-0.9%;width:10.506%;height:2.4%"></button><span class="lbl" style="left:25.558%;width:10.506%">LB</span>
+    <button class="z s shr" data-k="r" aria-label="right bumper" style="left:64.009%;top:-0.9%;width:10.506%;height:2.4%"></button><span class="lbl" style="left:64.009%;width:10.506%">RB</span>
+    <button class="z s shrb" data-k="r2" aria-label="right trigger" style="left:78.017%;top:-0.9%;width:11.017%;height:2.4%"></button><span class="lbl" style="left:78.017%;width:11.017%">RT</span>
     <div class="phfoot"><p>A BAZOOKA ZAC PRODUCTION</p><div class="phbtns"><button class="ctlbtn" id="ctl-open" type="button">CONTROLS</button><button class="ctlbtn" id="dl-open" type="button">DOWNLOADS</button></div></div>
 </div>
 <!-- (Build 65) the horizontal FULL SCREEN on a phone: the handheld's controls drawn either side of the screen (see .pads in the style above) -->
@@ -265,11 +270,13 @@ body.phone,body.appmode{touch-action:none}
   <div class="grip gl">
     <div class="sh"><button class="tp sb" data-k="l2" aria-label="left trigger"><span>LT</span></button><button class="tp sb" data-k="l" aria-label="left bumper"><span>LB</span></button></div>
     <div class="disc dp"><button class="tp w wu" data-k="up" aria-label="up"></button><button class="tp w wr" data-k="right" aria-label="right"></button><button class="tp w wd" data-k="down" aria-label="down"></button><button class="tp w wl" data-k="left" aria-label="left"></button><svg viewBox="0 0 100 100" aria-hidden="true"><circle class="rim" cx="50" cy="50" r="49"/><path class="arm u" d="M36 36V9a2 2 0 0 1 2-2h24a2 2 0 0 1 2 2v27"/><path class="arm r" d="M64 36h27a2 2 0 0 1 2 2v24a2 2 0 0 1-2 2H64"/><path class="arm d" d="M64 64v27a2 2 0 0 1-2 2H38a2 2 0 0 1-2-2V64"/><path class="arm l" d="M36 64H9a2 2 0 0 1-2-2V38a2 2 0 0 1 2-2h27"/><path class="tri u" d="M50 14l5.5 8h-11z"/><path class="tri r" d="M86 50l-8 5.5v-11z"/><path class="tri d" d="M50 86l-5.5-8h11z"/><path class="tri l" d="M14 50l8-5.5v11z"/><circle cx="50" cy="50" r="5"/></svg></div>
+    <button class="stk" id="stick2" aria-label="joystick"><i class="cap"></i></button>
     <div class="sys"><button class="tp pl" data-k="select" aria-label="select"><span>SELECT</span></button></div>
   </div>
   <div class="grip gr">
     <div class="sh"><button class="tp sb" data-k="r" aria-label="right bumper"><span>RB</span></button><button class="tp sb" data-k="r2" aria-label="right trigger"><span>RT</span></button></div>
     <div class="disc fb"><button class="tp w wu" data-k="x" aria-label="x"></button><button class="tp w wr" data-k="a" aria-label="a"></button><button class="tp w wd" data-k="b" aria-label="b"></button><button class="tp w wl" data-k="y" aria-label="y"></button><svg viewBox="0 0 100 100" aria-hidden="true"><circle class="kx" cx="50" cy="21" r="16"/><text x="50" y="25.5">X</text><circle class="ka" cx="79" cy="50" r="16"/><text x="79" y="54.5">A</text><circle class="kb" cx="50" cy="79" r="16"/><text x="50" y="83.5">B</text><circle class="ky" cx="21" cy="50" r="16"/><text x="21" y="54.5">Y</text></svg></div>
+    <div class="stk0"></div>
     <div class="sys"><button class="tp pl hm" data-k="home" aria-label="home"><span>●</span></button><button class="tp pl" data-k="start" aria-label="start"><span>START</span></button></div>
   </div>
 </div>

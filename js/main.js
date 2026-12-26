@@ -3256,7 +3256,7 @@ const wordsOf = t => keysOn ? t.replace(/ABXY/, '5 - 8').replace(/\b(LT|RT|LB|RB
 const capOf = k => keysOn && KEYCAP[k] || k; A.keyNames = keyNames;
 /* THE JOYSTICK ON THE DRAWN HANDHELD (Build 79): held with the mouse or a finger and moved; let go, it springs back. No key moves it. It is read as the one stick of a small handheld is */
 let mstick = null, mstWas = false;
-function stickUp() { if (!mstick) return; mstick = null; const k = document.getElementById('stick-cap'); if (k) k.style.transform = '' }
+function stickUp() { if (!mstick) return; mstick = null; for (const st of document.querySelectorAll('#stick, #stick2')) { st.classList.remove('held'); st.querySelector('.cap').style.transform = '' } }
 const keyHeld = new Map();   // the button each physical key pressed, so its release lets go of that same button even if the screen changed in between
 const down = new Map(), padPrev = {};
 const nativePad = {connected: false, id: 'native', index: 0, mapping: 'standard', buttons: Array.from({length: 17}, () => ({pressed: false, value: 0})), axes: [0, 0, 0, 0]};
@@ -3310,9 +3310,9 @@ document.querySelectorAll('[data-k]').forEach(b => { gameTouch(b);
   const up = () => { fingers.delete(b); b.classList.remove('down'); if (!down.has(k)) return; down.delete(k); release(k) };
   b.addEventListener('pointerup', up); b.addEventListener('pointercancel', up); b.addEventListener('lostpointercapture', up);
 });
-{ const st = document.getElementById('stick'), cap = document.getElementById('stick-cap'); if (st) { gameTouch(st); let id = null, x0 = 0, y0 = 0, R = 1;
-  st.addEventListener('pointerdown', e => { if (e.pointerType === 'mouse' && e.button !== 0) return; e.preventDefault(); try { st.setPointerCapture(e.pointerId) } catch (x) {} au.unlock(); const b = st.getBoundingClientRect(); id = e.pointerId; x0 = e.clientX; y0 = e.clientY; R = Math.max(18, b.width * .55); mstick = [0, 0] });
-  st.addEventListener('pointermove', e => { if (e.pointerId !== id || !mstick) return; let x = (e.clientX - x0) / R, y = (e.clientY - y0) / R; { const b = document.body.classList; if (b.contains('turn')) [x, y] = b.contains('turnU') ? [-x, -y] : b.contains('turnR') ? [y, -x] : [-y, x] }   /* the page turned with the phone: up stays up for the player */ const h = Math.hypot(x, y); if (h > 1) { x /= h; y /= h } mstick = [x, y]; if (cap) cap.style.transform = 'translate(' + (x * 38).toFixed(1) + 'px,' + (y * 38).toFixed(1) + 'px)' });
+for (const st of document.querySelectorAll('#stick, #stick2')) { const cap = st.querySelector('.cap'); { gameTouch(st); let id = null, x0 = 0, y0 = 0, R = 1;
+  st.addEventListener('pointerdown', e => { if (e.pointerType === 'mouse' && e.button !== 0) return; e.preventDefault(); try { st.setPointerCapture(e.pointerId) } catch (x) {} au.unlock(); const b = st.getBoundingClientRect(); id = e.pointerId; x0 = e.clientX; y0 = e.clientY; R = Math.max(18, b.width * .55); mstick = [0, 0]; st.classList.add('held') });
+  st.addEventListener('pointermove', e => { if (e.pointerId !== id || !mstick) return; let x = (e.clientX - x0) / R, y = (e.clientY - y0) / R; { const b = document.body.classList; if (b.contains('turn')) [x, y] = b.contains('turnU') ? [-x, -y] : b.contains('turnR') ? [y, -x] : [-y, x] }   /* the page turned with the phone: up stays up for the player */ const h = Math.hypot(x, y); if (h > 1) { x /= h; y /= h } mstick = [x, y]; cap.style.transform = 'translate(' + (x * 17).toFixed(1) + '%,' + (y * 17).toFixed(1) + '%)' });
   const end = e => { if (e.pointerId === id) { id = null; stickUp() } }; for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) st.addEventListener(ev, end) } }
 addEventListener('pointerdown', e => { if (e.pointerType === 'mouse') keyNames(true); else if (e.pointerType === 'touch') keyNames(false) }, true); keyNames(true);   // (a finger: the letters; the mouse or a key: the keys)
 const hear = document.getElementById('hear');

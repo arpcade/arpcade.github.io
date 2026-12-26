@@ -10,7 +10,7 @@ arpcade.github.io and the apps.
 import os, re, shutil, sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-IMAGES = ['img/device.jpg', 'img/device-keys.jpg', 'img/logo-mark.svg', 'img/favicon-32.png', 'img/apple-touch-icon.png']
+IMAGES = ['img/device.jpg', 'img/stick.png', 'img/logo-mark.svg', 'img/favicon-32.png', 'img/apple-touch-icon.png']
 
 def main(out, pack=None):
     src = open(os.path.join(ROOT, 'index.html'), encoding='utf-8').read()
@@ -32,9 +32,9 @@ def main(out, pack=None):
     # Needs the db capability on the publish. Artifact only: the website and the apps update themselves.
     body += ('\n<button id="arp-refresh" class="arp-refresh" hidden>CURRENT</button>\n'
              # dead centre, a breath above the handheld's shell:
-             # the shell's top edge is 2.3 % down the picture (img/device.jpg), the button's foot 4 px above it.
+             # the shell's top edge is 0.9 % down the picture (img/device.jpg), the button's foot 4 px above it.
              # Full screen has no handheld: there it keeps to the corner.
-             '<style>.arp-refresh{position:absolute;left:50%;top:calc(2.3% - 4px);transform:translate(-50%,-100%);z-index:40;font:700 9px/1 ui-monospace,Menlo,monospace;letter-spacing:.16em;'
+             '<style>.arp-refresh{position:absolute;left:50%;top:calc(.9% - 4px);transform:translate(-50%,-100%);z-index:40;font:700 9px/1 ui-monospace,Menlo,monospace;letter-spacing:.16em;'
              'color:#ff5c22;background:#140600;border:0;border-radius:999px;padding:4px 10px;cursor:pointer;white-space:nowrap}'
              '.arp-refresh:hover{color:#fff}.arp-refresh.new{background:#fff;color:#140600}'
              'body:has(#help:not([hidden])) .arp-refresh{visibility:hidden}body.full .arp-refresh{position:fixed;top:6px;right:8px;left:auto;bottom:auto;transform:none;opacity:.6}body.full.tpads .arp-refresh{top:calc(var(--bh,40px) + 6px);right:auto;bottom:auto;left:calc(var(--safe,0px) + 8px)}</style>\n'
