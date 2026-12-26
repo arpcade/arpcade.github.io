@@ -61,6 +61,7 @@ const B_GONE = {'0:0': 8, '0:1': 'L4', '0:10': 'L30', '0:11': 'L16', '2:8': 'L95
 const LAB_TWIN = [2, 0, 2, 6, 1, 7, 11, 1, 2, 1, 7, 11, 0, 6, 6, 1, 11, 1, 2, 6, 2, 2, 2, 2, 1, 6, 6, 2, 5, 2, 12, 0, 1, 11, 1, 12, 10, 11, 6, 10, 11, 8, 1, 9, 10, 11, 1, 6, 4, 9, 2, 12, 1, 6, 8, 1, 11, 3, 4, 11, 6, 11, 5, 1, 6, 0, 9, 5, 9, 1, 1, 11, 7, 8, 0, 0, 11, 9, 11, 5, 1, 11, 8, 11, 1, 0, 1, 11, 11, 9, 10, 1, 0, 11, 9, 8, 9, 1, 9, 4, 1, 4, 9, 7, 8, 12, 0, 10, 12];
 [0, 2, 12, 6, 11, 0, 4, 3, 5, 11, 3].forEach((b, i) => { LAB_TWIN[120 + i] = b });   // the slow beds
 [11, 6, 0, 0, 4, 8, 6, 2, 3, 11, 11].forEach((b, i) => { LAB_TWIN[131 + i] = b });   // (Build 73) the five sampled sounds, then the overtone bank's six
+[4, 1, 4, 0, 6, 0, 12].forEach((b, i) => { LAB_TWIN[160 + i] = b });   // (Build 79) the real instruments, on a device without the audio thread
 const NSOUND = [...Array(SLOTS[0].length).keys()];   // 33 in every engine
 /* (Build 78, Zac 12-25: "they need to have some uniform strength and output") ONE STRENGTH, as the greats ship a factory library (Nord, Serum: every sound
    trimmed, every patch its own output level). LV78_TRIM: each of the 99 sounds' trim in dB, so every one at its default settings sits at -12.5 LUFS (measured
@@ -1037,7 +1038,7 @@ const recRange = () => { const LP = labPage(); if (LP && LP.rng) { const o = lab
 /* A NEW SOUND AT ONCE (Build 49, Zac 12-16: "when i click between sounds on instruments or lab - make the change instant, no hangover"): the old
    sound's notes fade in ~12 ms; the steps already handed to the sound engine but not yet heard are taken back and played again with the new sound
    (the drums run on untouched) */
-function soundSwitch() { if (!au.ready()) return; const now = au.now() - .002, hb = S.playing && bassOn() && !!bassSt && !!bassSt.id && bassSt.c === au.cutsN; S.switchAt = now; au.cutSynth(hb ? 0 : undefined); {   /* (Build 77) hb: a DRONE or PAD is sounding under it: only the arp's sound is cut (the held bass was cut too and struck again on every change) */ const Lb = labPage() || slotLab(S.engine, S.sound[S.engine]); if (Lb && Lb.cuts) au.smpReady(Lb, S.engine) }   // (Build 73) a sampled sound's recording is unpacked and handed over here, never on its first note
+function soundSwitch() { if (!au.ready()) return; const now = au.now() - .002, hb = S.playing && bassOn() && !!bassSt && !!bassSt.id && bassSt.c === au.cutsN; S.switchAt = now; au.cutSynth(hb ? 0 : undefined); {   /* (Build 77) hb: a DRONE or PAD is sounding under it: only the arp's sound is cut (the held bass was cut too and struck again on every change) */ const Lb = labPage() || slotLab(S.engine, S.sound[S.engine]); if (Lb) au.smpReady(Lb, S.engine) }   // (Build 73) a sampled sound's recording is unpacked and handed over here, never on its first note
   if (!S.playing) return;   // (switchAt: the exact moment it switched — the checks measure from it)
   const i = stepLog.findIndex(e => e.t > now && e.nt !== undefined); if (i < 0) return; const e = stepLog[i]; if (hb) au.dropFrom(e.t - 1e-4);   // (Build 77) the bass's own notes that were planned from this step on are taken back, as the arp's are: the steps are planned again
   stepBack(i); if (autoRun()) S.slot = clamp(e.slot, 0, S.slots.length - 1);   // (the chords may have changed since: the slot is clamped) · (Build 72) a chord you chose yourself stays chosen
@@ -2920,7 +2921,7 @@ A.ratings = () => { const lab = {}; for (const id in labRate) { const L = (A.LAB
 /* (the artifact) ratings kept in its database come back to a browser that does not have them (a new phone, cleared storage) — the browser's own win */
 A.ratingsMerge = d => { if (!d) return; let ch = false; const D = {snd: d.sounds || {}, fac: d.factory || {}, tst: d.tests || {}};   // (Build 74) a copy kept before the dashes (no dash74 mark) never brings back a number the dashes took
   for (const [kind, from] of [['snd', d.sounds], ['fac', d.factory], ['tst', d.tests]]) for (const k in from || {}) if (rates[kind][k] == null && typeof from[k] === 'number' && (d.dash74 === true || kind === 'snd' || !dash74Stale(kind, k, from[k], D))) { rates[kind][k] = from[k]; ch = true }
-  const byName = {}; (A.LAB || []).forEach((L, id) => { if (L) byName[AU.ENGINES[L.eng].name + ' · ' + L.name] = id }); for (const k in d.lab || {}) { const id = byName[k]; if (id !== undefined && labRate[id] == null && typeof d.lab[k] === 'number') { labRate[id] = d.lab[k]; ch = true } }
+  const byName = {}; (A.LAB || []).forEach((L, id) => { const k = L && AU.ENGINES[L.eng].name + ' · ' + L.name; if (L && byName[k] === undefined) byName[k] = id }); for (const k in d.lab || {}) { const id = byName[k]; if (id !== undefined && labRate[id] == null && typeof d.lab[k] === 'number') { labRate[id] = d.lab[k]; ch = true } }
   if (ch) { try { localStorage.setItem(RATE_KEY, JSON.stringify(rates)); localStorage.setItem(LAB_KEY, JSON.stringify(labRate)) } catch (e) {} } };
 const labList = e => (A.LAB || []).filter(x => x.eng === e);
 const labPage = () => S.lab >= 0 && A.LAB && A.LAB[S.lab] && A.LAB[S.lab].eng === S.engine ? A.LAB[S.lab] : null;

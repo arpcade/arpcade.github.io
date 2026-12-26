@@ -946,9 +946,11 @@ const FB_TRIM = [[-4.3, -5.3, -3.4, -5.5], [-3.7, -2.0, -4.5, -3.9], [2.2, 4.0, 
 const SMP = {};
 function smpGet(id) { if (SMP[id]) return SMP[id]; const S = A.SMP_SRC && A.SMP_SRC[id]; if (!S) return null; const s = atob(S.b), n = Math.floor(s.length / 65), d = new Int16Array(n * 64); let p1 = 0, p2 = 0, j = 0;
   for (let i = 0; i < n * 65; i += 65) { const sh = s.charCodeAt(i); for (let k = 1; k < 65; k++) { let c = s.charCodeAt(i + k); if (c > 127) c -= 256; let r = (p1 * 7 >> 2) - (p2 * 13 >> 4) + (c << sh); if (r > 32767) r = 32767; else if (r < -32768) r = -32768; d[j++] = r; p2 = p1; p1 = r } }
-  return SMP[id] = {d, sr: S.sr, z: S.z} }
+  const o = {d, sr: S.sr, z: S.z, u: S.u}; return S.own ? o : SMP[id] = o }
+/* (Build 79) the real instruments (js/recordings.js, own: 1) are seven times the size of ours: each is unpacked when its sound is first chosen, given to the audio thread whole, and not kept here as well.
+   Their file loads beside the game: until it is in, such a sound is silent, and it plays from its next note */
 const smpIds = L => L && L.p && L.p.o ? L.p.o.filter(o => o.t === 'smp').map(o => o.ks) : [];
-Audio.prototype.smpReady = function (L, eng) { const sn = this.synthNodes && this.synthNodes[eng]; if (!sn) return; const got = sn.smp || (sn.smp = {}); for (const id of smpIds(L)) if (!got[id]) { const s = smpGet(id); if (s) { got[id] = 1; sn.port.postMessage({cmd: 'smp', id, s}) } } };
+Audio.prototype.smpReady = function (L, eng) { const sn = this.synthNodes && this.synthNodes[eng]; if (!sn) return; const got = sn.smp || (sn.smp = {}); for (const id of smpIds(L)) if (!got[id]) { const s = smpGet(id); if (s) { got[id] = 1; sn.port.postMessage({cmd: 'smp', id, s}, A.SMP_SRC[id].own ? [s.d.buffer] : []) } } };
 /* WHICH PIECE (Build 73): a sampled sound has one dial, CHOPS (shape 10): 0 = whole, 1–10 = the written orders in js/lab.js, one token for each step of the figure, so a step always says
    the same thing each time the loop comes round. A note played by hand, outside the figure, takes the next one in turn */
 const CHOPT = {};
@@ -958,10 +960,10 @@ Audio.prototype.cutFor = function (L, st, d, own) { if (!L.cuts) return null; co
 /* THE RECORDING, FOR THE EYE (the SOUND page): smpWave = each piece's outline, cols columns wide (highest and lowest point, 0–1, quiet parts lifted so a ringing tail still shows);
    cutNow = the note sounding at time t: its piece, how far into it it has come (0–1), where it began, and whether it runs backwards */
 const SMPW = {}, smpOsc = L => L && L.p && L.p.o ? L.p.o.find(o => o.t === 'smp') : null, smpNear = (Z, m) => Z.reduce((a, b) => Math.abs(b[0] - m) < Math.abs(a[0] - m) ? b : a, Z[0]);
-const smpWave = (L, cols) => { const o = smpOsc(L), S = o && smpGet(o.ks); if (!S) return null; const k = o.ks + cols; if (SMPW[k]) return SMPW[k]; const P = S.z[S.z.length >> 1][1], w = Math.max(4, Math.floor(cols / P.length));
+const smpWave = (L, cols) => { const o = smpOsc(L), k = o && o.ks + cols; if (o && SMPW[k]) return SMPW[k]; const S = o && smpGet(o.ks); if (!S) return null; const P = S.z[S.z.length >> 1][1], w = Math.max(4, Math.floor(cols / P.length));
   return SMPW[k] = P.map(r => { const hi = new Float32Array(w), lo = new Float32Array(w); let pk = 1; for (let c = 0; c < w; c++) { const a = r[0] + Math.floor(c / w * r[1]), b = r[0] + Math.floor((c + 1) / w * r[1]); for (let i = a; i < b; i++) { const v = S.d[i]; if (v > hi[c]) hi[c] = v; if (v < lo[c]) lo[c] = v } pk = Math.max(pk, hi[c], -lo[c]) }
     for (let c = 0; c < w; c++) { hi[c] = Math.pow(hi[c] / pk, .6); lo[c] = -Math.pow(-lo[c] / pk, .6) } return {hi, lo} }) };
-Audio.prototype.cutNow = function (L, t) { const Q = this.cutQ, o = smpOsc(L), S = o && smpGet(o.ks); if (!Q || !S) return null; let q = null; for (let i = Q.length - 1; i >= 0; i--) if (Q[i].id === L.id && Q[i].t <= t && (!q || Q[i].t > q.t)) q = Q[i]; if (!q || t > q.end) return null;
+Audio.prototype.cutNow = function (L, t) { const Q = this.cutQ, o = smpOsc(L), S = o && A.SMP_SRC && A.SMP_SRC[o.ks]; if (!Q || !S) return null; let q = null; for (let i = Q.length - 1; i >= 0; i--) if (Q[i].id === L.id && Q[i].t <= t && (!q || Q[i].t > q.t)) q = Q[i]; if (!q || t > q.end) return null;
   const c = q.cut || [0, 0, 0, 0], z = smpNear(S.z, 69 + 12 * Math.log2(q.f * (o.m || 1) / 440)), n = z[1].length, i = ((c[0] + (o.w || 0)) % n + n) % n, r = z[1][i], v = S.sr * q.f / (440 * Math.pow(2, (z[0] - 69) / 12)) * (c[3] ? Math.pow(2, c[3]) : 1);
   const from = c[1] ? Math.min(r[1] - 2, Math.max(.06 * S.sr, (q.off - q.t) * v)) : c[2] * r[1]; let p = from + (c[1] ? -1 : 1) * (t - q.t) * v; if (p > r[2] && r[3]) p = r[2] - r[3] + (p - r[2]) % r[3]; return {i, n, back: !!c[1], sec: from / S.sr, from: from / r[1], at: Math.max(0, Math.min(1, p / r[1])), t: q.t, midi: q.midi} };
 Audio.prototype.synthNodeFor = function (ac, events, offline, eng) { const smp = {}; if (offline) for (const e of events) for (const id of smpIds({p: e.lab})) if (!smp[id]) smp[id] = smpGet(id);

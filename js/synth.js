@@ -185,10 +185,13 @@ function dsp() {
   };
   for (const k in BANKS) BANKS[k].l = BANKS[k].h.map(Math.log2);
   /* THE SAMPLER (Build 73, Zac 12-22: "a vocal that is like chopped into pieces and the arpeggiator is sampling from different sections of the sample … something with
-     grit and texture and character"). SMP holds the recordings (js/samples.js: all of them our own, worked out by our own models), each at a handful of pitches: the nearest one is
+     grit and texture and character"). SMP holds the recordings (js/samples.js: our own, worked out by our own models · js/recordings.js: real instruments), each at a handful of pitches: the nearest one is
      played, a little faster or slower, so it lands exactly on the note. A recording cut into pieces (a sung line) has a row of pieces at every pitch, and the note says which it wants:
      ev.cut = [piece, backwards 0/1, where in it to begin 0..1, octaves up or down]. Backwards, a piece is timed to arrive at its own beginning just as the note ends. */
   const SMP = {};
+  /* (Build 79) RECORDINGS BY LOUDNESS, as a sampled piano has them: a zone is [the note, its takes, and if it has any softer layers [[the hardest velocity it answers, its takes], … softest first]]. The takes are for
+     everything harder than those. Layers are cut level with each other: the velocity sets how loud, the layer only which strike. A zone without layers plays its takes at any velocity, as it always did */
+  const takesOf = (z, v) => { if (z[2]) for (const q of z[2]) if (v <= q[0]) return q[1]; return z[1] };
   const UQ = [1.93185, 1.41421, .51764];   // six poles, flat up to the corner (the bass under an arp)
   class Voice {
     constructor(ev, sr) {
@@ -201,6 +204,7 @@ function dsp() {
       this.t0 = ev.t; this.sp = (ev.midi || 60) * .618034 % 1; this.sg = 1; this.sq = 0;   // (THE SLOW LIFE) the note's place on the one clock, and its own point in the cycles
       const p = clamp(ev.pan, -1, 1); this.pl = Math.cos((p + 1) * Math.PI / 4); this.pr = Math.sin((p + 1) * Math.PI / 4);
       this.osc = [];
+      this.kd = null; this.kp = 0; this.kn = 0; this.ks = 0; this.kv = 0;   // (Build 79) THE KEY COMING BACK UP: its recording, where it begins, its length, its speed, its level
       for (const o of P.o) {
         if (!Array.isArray(o)) this.osc.push(mkO(o.t, o.lv, o.det || 0, o.w, 0, o.mul || 1, o.ratio, o.i0, o.i1, o.fall, o.ae, o.am, o.ks, o.raw, 0, this.pl, this.pr));
         if (!Array.isArray(o)) { const q = this.osc[this.osc.length - 1]; q.sm = o.sm || null; q.si = o.si || null; q.sw = o.sw || null; this.sq += q.lv * q.lv }
@@ -216,6 +220,7 @@ function dsp() {
       for (const o of this.osc) if (o.type === 'fm') { o.ie = 1; o.ik = Math.exp(-1 / (Math.max(.001, o.fall) * sr)) }   // an FM index falls from i0 to i1: kept as a running value
       for (const o of this.osc) { if (o.am) o.amp = rnd() * TAU; if (o.type === 'ks') this.ksInit(o, ev.f, sr); if (o.type === 'pno') this.pnInit(o, ev.f, ev.vel || .8, sr); if (o.type === 'smp') this.smpInit(o, ev, sr); if (o.type === 'bank') { this.bankInit(o); this.bank = 1 } }   // (Build 65) a breathing partial starts from its own point · a string is plucked
       this.gi = 0; this.gh = 0;   // (Build 65) grit: the held sample
+      for (const o of this.osc) if (o.type === 'smp' && o.zb && SMP[o.ks].u) { const u = SMP[o.ks].u; this.kd = o.zb; this.kp = u[0]; this.kn = u[1] - 2; this.ks = SMP[o.ks].sr / sr; this.kv = u[2] * o.lv / 32768 }
       this.fs = [0, 0, 0, 0]; this.G = 0; this.k = 0; this.ft = P.f ? P.f[0] : '';
       this.noise = (P.n || []).map(n => { const w = Math.tan(Math.PI * clamp(n[0], 30, sr * .45) / sr), k = 1 / n[1], a1 = 1 / (1 + w * (w + k)), a2 = w * a1;   // (Build 68) a noise band never moves: its filter is worked out once here (it was worked out again every 16 samples, to the same numbers)
         return {hz: n[0], q: n[1], lv: n[2] * Math.sqrt(sr / 48000), a: n[3], d: n[4], post: n[5], pre: n[6], ic1: 0, ic2: 0, dv: 1, dk: n[4] ? Math.exp(-1 / (n[4] * sr)) : 1, a1, a2, a3: w * a2, k, sm: n[7] || null, g: 1} });
@@ -268,7 +273,7 @@ function dsp() {
         A.push([m / Math.sqrt(c), Math.exp(-6.9 / (T * .42 * sr)), 0, a * g * .74, 0, 0]); A.push([m * Math.sqrt(c), Math.exp(-6.9 / (T * 1.5 * sr)), 0, a * g * .3, 0, 0]) }
       o.pa = A; o.pi = 0; o.pk = 0 }
     smpInit(o, ev, sr) { const S = SMP[o.ks]; o.zb = null; if (!S) return; const c = ev.cut || null, up = c && c[3] ? Math.pow(2, c[3]) : 1, m = 69 + 12 * Math.log2(ev.f * o.mul / 440); let z = S.z[0]; for (const q of S.z) if (Math.abs(q[0] - m) < Math.abs(z[0] - m)) z = q;
-      const n = z[1].length, r = z[1][(((c ? c[0] : 0) + (o.w || 0)) % n + n) % n], len = r[1]; o.zb = S.d; o.z0 = r[0]; o.z1 = r[0] + (r[2] || len - 1); o.zl = r[3] || 0; o.zg = r[4] || 1; o.zr = S.sr / (440 * Math.pow(2, (z[0] - 69) / 12)) * up; o.zo = 0;
+      const tk = takesOf(z, ev.va === undefined ? ev.vel : ev.va), n = tk.length, r = tk[(((c ? c[0] : 0) + (o.w || 0)) % n + n) % n], len = r[1]; o.zb = S.d; o.z0 = r[0]; o.z1 = r[0] + (r[2] || len - 1); o.zl = r[3] || 0; o.zg = r[4] || 1; o.zr = S.sr / (440 * Math.pow(2, (z[0] - 69) / 12)) * up; o.zo = 0;
       const skip = (c ? c[2] || 0 : 0) * len; if (c && c[1]) { o.zd = -1; o.zp = Math.min(o.z0 + len - 2, o.z0 + Math.max(.06 * S.sr, (ev.off - ev.t) * ev.f * o.mul * o.zr)) } else { o.zd = 1; o.zp = o.z0 + skip;
         /* a string is loudest where it is plucked: a cut begun further in, or an octave up, came 4 to 9 dB under the others. What its first .2 s has lost is measured on the recording and three quarters of it given back (never more than 9 dB) */
         if (skip || up !== 1) { const w = ev.f * o.mul * o.zr * .2, e = (at, n) => { const h = Math.max(1, n / 256); let q = 0, k = 0; for (let x = at; x < at + n && x < o.z1; x += h) { const v = S.d[x | 0]; q += v * v; k++ } return k ? q / k : 0 }, e0 = e(o.z0, w / up), e1 = e(o.zp, w); if (e1 > 0 && e0 > e1) o.zg *= Math.min(2.8, Math.pow(e0 / e1, .375)) } }
@@ -444,6 +449,9 @@ function dsp() {
         if (bite && bv > 1e-9) for (let j = 0; j < m; j++) { AE[j] *= 1 + bite * bv; bv *= bk }
         if (this.bank) for (let j = 0; j < m; j++) { const sd = SI[j] * Math.SQRT1_2, a = AE[j], y = YM[j]; L[i + j] += (y * pl + sd) * a; R[i + j] += (y * pr - sd) * a }
         else for (let j = 0; j < m; j++) { const y = YM[j] * AE[j]; L[i + j] += y * pl; R[i + j] += y * pr }
+        /* (Build 79) a recorded piano's key coming back up, once, from the moment the note is let go (u in js/recordings.js): under the note, past its filter and envelope, and never louder than a
+           note already gone allows (a tail cut to nothing ends with it, no click) */
+        if (this.kd && n + m > off) for (let j = Math.max(0, off - n); j < m; j++) { const q = (n + j - off) * this.ks; if (q >= this.kn) { this.kd = null; break } const p = this.kp + (q | 0), u = q - (q | 0), b = this.kd, y = (b[p] + (b[p + 1] - b[p]) * u) * this.kv * Math.min(lv * fade, 40 * AE[j]); L[i + j] += y * pl; R[i + j] += y * pr }
         if (dead) { this.done = true; return }
         i += seg; n += seg;
         fs[0] = s0; fs[1] = s1; fs[2] = s2; fs[3] = s3;
