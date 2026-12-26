@@ -3845,6 +3845,12 @@ function dial(x, y, r, v10, name, on, shown, mode, cmp) { const a0 = Math.PI * .
   hi.uline(x, y, x + Math.cos(av) * (r - 2), y + Math.sin(av) * (r - 2), WHITE);
   const dn = cmp ? 4.2 : 6.5, dv = cmp ? 11.6 : 16.5, ts = cmp ? {align: 'c', sc: .6, track: hi.scOf(.6) > .6 ? .2 : .55 /* (Build 67 audit) closer letters where they are drawn larger: SUSTAIN and VIBRATO stay inside their frame */} : {align: 'c'};   // (Build 66) compact: two rows of dials on one page
   hi.text(name, x, y + r + dn, TX(on ? WHITE : LIGHT, ts)); hi.text(shown != null ? String(shown) : String(v10), x, y + r + dv, TX(on && S.editing ? EMB : WHITE, ts)) }   // (Build 62) name and value one style
+/* (Build 79) a dial moved by EVOLUTION glides to where the sound is, about a twentieth of a second behind it; at once when it is let go or taken in hand */
+const GLIDES = {}; function dialGlide(id, to, snap) { const t = performance.now(), g = GLIDES[id]; if (snap || !g || t - g.t > 400) { GLIDES[id] = {v: to, t}; return to } g.v += (to - g.v) * (1 - Math.exp(-(t - g.t) / 50)); g.t = t; return g.v }
+/* (Build 79, Zac 12-26: EVOLUTION must stand out from the other seven) no needle: a planet, and its orange moon on the dial's own arc, where the value is */
+function evoKnob(x, y, r, v, on) { const a0 = Math.PI * .75, a1 = a0 + Math.PI * 1.5, av = a0 + (a1 - a0) * v / 100, ts = {align: 'c', sc: .6, track: hi.scOf(.6) > .6 ? .2 : .55};
+  const R = r * .56, bw = Math.sqrt(R * R - (R * .42) ** 2) - .4; hi.ucirc(x, y, r, HD, 255, a0, a1); if (v) hi.ucirc(x, y, r, EMB, 255, a0, av); hi.ucirc(x, y, R, v ? HL : HG); for (const d of [-1, 1]) hi.uline(x - bw, y + d * R * .42, x + bw, y + d * R * .42, HD); hi.udisc(x + Math.cos(av) * r, y + Math.sin(av) * r, 1.9, v ? EMB : HG);
+  hi.text('EVOLUTION', x, y + r + 4.2, TX(on ? WHITE : LIGHT, ts)); hi.text(v ? v + '%' : 'OFF', x, y + r + 11.6, TX(on && S.editing ? EMB : WHITE, ts)) }
 /* small hairline pictures of the three worlds */
 /* the dodecahedron's twenty corners and thirty edges (the LEAD icon, Build 62) */
 const DODECA_V = (() => { const f = (1 + Math.sqrt(5)) / 2, g = 1 / f, v = []; for (const x of [-1, 1]) for (const y of [-1, 1]) for (const z of [-1, 1]) v.push([x, y, z]);
@@ -4094,10 +4100,13 @@ function pgSound(L) {   // (Build 62, the menu law · 06-Sound)
 /* EFFECTS (Build 69): the six kinds as tabs (the one shown orange, a kind with something on white); its dials as on SOUND; under them A B X Y and the punch each plays */
 function pgEffects() { const C = FXC[S.fxCat], fd = S.field, n = C.d.length + 1, R0 = btnR();
   FXC.forEach((c, i) => { const [rx, ry, rw, rh] = fxTabR(i), x = PX + rx, y = PY + ry, sel = i === S.fxCat; if (sel) hi.rect(x, y, rw, rh, TINT); hi.frame(x, y, rw, rh, sel ? EMB : HD); hi.text(c.n, x + rw / 2, y + rh / 2 - 1.9, {c: sel ? EMB : fxCatOn(i) ? WHITE : MID, sc: .55, track: .4, align: 'c'}) });
-  { const [x, y, r] = fxXY(0), v = au.evo[C.u]; dial(PX + x, PY + y, r, v / 10, 'EVOLUTION', fd === 1, v ? v + '%' : 'OFF', '', true) }
+  { const [x, y, r] = fxXY(0), v = au.evo[C.u]; evoKnob(PX + x, PY + y, r, v, fd === 1) }
   C.d.forEach((id, i) => { const p = i + 1, [x0, y0, r] = fxXY(p), x = PX + x0, y = PY + y0, on = fd === p + 1, L = FX_LV[id], mx = fxMax(id), v = L ? fxToDial(id, au.wets[id]) : au.fxp[id], v10 = q => !L ? q / mx * 10 : L.bi ? (q + 100) / 20 : q / 10, h = au.fxHeard(id);
-    if (L) dial(x, y, r, v10(v), L.name, on, fxTxt(L, v), L.bi ? 'bi' : '', true); else dial(x, y, r, v10(v), FXD[id].n, on, fxdTxt(id, v), AU.FXP_DEF[id] * 2 === mx ? 'detent' : '', true);
-    if (h !== null) { const a0 = Math.PI * .75, k = q => a0 + Math.PI * .15 * Math.max(0, Math.min(10, v10(q))), A1 = k(h), A0 = k(v); if (Math.abs(A1 - A0) > .02) hi.ucirc(x, y, r + 2, WHITE, 150, Math.min(A0, A1), Math.max(A0, A1)); hi.udisc(x + Math.cos(A1) * (r + 2), y + Math.sin(A1) * (r + 2), 1.2, WHITE) } });   // (Build 76) where EVOLUTION (or a punch) has it now, as it is heard
+    const mine = on && S.editing, set = v10(v), now = h === null ? set : Math.max(0, Math.min(10, v10(h))), live = dialGlide(id, now, h === null || mine), nd = mine ? set : live, bi = L ? L.bi ? 'bi' : '' : AU.FXP_DEF[id] * 2 === mx ? 'detent' : '';
+    dial(x, y, r, nd, L ? L.name : FXD[id].n, on, L ? fxTxt(L, v) : fxdTxt(id, v), bi, true);
+    /* (Build 79, Zac 12-26: the dials themselves move with EVOLUTION) the needle and its arc are where the sound is now; the white mark and the number are where you set it. The dial in your hand
+       stays in your hand: its needle is your setting, and the white mark goes where the sound goes */
+    if (h !== null && Math.abs(live - set) > .12) { const q = Math.PI * (.75 + .15 * (mine ? live : set)); hi.udisc(x + Math.cos(q) * (r + 2), y + Math.sin(q) * (r + 2), 1.2, WHITE) } });
   hi.uline(PX + 6.5, PY + 104, PX + PW - 6.5, PY + 104, HAIR); hi.text('PUNCH', PC, PY + 107.5, {c: LIGHT, sc: .61, track: .65, align: 'c'});
   /* (Build 70) the eight punch buttons, two rows: the button on the left of its box, its punch beside it (white: a punch of the kind shown) */
   PUNCHKEYS.forEach((k, i) => { const [bx, by, bw, bh] = FX_PUNCH[i].box(), x = PX + bx, y = PY + by, cx = x + bw / 2, gy = y + 6.5, f = S.punchMap[k], on = fd === n + 1 + i, nm = PUNCH_NAME[f] || '--', lc = C.pk.includes(f) ? WHITE : LIGHT;
