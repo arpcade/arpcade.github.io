@@ -5,6 +5,9 @@ const ROOT = path.join(__dirname, '..'), rd = f => fs.readFileSync(path.join(ROO
 let bad = 0; const say = (ok, good, wrong) => { if (!ok) bad++; console.log(ok ? 'ok ' + good : 'FAIL ' + wrong) };
 const walk = (d, out = []) => { if (!has(d)) return out; for (const n of fs.readdirSync(path.join(ROOT, d))) { const p = d + '/' + n, st = fs.statSync(path.join(ROOT, p)); if (st.isDirectory()) { if (!/^(build|out|\.git|\.gradle|DerivedData|xcuserdata)$/.test(n)) walk(p, out) } else out.push(p) } return out };
 
+/* every script parses (a dropped bracket in js/main.js once passed every check here) */
+{ const broken = walk('js').filter(f => f.endsWith('.js')).filter(f => { try { new vm.Script(rd(f)); return false } catch (e) { return true } }); say(!broken.length, 'every script in js/ parses', 'does not parse: ' + broken.join(', ')) }
+
 /* the offline list (sw.js FILES): the installed apps and an offline visit get exactly these files */
 const sw = rd('sw.js'); let parses = true; try { new vm.Script(sw) } catch (e) { parses = String(e) }
 say(parses === true, 'sw.js parses', 'sw.js does not parse: ' + parses);
