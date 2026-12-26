@@ -41,7 +41,7 @@ const codeOf = key => key === ' ' ? 'Space' : /^[0-9]$/.test(key) ? 'Digit' + ke
 const key = async (type, k) => { const key = KEY[k] || k; await cmd('Input.dispatchKeyEvent', {type, key, code: codeOf(key), text: type === 'keyDown' && key.length === 1 ? key : undefined}) };
 for (const st of plan) {
   if (st.offline !== undefined) { await cmd('Network.enable'); await cmd('Network.emulateNetworkConditions', {offline: st.offline, latency: 0, downloadThroughput: -1, uploadThroughput: -1}) }
-  if (st.reload) { await cmd('Page.reload', {ignoreCache: false}); await sleep(1500) }
+  if (st.reload) { await cmd('Page.reload', {ignoreCache: false}); await sleep(1500); await cmd('HeapProfiler.collectGarbage') }   // (Build 78: the page left behind gives its renders' memory back now, not when the tab next tidies up)
   if (st.click) { const r = await cmd('Runtime.evaluate', {expression: `(()=>{const b=document.querySelector(${JSON.stringify(st.click)}).getBoundingClientRect();return [b.left+b.width/2,b.top+b.height/2]})()`, returnByValue: true});
     const [x, y] = r.result.result.value; await cmd('Input.dispatchMouseEvent', {type: 'mousePressed', x, y, button: 'left', clickCount: 1}); await sleep(st.hold_ms || 80); await cmd('Input.dispatchMouseEvent', {type: 'mouseReleased', x, y, button: 'left', clickCount: 1}) }
   /* a real finger: {touch: "<selector>"} taps the middle of an element; {touch: "#hi", gx, gy} taps that point of the 320x240 game screen */

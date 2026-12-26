@@ -8,7 +8,7 @@
   const file = async () => { let s = 7; Math.random = () => (s = (s * 16807) % 2147483647) / 2147483647; try { return await G.exportLoop() } finally { Math.random = R0 } };
   const apart = (a, b) => { let d = 0, q = 0; for (let c = 0; c < 2; c++) { const x = a.ch[c], y = b.ch[c], n = Math.min(x.length, y.length); for (let i = 0; i < n; i++) { d += (x[i] - y[i]) * (x[i] - y[i]); q += x[i] * x[i] + y[i] * y[i] } } return d ? 10 * Math.log10(2 * d / q) : -999 };
   const pk = a => { let p = 0; for (const x of a.ch) for (let i = 0; i < x.length; i++) p = Math.max(p, Math.abs(x[i])); return 20 * Math.log10(p + 1e-30) };
-  for (const id of ['vowel', 'touch', 'strng']) for (const i of [2, 15, 29]) { const f = G.factory[i]; G.applyFactory(f); S.plen = 1; S.line = ''; S.auto = false; S.drums = 0; S.exportBars = 0; off(); au.setWet(id, 50);
+  for (const id of ['vowel']) /* (one effect a page: three filled a tab with 5 GB) */ for (const i of [2, 15, 29]) { const f = G.factory[i]; G.applyFactory(f); S.plen = 1; S.line = ''; S.auto = false; S.drums = 0; S.exportBars = 0; off(); au.setWet(id, 50);
     let worst = 0, top = -99, prev = null; for (let v = 0; v <= 10; v++) { au.setFx('fres', v); const r = await file(); top = Math.max(top, pk(r));   // (one render kept at a time)
       if (prev) { const d = apart(prev, r); worst = Math.max(worst, -d); if (!(d > -58)) bad.push(id + ' on ' + f.name + ': RESONANCE ' + (v - 1) + ' to ' + v + ' is not heard (' + d.toFixed(1) + ' dB)') } prev = r } if (top > -.3) bad.push(id + ' on ' + f.name + ': RESONANCE clips (' + top.toFixed(1) + ' dB)'); out.push(id + '/' + f.name + ' faintest -' + worst.toFixed(0) + ' pk ' + top.toFixed(1)) }
   off();

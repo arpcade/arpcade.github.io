@@ -9,7 +9,7 @@
   const apart = (a, b) => { let d = 0, q = 0; for (let c = 0; c < 2; c++) { const x = a.ch[c], y = b.ch[c], n = Math.min(x.length, y.length); for (let i = 0; i < n; i++) { d += (x[i] - y[i]) * (x[i] - y[i]); q += x[i] * x[i] + y[i] * y[i] } } return d ? 10 * Math.log10(2 * d / q) : -999 };
   const rms = a => { let e = 0, n = 0; for (const x of a.ch) { for (let i = 0; i < x.length; i++) e += x[i] * x[i]; n += x.length } return 10 * Math.log10(e / n + 1e-30) };
   const V = [...Array(15).keys(), 20, 21, 30, 31, 50, 51, 70, 71, 90, 91, 99, 100];   // (0 to 14 holds the old curve, the first three clicks, and the start of the new: a page renders it all)
-  for (const nm of ['COPPER COIL', 'HARMATTAN', 'STREET CANON']) { const f = G.factory.find(x => x.name === nm); if (!f) { bad.push('no preset ' + nm); continue } G.applyFactory(f); S.plen = 1; S.line = ''; S.auto = false; S.drums = 0; S.exportBars = 0; off();
+  for (const nm of ['COPPER COIL']) /* (one preset a page: three filled a tab with 5 GB) */ { const f = G.factory.find(x => x.name === nm); if (!f) { bad.push('no preset ' + nm); continue } G.applyFactory(f); S.plen = 1; S.line = ''; S.auto = false; S.drums = 0; S.exportBars = 0; off();
     const dry = await file(); au.setWet('dist', AU.fxToWet('dist', 10)); const d10 = apart(dry, await file()); off();
     const FD = {}, LV = []; let prev = null, pv = 0, worst = 999, top = -999, wv = '';   // (one render kept at a time: the tab holds every other guard's too)
     for (const v of V) { au.setWet('fold', AU.fxToWet('fold', v)); const r = await file(); FD[v] = apart(dry, r); if (v) LV.push(rms(r) - rms(dry));

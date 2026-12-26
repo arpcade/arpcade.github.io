@@ -1,4 +1,4 @@
-(async () => { /* (Build 78) A BEAT SWUNG AT 75% LOSES NO HIT WHEN A SAVE AT ANOTHER TEMPO IS LOADED: in eighths the off-beat hat then stands a whole sixteenth late, just where the clock takes drums back to plan them again at the new
+(async () => { /* OWN PAGE */ /* (Build 78) A BEAT SWUNG AT 75% LOSES NO HIT WHEN A SAVE AT ANOTHER TEMPO IS LOADED: in eighths the off-beat hat then stands a whole sixteenth late, just where the clock takes drums back to plan them again at the new
      tempo: it was taken and not planned again (3 hats in 14 loads). One hat between every two kicks, never none, never two, at 66% and at 75% */
   const G = ARP.game, S = G.S, au = G.au, AP = ARP.audio.Audio.prototype, w = ms => new Promise(r => setTimeout(r, ms)), tap = k => { G.press(k); G.release(k) }, d0 = AP.drum; let L = [], keep = null, bad = 0, seen = 0;
   AP.drum = function (t, k) { if (this === au) L.push([t, k]); return d0.apply(this, arguments) }; const c0 = AP.cutDrumsFrom; let cuts = 0; if (c0) AP.cutDrumsFrom = function (t) { const n = L.length, dl = this.dLag || 0; L = L.filter(x => x[0] - dl < t); if (L.length < n) cuts++; return c0.apply(this, arguments) };

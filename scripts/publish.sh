@@ -54,12 +54,15 @@ gate monkey "file://$PWD/index.html?skipintro" 600 1000 tests/monkey.json 300000
 node tests/audit.mjs > $T/audit.log 2>&1 && grep -o "^audit ok.*" $T/audit.log | sed "s/^/  ok  /" || { cat $T/audit.log; echo "audit gate failed — log: $T/audit.log"; exit 1; }
 # the sound audit: all 99 sounds a player can pick (33 an engine, each as the game plays it: its LAB patch, MONO / POLY, its own octave) through
 # all 12 effects (30/60/100%) and 11 stacks — no clipping, no NaN, no silence, no level jump over 5 dB, no tail that grows.
-# (Build 67 audit) 51 renders a sound, each loading the synth engine into its own audio thread: one browser takes 11 sounds (561 renders, no more
-# than it ever did), so nine browsers, three at a time — an engine's three thirds side by side. Each is a gate like any other.
-for E in 0 1 2; do pids=()
-  for P in 0-10 11-21 22-32; do ( gate sound-$E-$P "file://$PWD/index.html?skipintro&engine=$E&slots=$P" 600 1000 tests/fx_audit.json 600000 ) > $T/sound-$E-$P.out 2>&1 & pids+=($!); sleep 2; done
-  bad=0; for p in $pids; do wait $p || bad=1; done; cat $T/sound-$E-0-10.out $T/sound-$E-11-21.out $T/sound-$E-22-32.out
-  [ $bad = 0 ] || { echo "sound audit failed (engine $E)"; exit 1; }; done
+# (Build 67 audit) 51 renders a sound, each loading the synth engine into its own audio thread: one browser takes 11 sounds, so nine browsers.
+# Each is a gate like any other.
+# (Build 78, after the 12-25 crash) a page keeps every finished render's audio memory until it closes (about 25 MB each): three browsers of 561 filled the Mac.
+# The plan takes a fresh page every 2 sounds, and no more than two browsers run side by side.
+shard() { gate sound-$1-$2 "file://$PWD/index.html?skipintro&engine=$1&slots=$2" 600 1000 tests/fx_audit.json 900000 }
+ALL=(); for E in 0 1 2; do for P in 0-10 11-21 22-32; do ALL+=($E:$P); done; done
+bad=0; for A B in $ALL; do ( shard ${A%:*} ${A#*:} ) > $T/sound-a.out 2>&1 & pa=$!; pb=; if [ -n "$B" ]; then sleep 2; ( shard ${B%:*} ${B#*:} ) > $T/sound-b.out 2>&1 & pb=$!; fi
+  wait $pa || bad=1; cat $T/sound-a.out; if [ -n "$pb" ]; then wait $pb || bad=1; cat $T/sound-b.out; fi
+  [ $bad = 0 ] || { echo "sound audit failed"; exit 1; }; done
 # the quality gate (2.36): SPEED (worst case ≥ 8x real time), PHONE (2.41: every one of the 33 basses speaks on a small speaker), DRUMLOW (2.41: no sub build-up on the drums)
 gate quality "file://$PWD/index.html?skipintro" 600 1000 tests/quality_gate.json 600000
 # the levels gate (Build 67 audit: the quality gate's level checks, now over all 33 sounds of an engine, one engine a browser): RANGE (every sound even
