@@ -102,6 +102,8 @@ Audio.prototype.heard = function () { const ac = this.ac; if (!ac) return this.n
 /* (Build 66) ARCADE's miss: the instrument's voices drop to a whisper (15 ms) and come back (10 ms); echoes, reverb and the drums are not touched */
 Audio.prototype.arcDuck = function (on) { const ac = this.ac, b = this.voiceBus; if (!ac || !b) return; const t = ac.currentTime, p = b.gain; holdAt(p, t); p.setTargetAtTime(on ? .1 : 1, t, on ? .004 : .003) };   // (Build 67 audit) held the house way, at the audio thread's own value, and eased from there (95 % of the way in 12 ms down, 9 ms back): taken back in the middle of the duck it cannot step
 Audio.prototype.pathDelay = function () { const sr = this.ac ? this.ac.sampleRate : 48000; return (this.glueNode ? 0 : .006) + (this.limOn ? Math.max(16, Math.round(sr * .002)) / sr : .006) };
+/* (Build 78) the sound clock and the wall at one moment: from what is coming out of the speaker when the browser can say (exact to a sample), else the clock as it stands */
+Audio.prototype.clockPair = function () { const ac = this.ac; try { const ts = ac && ac.state === 'running' && ac.getOutputTimestamp ? ac.getOutputTimestamp() : null; if (ts && ts.contextTime > 0 && ts.performanceTime > 0) return [ts.contextTime, ts.performanceTime] } catch (e) {} return [this.now(), performance.now()] };
 Audio.prototype.now = function () { return this.ac ? this.ac.currentTime : performance.now() / 1000 };
 
 /* (Build 72, Zac 12-21: in and out of every effect "no crunch, stutter or awkward phase in between") AN ECHO'S LINE THAT CHANGES ITS TIME WITHOUT BENDING. A line's
