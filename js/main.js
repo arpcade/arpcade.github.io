@@ -907,6 +907,7 @@ function roll(rnd, force) { artOpen = true; rnd = rnd || Math.random; hearDone()
     if (ci < NF && ci === lastRecipe && cards > 1) { if (deck.length) { const j = Math.floor(rnd() * deck.length); [ci, deck[j]] = [deck[j], ci] } else { lastCard = ci; return roll(rnd) } } }   // (Build 67 audit) never the preset you are on — the one an open or a LOAD put there is still in the deck: it goes back in for later (1 press in 36 used to deal it, and nothing changed)
   lastCard = ci; let f;
   if (ci < NF) { f = FACTORY[ci]; lastRecipe = ci; S.facSel = ci; facView(); /* (Build 67 audit) PRESETS › FACTORY opens on the preset that was dealt, as it does on the one an open loads */ applyFactory(f) } else { let k = ci - NF, e = 0; while (k >= TESTS[e].length) { k -= TESTS[e].length; e++ } f = TESTS[e][k]; lastRecipe = -1; applyShowcase(f) }
+  if (S.auto) { S.auto = false; lastRecipe = -1 }   // (Zac 12-16: a roll is always ONE chord) a preset kept with AUTO on (BACK BOOTH) is dealt holding its first chord; loaded from PRESETS it steps them
   A.log && A.log('roll', {preset: f.name, test: !!f.test, key: S.key, mode: S.mode, bpm: S.bpm, engine: S.engine, sound: S.sound[S.engine]});
   if (!S.playing) preview(); saveSettings();
   return {recipe: f.name, test: !!f.test, engine: S.engine, sound: S.sound[S.engine], cx: S.cx, bpm: S.bpm, prog: S.progIdx, fx: f.fx.map(([id]) => [id, au.wets[id]])} }
