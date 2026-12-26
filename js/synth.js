@@ -701,7 +701,7 @@ function dsp() {
      WAVEFOLD: a smooth sine folder. 'drive' 0..1 glides, so turning the dial never clicks. */
   const lch = x => { const a = Math.abs(x); return a > 15 ? a - Math.LN2 : Math.log(Math.cosh(x)) };   // log cosh: the anti-derivative of tanh
   class ArpDrive extends AudioWorkletProcessor {
-    static get parameterDescriptors() { return [{name: 'drive', defaultValue: 0, minValue: 0, maxValue: 1, automationRate: 'k-rate'}, {name: 'tone', defaultValue: 1, minValue: .1, maxValue: 4, automationRate: 'k-rate'}] }   // (Build 69) tone: DRIVE's TONE, x the corner (1 = as designed)
+    static get parameterDescriptors() { return [{name: 'drive', defaultValue: 0, minValue: 0, maxValue: 5, automationRate: 'k-rate'} /* (Build 78) past 1: WAVEFOLD only */, {name: 'tone', defaultValue: 1, minValue: .1, maxValue: 4, automationRate: 'k-rate'}] }   // (Build 69) tone: DRIVE's TONE, x the corner (1 = as designed)
     constructor(opt) { super(); const po = (opt && opt.processorOptions) || {}; this.end = po.endFrame || 0; this.fold = !!po.fold; this.d = 0;
       this.st = [{x: 0, h: 0, l: 0, dc: 0, dx: 0, t: 0, pi: 0, po: 0}, {x: 0, h: 0, l: 0, dc: 0, dx: 0, t: 0, pi: 0, po: 0}] }   // (Build 72) t: TONE's split, the body under 600 Hz
     shape(c, x) {   // one sample through the curve (ADAA): (F(x) - F(previous x)) / step, or the curve itself when the step is tiny
@@ -716,7 +716,7 @@ function dsp() {
          the corner after the curve (all TONE did before) sits above almost everything it plays. Above 5 that corner now opens only half again (it went past
          hearing, so 8, 9 and 10 sounded the same). At 5 nothing is tilted: the sound as it was */
       const tn = P.tone[0], tau = Math.log2(tn) / 2, gH = Math.pow(2, 1.5 * tau), gL = Math.pow(2, (tau < 0 ? -.75 : -.5) * tau), tc = 1 - Math.exp(-TAU * 600 / sr), ag = 1 - Math.exp(-1 / (.03 * sr));
-      const lc = 1 - Math.exp(-TAU * Math.min(.45 * sr, (9000 - 4500 * this.d) * (tau > 0 ? Math.pow(tn, .3) : tn)) / sr);   // the tone's corner follows the drive (which glides): once a block
+      const lc = 1 - Math.exp(-TAU * Math.min(.45 * sr, (9000 - 4500 * Math.min(1, this.d)) * (tau > 0 ? Math.pow(tn, .3) : tn)) / sr);   // the tone's corner follows the drive (which glides): once a block
       for (let ch = 0; ch < 2; ch++) { const o = out[ch] || out[0], x0 = inp && (inp[ch] || inp[0]), c = this.st[ch]; let d = this.d;
         for (let i = 0; i < N; i++) { d += (P.drive[0] - d) * .002 * (48000 / sr); const pre = this.fold ? .6 + d * 2.4 : 1 + d * 9;
           let x = x0 ? x0[i] : 0; if (!this.fold) { c.h += (x - c.h) * hc; x -= c.h }   // the rumble cut (DISTORT)
