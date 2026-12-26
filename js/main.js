@@ -3312,9 +3312,9 @@ document.querySelectorAll('[data-k]').forEach(b => { gameTouch(b);
 });
 { const st = document.getElementById('stick'), cap = document.getElementById('stick-cap'); if (st) { gameTouch(st); let id = null, x0 = 0, y0 = 0, R = 1;
   st.addEventListener('pointerdown', e => { if (e.pointerType === 'mouse' && e.button !== 0) return; e.preventDefault(); try { st.setPointerCapture(e.pointerId) } catch (x) {} au.unlock(); const b = st.getBoundingClientRect(); id = e.pointerId; x0 = e.clientX; y0 = e.clientY; R = Math.max(18, b.width * .55); mstick = [0, 0] });
-  st.addEventListener('pointermove', e => { if (e.pointerId !== id || !mstick) return; let x = (e.clientX - x0) / R, y = (e.clientY - y0) / R; const h = Math.hypot(x, y); if (h > 1) { x /= h; y /= h } mstick = [x, y]; if (cap) cap.style.transform = 'translate(' + (x * 38).toFixed(1) + 'px,' + (y * 38).toFixed(1) + 'px)' });
+  st.addEventListener('pointermove', e => { if (e.pointerId !== id || !mstick) return; let x = (e.clientX - x0) / R, y = (e.clientY - y0) / R; { const b = document.body.classList; if (b.contains('turn')) [x, y] = b.contains('turnU') ? [-x, -y] : b.contains('turnR') ? [y, -x] : [-y, x] }   /* the page turned with the phone: up stays up for the player */ const h = Math.hypot(x, y); if (h > 1) { x /= h; y /= h } mstick = [x, y]; if (cap) cap.style.transform = 'translate(' + (x * 38).toFixed(1) + 'px,' + (y * 38).toFixed(1) + 'px)' });
   const end = e => { if (e.pointerId === id) { id = null; stickUp() } }; for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) st.addEventListener(ev, end) } }
-addEventListener('pointerdown', e => { if (e.pointerType === 'mouse') keyNames(true) }, true); keyNames(true);
+addEventListener('pointerdown', e => { if (e.pointerType === 'mouse') keyNames(true); else if (e.pointerType === 'touch') keyNames(false) }, true); keyNames(true);   // (a finger: the letters; the mouse or a key: the keys)
 const hear = document.getElementById('hear');
 if (hear) hear.addEventListener('click', () => { au.unlock(); hear.classList.add('on'); hear.querySelector('span').textContent = 'Sound on';
   if (S.screen === 'boot') { if (S.boot.phase === 'wait') startIntro() } else if (!S.playing) play(true) });
