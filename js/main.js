@@ -1239,13 +1239,13 @@ const figSteps = (fig, L, pb) => { const mul = R.RATES[S.rate].mul; return fig ?
 function cxBar(id, n, P, ln, L, ph, rest, h, fig) { const pb = barSteps(L), b0 = n - n % pb, lk = ph && !drf(),
     key = [id, b0, S.cx, h, S.machSeed, P.join(), S.pattern, S.rate, S.chance, S.chLock ? 1 : 0, drf(), S.plen, S.engine, mst.key, S.was, S.wasD, fig ? 1 : 0, S.kb78].join('|');
   if (cxMemo.k === key) return cxMemo;
-  const keep = JSON.stringify(mst), wr = [], no = [];
+  const keep = JSON.stringify(mst), wr = [], no = [], thin = S.cx < h && !S.chLock;   // (thin: below HOME the bar is shaped as written and CHANCE rests it after, so no other note takes the rested one's place)
   try { for (let t = b0; t < b0 + pb; t++) { const nl = ph ? t % ph : t, pos = nl % ln.n, hd = !rest(pos, nl); no.push(!hd);
-      const o = machStep(id, lk ? nl : t, pos, P, ln.n, hd, q => { const z = ph ? q % ph : q; return !rest(z % ln.n, z) }, lk ? Math.floor(t / ph) : undefined);
-      wr.push(o && hd && (o.notes.length || o.second !== undefined) ? o : null) } }
+      const o = machStep(id, lk ? nl : t, pos, P, ln.n, hd || thin, q => { if (thin) return true; const z = ph ? q % ph : q; return !rest(z % ln.n, z) }, lk ? Math.floor(t / ph) : undefined);
+      wr.push(o && (hd || thin) && (o.notes.length || o.second !== undefined) ? o : null) } }
   finally { const o = JSON.parse(keep); for (const q in mst) delete mst[q]; Object.assign(mst, o) }
   cxMemo.k = key; cxMemo.b0 = b0;
-  cxMemo.out = cxShape(wr, no, pb, L.grid, S.cx, h, barOf(b0, pb, ph), P, figSteps(fig, L, pb)); return cxMemo }
+  cxMemo.out = cxShape(wr, no, pb, L.grid, S.cx, h, barOf(b0, pb, ph), P, figSteps(fig, L, pb)); if (thin) no.forEach((x, p) => { if (x) cxMemo.out[p] = null }); return cxMemo }
 /* (Build 75) something kept before COMPLEXITY reached these machines (no cxv): if it plays one, its COMPLEXITY becomes the machine's HOME — exactly what it
    played then. Asked for once the instrument is up (a save read at start-up is read before the machines exist) */
 function cxSettle() { S.cxLost = false; if (!S.cxOld) return swLow(); S.cxOld = false; octSettle(); const id = dirId(), cx0 = S.cx; S.cxLost = cx0 === 8 && !S.user && !!(R.PATTERNS[S.pattern].motif || R.PATTERNS[S.pattern].rot) || id === 'tangle' && cx0 > 1 && tanMoved(); if (!MM[id] || S.user) { swSettle(); return swLow() } const still = !mst.key, L = lanesNow(), ln = L.lanes[0], P = pool(), PT = R.PATTERNS[S.pattern];
@@ -1954,7 +1954,7 @@ function chance72(ln, own, id) { const ch = S.chance || 0; if (!ch) return noRes
 const hitMemo = new Map();   // (one fresh copy per figure and count, kept: asked anew on every step it cost a whole machine's run)
 function chanceHits(ln, own, id, P) { const n = ln.n; if (!own) return Array(P).fill(ln.hits); const M = MM[id]; if (!M) return null; const L = lanesNow(), pb = barSteps(L), h = S.user ? 0 : cxHome(id, n, pb), figA = figOn(own), shaped = !!h && (S.cx !== h || !!figA);
   if (M.steps && !shaped) return Array(P).fill(M.steps(machState(id, n).r, n));
-  const Pl = pool(), d = drf(), m = Math.max(8, P), k = [id, S.machSeed, n, d, S.engine, S.rate, S.pattern, S.cx, h, figA ? 1 : 0, S.plen, S.kb78, S.line, Pl.join()].join('|'); if (!Pl.length) return null;
+  const Pl = pool(), d = drf(), phl = phraseSteps(L), m = phl && !d ? Math.max(P, Math.floor(phl / n)) : Math.max(8, P), k = [id, S.machSeed, n, d, S.engine, S.rate, S.pattern, S.cx, h, figA ? 1 : 0, S.plen, S.kb78, S.line, Pl.join()].join('|'); if (!Pl.length) return null;
   let e = hitMemo.get(k); if (!e || e.m < m) { const r = {}, T = Math.ceil(m * n / pb) * pb, wr = Array(T).fill(null); M.init(r, S.machSeed, n);   // (one run of the copy serves every count: sixteen passes only where sixteen are asked)
     for (let t = 0; t < T; t++) { const Pk = kbTurn(Pl, t, n, M, r); M.tick(r, t, n, d, true, Pk); const q = M.out(r, t, t % n, Pk, n, d); if (q && (q.notes.length || q.second !== undefined)) wr[t] = q }
     if (shaped) { const fs = figSteps(figAll(figA, L.grid), L, pb), no = Array(pb).fill(false); for (let b = 0; b < T; b += pb) cxShape(wr.slice(b, b + pb), no, pb, L.grid, S.cx, h, barOf(b, pb, phraseSteps(L)), Pl, fs).forEach((x, j) => { wr[b + j] = x ? x.o : null }) }   // (away from HOME: the bar COMPLEXITY really plays, cxShape, as emitStep shapes it — a rest on a note it leaves out was not heard)
@@ -1971,7 +1971,7 @@ function chanceRests(ln, own, id) { const ch = S.chance || 0; if (!ch) return no
     for (const p of R.restOrder(n)) if (p && po.some(b => can(b, p))) (beat(p) ? strong : weak).push(p);
     const order = []; for (const p of weak.concat(strong)) for (const b of po) if (can(b, p)) order.push(b * n + p);
     if (hits && order.length < 10) for (const b of po) if (b && f[b] >= 0) order.push(b * n + f[b]);   // (a pass's first note, last of all)
-    if (hits && order.length < 10 && f[0] >= 0) order.push(f[0]);   // (and where even that is not ten, the very first: a phrase of a few notes with nothing more to rest falls silent at the top, as a trig's chance does at its end)
+    // (never the very first: SELECT always sounds, and a short LENGTH phrase never falls silent)
     const set = new Set(order.slice(0, ch));   // (a pass's first note rests only there: a pass never rests all its hits before that, a single step lit off step 1 too, which never rested at all)
     restMemo.k = k; restMemo.set = set; restMemo.P = P }
   const set = restMemo.set, Q = restMemo.P; return (p, s) => set.has((((Math.floor((s === undefined ? p : s) / n)) % Q + Q) % Q) * n + p) }
@@ -2152,7 +2152,7 @@ function emitStep(n, t0, step, L, P, order, shape, pk, note, event, tAt) { const
     const accent = R.accent(grid, n % grid); let notes, idx, pi = -1;
     let mv = 1, tide = 0, second, hold = false, mgate = 0, mpan, mrat = 0, mcut, kw = false; const did = li === 0 ? dirId() : '';   // (Build 78) kw: an empty step that may carry a lit note the machine leaves out (keyFill)
     if (isM) { const lk = ph && !drf(); let r = machStep(did, lk ? nl : n, pos, P, ln.n, heard, t => { const q = ph ? t % ph : t, p = q % ln.n; return !!((ln.hits[p] || own) && !rest(p, q)) }, lk ? Math.floor(n / ph) : undefined);
-      if (own && cxH && (S.cx !== cxH || figA)) { const q = cxBar(did, n, P, ln, L, ph, rest, cxH, figAll(figA, grid)).out[n - cxMemo.b0];   /* (the lead-ins: the groove's whole figure) */ r = !q || !heard ? null : q.o.fill ? q.o : q.hold ? Object.assign({}, r || q.o, {gate: Math.max((r || q.o).gate || 0, q.hold * (S.gtLock ? 1 : R.GATES[S.gate]))}) : r || q.o }   /* (Build 75) COMPLEXITY away from the machine's HOME: the bar reduced or divided (cxShape) · (Build 78) GATE sets the length of a note held on to the next one kept, as of every other note (below HOME the tie was longer than any GATE, and the whole dial was one sound); a save kept before Build 78 off GATE 5 keeps its full ties (gtLock) until GATE is turned */
+      if (own && cxH && (S.cx !== cxH || figA)) { const q = cxBar(did, n, P, ln, L, ph, rest, cxH, figAll(figA, grid)).out[n - cxMemo.b0];   /* (the lead-ins: the groove's whole figure) */ r = !q || !heard ? null : q.o.fill ? q.o : q.hold ? Object.assign({}, r || q.o, {gate: Math.max((r || q.o).gate || 0, S.gtLock || S.gate === 5 ? q.hold : S.gate < 5 ? q.hold * R.GATES[S.gate] : q.hold + [.85, 2.6, .7][S.engine] * (R.GATES[S.gate] - 1))}) : r || q.o }   /* (Build 75) COMPLEXITY away from the machine's HOME: the bar reduced or divided (cxShape) · (Build 78) GATE sets the length of a note held on to the next one kept, as of every other note (below HOME the tie was longer than any GATE, and the whole dial was one sound); a save kept before Build 78 off GATE 5 keeps its full ties (gtLock) until GATE is turned */
       /* (Build 69) lk: a LOCKED machine on a phrase starts afresh on every phrase line */ if (!r || !heard || (!r.notes.length && r.second === undefined)) { if (heard && ln.user && (S.step78 !== false || (S.ucx || S.cx) !== S.cx)) { notes = [userFill(pk, P)]; idx = idxNear(notes[0], P); pi = pos; mv = .62 } else { kw = !add && heard && keyOn(); if (!add && !kw) return; notes = [] } } else { notes = r.notes; second = r.second;   /* (Build 78) a step you lit where the machine writes no note plays a soft chord tone (userFill): it used to stay silent */
       if (!notes.length) { notes = [second]; second = undefined } idx = r.idx; pi = pos; mv = r.vel; tide = r.tide || 0; hold = !!r.hold; mgate = r.gate || 0; mpan = r.pan; mrat = r.ratchet || 0; mcut = r.cut; pk.ul = notes[0] } }   // a MACHINE plays this step (gate = a tie in steps · pan · ratchet = a drum-roll)   // a MACHINE plays this hit
     else if (li === 0 && !heard) notes = [];   // (Build 69) an empty step EVOLUTION fills: the figure does not move on

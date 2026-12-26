@@ -42,8 +42,12 @@ const dry = process.argv[2] === '--floors', only = dry ? undefined : process.arg
   if (short.length) { console.log('  FAIL audit: guards are missing: ' + short.join(', ')); console.log('audit FAIL (the gate has shrunk)'); process.exit(1) }
   if (dry) { console.log('ok every audit run is here and holds at least its floor (' + runs.length + ' runs, ' + runs.reduce((a, r) => a + checksOf(r), 0) + ' checks)'); process.exit(0) } }
 if (!sel.length) { console.log('no such area: ' + only); process.exit(1) }
+const ALONE = new Set(['state', 'controls', 'sequencer', 'audiograph', 'synth', 'state-owner', 'controls-owner']);
 let bad = 0, total = 0;
 for (const r of sel) {
+  /* (Build 78) a check that renders files leaves each one in the page's memory until the page goes (a Chrome limit, about 60 MB for four bars): one tab passed 5 GB. Each such check starts on a fresh page of its own, and
+     the one after it too. Only in the areas whose checks stand alone: a plan written as a story (its own reloads, a set-up step) is left as it is */
+  if (!r.steps.some(s => s.reload) && ALONE.has(r.name)) { let was = false; r.steps = r.steps.flatMap(s => { const now = !!s.eval && /renderLoop/.test(s.eval), out = now || was ? [{reload: true}, {wait: 900}, s] : [s]; was = now; return out }) }
   const pf = path.join(OUT, 'plan-' + r.name + '.json'); fs.writeFileSync(pf, JSON.stringify(r.steps));
   // a check is a step that can answer both ok and FAIL; set-up steps answer anything
   const want = checksOf(r);
