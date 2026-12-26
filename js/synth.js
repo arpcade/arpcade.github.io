@@ -225,7 +225,7 @@ function dsp() {
       this.kd = null; this.kp = 0; this.kn = 0; this.ks = 0; this.kv = 0;   // (Build 79) THE KEY COMING BACK UP: its recording, where it begins, its length, its speed, its level
       for (const o of P.o) {
         if (!Array.isArray(o)) this.osc.push(mkO(o.t, o.lv, o.det || 0, o.w, 0, o.mul || 1, o.ratio, o.i0, o.i1, o.fall, o.ae, o.am, o.ks, o.raw, 0, this.pl, this.pr));
-        if (!Array.isArray(o)) { const q = this.osc[this.osc.length - 1]; q.sm = o.sm || null; q.si = o.si || null; q.sw = o.sw || null; this.sq += q.lv * q.lv }
+        if (!Array.isArray(o)) { const q = this.osc[this.osc.length - 1]; q.sm = o.sm || null; q.si = o.si || null; q.sw = o.sw || null; q.gc = o.gc || null; this.sq += q.lv * q.lv }
         else { this.osc.push(mkO(o[0], o[1], o[2], o[3], o[0] === 'fm' ? 0 : o[4] || 0, 1, o[3], o[4], o[5], o[6], undefined, undefined, undefined, undefined, PH0(o[0], o[3]), this.pl, this.pr)); this.sq += o[1] * o[1] }
       }
       /* THE BASS UNDER AN ARP KEEPS OUT OF ITS CHORD (Build 73, Zac 12-22, FAT ANALOG under SEA GLASS: "this one actually sounds bad and out of tune"). The notes were in tune: it was the
@@ -357,6 +357,7 @@ function dsp() {
       const moved = cents !== this.c0 || g !== this.g0 || ev.f !== this.f9; this.c0 = cents; this.g0 = g; this.f9 = ev.f;   // (Build 76) a pitch that stands still is worked out once, not 3000 times a second
       for (let i = 0; i < this.osc.length; i++) { const o = this.osc[i]; if (o.lvT !== undefined) { o.lv += (o.lvT - o.lv) * .15; if (Math.abs(o.lvT - o.lv) < 1e-7) { o.lv = o.lvT; o.lvT = undefined } } if (moved || o.det !== o.d0) { o.d0 = o.det; o.inc = (ev.f * o.mul * g * Math.pow(2, (cents + o.det) / 1200) + (o.hz || 0)) / sr } o.lvNow = o.ae ? o.lv * (o.ae[1] + (o.ae[0] - o.ae[1]) * Math.exp(-t / o.ae[2])) : o.lv; if (o.type === 'fm') o.minc = o.inc * o.ratio;
         if (o.am) o.lvNow *= 1 - o.am[1] * (.5 + .5 * Math.sin(TAU * o.am[0] * t + o.amp));   // (Build 65) BREATHING: this partial swells and fades on its own slow cycle — a resynthesised sound that keeps evolving
+        if (o.gc && this.glc) o.lvNow *= o.gc[this.glc[4]];   // (Build 79) a written cut's colour
         if (o.sm) o.lvNow *= 1 - o.sm[1] * slow(o.sm, t + this.t0, this.sp); if (o.si) o.ig = 1 - o.si[1] * slow(o.si, t + this.t0, this.sp); if (o.sw) o.wv = o.sw[1] * (2 * slow(o.sw, t + this.t0, this.sp) - 1);   // (THE SLOW LIFE)
         if (o.type === 'pno' && o.pi !== o.inc && (!o.pi || !(o.pk++ & 3))) this.pnTurn(o);   // (a bend, a wow: the pointers' speeds are worked out again every 64 samples, and only while the pitch moves)
         if (o.type === 'bank' && !(o.pk++ & 3)) this.bankTick(o);

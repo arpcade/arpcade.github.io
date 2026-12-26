@@ -954,8 +954,10 @@ Audio.prototype.smpReady = function (L, eng) { const sn = this.synthNodes && thi
 /* WHICH PIECE (Build 73): a sampled sound has one dial, CHOPS (shape 10): 0 = whole, 1–10 = the written orders in js/lab.js, one token for each step of the figure, so a step always says
    the same thing each time the loop comes round. A note played by hand, outside the figure, takes the next one in turn */
 /* (Build 79) A WRITTEN CUT, as js/lab.js writes it: gl = [shapes, cutoffs, sides, octaves], sixteen letters each. Shapes: x full · o short · - held · : two halves · r backwards · d struck and falling ·
-   . rest. Cutoffs: 0 to 9, 5 the sound's own, half an octave each. Sides: L l c r R. Octaves: = its own, + up, _ down */
-const GLT = new Map(), glRow = L => { let q = GLT.get(L.gl); if (!q) { const [a, b, c, d] = L.gl; q = [...a].map((x, i) => ['.xo-:rdq'.indexOf(x), ((b ? +b[i] : 5) - 5) / 2, ({L: -.9, l: -.45, c: 0, r: .45, R: .9})[c ? c[i] : 'c'], ({'=': 1, '+': 2, _: .5})[d ? d[i] : '=']]); GLT.set(L.gl, q) } return q };
+   . rest. Cutoffs: 0 to 9, 5 the sound's own, half an octave each. Sides: L l c r R. Octaves: = its own, + up, _ down,
+   or how many semitones up, 0 to h (17): the tune in the pieces. Colours (a fifth row, 0 to 9): which of the sound's own waves this piece lets through, gc on each wave, as a chopped record
+   gives every piece another tone */
+const GLT = new Map(), glRow = L => { let q = GLT.get(L.gl); if (!q) { const [a, b, c, d] = L.gl; q = [...a].map((x, i) => ['.xo-:rdq'.indexOf(x), ((b ? +b[i] : 5) - 5) / 2, ({L: -.9, l: -.45, c: 0, r: .45, R: .9})[c ? c[i] : 'c'], ({'=': 1, '+': 2, _: .5})[d ? d[i] : '='] || Math.pow(2, parseInt(d[i], 18) / 12), L.gl[4] ? +L.gl[4][i] : 0]); GLT.set(L.gl, q) } return q };
 const CHOPT = {};
 const chopTok = w => { const m = /^(\d+)(r?)(?:\/(\d))?([+-]?)$/.exec(w); return m ? [+m[1], m[2] ? 1 : 0, +(m[3] || 0) / 10, m[4] === '+' ? 1 : m[4] === '-' ? -1 : 0] : [0, 0, 0, 0] };
 const chopRow = (id, d) => { const k = id + d; if (CHOPT[k]) return CHOPT[k]; const R = A.CHOPS && A.CHOPS[id]; return CHOPT[k] = !R ? [[0, 0, 0, 0]] : R[Math.max(0, Math.min(R.length - 1, d))].split(' ').map(chopTok) };
