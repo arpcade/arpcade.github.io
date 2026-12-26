@@ -126,8 +126,20 @@ public class MainActivity extends Activity {
         Log.i("ARPCADE", "pad " + n + " byLetter=" + letter + " print=" + print);
     }
 
+    /* (Build 79, Zac 12-26: "turn off whatever settings make that warning come on ever") Android's RECOMMENDED VOLUME notice returns after twenty hours of loud headphones, counted in one system value
+       and read when the device starts. On a handheld where the permission was granted by hand (adb shell pm grant) that count is put back to its start whenever Android writes it. A store build has no such
+       permission and this does nothing. */
+    private android.database.ContentObserver volumeCount;
+    private void quietVolumeNotice() {
+        if (volumeCount != null || checkSelfPermission("android.permission.WRITE_SECURE_SETTINGS") != android.content.pm.PackageManager.PERMISSION_GRANTED) return;
+        final String k = "unsafe_volume_music_active_ms"; final android.content.ContentResolver r = getApplicationContext().getContentResolver();
+        try { android.provider.Settings.Secure.putInt(r, k, 1);
+            volumeCount = new android.database.ContentObserver(new android.os.Handler(android.os.Looper.getMainLooper())) { @Override public void onChange(boolean self) { try { android.provider.Settings.Secure.putInt(r, k, 1); } catch (Exception e) { } } };
+            r.registerContentObserver(android.provider.Settings.Secure.getUriFor(k), false, volumeCount);
+        } catch (Exception e) { volumeCount = null; Log.i("ARPCADE", "volume count left alone: " + e); } }
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
+        quietVolumeNotice();
         // (a test build can be started as a phone on any device, to check that layout: adb shell am start -n io.github.arpcade/.MainActivity --ez phone true)
         final boolean testPhone = (getApplicationInfo().flags & android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0 && getIntent() != null && getIntent().getBooleanExtra("phone", false);
         phone = testPhone || !isHandheld(); padNow = !phone;
@@ -263,7 +275,7 @@ public class MainActivity extends Activity {
     private android.hardware.input.InputManager.InputDeviceListener padWatch; private android.database.ContentObserver flipWatch;
     private void closePage() { final WebView w = web; web = null;
         if (w != null) try { if (w.getParent() instanceof android.view.ViewGroup) ((android.view.ViewGroup) w.getParent()).removeView(w); w.destroy(); } catch (Exception e) { } }
-    @Override protected void onDestroy() { alive = false;
+    @Override protected void onDestroy() { if (volumeCount != null) { getApplicationContext().getContentResolver().unregisterContentObserver(volumeCount); volumeCount = null; } alive = false;
         try { if (padWatch != null) ((android.hardware.input.InputManager) getSystemService(INPUT_SERVICE)).unregisterInputDeviceListener(padWatch); } catch (Exception e) { }
         try { if (flipWatch != null) getContentResolver().unregisterContentObserver(flipWatch); } catch (Exception e) { }
         closePage();

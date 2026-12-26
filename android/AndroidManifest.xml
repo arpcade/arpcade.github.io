@@ -7,6 +7,9 @@
     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
     <uses-feature android:name="android.hardware.gamepad" android:required="false" />
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- HANDHELD (Build 79) granted by hand over the cable, never asked for: quietVolumeNotice in MainActivity -->
+    <uses-permission android:name="android.permission.WRITE_SECURE_SETTINGS" />
+    <!-- /HANDHELD -->
     <application
         android:label="ARPCADE"
         android:appCategory="game"
