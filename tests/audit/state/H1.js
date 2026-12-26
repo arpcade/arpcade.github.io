@@ -9,7 +9,7 @@ const long=ARP.slots.name(e,s),slots=[96,97,98].filter(i=>!G.saves()[i]);if(slot
 S.engine=e;S.sound[e]=s;
 page(slots[0]);await frame();tap('a');await frame();if(!S.naming)bad.push('no name entry after a save');tap('a');await frame();const a=G.saves()[slots[0]]&&G.saves()[slots[0]].name;if(a!==long)bad.push('A DONE on the untouched name gave "'+a+'" for '+long);if(S.presetName!==long)bad.push('the corner name is "'+S.presetName+'"');
 page(slots[1]);await frame();tap('a');await frame();tap('start');await frame();const b=G.saves()[slots[1]]&&G.saves()[slots[1]].name;if(b!==long)bad.push('START on the untouched name gave "'+b+'"');
-page(slots[2]);await frame();tap('a');await frame();for(let q=0;q<12;q++)tap('x');tap('up');tap('right');tap('up');tap('up');tap('a');await frame();const c=G.saves()[slots[2]]&&G.saves()[slots[2]].name;if(c!=='AB')bad.push('a typed name came out as "'+c+'"');
+page(slots[2]);await frame();tap('a');await frame();for(let q=0;q<16;q++)tap('x');tap('up');tap('right');tap('up');tap('up');tap('a');await frame();const c=G.saves()[slots[2]]&&G.saves()[slots[2]].name;if(c!=='AB')bad.push('a typed name came out as "'+c+'"');
 for(const i of slots)G.saves()[i]=null;
 await back();
 return (bad.length?'FAIL '+bad.slice(0,6).join('; '):'ok')+' H1 naming: accepting the name a new slot was given keeps it whole ('+long+', '+long.length+' letters), a typed name is taken as typed'})()

@@ -3,7 +3,7 @@
      designed at one end of the dial step in halves across the half that is heard. A half is kept wherever such a dial can stand on one: in a save read back (USER, your
      settings, the songs) and in a FACTORY or TEST edit read back from storage or the shared copy. On every other dial a number stays whole: a damaged TONE 5.5 is still
      refused (M5) and a save's TONE 5.5 reads as a whole number */
-  const find = (e, nm) => [...Array(33).keys()].find(s => ARP.slots.name(e, s) === nm), pb = find(0, 'PICKED BASS'), mp = find(1, 'MUTED PIANO'), dm = find(0, 'DARK MATTER');
+  const find = (e, nm) => [...ARP.slots.list[e].keys()].find(s => ARP.slots.name(e, s) === nm), pb = find(0, 'PICKED BASS'), mp = find(1, 'MUTED PIANO'), dm = find(0, 'DARK MATTER');
   if (pb === undefined || mp === undefined || dm === undefined) return 'FAIL set-up: a sound is missing';
   const i = F.findIndex(f => f.eng === 0), f = i >= 0 ? F[i] : null, was = J(f), k0 = f && ARP.factoryEdits()[f.name];
   try {
