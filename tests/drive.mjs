@@ -22,6 +22,7 @@ ws.onmessage = e => { const m = JSON.parse(e.data); if (m.id && pend.has(m.id)) 
   // what the browser itself reports — a script or picture that failed to load, a blocked request — is an error too (it never reaches the page's console)
   // (one exception: a page opened from a file may not read its own web-app manifest — the browser's rule for local files, nothing the site ever sees)
   if (m.method === 'Log.entryAdded' && m.params.entry.level === 'error' && !(url.startsWith('file:') && /manifest\.webmanifest/.test(m.params.entry.text + (m.params.entry.url || '')))) errs.push('error ' + m.params.entry.text + ' ' + (m.params.entry.url || '')) };
+ws.onclose = () => { console.log('EXC the browser closed under the check'); process.exit(2) };
 const cmd = (method, params = {}) => new Promise(r => { const i = ++id; pend.set(i, r); ws.send(JSON.stringify({id: i, method, params})) });
 await cmd('Runtime.enable'); await cmd('Page.enable'); await cmd('Log.enable'); await cmd('Inspector.enable');
 // real controllers paired to this Mac must never reach a test (and tests never fight the person holding them): hide them
