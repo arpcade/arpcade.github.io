@@ -2934,7 +2934,8 @@ if (!/[?&]keep(&|=|$)/.test(location.search)) loadRange();   // a fresh start: t
    CHANGES, the drums start off, nothing plays until you press PLAY; it brings its own tempo. PRESETS › FACTORY opens on it.
    Tests keep the plain fresh start: ?skipintro, ?keep or ?nopreset. */
 function bootPreset() { const bag = FACTORY.flatMap((f, i) => f.scene ? [i, i] : [i]), i = bag[Math.floor(Math.random() * bag.length)], f = FACTORY[i];
-  applyFactory(f); lastRecipe = i; S.facSel = i; facView() }
+  applyFactory(f); lastRecipe = i; if (S.auto) { S.auto = false; lastRecipe = -1 }   // (one chord first: an open holds one, as a roll does)
+  S.facSel = i; facView() }
 function labRateBy(d) { const x = labList(S.labEng)[S.labSel[S.labEng]]; if (!x) return; const r = labRate[x.id]; labRate[x.id] = clamp((r == null ? (d > 0 ? 0 : 1) : r) + d, 0, 10); rateLog('lab', x.id, r, labRate[x.id], x.name); labStore(); labKeep(x.id) }   // (Build 78) said and kept, as every rating is
 /* TESTING IN THE LAB (Zac 12-16: "in lab only. LB and RB change octave. L and R change MONO/POLY just for testing. if something is rated. those
    determinations should stick to the instrument"): on the LAB page the shoulders test the chosen patch — LB / RB (the snappy bumpers) its octave, LT MONO,
