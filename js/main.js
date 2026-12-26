@@ -67,6 +67,7 @@ const LAB_TWIN = [2, 0, 2, 6, 1, 7, 11, 1, 2, 1, 7, 11, 0, 6, 6, 1, 11, 1, 2, 6,
 [0, 2, 12, 6, 11, 0, 4, 3, 5, 11, 3].forEach((b, i) => { LAB_TWIN[120 + i] = b });   // the slow beds
 [11, 6, 0, 0, 4, 8, 6, 2, 3, 11, 11].forEach((b, i) => { LAB_TWIN[131 + i] = b });   // (Build 73) the five sampled sounds, then the overtone bank's six
 [9, 9, 11, 4, 3, 6, 2, 4, 9, 8, 7].forEach((b, i) => { LAB_TWIN[142 + i] = b });   // (Build 79) the deep eleven, L142 to L152 (js/lab.js): SWAP79 seats them, each with a trim of its own
+[6, 'L72', 'L104', 'L107', 3, 'L16', 'L139', 4, 1, 'L53'].forEach((b, i) => { LAB_TWIN[170 + i] = typeof b === 'string' ? LAB_TWIN[+b.slice(1)] : b });   // (Build 79) the seven repaired sounds as the ones they come from, and three new BEDS
 [4, 1, 4, 0, 6, 0, 12].forEach((b, i) => { LAB_TWIN[160 + i] = b });   // (Build 79) the real instruments, on a device without the audio thread
 const NSOUND = [...Array(SLOTS[0].length).keys()];   // every seat: the 33 the list shows (NVIS), then the ones only older saves open
 /* (Build 78, Zac 12-25: "they need to have some uniform strength and output") ONE STRENGTH, as the greats ship a factory library (Nord, Serum: every sound
