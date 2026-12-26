@@ -491,8 +491,8 @@ function dsp() {
           YM[j] += pb * o }
         if (tr) for (let j = 0; j < m; j++) AE[j] *= 1 - trh * (1 - Math.sin(trw * ((n + j) / sr)));
         if (ch) for (let j = 0; j < m; j++) { const xc = (n + j) / sr * ch0 + ch3, ph = xc % 1, on = ch2 ? ch2[Math.floor(xc) % ch2.length] && ph < ch1 : ph < ch1; gv += ((on ? 1 : 0) - gv) * gk; AE[j] *= gv }   // a chop pattern: which sixteenths sound, each re-struck
-        if (this.gl) { const hz = this.gl[0], cs = this.gl[1], gk2 = this.gk * 1.6; let z = this.gz; for (let j = 0; j < m; j++) { const x = (n + j) / sr * hz + 2e-3, p = x - Math.floor(x), k = cs[Math.floor(x) & 15][0];   // shapes: 0 rest · 1 full, a breath before the next · 2 short · 3 held into the next · 4 two halves · 5 backwards: it swells and is cut · 6 struck, falling
-          const v = k === 0 ? 0 : k === 1 ? (p < .86 ? 1 : 0) : k === 2 ? (p < .38 ? 1 : 0) : k === 3 ? 1 : k === 4 ? (p < .3 || (p > .5 && p < .8) ? 1 : 0) : k === 5 ? (p < .94 ? p * p * 1.3 : 0) : Math.exp(-4.5 * p); z += (v - z) * gk2; AE[j] *= z } this.gz = z }
+        if (this.gl) { const hz = this.gl[0], cs = this.gl[1], gk2 = this.gk * 1.6; let z = this.gz; for (let j = 0; j < m; j++) { const x = (n + j) / sr * hz + 2e-3, p = x - Math.floor(x), k = cs[Math.floor(x) & 15][0];   // shapes: 0 rest · 1 full, a breath before the next · 2 short · 3 held into the next · 4 two halves · 5 backwards: it swells and is cut · 6 struck, falling · 7 backwards, softly
+          const v = k === 0 ? 0 : k === 1 ? (p < .86 ? 1 : 0) : k === 2 ? (p < .38 ? 1 : 0) : k === 3 ? 1 : k === 4 ? (p < .3 || (p > .5 && p < .8) ? 1 : 0) : k === 5 ? (p < .94 ? p * p * 1.3 : 0) : k === 7 ? (p < .94 ? p * p * .78 : 0) : Math.exp(-4.5 * p); z += (v - z) * gk2; AE[j] *= z } this.gz = z }
         if (bite && bv > 1e-9) for (let j = 0; j < m; j++) { AE[j] *= 1 + bite * bv; bv *= bk }
         if (this.bank) for (let j = 0; j < m; j++) { const sd = SI[j] * Math.SQRT1_2, a = AE[j], y = YM[j]; L[i + j] += (y * pl + sd) * a; R[i + j] += (y * pr - sd) * a }
         else for (let j = 0; j < m; j++) { const y = YM[j] * AE[j]; L[i + j] += y * pl; R[i + j] += y * pr }

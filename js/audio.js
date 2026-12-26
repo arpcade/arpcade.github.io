@@ -955,7 +955,7 @@ Audio.prototype.smpReady = function (L, eng) { const sn = this.synthNodes && thi
    the same thing each time the loop comes round. A note played by hand, outside the figure, takes the next one in turn */
 /* (Build 79) A WRITTEN CUT, as js/lab.js writes it: gl = [shapes, cutoffs, sides, octaves], sixteen letters each. Shapes: x full · o short · - held · : two halves · r backwards · d struck and falling ·
    . rest. Cutoffs: 0 to 9, 5 the sound's own, half an octave each. Sides: L l c r R. Octaves: = its own, + up, _ down */
-const GLT = new Map(), glRow = L => { let q = GLT.get(L.gl); if (!q) { const [a, b, c, d] = L.gl; q = [...a].map((x, i) => ['.xo-:rd'.indexOf(x), ((b ? +b[i] : 5) - 5) / 2, ({L: -.9, l: -.45, c: 0, r: .45, R: .9})[c ? c[i] : 'c'], ({'=': 1, '+': 2, _: .5})[d ? d[i] : '=']]); GLT.set(L.gl, q) } return q };
+const GLT = new Map(), glRow = L => { let q = GLT.get(L.gl); if (!q) { const [a, b, c, d] = L.gl; q = [...a].map((x, i) => ['.xo-:rdq'.indexOf(x), ((b ? +b[i] : 5) - 5) / 2, ({L: -.9, l: -.45, c: 0, r: .45, R: .9})[c ? c[i] : 'c'], ({'=': 1, '+': 2, _: .5})[d ? d[i] : '=']]); GLT.set(L.gl, q) } return q };
 const CHOPT = {};
 const chopTok = w => { const m = /^(\d+)(r?)(?:\/(\d))?([+-]?)$/.exec(w); return m ? [+m[1], m[2] ? 1 : 0, +(m[3] || 0) / 10, m[4] === '+' ? 1 : m[4] === '-' ? -1 : 0] : [0, 0, 0, 0] };
 const chopRow = (id, d) => { const k = id + d; if (CHOPT[k]) return CHOPT[k]; const R = A.CHOPS && A.CHOPS[id]; return CHOPT[k] = !R ? [[0, 0, 0, 0]] : R[Math.max(0, Math.min(R.length - 1, d))].split(' ').map(chopTok) };
