@@ -19,7 +19,7 @@
       const A = args(e, s), m0 = [45, 57, 69][e] + 12 * ((A.rng && A.rng[0]) || 0); [[.05, 0, .9, .15, -.3], [.3, 7, .7, .15, .3], [.55, 12, .85, .9, 0], [1.7, 3, .8, .2, -.3]].forEach(([t, dm, v, d, pan], i) => a.note(t, m0 + dm, v, d, e, A.snd, Object.assign({}, A.opt, {shape: sh, pan, st: 2 * i, t0: 0, bar: 2}))) } finally { Math.random = R0 }
       const b = await oc.startRendering(); return [b.getChannelData(0), b.getChannelData(1)] };
     const diff = (a, b) => { let q = 0, t = 0; for (let c = 0; c < 2; c++) for (let i = 0; i < a[c].length; i++) { const d = a[c][i] - b[c][i]; q += d * d; t += a[c][i] * a[c][i] + b[c][i] * b[c][i] } return q === 0 ? -999 : 10 * Math.log10(2 * q / t) };
-    const find = (e, nm) => [...Array(33).keys()].find(s => ARP.slots.name(e, s) === nm);
+    const find = (e, nm) => [...ARP.slots.list[e].keys()].reverse().find(s => ARP.slots.name(e, s) === nm)   /* (Build 79) the older of two of a name */;
     for (const [e, nm, n, from, to] of [[0, 'PICKED BASS', 'ATTACK', 0, 1], [2, 'MUSIC BOX', 'SUSTAIN', 0, 1], [1, 'MUTED PIANO', 'SUSTAIN', 10, 9], [0, 'PICKED BASS', 'WIDTH', 0, 1], [0, 'DARK MATTER', 'WIDTH', 5, 4]]) { const s = find(e, nm); if (s === undefined) { bad.push('set-up: no ' + nm); continue }
       at(e, s); const c = dialOf(n), rest = c.get(); if (rest !== from) { bad.push(nm + ' ' + n + ' rests at ' + rest + ', not ' + from + ' (where the sound as designed stands)'); continue }
       const a = await render(e, s, S.shape[e][s].slice()); c.step(to - from); if (c.get() !== to) { bad.push(nm + ' ' + n + ' does not step to ' + to); continue } const b = await render(e, s, S.shape[e][s].slice()), d = diff(a, b);
