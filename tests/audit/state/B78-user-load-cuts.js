@@ -1,0 +1,15 @@
+(async () => { const G = ARP.game, S = G.S, au = G.au, bad = [], w = ms => new Promise(r => setTimeout(r, ms)), tap = k => { G.press(k); G.release(k) }, K = ['arpcade.saves.v1'], was = K.map(k => localStorage.getItem(k)), snap = G.saves().slice(), k0 = {screen: S.screen === 'boot' ? 'play' : S.screen, mlv: S.mlv, menuIdx: S.menuIdx, ctl: S.ctl, bank: S.bank, saveSel: S.saveSel, level: S.level, userLoaded: S.userLoaded, presetName: S.presetName}; let keep = null;
+  /* (Build 78, his handheld: a USER load that distorted) A USER SAVE LOADED WHILE PLAYING CUTS THE OLD SOUND, as a FACTORY preset does: a PAD on BEDS (held chords, a long release, LEVEL -5) and a LEAD on LEAD (LEVEL -2) saved side by side, the pad
+     played, the lead loaded with A. 60 ms later no note of the pad still rings unfaded on the audio thread (it rang on for its whole release under the lead, at the lead's LEVEL and into its DELAY: the limiter slammed) */
+  const toSaves = () => { S.screen = 'menu'; S.menuIdx = G.menu.findIndex(m => m.k === 'SAVES'); S.mlv = 1; S.ctl = G.ctls('SAVES').findIndex(c => c.k === 'saves'); S.bank = 0; S.toastUntil = 0 };
+  const peek = e => new Promise(r => { const n = au.synthNodes[e], h = n.port.onmessage; n.port.onmessage = m => { if (m.data && m.data.cmd === 'peek') { n.port.onmessage = h; r(m.data.v) } else if (h) h(m) }; n.port.postMessage({cmd: 'peek'}) });
+  try { if (S.screen === 'boot') G.enterPlay(); if (S.playing) tap('select'); await w(300); keep = G.capture(); const free = G.saves().map((x, i) => x ? -1 : i).filter(i => i >= 0), i = free[0], j = free[1];
+    S.engine = 1; S.sound[1] = 27; S.cx = 1; S.level = -5; au.setLevel(-5); toSaves(); S.saveSel = i; tap('a'); S.naming = null; S.engine = 2; S.sound[2] = 12; S.cx = 2; S.level = -2; au.setLevel(-2); S.saveSel = j; tap('a'); S.naming = null;
+    if (!G.saves()[i] || !G.saves()[j]) throw new Error('the two saves were not made');
+    S.saveSel = i; tap('a'); S.screen = 'play'; S.mlv = 0; tap('select'); await w(3000);
+    const b0 = (await peek(1)).filter(v => !v.f).length; if (b0 < 2) bad.push('the pad was not sounding (' + b0 + ' notes)');
+    toSaves(); S.saveSel = j; tap('a'); await w(60);
+    const left = (await peek(1)).filter(v => !v.f).length; if (left) bad.push(left + ' notes of the pad still ring under the lead, at its LEVEL');
+    await w(400); const lead = (await peek(2)).length; if (!lead) bad.push('the lead did not start');
+  } catch (e) { bad.push('threw: ' + String(e && e.message || e).slice(0, 160)) } finally { if (S.playing) { S.screen = 'play'; tap('select') } G.saves().forEach((x, k, a) => { if (x && !snap[k]) a[k] = null }); K.forEach((k, q) => was[q] === null ? localStorage.removeItem(k) : localStorage.setItem(k, was[q])); if (keep) G.loadPatch(keep); Object.assign(S, k0); au.setLevel(S.level) }
+  return (bad.length ? 'FAIL ' : 'ok ') + 'B78 a USER save loaded while playing: the sound that was playing fades in 12 ms, as a FACTORY preset does (no old notes under the new sound)' + (bad.length ? ' — ' + bad.join(' // ') : '') })()
