@@ -392,9 +392,12 @@ function Saturn() { this.stars = []; for (let k = 0; this.stars.length < 28 && k
 /* ───────── THE SHARED BEAT (Build 62): each world keeps its own memory of what it heard — every beat while the music plays (the downbeat of
    the bar marked), every note of the arp (with its height in the chord) — so all the art below answers the same events, once per frame. ───────── */
 const easeQ = u => 1 - Math.pow(1 - Math.max(0, Math.min(1, u)), 4);   // snap out of the hit, then hold: the "zip"
+/* (Build 79, Zac 12-26: "that one boom impact white shockwave ... as complexity moves up, so should that ... level 4 is nice, but like level 6, 7, 8 probably need to be twice as many shockwaves, and level 1 maybe half as many")
+   which beats send the planet's shockwave, and how strong (0 none): COMPLEXITY 1 every second bar's one, 2 to 5 every one, 6 to 8 the one and the three, the three a little lighter so the one still leads */
+const pulseOn = (q, bar, cx) => q === 0 ? (cx <= 1 && bar % 2 === 0 ? 0 : 1) : q === 2 && cx >= 6 ? .8 : 0;
 function beatMem(o, c) { const m = o.bm || (o.bm = {beat: null, kicks: [], notes: [], nCount: 0, kCount: 0, kT: -9, nT: -9, at: null}), t = c.t || 0; if (m.at === t) return m; m.at = t;
   const b = Math.floor((c.bars || 0) * 4 + 1e-6); if (m.beat === null) m.beat = b;
-  if (c.stepNow >= 0 && b !== m.beat) { const down = ((b % 4) + 4) % 4 === 0; m.kicks.push({t0: t, down}); m.kCount++; m.kT = t }
+  if (c.stepNow >= 0 && b !== m.beat) { const q = ((b % 4) + 4) % 4, down = q === 0; if (down) m.ones = (m.ones || 0) + 1; m.kicks.push({t0: t, down, p: pulseOn(q, m.ones || 1, c.cx)}); m.kCount++; m.kT = t } else if (!(c.stepNow >= 0)) m.ones = 0;
   m.beat = b; const h = c.hits && c.hits[0];
   if (h && h.fresh) { m.notes.push({t0: t, u: Math.min(1, (h.idx || 0) / Math.max(1, (c.poolN || 6) - 1)), pc: h.pc, vel: Math.min(1, h.vel || .8)}); m.nCount++; m.nT = t }
   keep(m.kicks, t, 1.8); keep(m.notes, t, 2); return m }
@@ -496,14 +499,14 @@ Saturn.prototype.draw = function (g, c) {
      land with it. The ring takes the hit: it flashes bright and heavy, its ticks with it, and settles. Nothing goes past it. */
   const TT = .4, pr = a => R0 + (SC - R0) * (1 - Math.pow(1 - Math.max(0, Math.min(1, a / TT)), 3));
   let land = 0;
-  for (const k of bm.kicks) { if (!k.down) continue; const a = t - k.t0;
-    if (a < TT) { const u = a / TT; wv.push({r: pr(a), ry: pr(a) * flat(), op: 1, w: 3 - .9 * u, col: C.ink});
-      for (const [lag, op, w] of [[.035, .5, 1.6], [.07, .25, 1.1]]) if (a > lag) wv.push({r: pr(a - lag), ry: pr(a - lag) * flat(), op, w, col: C.ink}) }
-    else land = Math.max(land, Math.exp(-(a - TT) / .22)) }
+  for (const k of bm.kicks) { if (!k.p) continue; const a = t - k.t0;
+    if (a < TT) { const u = a / TT; wv.push({r: pr(a), ry: pr(a) * flat(), op: k.p, w: (3 - .9 * u) * k.p, col: C.ink});
+      for (const [lag, op, w] of [[.035, .5, 1.6], [.07, .25, 1.1]]) if (a > lag) wv.push({r: pr(a - lag), ry: pr(a - lag) * flat(), op: op * k.p, w, col: C.ink}) }
+    else land = Math.max(land, k.p * Math.exp(-(a - TT) / .22)) }
   // (Build 64, Zac 12-18: "no just extra noise") the thin orange note waves are gone — every note now lights its own circle on its orbit
   const waves = front => { if (front) { x.save(); x.beginPath(); x.rect(0, 0, W, H); x.arc(cx, cy, R + .6, 0, TAU); x.clip('evenodd') }   // the near half never crosses the planet's face: it comes out from behind its rim
     for (const q of wv) { x.globalAlpha = q.op; v.ell(cx, cy, q.r, q.ry, q.col, q.w, front ? 0 : PI, front ? PI : TAU) } x.globalAlpha = 1; if (front) x.restore() };
-  for (let o = 0; o < 3; o++) { const R1 = ORBS[o]; let op = 0; for (const k of bm.kicks) { if (!k.down) continue; const a = t - k.t0; if (a >= TT) continue; const u = (R1 - pr(a)) / 6; op += .9 * Math.exp(-u * u) } if (op > .03) { x.globalAlpha = Math.min(1, op); v.ell(cx, cy, R1, R1 * tilt, C.g1); x.globalAlpha = 1 } }
+  for (let o = 0; o < 3; o++) { const R1 = ORBS[o]; let op = 0; for (const k of bm.kicks) { if (!k.p) continue; const a = t - k.t0; if (a >= TT) continue; const u = (R1 - pr(a)) / 6; op += .9 * k.p * Math.exp(-u * u) } if (op > .03) { x.globalAlpha = Math.min(1, op); v.ell(cx, cy, R1, R1 * tilt, C.g1); x.globalAlpha = 1 } }
   if (land > .02) { x.globalAlpha = land; v.ell(cx, cy, SC, SC * tilt, C.ink, 1 + 1.8 * land);   // the landing: the outer ring and its ticks flash and settle
     const NT = lanes[0].n * 4, p = v.pen(C.ink, .9); p.beginPath(); for (let k = 0; k < NT; k++) { const a = PI - k / NT * TAU, l = k % 4 ? 2.4 : 5; p.moveTo(cx + Math.cos(a) * SC, cy + Math.sin(a) * SC * tilt); p.lineTo(cx + Math.cos(a) * (SC + l), cy + Math.sin(a) * (SC + l) * tilt) } p.stroke(); x.globalAlpha = 1 }
   waves(false);
