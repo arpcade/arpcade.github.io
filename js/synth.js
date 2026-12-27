@@ -103,7 +103,8 @@ function dsp() {
   }
   /* THE SOUND LAB (2.45): a patch handed over whole (js/lab.js), shaped by the dials the same way the engines' own are — TONE moves its filter,
      PUNCH its filter's bite, its short noise strikes and its FM attack */
-  function labPatch(L, tone, punch, f) { const bright = Math.pow(2, tone * 1.5), env = 1 + punch * .5, P = JSON.parse(JSON.stringify(L));
+  function labPatch(L, tone, punch, f) { const bright = Math.pow(2, tone * 1.5), env = 1 + punch * .5, P = JSON.parse(JSON.stringify(L)); if (P.tl) for (const o of P.o) { const g = Math.pow(10, -tone * P.tl / 20); if (Array.isArray(o)) o[1] *= g; else o.lv *= g }   /* (Build 81) tl: TONE opens the colour, not the volume (dB taken back at either end) */
+   
     if (P.n) for (const n of P.n) if (n[0] < 0) n[0] = -n[0] * f;   // a noise band given as -k sits at k × the note (breath and air that follow the pitch)
     /* (Build 67 audit) TONE below 5 never closes the filter under the note itself (the top notes of some pads fell silent at TONE 0) · a patch with no filter for TONE to move gets the bright / dark tilt the engines' own sounds use — TONE did nothing at all on 22 of them. At 5 both are exactly as before */
     if (P.f && P.f[0] !== 'formant') { if (tone < 0) { const lo = 1.5 * f / (P.kt ? Math.pow(f / P.kt[0], P.kt[1]) : 1); P.f[1] = Math.max(P.f[1] * bright, Math.min(P.f[1], lo)) * env; P.f[2] = Math.max(P.f[2] * bright, Math.min(P.f[2], lo)) } else { P.f[1] *= bright * env; P.f[2] *= bright } }
