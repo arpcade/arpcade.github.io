@@ -265,7 +265,7 @@ function dsp() {
       for (const o of this.osc) if (o.type === 'smp' && o.zb && SMP[o.ks].u) { const u = SMP[o.ks].u; this.kd = o.zb; this.kp = u[0]; this.kn = u[1] - 2; this.ks = SMP[o.ks].sr / sr; this.kv = u[2] * o.lv / 32768 }
       this.fs = [0, 0, 0, 0]; this.G = 0; this.k = 0; this.ft = P.f ? P.f[0] : '';
       this.noise = (P.n || []).map(n => { const w = Math.tan(Math.PI * clamp(n[0], 30, sr * .45) / sr), k = 1 / n[1], a1 = 1 / (1 + w * (w + k)), a2 = w * a1;   // (Build 68) a noise band never moves: its filter is worked out once here (it was worked out again every 16 samples, to the same numbers)
-        return {hz: n[0], q: n[1], lv: n[2] * Math.sqrt(sr / 48000), a: n[3], d: n[4], post: n[5], pre: n[6], ic1: 0, ic2: 0, dv: 1, dk: n[4] ? Math.exp(-1 / (n[4] * sr)) : 1, a1, a2, a3: w * a2, k, sm: n[7] || null, g: 1} });
+        return {hz: n[0], q: n[1], lv: n[2] * Math.sqrt(sr / 48000), a: n[3], d: n[4], post: n[5], pre: n[6], ic1: 0, ic2: 0, dv: 1, dk: n[4] ? Math.exp(-1 / (n[4] * sr)) : 1, a1, a2, a3: w * a2, k, sm: n[7] || null, g: 1, out: false} });
       if (this.hd) for (let k = 0; k < this.noise.length; k++) if (P.n[k][4] > 0 && P.n[k][4] < .06) this.noise[k].lv *= Math.pow(2, 1.2 * this.hd);   // (Build 79) the hammer, the pick, the finger
       this.bv = 1; this.bk = Math.exp(-1 / (.012 * sr)); this.dcz = 0; this.dcz2 = 0; this.dcc = 1 - Math.exp(-TAU * 10 / sr);   // the bite's decay · a 10 Hz DC blocker for a lopsided drive
       this.pb = (ev.pb || 0) * .12; this.hph = 0; this.f0inc = ev.f / sr; this.hk = this.hkOf(ev.f); this.hkStep = 1 / (sr * .015);   // the four overtones start at the first one a small speaker plays (~260 Hz): 2–5 for an A2, 7–10 for an E1
@@ -610,7 +610,7 @@ function dsp() {
   const learn = sr => { learnt = []; const s0 = SEED[0], L = new Float32Array(128), R = new Float32Array(128);
     for (const [eng, snd] of [[0, 2], [0, 11], [0, 12], [1, 1], [1, 7], [1, 9], [2, 5], [2, 9], [2, 10], [2, 11], [2, 12]] /* between them every kind of wave, filter and noise */) for (const hd of [undefined, .55, -.55]) for (const under of eng ? [false] : [false, true]) {
       const v = new Voice(NOTE({t: 0, off: .012, f: 220.5, vel: .8, midi: 57, lid: -1, lv: .3, eng, snd, sh: [5, 5, 5, 5, 5, 5, 5], E: {a: .004, d: .2, s: .5, r: .006, b: 0}, pan: .1, mf: .008, bt: 0, gf: 0, gs: 0, tie: 0, rnd: .3, bx: 0, bl: 16, pb: .3, cut: null, mono: false, strike: false, under, hd, va: hd === undefined ? undefined : .77}), sr);
-      for (let k = 0; k < 24 && !v.done; k++) v.render(L, R, 0, 128);   // until it has rung out: the first note to end was new to the engine too
+      for (let k = 0; k < 24 && !v.done; k++) { if (k === 2) for (const z of v.noise) z.dv = 1e-8; /* a tick died away: met here too */ v.render(L, R, 0, 128) }   // until it has rung out: the first note to end was new to the engine too
       settle(v); settle(v.ev); v.osc.forEach(settle); v.noise.forEach(settle); learnt.push(v) }
     SEED[0] = s0 };
   registerProcessor('arp-synth', ArpSynth);

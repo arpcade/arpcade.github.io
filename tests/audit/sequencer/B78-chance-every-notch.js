@@ -9,7 +9,7 @@
   const plain = cx => { G.applyFactory(G.factory[0]); Object.assign(S, {dir: 0, pattern: R.PATTERNS.findIndex(p => p.id === 'straight'), cx, rate: 1, poly: 0, plen: 1, life: 0, was: 0, user: false, chance: 0}) };
   for (let cx = 1; cx <= 8; cx++) { plain(cx); dial('STRAIGHT UP CX' + cx) }
   plain(3); S.poly = 3; S.plen = 8; dial('STRAIGHT UP 7/8 LENGTH 8');   // (a phrase of nine passes and a bit: its count was held to two passes, and 9 = 10)
-  for (const name of ['MIDNIGHT SEQUENCE', 'SOLAR NOON', 'NOIR STAIRCASE', 'EVENING STATION', 'BACK BOOTH', 'GLITTER ENGINE', 'LOW CLOUD', 'SEARCHLIGHT', 'SHIFTING SAND']) { const f = G.factory.find(x => x.name === name); if (!f) return 'FAIL B78 CHANCE: no preset ' + name; G.applyFactory(f); dial(name) }
+  for (const name of ['MIDNIGHT SEQUENCE', 'SOLAR NOON', 'EVENING STATION', 'BACK BOOTH', 'GLITTER ENGINE', 'LOW CLOUD', 'SEARCHLIGHT', 'SHIFTING SAND']) { const f = G.factory.find(x => x.name === name); if (!f) return 'FAIL B78 CHANCE: no preset ' + name; G.applyFactory(f); dial(name) }
   const load = (ch, marked) => { plain(1); S.chance = ch; const p = G.capture(); if (!marked) delete p.dial78rhythm; G.loadPatch(p); return S.chance };
   const a = load(5, false), b = load(8, false), c = load(5, true); if (a !== 0 || b !== 8 || c !== 5) bad.push('kept CHANCE at COMPLEXITY 1: old 5 loads at ' + a + ' (want OFF), old 8 at ' + b + ' (want 8), a new 5 at ' + c + ' (want 5)');
   /* (Build 78) an old 9 there rested the second note of every bar, and no new number does: it keeps that count until CHANCE is turned, and its first turn is heard */

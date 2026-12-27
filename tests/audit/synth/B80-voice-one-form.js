@@ -8,7 +8,7 @@
   const kinds = [{}, {hd: .6, va: .9}, {hd: -.6, va: .5}, {hd: 0, va: .8}, {under: true}, {under: true, hd: .4, va: .8}, {mono: true, msw: 1}, {hold: 3}], forms = {voice: new Set(), osc: new Set(), noise: new Set(), note: new Set()}, keys = o => Object.keys(o).join(' ');
   const {C, T} = make(); let n = 0;
   for (const eng of [0, 1, 2]) for (let snd = 0; snd < 13; snd++) for (const k of kinds) { const m = new C({processorOptions: {offline: true, events: [Object.assign({eng, snd, E: {a: .004, d: .2, s: .5, r: .05, b: 0}}, base, k)]}});
-    for (let b = 0; b < 12; b++) { T.f = b * 128; T.t = T.f / sr; m.process([], [[new Float32Array(128), new Float32Array(128)]], {}); for (const v of m.v) { n++; forms.voice.add(keys(v)); forms.note.add(keys(v.ev)); v.osc.forEach(o => forms.osc.add(keys(o))); v.noise.forEach(o => forms.noise.add(keys(o))) } } }
+    for (let b = 0; b < (k.hd === undefined && !k.under ? 400 : 12); b++) { T.f = b * 128; T.t = T.f / sr; m.process([], [[new Float32Array(128), new Float32Array(128)]], {}); for (const v of m.v) { n++; forms.voice.add(keys(v)); forms.note.add(keys(v.ev)); v.osc.forEach(o => forms.osc.add(keys(o))); v.noise.forEach(o => forms.noise.add(keys(o))) } } }
   if (n < 1000) bad.push('only ' + n + ' voices looked at');
   for (const k in forms) if (forms[k].size !== 1) { const [a, b] = [...forms[k]].map(x => x.split(' ')); bad.push(k + ': ' + forms[k].size + ' forms, e.g. ' + (b || []).filter(x => !a.includes(x)).concat(a.filter(x => !(b || []).includes(x))).join(' ')) }
   // the warm-up: a live engine renders the first note exactly as one that was never warmed up

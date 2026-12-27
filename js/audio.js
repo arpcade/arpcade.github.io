@@ -21,7 +21,7 @@ const ENGINES = [
     {name:'SOLAR WIND',mono:true},       // (Build 65) a resynthesised sub whose partials breathe, never the same twice
     {name:'MAGNETAR',mono:true},         // (Build 65) an FM bass with weight: a growl that bites and settles
     {name:'ECLIPSE',mono:true}]},        // (Build 65) an upright bass: a really plucked string, the fingertip's thump
-  {id:'beds', name:'BEDS', sounds:[
+  {id:'beds', name:'BEDS', label:'PADS', sounds:[
     {name:'TIDAL PAD'},
     {name:'SEA GLASS'},                  // (pads = nature) struck glass
     {name:'CHOIR HAZE'},
