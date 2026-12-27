@@ -194,6 +194,28 @@ function dsp() {
     for (let i = 0; i < B.n; i++) { const z = B.l[i] - f, a = 1 / (1 + Math.exp(z * 3.2)), crest = Math.exp(-z * z * 2.2); B.A[i] = i < 3 ? .5 + .45 * a : .05 + .75 * a + .8 * crest * (u < .56 ? 1 : .3); B.Q[i] = i < 1 ? 0 : i < 5 ? (i & 1 ? .5 : -.5) : side * .85 * Math.cos(Math.PI * clamp(u / .56, 0, 1)) } }};
   /* (Build 79, Zac 12-26: "the test starts with a glitchy pattern, awesome, then it turns into sustained notes with big volume bumps") the same, never healed: the slices go on and on */
   BANKS.torn = {...BANKS.shred, a: (B, T, t, sp, v) => BANKS.shred.a(B, T, t, sp, v, .9 + .08 * swell(T, 37, .3))};
+  /* (12-26, the 33 for the listening lounge) five new motions, every one written, none random: each is the same every time round */
+  const stepOf = (v, t, m) => { const x = (v.t0 + t) * (v.ev.bt || 4) * (m || 1); return x + 2e-3 };
+  /* two players share the overtones of a held chord, one counting sixteen, the other twelve, each sounding only in the other's gaps */
+  BANKS.loom = {h: [.5, 1, 2, 3, 4, 6, 8, 9, 12, 16], w: [.4, .56, .4, .34, .42, .36, .34, .2, .22, .18], soft: 1700, ev: 0, a(B, T, t, sp, v) { const x = stepOf(v, t), k = Math.floor(x), r = v.ev.bt || 4;
+    for (let i = 0; i < B.n; i++) { B.A[i] = i < 2 ? .62 : .05; B.Q[i] = 0 }
+    for (let j = 0; j < 9; j++) { const q = k - j, a = LOOMA[(q % 16 + 16) % 16], b = LOOMB[(q % 12 + 12) % 12], u = (x - q) / r; for (const [i, side, d] of [[a, -.7, .34], [b, .7, .26]]) if (i) { const g = 1.5 * Math.exp(-u / d); if (g > B.A[i]) { B.A[i] = g; B.Q[i] = side } } } }};
+  const LOOMA = [4, 0, 0, 5, 0, 0, 3, 0, 6, 0, 0, 4, 0, 0, 5, 0], LOOMB = [0, 2, 8, 0, 6, 0, 0, 9, 0, 4, 0, 7];
+  /* a held chord as snow: a grain every thirty-second, each one overtone, softly shaped, falling side to side in a figure of sixteen */
+  BANKS.snow = {h: [.5, 1, 2, 3, 4, 6, 8, 9, 12, 16, 18], w: [.42, .6, .46, .36, .4, .36, .34, .2, .26, .2, .14], soft: 1700, ev: .2, a(B, T, t, sp, v) { const x = stepOf(v, t, 2), k = Math.floor(x), deep = .5 + .5 * swell(T, 23, sp * .2);
+    for (let i = 0; i < B.n; i++) { B.A[i] = i < 2 ? .6 : i < 4 ? .22 : .04; B.Q[i] = i < 2 ? 0 : (i & 1 ? .3 : -.3) }
+    for (let j = 0; j < 3; j++) { const q = k - j, s = (q % 16 + 16) % 16, i = SNOW[s], u = (x - q) / 2.6; if (!i || u >= 1) continue; const g = 1.7 * deep * Math.pow(Math.sin(Math.PI * u), 2) * (s % 4 ? .8 : 1); if (g > B.A[i]) { B.A[i] = g; B.Q[i] = s & 1 ? .85 : -.85 } } }};
+  const SNOW = [4, 8, 6, 3, 9, 5, 8, 2, 6, 10, 4, 7, 5, 9, 3, 8];
+  /* a wide chord that breathes with the beat: it ducks on every beat and opens in the space after it, a little brighter every bar until the eighth */
+  BANKS.pump = {h: [.5, 1, 1, 2, 2, 3, 4, 5, 6, 8, 9, 12, 16], o: [0, -.9, .9, -1.2, 1.2, 0, 0, 0, 0, 0, 0, 0, 0], w: [.42, .5, .5, .4, .4, .36, .34, .14, .28, .26, .18, .18, .13], soft: 2000, ev: 0, a(B, T, t, sp, v) { const x = stepOf(v, t) / 4, p = x - Math.floor(x), z = Math.min(1, p / .62), g = .1 + .9 * z * z * (3 - 2 * z), bar = (x / 32) % 1, c = 1.5 + 2.1 * (.5 - .5 * Math.cos(TAU * bar)) + .9 * z;
+    for (let i = 0; i < B.n; i++) { B.A[i] = g * (i < 3 ? 1 : 1 / (1 + Math.exp((B.l[i] - c) * 3))); B.Q[i] = i < 1 ? 0 : i < 5 ? (i & 1 ? -.75 : .75) : (i & 1 ? -.55 : .55) } }};
+  /* the odd overtones (hollow, a clarinet) and the even ones (open, an organ) trade places, left and right, over two bars */
+  BANKS.odd = {h: [.5, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 12, 16], w: [.42, .62, .5, .46, .42, .22, .34, .1, .32, .28, .14, .24, .16], soft: 1500, ev: .5, a(B, T, t, sp, v) { const x = stepOf(v, t) / 32, m = .5 - .5 * Math.cos(TAU * x), far = .75 * Math.sin(TAU * x / 2), up = swell(T, 41, sp * .2);
+    for (let i = 0; i < B.n; i++) { const h = B.h[i], odd = h % 2 === 1; B.A[i] = h < 1.5 ? .85 : (odd ? 1 - m : m) * (h < 5 ? 1.2 : .35 + 1.1 * up); B.Q[i] = h < 1.5 ? 0 : odd ? -far : far } }};
+  /* one key plays its own arpeggio: the note, and over it eight steps of its own overtones, the same eight every time */
+  BANKS.spark = {h: [1, 2, 3, 4, 6, 8, 9, 12, 16], w: [.62, .42, .32, .34, .28, .26, .16, .17, .12], soft: 1800, ev: 0, a(B, T, t, sp, v) { const r = v.ev.bt || 4, x = t * r + 2e-3, k = Math.floor(x); for (let i = 0; i < B.n; i++) { B.A[i] = i ? .02 : .3 + .8 * Math.exp(-t / .5); B.Q[i] = 0 }
+    for (let j = 0; j < 6 && k - j >= 0; j++) { const q = k - j, s = q & 7, i = SPARK[s]; if (!i) continue; const g = (s === 0 ? 1.25 : 1) * Math.exp(-(x - q) / r / .2); if (g > B.A[i]) { B.A[i] = g; B.Q[i] = [0, -.5, .5, -.25, .6, -.6, .3, -.3][s] } } }};
+  const SPARK = [1, 3, 2, 5, 4, 7, 3, 4];
   for (const k in BANKS) BANKS[k].l = BANKS[k].h.map(Math.log2);
   /* THE SAMPLER (Build 73, Zac 12-22: "a vocal that is like chopped into pieces and the arpeggiator is sampling from different sections of the sample … something with
      grit and texture and character"). SMP holds the recordings (js/samples.js: our own, worked out by our own models · js/recordings.js: real instruments), each at a handful of pitches: the nearest one is
