@@ -2452,7 +2452,7 @@ function bassWrit(n, L, mul, perBar, fresh) { const bar = Math.floor(n / perBar)
 const bassFades = () => { const lab = slotLab(0, S.bassSnd); return AU.shaped(0, slotB(0, S.bassSnd), S.shape[0][S.bassSnd], lab && lab.env).s < .3 };
 function bassOpt(hold, t0, bar) { const lab = slotLab(0, S.bassSnd), o = {shape: S.shape[0][S.bassSnd], pan: 0, mono: true, strike: true, under: true, amp: .4 * (S.bassSnd === 13 ? .7 : 1) * Math.pow(10, (LV78_BASS_UP + S.lvl78[1]) / 20)};   // (amp: measured so it sits at or just under a BEDS or LEAD arp and the two together stay clear of the limiter, the note's own touch kept; SATURN DRONE is held fuller than the rest)
   if (hold) o.hold = hold;
-  if (lab) { o.lab = lab; if (lab.wob || lab.chop) { o.t0 = t0; o.bar = bar } } if (!S.dial78sound) o.fit77 = true; /* (Build 78) shPut */ return o }
+  if (lab) { o.lab = lab; if (lab.wob || lab.chop || (lab.gl && hold)) /* (Build 80, Zac 12-26: "when I turn on the bass pad, there was a really glitchy sound right when I turned it on when my beat was playing") a held, chopped bass brought in mid-bar counted its cuts from that moment, against the beat for as long as it was held: they are counted from the bar line */ { o.t0 = t0; o.bar = bar } } if (!S.dial78sound) o.fit77 = true; /* (Build 78) shPut */ return o }
 /* one step of it. st: what it last struck (a new object every time, so a planned step can be taken back) · alive(st): is that held note still sounding · send(m, v, d, hold) ·
    (Build 77) left: with AUTO walking the chords, how many bars the sounding chord still has, this one counted (a PAD floor that outlasts them is chosen against every chord) */
 function bassStep(n, t, L, mul, perBar, tick, st, alive, send, left) { const ck = chordSig() + '|' + S.key + S.mode;
@@ -3070,7 +3070,7 @@ const hintWords = it => { const cs = ctlsOf(it), c = cs[S.ctl];
   /* (Build 66, Zac 12-18: "when you're on the initial menu screen where you're just selecting your category ... choose and open should be your only real two
      options on that screen") — Y still hears and mutes on the list, unspoken */
   if (S.mlv === 0 || !c) return cs.length && it.k !== 'ARCADE' ? '▲▼ CHOOSE · A OPEN' : it.k === 'ABOUT' ? '▲▼ CHOOSE' : '▲▼ CHOOSE · A PLAY';
-  if (S.pickList) return S.pickList.bass ? '▲▼ BASS · ◀▶ JUMP · A KEEP · B CANCEL' : '▲▼ CHOOSE · A PICK · ◀▶ JUMP · B CLOSE';   // (Build 66) the whole list
+  if (S.pickList) return S.pickList.bass ? '▲▼ BASS · ◀▶ JUMP · A ' + (blOn() ? 'KEEP' : 'SELECT') + ' · B BACK' : '▲▼ CHOOSE · A PICK · ◀▶ JUMP · B CLOSE';   // (Build 66) the whole list
   if (c.k === 'saves' && S.naming) return '▲▼ LETTER · ◀▶ MOVE · X DELETE · A DONE';
   /* (Build 62) the bottom line names the essential buttons only: Y HEAR, and BACK with no UNDO beside it — the same on every screen */
   const yP = ' · Y ' + (S.playing ? 'STOP' : 'PLAY');   // (Build 63) Y plays on PRESETS
@@ -3476,13 +3476,17 @@ function gridMove(c, k) { const g = c.grid, i = c.get(), col = i < g.rows ? 0 : 
    jump between the two, A picks (you hear it at once, and the list stays open to try another), B or X closes. A finger picks a row. */
 const PL_ROW = 10.4, PL_TOP = 6, PL_VIS = 16, plRow = i => i < nSimple() ? i + 1 : i + 2;   // display rows: a heading, the 16, a heading, the 24
 function plOpen() { S.pickList = {sel: S.dir, top: 0}; plView() }
-/* (Build 73) THE BASS LIST: the 33 BASS sounds in the ENGINE page's order. ▲▼ chooses by ear (it plays under the music at once; stopped, one note of it), A keeps it, B puts back what was there. */
-function blOpen() { S.pickList = {bass: true, sel: Math.max(0, SND_POS[0][S.bassSnd]), top: 0, was: [S.bass, S.bassSnd]}; plView() }
-function blTry(i) { const P = S.pickList; P.sel = clamp(i, 0, SND_ORDER[0].length - 1); plView(); const s = SND_ORDER[0][P.sel]; if (s === S.bassSnd && S.bass) return; S.bassSnd = s; if (!S.bass) S.bass = S.bassMem || 3;
+/* (Build 73) THE BASS LIST: the 33 BASS sounds in the ENGINE page's order. ▲▼ only moves the cursor.
+   (Build 80, Zac 12-26: "if I hover over a sub and then press A, it shouldn't be keep, it should be select. And then once you select it, you'll hear it in the beat … if you continue to stay over it, then it becomes keep, and that backs you out") A takes the one under the cursor: it plays
+   under the music at once (stopped, one note of it); A again on it, or B, goes back to RANGE. Hovering changes nothing, as on the ENGINE page */
+const blOn = () => S.bass > 0 && SND_ORDER[0][S.pickList.sel] === S.bassSnd;   // the cursor is on the one that plays
+function blOpen() { S.pickList = {bass: true, sel: Math.max(0, SND_POS[0][S.bassSnd]), top: 0}; plView() }
+function blMove(i) { S.pickList.sel = clamp(i, 0, SND_ORDER[0].length - 1); plView() }
+function blTake() { const s = SND_ORDER[0][S.pickList.sel]; S.bassSnd = s; if (!S.bass) S.bass = S.bassMem || 3;
   if (!S.playing && au.ready()) au.note(au.now() + .02, bassCh().root, .8, .6, 0, slotB(0, s), bassOpt(0, au.now() + .02, 60 / S.bpm * 4)) }
-function blKey(k, rep) { const P = S.pickList, end = put => { if (put) { S.bass = P.was[0]; S.bassSnd = P.was[1] } S.pickList = null; if (P.snd) S.ctl = ctlsOf(MENU[S.menuIdx]).length - 1 };   // (Build 80) opened from the SOUND box, it closes back onto it, whether or not MOVES came or went
-  if (k === 'up' || k === 'down') blTry(P.sel + (k === 'down' ? 1 : -1)); else if (rep) return; else if (k === 'left' || k === 'right') blTry(P.sel + (k === 'right' ? 11 : -11));
-  else if (k === 'a') { if (!S.bass) S.bass = S.bassMem || 3; end() } else if (k === 'b' || k === 'x') end(true); else if (k === 'select') play(!S.playing); else if (k === 'start') { end(); resume() } }
+function blKey(k, rep) { const P = S.pickList, end = () => { S.pickList = null; if (P.snd) S.ctl = ctlsOf(MENU[S.menuIdx]).length - 1 };   // (Build 80) opened from the SOUND box, it closes back onto it, whether or not MOVES came or went
+  if (k === 'up' || k === 'down') blMove(P.sel + (k === 'down' ? 1 : -1)); else if (rep) return; else if (k === 'left' || k === 'right') blMove(P.sel + (k === 'right' ? 11 : -11));
+  else if (k === 'a') { if (blOn()) end(); else blTake() } else if (k === 'b' || k === 'x') end(); else if (k === 'select') play(!S.playing); else if (k === 'start') { end(); resume() } }
 function plView() { const P = S.pickList; if (!P) return; const r = P.bass ? P.sel + 1 : plRow(P.sel), n = P.bass ? SND_ORDER[0].length + 1 : R.DIRECTIONS.length + 2; P.top = clamp(clamp(P.top, r - PL_VIS + 2, r - 1), 0, Math.max(0, n - PL_VIS)) }
 function plKey(k, rep) { const P = S.pickList, N = R.DIRECTIONS.length; if (P.bass) return blKey(k, rep);
   if (k === 'up' || k === 'down') { P.sel = clamp(P.sel + (k === 'down' ? 1 : -1), 0, N - 1); plView() }
@@ -3491,7 +3495,7 @@ function plKey(k, rep) { const P = S.pickList, N = R.DIRECTIONS.length; if (P.ba
   else if ((k === 'b' || k === 'x') && !rep) S.pickList = null;
   else if (k === 'select' && !rep) play(!S.playing);
   else if (k === 'start' && !rep) { S.pickList = null; resume() } }
-function plTap(px, py) { if (py < PL_TOP || py >= PL_TOP + PL_VIS * PL_ROW) return; const P = S.pickList, r = P.top + Math.floor((py - PL_TOP) / PL_ROW); if (P.bass) { if (r > 0 && r <= SND_ORDER[0].length) { if (r - 1 === P.sel) blKey('a'); else blTry(r - 1) } return } const ns = nSimple(), i = r >= 1 && r <= ns ? r - 1 : r >= ns + 2 ? r - 2 : -1; if (i >= 0 && i < R.DIRECTIONS.length) { P.sel = i; pickDir(i) } }
+function plTap(px, py) { if (py < PL_TOP || py >= PL_TOP + PL_VIS * PL_ROW) return; const P = S.pickList, r = P.top + Math.floor((py - PL_TOP) / PL_ROW); if (P.bass) { if (r > 0 && r <= SND_ORDER[0].length) { blMove(r - 1); blKey('a') } return } const ns = nSimple(), i = r >= 1 && r <= ns ? r - 1 : r >= ns + 2 ? r - 2 : -1; if (i >= 0 && i < R.DIRECTIONS.length) { P.sel = i; pickDir(i) } }
 function pgPickList() { const P = S.pickList, ns = P.bass ? SND_ORDER[0].length : nSimple(), N = R.DIRECTIONS.length, n = P.bass ? ns + 1 : N + 2;
   for (let r = P.top; r < Math.min(n, P.top + PL_VIS); r++) { const y = PY + PL_TOP + (r - P.top) * PL_ROW;
     if (r === 0 || r === ns + 1) { const hd = P.bass ? 'BASS SOUND' : r ? 'MACHINE' : 'DIRECTION'; hi.text(hd, PX + 8, y + 2.2, {c: MID, sc: .55, track: 1.2}); hi.uline(PX + 8 + hi.textW(hd, .55) + 12, y + 4, PX + PW - 8, y + 4, HAIR); continue }
