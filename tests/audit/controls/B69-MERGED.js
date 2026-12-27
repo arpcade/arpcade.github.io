@@ -20,7 +20,7 @@ S.notes=[60,64];S.ctl=G.ctls('NOTES').findIndex(c=>c.n==='CLEAR');tap('a');if(S.
 S.src=0;S.notes=[];S.slots=[[57,60,64]];S.orders=[[]];S.slot=0;S.ctl=0;S.editing=false;tap('left');if(S.src!==1||S.notes.join()!=='69,72,76')bad.push('choosing NOTES with nothing lit lit '+S.notes.join()+' (want the chord sounding: 69,72,76)');
 S.toastUntil=0;S.ctl=G.ctls('NOTES').findIndex(c=>c.n==='CLEAR');tap('a');if(S.notes.length||S.src!==1||!(performance.now()/1000<S.toastUntil&&S.toast==='LIGHT SOME NOTES'))bad.push('CLEAR did not empty NOTES and say LIGHT SOME NOTES');
 /* the bumpers belong to the CHANGES window (key, scale); on NOTES they rest */
-{const k0=S.key,r0=S.ncRoot;S.ctl=0;tap('l');if(S.key!==k0||S.ncRoot!==r0)bad.push('LB on the NOTES window changed the key');S.src=0;tap('l');if(S.key===k0)bad.push('LB on CHANGES did not step the key');S.key=k0}
+{const k0=S.key,r0=S.ncRoot;S.ctl=0;tap('l');if(S.key!==k0||S.ncRoot!==r0)bad.push('LB on the NOTES window changed the key');S.src=0;S.ctl=G.ctls('CHORDS').findIndex(c=>c.n==='KEY');tap('r');if((G.ctls('CHORDS')[S.ctl]||{}).n!=='MODE'||S.key!==k0)bad.push('RB on CHANGES did not go right from KEY to MODE, or changed the key (Build 80)');S.key=k0}
 /* what plays: NOTES with nothing lit rests; lit, only its notes; CHANGES, the chords */
 const on=G.au.note,heard=[];G.au.note=function(tm,m){heard.push(m);return on.apply(this,arguments)};
 const play=async ms=>{heard.length=0;S.screen='play';tap('select');await w(ms);tap('select');S.screen='menu';return [...new Set(heard.map(m=>m%12))]};
@@ -31,4 +31,4 @@ S.src=0;S.slots=[[57,60,64]];S.orders=[[]];S.slot=0;S.auto=false;pc=await play(1
 G.au.note=on;Object.assign(S,k2);G.au.setTempo(S.bpm);
 }catch(e){bad.push('threw '+(e&&e.message||e))}
 finally{P.text=ot;P.clear=oc;P.frame=of;if(S.playing){S.screen='play';tap('select')}G.loadPatch(keep);S.notes=kn;S.src=ks;S.editing=false;S.mlv=0;S.screen='play'}
-return (bad.length?'FAIL '+bad.join('; '):'ok')+' NOTES · CHANGES (Build 69): one row, two titles; ◀▶ or a touch on a title chooses it, and the chosen one is the window shown and what the arp plays (never both); the titles in focus wear no frame (the chosen one orange); NOTES with nothing lit takes the chord sounding, stays chosen when cleared and then rests; the bumpers act on CHANGES only'})()
+return (bad.length?'FAIL '+bad.join('; '):'ok')+' NOTES · CHANGES (Build 69): one row, two titles; ◀▶ or a touch on a title chooses it, and the chosen one is the window shown and what the arp plays (never both); the titles in focus wear no frame (the chosen one orange); NOTES with nothing lit takes the chord sounding, stays chosen when cleared and then rests; the bumpers change no note (Build 80: they walk left and right)'})()
