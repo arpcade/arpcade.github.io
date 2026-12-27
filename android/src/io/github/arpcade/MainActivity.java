@@ -118,7 +118,7 @@ public class MainActivity extends Activity {
                 letter = !xbox; print = mm.matches(".*(odin ?2 ?mini|odin ?3 ?portal).*") ? "bottom" : "right"; }
             else if (v == 0x484b) { letter = sysInt("abxy_mode") != 1; print = "right"; }                                       // Anbernic
             else if (v == 0x057e) print = "right";                                                                                // Nintendo pads (numbered by place)
-            else if (v == 0x045e || v == 0x054c || v == 0x358a || v == 0x27f8 || v == 0x3537) print = "bottom";                  // Microsoft, Sony, Backbone, Razer, GameSir
+            else if (v == 0x045e || v == 0x054c || v == 0x358a || v == 0x27f8 || v == 0x3537 || !mm.contains("mangmi") && v != 0 && !n.toLowerCase(java.util.Locale.ROOT).matches(".*(switch|nintendo|joy-?con|pro controller).*") && java.util.Arrays.asList(0x046d, 0x28de, 0x18d1, 0x1949, 0x1532, 0x0b05, 0x1038, 0x0e6f, 0x20d6, 0x24c6, 0x0f0d, 0x0738, 0x10f5).contains(v)) print = "bottom";                  // Microsoft, Sony, Backbone, Razer, GameSir
             else if (mm.contains("mangmi")) { print = "right"; letter = v == 0x4001 || n.startsWith("AIR"); }                     // Mangmi (AIR Y measured 12-19 with getevent: printed A B X Y send BTN_SOUTH EAST NORTH WEST from "AIR X Controller" 4001:0428 = BY LETTER, A printed on the right; its "Xbox Wireless Controller" 2020:0112 twin takes the Retroid branch above, by position)
             else if (mm.contains("logitech") || mm.contains("razer")) print = "bottom";                                          // G Cloud, Edge
         }

@@ -1007,7 +1007,8 @@ const grooveFeel = () => { const L = lanesNow(); return L.grid === 12 ? .5 : Mat
    muted, or a LEVEL with none: nothing the sixteenth pairs move), every SWING plays straight there, and the first turn leaves the lock: a value straight on the
    eighths too (50%, or OFF on a straight groove) sounds as it stands, so it is passed over, as REPEAT passes over a length heard like the one it stands on; where
    nothing further that way sounds different, the dial stays and says why */
-const swKept = v => { if (!S.drums || !S.swLock) return false; const L = lanesNow(), mv = x => swingAt(x, .75, 1, 1) > 1e-9; if (L.grid === 12 || (swingUnit(L), swUnitMemo.u0) === 1 || (swUnitMemo.at || []).some(mv) || !S.drumMute && beatHits(L).some(mv)) return false; return v === 1 || v === 0 && grooveFeel() <= .5 };
+const shuffles = () => { const L = lanesNow(); return beatOwn(L) && !S.drumMute && beatHits(L).some(x => x % 2) };   // (Build 79) the beat shuffles its hats under a straight arp: SWING at 50% straightens them, so it is a stop of its own
+const swKept = v => { if (S.drums && !S.swLock && v === 0 && S.swing === 1 && beatOwn(lanesNow()) && grooveFeel() <= .5 && !shuffles()) return true; /* (Build 79) straight by hand, the shuffling hats muted: OFF sounds the same */ if (!S.drums || !S.swLock) return false; const L = lanesNow(), mv = x => swingAt(x, .75, 1, 1) > 1e-9; if (L.grid === 12 || (swingUnit(L), swUnitMemo.u0) === 1 || (swUnitMemo.at || []).some(mv) || !S.drumMute && beatHits(L).some(mv)) return false; return v === 1 || v === 0 && (L.swing || .5) <= .5 };   // (Build 79) the first turn leaves the lock, and a beat's own swing is then on its hats alone (beatOwn): not counted here
 const arpSwing = (pos, sw, tick, L) => { const u = swingUnit(L); return swingAt(pos % L.grid, sw, tick, u, L.grid === 12 && u === 1) + (S.swing !== 1 && beatOwn(L) ? swingAt(pos % L.grid, BEATS[S.drums].sw, tick, 1) : 0) };   // (Build 77) by the place in the bar: on ODD METER (seven eighths a bar) the pairs ran on across the bar line, and every second bar began on the late half — its ONE late, its bar handed to the effects too long, the next too short (a 16- or 12-step bar holds whole pairs: nothing changes there)
 const drumStep = (grid, q) => grid === 12 ? 4 * Math.floor(q / 3) + q % 3 : q;   // a tick of the grid → the step of the sixteen-step beat played on it
 let clockTick = 0, clockGrid = 16;
@@ -2775,7 +2776,7 @@ const CTL = {
   PATTERN: [pickOf('GROOVE', () => R.PATTERNS.length + 1, () => S.user ? R.PATTERNS.length : S.pattern, i => { S.accLock = false; if (i >= R.PATTERNS.length) userOn(); else { S.user = false; S.pattern = i } }, () => [2, -2, PW - 4, 15],
               {skip: i => { if (!R.PATTERNS[i] || R.PATTERNS[i].id !== 'swing') return false; const p = S.pattern, u = S.user; S.pattern = i; S.user = false; try { return (swingUnit(lanesNow()), swUnitMemo.none) } finally { S.pattern = p; S.user = u } }, skipWhy: () => 'NOTHING TO SWING: EVERY NOTE IS ON A BEAT LINE'}),   // (Build 75) SWING is STRAIGHT where every note is on a beat line: passed over · (Build 77) asked of SWING itself, not of the groove you are on (from SYNCOPATE, whose off-beat note swings, one press left landed on a SWING that played as STRAIGHT)   // SIMPLE (the header)
             ...[['RATE', 3, 'rate'], ['GATE', 11, 'gate'], ['SWING', 8, 'swing']].map(([n, c, key], i) => pickOf(n, () => c, () => S[key], v => { S[key] = v; if (key === 'gate') S.gtLock = false; if (key === 'swing') { S.swLock = 0; S.swOld = false } }, () => [6.5 + i * 64, 43, 58.5, 33],
-              key === 'swing' ? {upIsMore: true, stop: true, end: LOHI, skip: v => v === 1 && grooveFeel() <= .5 || swKept(v), skipWhy: () => 'THE GROOVE IS STRAIGHT ALREADY', ok: v => !swKept(v), okWhy: () => 'THE GROOVE IS STRAIGHT ALREADY', dead: () => (swingUnit(lanesNow()), swUnitMemo.none) ? 'NOTHING TO SWING: EVERY NOTE IS ON A BEAT LINE' : ''} : key === 'gate' ? {upIsMore: true, stop: true, end: SHLO} : undefined)),   // (Build 78, Zac 12-25: "they're amounts like the dials") GATE, SWING and CHANCE stop at their ends   // (Build 75) 50% (straight) is the groove's own feel on a straight groove: passed over there
+              key === 'swing' ? {upIsMore: true, stop: true, end: LOHI, skip: v => v === 1 && grooveFeel() <= .5 && !shuffles() || swKept(v), skipWhy: () => 'THE GROOVE IS STRAIGHT ALREADY', ok: v => !swKept(v), okWhy: () => 'THE GROOVE IS STRAIGHT ALREADY', dead: () => (swingUnit(lanesNow()), swUnitMemo.none) ? 'NOTHING TO SWING: EVERY NOTE IS ON A BEAT LINE' : ''} : key === 'gate' ? {upIsMore: true, stop: true, end: SHLO} : undefined)),   // (Build 78, Zac 12-25: "they're amounts like the dials") GATE, SWING and CHANCE stop at their ends   // (Build 75) 50% (straight) is the groove's own feel on a straight groove: passed over there
             /* (Build 69) how the rhythm lives over time: POLYMETER · CHANCE · GHOSTS, under RATE · GATE · SWING (they decide when, not which note) */
             pickOf('POLYMETER', () => 4, () => S.poly, i => { S.poly = i }, () => [6.5, 79, 58.5, 33]),
             pickOf('CHANCE', () => 11, () => S.chance, i => { S.chance = i; S.chLock = false }, () => [70.5, 79, 58.5, 33], {upIsMore: true, stop: true, end: LOHI}),
@@ -3545,11 +3546,14 @@ const hexIn = (id, re) => { const m = id.match(re); return m ? parseInt(m[1], 16
 function padProfile(id, mapping, native) { id = id || ''; const low = id.toLowerCase();
   let vid = hexIn(id, /vendor:\s*([0-9a-f]{1,4})/i), pid = hexIn(id, /product:\s*([0-9a-f]{1,4})/i);
   { const m = id.match(/^([0-9a-f]{1,4})-([0-9a-f]{1,4})-/i); if (m && vid === null) { vid = parseInt(m[1], 16); pid = parseInt(m[2], 16) } }
-  const hh = vid === 0x2022 || vid === 0x2020 || vid === 0x484b || /retroid|odin controller|retrogame_joypad/.test(low);
+  const hh = vid === 0x4001 || /^air [a-z] controller|mangmi/.test(low) || vid === 0x2022 || vid === 0x2020 || vid === 0x484b || /retroid|odin controller|retrogame_joypad/.test(low);
   const fam = hh ? 'handheld' : vid === 0x057e || /pro controller|joy-?con|nintendo|switch/.test(low) ? 'nintendo' : vid === 0x2dc8 || /8bitdo/.test(low) ? '8bitdo'
     : vid === 0x054c || /dualsense|dualshock|playstation|^wireless controller/.test(low) ? 'sony' : vid === 0x045e || /xinput|xbox|x-box|microsoft|^controller \(standard gamepad\)$/.test(low) ? 'xbox'
     : vid === 0x0079 || /snes|usb gamepad/.test(low) ? 'snes' : 'other';
-  const print = fam === 'xbox' || fam === 'sony' ? 'bottom' : fam === '8bitdo' ? (/ultimate c|ultimate 2c|xbox/.test(low) ? 'bottom' : 'right') : fam === 'other' ? null : 'right';
+  /* (Build 79, Zac 12-26: "whatever it is, it needs to match it") makers that print A at the bottom: Logitech, Valve (the Steam Deck and Steam's own copies), Google Stadia, Amazon Luna, Razer, Backbone, GameSir, ASUS,
+     SteelSeries, and PDP, PowerA, Hori, Mad Catz, Turtle Beach, whose Switch pads carry Nintendo's name and are caught above */
+  const low1 = [0x046d, 0x28de, 0x18d1, 0x1949, 0x1532, 0x27f8, 0x358a, 0x3537, 0x0b05, 0x1038, 0x0e6f, 0x20d6, 0x24c6, 0x0f0d, 0x0738, 0x10f5].includes(vid) || /logitech|stadia|steam|valve|luna|razer|backbone|gamesir|rog |steelseries|powera|\bpdp\b/.test(low);
+  const print = fam === 'xbox' || fam === 'sony' || fam === 'other' && low1 ? 'bottom' : fam === '8bitdo' ? (/ultimate c|ultimate 2c|xbox/.test(low) ? 'bottom' : 'right') : fam === 'other' ? null : 'right';
   const xboxMode = /xbox/.test(low) || pid === 0x3002 || pid === 0x0112;   // a handheld in its Xbox mode sends by place; in its own mode, by letter
   const codes = native ? (IOS_APP ? 'letters' : 'place') : WEBKIT_GC && mapping === 'standard' ? 'letters' : fam === 'handheld' && mapping === 'standard' && !xboxMode ? 'letters' : mapping === 'standard' ? 'place' : 'raw';
   const name = id.replace(/\s*\((?:xinput )?standard gamepad[^)]*\)|\s*\(vendor:[^)]*\)/ig, '').replace(/^[0-9a-f]{1,4}-[0-9a-f]{1,4}-/i, '').replace(/ (extended )?gamepad$/i, '').trim() || 'CONTROLLER';
@@ -3621,11 +3625,11 @@ function pollPad() {
     padPrev[k] = !!state[k];
   }
 }
-/* (Build 79) the drawn A B X Y stand where the controller in hand has them; with none, the handheld's own places (Nintendo's) */
-let faceWas = false; function faceLay() { const b = !!padActive && layNow() === 'bottom'; if (b !== faceWas) { faceWas = b; document.body.classList.toggle('abxy', b) } }
-/* LAYOUT on BUTTONS: with a controller in hand it is set for that controller (and becomes the default for unknown ones) */
+/* (Build 79) the drawn A B X Y stand where the controller in hand has them; with none, the handheld's own places: Nintendo's, unless LAYOUT on BUTTONS says otherwise. The sideways full screen's buttons follow too */
+let faceWas = false; function faceLay() { const b = layNow() === 'bottom'; if (b !== faceWas) { faceWas = b; document.body.classList.toggle('abxy', b) } }
+/* LAYOUT on BUTTONS: with a controller in hand it is set for that controller (Build 79: and for that one alone; with none in hand it is the drawn handheld's own) */
 const layNow = () => padActive ? layOf(padActive, padProfile(padActive.id, padActive.mapping, padActive === nativePad)) : S.layout;
-function setLay(v) { if (padActive) { S.padLay = Object.assign({}, S.padLay || {}, {[padKeyOf(padActive)]: v}) } S.layout = v }
+function setLay(v) { if (padActive) { S.padLay = Object.assign({}, S.padLay || {}, {[padKeyOf(padActive)]: v}) } else S.layout = v }
 /* THE STICKS (Build 70): on the play screen, with no punch held, the RIGHT stick is SWIRL (with one stick, that one); while a punch is held SWIRL pauses where it is
    and every stick shapes the punch — the one leaned furthest. A stick already leaning when the punch began counts once it has been let go to the middle */
 const DEAD = .18; let stickScr = null, stickLock = false, padSticks = 2, stickNow = [], pkLatch = {}, swLatch = false;   // (Build 69) a brush of the thumb or a worn stick changes nothing · (Build 70) stickNow: the sticks as last read · pkLatch: per punch, the sticks that wait for the middle
