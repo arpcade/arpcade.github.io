@@ -2413,9 +2413,8 @@ function drumTick(a, B, q, t, no, ds, sk, kv) { if (B.k.includes(q)) a.drum(t, 0
    One of the BASS engine's own sounds, with its own dials, always one note at a time, under whatever BEDS or LEAD plays.
    (Build 76, Zac 12-24: "Drone, call it drone. So drone is just one root note that just hangs forever. Pad is going to have the opportunity to change notes every 1, 2, 4, 8, 16 bars")
    DRONE holds one note for good: the root of the first chord, whatever the chords above it do (a sound that dies away is struck again on each bar line).
-   PAD  holds a note and moves it every 1, 2, 4, 8 or 16 bars. A chord that has changed since is met on its root; one that stays put gets a new floor under it, and that is what makes the same
-        arp sound like a different chord — a minor one: its root, the sixth below, home, the seventh below, home, the sixth, the third, the seventh; a major one: root, sixth, home, fifth, home,
-        sixth, fourth, fifth. A note outside the scale, or a half step under a note of the chord, is never taken. With CHORDS it only moves when the chord does.
+   PAD  holds a note and moves it every 1, 2, 4, 8 or 16 bars. (Build 80) Every note it holds is one of the chord sounding right then: one chord held, it walks that
+        chord's own root, fifth, root, seventh or third; a new chord on its line is met on the root; a chord that comes between is followed at once if the held note is not in it. With CHORDS it only moves when the chord does.
    ARP  plays one of five written lines (bln): FIFTHS, OCTAVES, WALK, DUB, PULSE. FIFTHS is a written line that breathes with the groove: it takes the arp's own hits, never closer than a dotted eighth (straight sixteenths become a rolling 3-3-3-3-4) — root, fifth, octave,
         fifth — over a phrase of four bars: in the first and third the root rings on before the answer comes; the second ends on the chord's seventh when it has one, the fourth on its tenth. Never a roll, never chance.
    OCTAVE JUMP leaves it where it is: the floor stays while the figure leaps. The same steps give the same notes, live and in an EXPORT. */
