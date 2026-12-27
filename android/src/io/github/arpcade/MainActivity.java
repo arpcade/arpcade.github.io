@@ -317,6 +317,9 @@ public class MainActivity extends Activity {
             case KeyEvent.KEYCODE_BUTTON_THUMBR: return 11;
             // the Nova's M1 / M2 back buttons (Zac 12-15: "make those the randomizers") — back buttons on handhelds send one of these
             case KeyEvent.KEYCODE_BUTTON_C: case KeyEvent.KEYCODE_BUTTON_Z: case KeyEvent.KEYCODE_BUTTON_1: case KeyEvent.KEYCODE_BUTTON_2: return 16;
+            // (Build 79, Zac 12-26) any other extra button is the randomizer too: an Xbox controller's Share is "record", the others are numbered
+            case KeyEvent.KEYCODE_MEDIA_RECORD: return 16;
+            case KeyEvent.KEYCODE_BUTTON_3: case KeyEvent.KEYCODE_BUTTON_4: case KeyEvent.KEYCODE_BUTTON_5: case KeyEvent.KEYCODE_BUTTON_6: case KeyEvent.KEYCODE_BUTTON_7: case KeyEvent.KEYCODE_BUTTON_8: return 16;
             default: return -1;
         }
     }

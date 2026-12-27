@@ -213,7 +213,7 @@ final class GameViewController: UIViewController, WKNavigationDelegate, WKScript
                 s.button(id, 6, pad.leftTrigger.value > 0.5); s.button(id, 7, pad.rightTrigger.value > 0.5)
                 s.button(id, 8, pad.buttonOptions?.isPressed ?? false); s.button(id, 9, pad.buttonMenu.isPressed)
                 s.button(id, 12, pad.dpad.up.isPressed); s.button(id, 13, pad.dpad.down.isPressed); s.button(id, 14, pad.dpad.left.isPressed); s.button(id, 15, pad.dpad.right.isPressed)
-                s.button(id, 16, pad.buttonHome?.isPressed ?? false)
+                s.button(id, 16, (pad.buttonHome?.isPressed ?? false) || ((pad as? GCXboxGamepad)?.buttonShare?.isPressed ?? false) || ((pad as? GCDualSenseGamepad)?.touchpadButton.isPressed ?? false) || ((pad as? GCDualShockGamepad)?.touchpadButton?.isPressed ?? false))
                 s.button(id, 10, pad.leftThumbstickButton?.isPressed ?? false); s.button(id, 11, pad.rightThumbstickButton?.isPressed ?? false)   // (Build 62) a stick click rolls the randomizer when no rack is held
                 let l = pad.leftThumbstick, r = pad.rightThumbstick   // the game expects "down" as positive, like the web does
                 s.lean(id, [l.xAxis.value, -l.yAxis.value, r.xAxis.value, -r.yAxis.value])

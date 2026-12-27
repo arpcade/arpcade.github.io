@@ -30,7 +30,7 @@ PACK=${ARP_PACK:-$HOME/Documents/Arpcade-private/pack.js}
 if $OWN && [ -f "$PACK" ]; then cp "$PACK" build/assets/www/js/pack.js; sed -i '' 's|<script src="js/main.js"></script>|<script src="js/pack.js"></script><script src="js/main.js"></script>|' build/assets/www/index.html; grep -q 'js/pack.js' build/assets/www/index.html || exit 1; fi
 if ! $OWN && { [ -f build/assets/www/js/pack.js ] || grep -q 'js/pack.js' build/assets/www/index.html; }; then echo "a private pack in a public build: stopped"; exit 1; fi
 if $OWN; then if [ -f build/assets/www/js/pack.js ]; then echo "the owner's build, with his private pack: never to be handed out"; else echo "the owner's build, with NO private pack (none at $PACK)"; fi; fi   # (Build 77) said out loud: a missing pack used to go unsaid
-mkdir build/assets/www/img; for f in device.jpg stick.png dpad.png logo-mark.svg favicon-32.png icon-192.png icon-512.png; do cp ../img/$f build/assets/www/img/; done
+mkdir build/assets/www/img; for f in device.jpg stick.png dpad.png caps.png shoulders.png logo-mark.svg favicon-32.png icon-192.png icon-512.png; do cp ../img/$f build/assets/www/img/; done
 $BT/aapt2 compile --dir res -o build/res/res.zip
 $BT/aapt2 link $DBG -I $JAR --manifest build/AndroidManifest.xml -A build/assets build/res/res.zip --java build/gen -o build/base.apk --min-sdk-version 24 --target-sdk-version 36
 mkdir -p build/gen/io/github/arpcade; printf 'package io.github.arpcade;\n/** (Build 69) written by build.sh: true only in the owner build */\nfinal class Owner { static final boolean ON = %s; }\n' $OWN > build/gen/io/github/arpcade/Owner.java
