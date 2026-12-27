@@ -228,9 +228,11 @@ function dsp() {
   const hardQ = (P, eng) => { const t = P.o.map(o => Array.isArray(o) ? o[0] : o.t); return t.includes('ks') ? 3.5 : t.includes('smp') ? 2.6 : t.includes('bank') || t.includes('pno') ? 2 : eng === 0 ? .3 /* a bass is loud by its fundamental */ : t.some(k => k === 'saw' || k === 'pulse' || k === 'sq' || k === 'fm') ? 1.3 : .7 };
   const takesOf = (z, v) => { if (z[2]) for (const q of z[2]) if (v <= q[0]) return q[1]; return z[1] };
   const UQ = [1.93185, 1.41421, .51764];   // six poles, flat up to the corner (the bass under an arp)
+  /* (Build 80) ONE FORM FOR EVERY NOTE: every note carries every field, so no kind of note is new to the audio thread's fast code */
+  const NOTE = e => ({t: e.t, off: e.off, f: e.f, vel: e.vel, midi: e.midi, lid: e.lid, lv: e.lv, eng: e.eng, snd: e.snd, sh: e.sh, E: e.E, pan: e.pan, hold: e.hold, mono: e.mono, strike: e.strike, mf: e.mf, gf: e.gf, gs: e.gs, lab: e.lab, bt: e.bt, ch: e.ch, cut: e.cut, under: e.under, tie: e.tie, rh: e.rh, gl: e.gl, hd: e.hd, va: e.va, msw: e.msw, rnd: e.rnd, pb: e.pb, bx: e.bx, bl: e.bl});
   class Voice {
     constructor(ev, sr) {
-      this.at = 0; this.gNow = 1; this.fdt = 0; this.fm1 = null; this.fm2 = null; this.fnorm = 1; this.a1 = 0; this.a2 = 0; this.a3 = 0; this.sk = 0; this.bank = 0; this.lgFrom = 0; this.lgT = undefined; this.lgDur = 0; this.hkTo = undefined; this.hkx = 0; this.dk = undefined; this.da = 0; this.tkT = undefined; this.tnT = 1; this.warmT = 0; this.vibT = 0; this.fcG = 1; this.un = ev.under ? 1 : 0; this.us = [0, 0, 0, 0, 0, 0]; this.uc = [0, 0, 0, 0, 0, 0, 0, 0, 0]; this.c0 = NaN; this.g0 = NaN; this.f9 = NaN; this.f8 = NaN; this.kt0 = null; this.ktV = 1; this.kt1 = NaN; this.pf1 = null; this.fnK = 0; this.fnE = 1; this.hd = 0; this.hdT = undefined; this.hdL = 0; this.hc = 1; this.ht = 1; this.hn = 1; this.hl = 0; this.hx = 0; this.hw = 0; this.kg = ev.tie ? 1 : 0; this.h0 = 0; this.h1 = 0; this.fnk = null; this.nz = null; this.nc = null; this.hdk = 0; this.htP = 1; this.lvP = 0; this.lv0 = undefined;   // (Build 67 audit) every field a voice may ever carry, from the start
+      this.at = 0; this.gNow = 1; this.fdt = 0; this.fm1 = null; this.fm2 = null; this.fnorm = 1; this.a1 = 0; this.a2 = 0; this.a3 = 0; this.sk = 0; this.bank = 0; this.lgFrom = 0; this.lgT = undefined; this.lgDur = 0; this.hkTo = undefined; this.hkx = 0; this.dk = undefined; this.da = 0; this.tkT = undefined; this.tnT = 1; this.warmT = 0; this.vibT = 0; this.fcG = 1; this.un = ev.under ? 1 : 0; this.us = [0, 0, 0, 0, 0, 0]; this.uc = [0, 0, 0, 0, 0, 0, 0, 0, 0]; this.c0 = NaN; this.g0 = NaN; this.f9 = NaN; this.f8 = NaN; this.kt0 = null; this.ktV = 1; this.kt1 = NaN; this.pf1 = null; this.fnK = 0; this.fnE = 1; this.hd = 0; this.hdT = undefined; this.hdL = 0; this.hc = 1; this.ht = 1; this.hn = 1; this.hl = 0; this.hx = 0; this.hw = 0; this.kg = ev.tie ? 1 : 0; this.h0 = 0; this.h1 = 0; this.fnk = null; this.nz = null; this.nc = null; this.hdk = 0; this.htP = 1; this.lvP = 0; this.lv0 = undefined; this.hq = undefined;   /* (Build 80, Zac 12-26: "I just changed dynamics … it totally crashed the game") a voice with DYNAMICS gained this one field half-way through being made, so it was a new kind of object: the audio thread threw away its fast code and ran the slow one, about 15 times the work for a moment, and the handheld fell behind and rebuilt its sound (tests/audit/perf/B80-voice-one-form.js) */   // (Build 67 audit) every field a voice may ever carry, from the start
       this.ev = ev; this.sr = sr; this.t = 0; this.n = 0; this.lv = ev.lv; this.done = false; this.fade = 1; this.fading = 0; this.fw = 0;
       const sh = ev.sh, tone = (sh[0] - 5) / 5, punch = (sh[1] - 5) / 5, tail = (sh[3] - 5) / 5, P = Object.assign({}, PATCH0, patchFor(ev, tone, punch, tail));
       this.P = P; this.drift = 0; this.wander = rnd() * 100; this.vv = P.v ? (Array.isArray(P.v[0]) ? P.v : [P.v]) : null;   // (the vibratos, listed once)
@@ -481,7 +483,7 @@ function dsp() {
         // noise layers: white noise through a band-pass; some go into the filter, some (air, chiff) sit on top of it
         let post = 0;
         if (nn || dust) { post = 1; for (let j = 0; j < m; j++) { const t = (n + j) / sr; let pre = 0, pst = 0;
-          for (let k = 0; k < nn; k++) { const z = noise[k]; let lvT; if (t < z.a) lvT = t / z.a; else { lvT = z.dv; z.dv *= z.dk } const w = (rnd() * 2 - 1) * z.lv * lvT * z.g;
+          for (let k = 0; k < nn; k++) { const z = noise[k]; let lvT; if (t < z.a) lvT = t / z.a; else { lvT = z.dv; if (lvT < 1e-7) { if (!z.out) { z.out = true; z.ic1 = z.ic2 = 0 } rnd(); continue } /* (Build 80) a tick long died away (140 dB down) is not worked on any more: its numbers ran on into the smallest a processor knows, which it handles many times slower, for as long as the note rang (63 % of all the sound's work on MALLET WHEEL) */ z.dv *= z.dk } const w = (rnd() * 2 - 1) * z.lv * lvT * z.g;
             const v3 = w - z.ic2, v1 = z.a1 * z.ic1 + z.a2 * v3, v2 = z.ic2 + z.a2 * z.ic1 + z.a3 * v3; z.ic1 = 2 * v1 - z.ic1; z.ic2 = 2 * v2 - z.ic2; if (z.pre) pre += v1; else pst += v1 }
           if (dust) { if (rnd() < d9) { this.dk = 0; this.da = (rnd() * .8 + .2) * (rnd() < .5 ? -1 : 1) } if (this.dk !== undefined && this.dk < dkMax) { pst += dust * this.da * Math.exp(-this.dk / dkTau) * Math.sin(T2500 * this.dk / sr); this.dk++ }   /* (Build 67 audit) grit, dust and the noise layers are counted in time, not samples: the same sound at 44.1 and 96 kHz as at 48 */ }   // vinyl dust: a soft, rounded tick around 2.5 kHz, like a real record (not a hard digital edge)
           MO[j] += pre; PO[j] = pst } }
@@ -534,7 +536,7 @@ function dsp() {
   }
 
   class ArpSynth extends AudioWorkletProcessor {
-    constructor(opt) { super(); const po = (opt && opt.processorOptions) || {}; this.q = (po.events || []).slice().sort((a, b) => a.t - b.t); this.v = []; this.offline = !!po.offline; this.cap = po.cap || 24; if (po.smp) Object.assign(SMP, po.smp); this.nvq = 0; this.nvMax = 0; this.gotN = 0; this.idle = 0;
+    constructor(opt) { super(); const po = (opt && opt.processorOptions) || {}; this.q = (po.events || []).map(NOTE).sort((a, b) => a.t - b.t); this.v = []; this.offline = !!po.offline; this.cap = po.cap || 24; if (po.smp) Object.assign(SMP, po.smp); this.nvq = 0; this.nvMax = 0; this.gotN = 0; this.idle = 0;
       this.port.onmessage = e => { const ev = e.data; if (ev.cmd === 'smp') { SMP[ev.id] = ev.s; return }   // (Build 73) a recording, handed over once before its first note
         if (ev.cmd === 'close') { this.closed = true; this.v.length = 0; this.q.length = 0; return }   /* (Build 67 audit) the sound system is being replaced: this engine stops for good and can be let go */
         /* a HELD note let go (Y TO HEAR): the notes that carry this hold end now — or a quarter of a second after they began, so a quick tap is still heard */
@@ -552,7 +554,8 @@ function dsp() {
         /* (Build 65, Zac 12-18: "there's certainly multiple notes hitting at one time. Is this monophonic?") MONO is one note at a time, always: of two
            MONO notes due at the same instant (the line and a ghost, or two lanes on one step) only the stronger is kept — the line's own note */
         if (ev.mono) { let keepNew = true; for (let j = this.q.length - 1; j >= 0; j--) { const q = this.q[j]; if (!q.mono || Math.abs(q.t - ev.t) >= .003) continue; if ((q.vel || 0) >= (ev.vel || 0)) { keepNew = false; break } this.q.splice(j, 1) } if (!keepNew) return }
-        let i = this.q.length; while (i > 0 && this.q[i - 1].t > ev.t) i--; this.q.splice(i, 0, ev) } }
+        let i = this.q.length; while (i > 0 && this.q[i - 1].t > ev.t) i--; this.q.splice(i, 0, NOTE(ev)) }
+      if (!learnt && !this.offline) learn(sampleRate) }
     /* THE VOICE LIMIT (Build 66 audit: it faded one voice per new note, so once over the cap — the keep-up guard lowering it — the count never came down
        while notes kept coming): past the cap (24, fewer while the device is falling behind) voices fade out over 10 ms, no click, until the cap holds —
        first the oldest already letting go (a tail), then the oldest not held by Y, a held one last */
@@ -597,6 +600,19 @@ function dsp() {
       return !this.closed && (!this.offline || this.q.length > 0 || this.v.length > 0);
     }
   }
+  /* (Build 80) THE FIRST HARD NOTE IS NOT THE FIRST ONE THE ENGINE HAS MET: a few voices, soft, hard and plain, are played into nothing as the sound starts up, so the fast code made
+     for the voices knows DYNAMICS and the bass under an arp from the beginning. Nothing is heard and the noise numbers are put back */
+  /* a number that has only ever been whole is stored another way, and the first fraction in it (WARM, the bite, a level: a hard note's) also threw the fast code away: every
+     number that can be a fraction is one from the start. The counters stay whole */
+  const WHOLE = new Set(['at', 'un', 'kg', 'n', 'fw', 'sr', 'kp', 'kn', 'stage', 'off', 'ctl', 'hold', 'hkTo', 'midi', 'lid', 'eng', 'snd', 'tie', 'bl', 'msw', 'pi', 'pk', 'kd', 'kt']);
+  const settle = o => { for (const k in o) if (typeof o[k] === 'number' && !WHOLE.has(k)) { o[k] = .37; o[k] = 1.61 } else if (typeof o[k] === 'boolean') { o[k] = !o[k]; o[k] = !o[k] } };
+  let learnt = null;   // (the voices are kept: a form nothing uses any more is forgotten)
+  const learn = sr => { learnt = []; const s0 = SEED[0], L = new Float32Array(128), R = new Float32Array(128);
+    for (const [eng, snd] of [[0, 2], [0, 11], [0, 12], [1, 1], [1, 7], [1, 9], [2, 5], [2, 9], [2, 10], [2, 11], [2, 12]] /* between them every kind of wave, filter and noise */) for (const hd of [undefined, .55, -.55]) for (const under of eng ? [false] : [false, true]) {
+      const v = new Voice(NOTE({t: 0, off: .012, f: 220.5, vel: .8, midi: 57, lid: -1, lv: .3, eng, snd, sh: [5, 5, 5, 5, 5, 5, 5], E: {a: .004, d: .2, s: .5, r: .006, b: 0}, pan: .1, mf: .008, bt: 0, gf: 0, gs: 0, tie: 0, rnd: .3, bx: 0, bl: 16, pb: .3, cut: null, mono: false, strike: false, under, hd, va: hd === undefined ? undefined : .77}), sr);
+      for (let k = 0; k < 24 && !v.done; k++) v.render(L, R, 0, 128);   // until it has rung out: the first note to end was new to the engine too
+      settle(v); settle(v.ev); v.osc.forEach(settle); v.noise.forEach(settle); learnt.push(v) }
+    SEED[0] = s0 };
   registerProcessor('arp-synth', ArpSynth);
 
   /* ── THE EFFECTS (2.30) ── each one returns only its wet signal; the slot around it mixes it with the dry sound.
