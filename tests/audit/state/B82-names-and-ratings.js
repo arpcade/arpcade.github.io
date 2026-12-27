@@ -1,0 +1,7 @@
+(()=>{const G=ARP.game,bad=[],EN=ARP.audio.ENGINES,SL=ARP.slots,F=G.factory;
+/* (Build 82, Zac 12-27) a sound and a preset never share a name (OLD POSTCARD stood top left and top right), no sound's name comes twice in the lists; a sound's rating kept under its old name comes back under its new one, the preset's stays */
+const names=[];for(let e=0;e<3;e++)SL.list[e].forEach((_,s)=>names.push([e,s,SL.name(e,s)]));const fac=new Set(F.map(f=>f.name));
+for(const [e,s,n] of names)if(fac.has(n))bad.push(EN[e].name+' · '+n+' is a preset\'s name too');for(const f of F)if(SL.name(f.eng,f.snd)===f.name)bad.push(f.name+' plays a sound of its own name');
+for(let e=0;e<3;e++){const a=SL.seen[e].map(s=>SL.name(e,s));if(new Set(a).size!==a.length)bad.push('a sound comes twice in '+EN[e].name)}
+const r0=ARP.ratings();if(r0.sounds['LEAD · NEBULA NYLON']==null&&r0.factory['OLD POSTCARD']==null){ARP.ratingsMerge({sounds:{'LEAD · OLD POSTCARD':8},factory:{'OLD POSTCARD':7}});const r=ARP.ratings();if(r.sounds['LEAD · NEBULA NYLON']!==8)bad.push('the rating of OLD POSTCARD the sound did not reach NEBULA NYLON');if(r.sounds['LEAD · OLD POSTCARD']!=null)bad.push('the old name kept a rating');if(r.factory['OLD POSTCARD']!==7)bad.push('the preset lost its rating')}
+return (bad.length?'FAIL '+bad.slice(0,8).join('; '):'ok')+' B82 names: '+names.length+' sounds, '+F.length+' presets, none shares a name; an old rating finds the new name'})()
