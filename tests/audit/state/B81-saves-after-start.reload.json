@@ -1,0 +1,17 @@
+[
+ {
+  "wait": 800
+ },
+ {
+  "eval": "(()=>{const G=ARP.game;if(G.S.screen==='boot')G.enterPlay();const p=JSON.parse(JSON.stringify(G.capture())),a=Array(99).fill(null);for(const [i,e] of [[0,0],[3,1],[98,2]]){const q=JSON.parse(JSON.stringify(p));q.engine=e;a[i]={patch:q,name:'KEPT '+i}}a[5]={patch:{slots:7,sound:{},engine:'x'},name:'STRANGE'};localStorage.setItem('arpcade.saves.v1',JSON.stringify(a));localStorage.removeItem('arpcade.saves.kept');return 'ok step 1: three saves, one an engine, and a strange one'})()"
+ },
+ {
+  "reload": true
+ },
+ {
+  "wait": 900
+ },
+ {
+  "eval": "(()=>{const G=ARP.game,bad=[],a=G.saves(),on=a.map((x,i)=>x?i:-1).filter(i=>i>=0);if(on.join()!=='0,3,5,98')bad.push('after a start the saves read are '+(on.join()||'NONE'));for(const [i,n] of [[0,'BASS'],[3,'PADS'],[98,'LEAD']])if(!a[i]||a[i].info.engine!==n||!a[i].info.chords.length)bad.push('the card of '+i+' reads '+JSON.stringify(a[i]&&a[i].info));const st=JSON.parse(localStorage.getItem('arpcade.saves.v1'));if(st.filter(Boolean).length!==4)bad.push('the store holds '+st.filter(Boolean).length);return (bad.length?'FAIL '+bad.join(' · '):'ok')+' B81 EVERY SAVE IS THERE AFTER A START (Build 80 read them all as EMPTY: a name used before it was made), and one that cannot be read keeps its slot'})()"
+ }
+]
