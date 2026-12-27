@@ -3244,12 +3244,12 @@ function punchesOff() { for (const k of PUNCHKEYS) punchOff(k); S.held = null }
 
 /* inputs: keyboard (desktop testing), gamepad (Nova / controllers), the drawn buttons, and touch */
 /* THE KEYBOARD (Build 79, Zac 12-26: "all of the expressive clicks are that top row of a keyboard"): 1 2 3 4 = the d-pad, left up down right · 5 6 7 8 = Y X B A ·
-   9 0 - = are LT LB RB RT · S = SELECT · R = the randomizer · ESC = START. The mouse is free for the joystick while a number is held. (Arrows, Enter, Space and Backspace stay as they were; the old
+   9 0 - = are LT LB RB RT · ESC = SELECT, S = START (swapped the same evening, Zac: "escape to start and stop the music, and I want S to be our start menu") · R = the randomizer. The mouse is free for the joystick while a number is held. (Arrows, Enter, Space and Backspace stay as they were; the old
    letters Q W E Z X D H are gone.) By the key's PLACE first (e.code), so the row is the same row on a German or French keyboard; what it types is the fallback */
-const KEYS = {ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', 1: 'left', 2: 'up', 3: 'down', 4: 'right', 5: 'y', 6: 'x', 7: 'b', 8: 'a', 9: 'l2', 0: 'l', '-': 'r', '=': 'r2', s: 'select', r: 'home', ' ': 'select', Enter: 'start', Escape: 'start'};
-const CODES = {ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', Digit1: 'left', Digit2: 'up', Digit3: 'down', Digit4: 'right', Digit5: 'y', Digit6: 'x', Digit7: 'b', Digit8: 'a', Digit9: 'l2', Digit0: 'l', Minus: 'r', Equal: 'r2', KeyS: 'select', KeyR: 'home', Space: 'select', Enter: 'start', NumpadEnter: 'start', Escape: 'start'};
+const KEYS = {ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', 1: 'left', 2: 'up', 3: 'down', 4: 'right', 5: 'y', 6: 'x', 7: 'b', 8: 'a', 9: 'l2', 0: 'l', '-': 'r', '=': 'r2', s: 'start', r: 'home', ' ': 'select', Enter: 'start', Escape: 'select'};
+const CODES = {ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', Digit1: 'left', Digit2: 'up', Digit3: 'down', Digit4: 'right', Digit5: 'y', Digit6: 'x', Digit7: 'b', Digit8: 'a', Digit9: 'l2', Digit0: 'l', Minus: 'r', Equal: 'r2', KeyS: 'start', KeyR: 'home', Space: 'select', Enter: 'start', NumpadEnter: 'start', Escape: 'select'};
 /* WHICH NAMES THE BUTTONS WEAR (Build 79): on a computer the keys that play them, everywhere else and as soon as a controller is used the letters */
-const KEYCAP = {A: '8', B: '7', X: '6', Y: '5', LT: '9', LB: '0', RB: '-', RT: '=', START: 'ESC', SELECT: 'S'}; let keysOn = false;
+const KEYCAP = {A: '8', B: '7', X: '6', Y: '5', LT: '9', LB: '0', RB: '-', RT: '=', START: 'S', SELECT: 'ESC'}; let keysOn = false;
 const deskHere = () => { const b = document.body.classList; try { return !b.contains('inapp') && !b.contains('phone') && matchMedia('(any-hover:hover) and (any-pointer:fine)').matches } catch (e) { return false } };
 function keyNames(on) { on = !!on && deskHere(); if (on === keysOn) return; keysOn = on; document.body.classList.toggle('keysOn', on); document.querySelectorAll('.lbl').forEach(l => { const t = l.dataset.t = l.dataset.t || l.textContent; l.textContent = on ? KEYCAP[t] || t : t }) }
 const wordsOf = t => keysOn ? t.replace(/ABXY/, '5 - 8').replace(/\b(LT|RT|LB|RB|START|SELECT)\b/g, m => KEYCAP[m]) : t;   // the same in a written line
@@ -3311,7 +3311,7 @@ document.querySelectorAll('[data-k]').forEach(b => { gameTouch(b);
   b.addEventListener('pointerup', up); b.addEventListener('pointercancel', up); b.addEventListener('lostpointercapture', up);
 });
 for (const st of document.querySelectorAll('#stick, #stick2')) { const cap = st.querySelector('.cap'); { gameTouch(st); let id = null, x0 = 0, y0 = 0, R = 1;
-  st.addEventListener('pointerdown', e => { if (e.pointerType === 'mouse' && e.button !== 0) return; e.preventDefault(); try { st.setPointerCapture(e.pointerId) } catch (x) {} au.unlock(); const b = st.getBoundingClientRect(); id = e.pointerId; x0 = e.clientX; y0 = e.clientY; R = Math.max(18, b.width * .4); mstick = [0, 0]; st.classList.add('held') });
+  st.addEventListener('pointerdown', e => { if (e.pointerType === 'mouse' && e.button !== 0) return; e.preventDefault(); try { st.setPointerCapture(e.pointerId) } catch (x) {} au.unlock(); const b = st.getBoundingClientRect(); id = e.pointerId; x0 = e.clientX; y0 = e.clientY; R = Math.max(18, b.width * .34); mstick = [0, 0]; st.classList.add('held') });
   st.addEventListener('pointermove', e => { if (e.pointerId !== id || !mstick) return; let x = (e.clientX - x0) / R, y = (e.clientY - y0) / R; { const b = document.body.classList; if (b.contains('turn')) [x, y] = b.contains('turnU') ? [-x, -y] : b.contains('turnR') ? [y, -x] : [-y, x] }   /* the page turned with the phone: up stays up for the player */ const h = Math.hypot(x, y); if (h > 1) { x /= h; y /= h } mstick = [x, y]; cap.style.transform = 'translate(' + (x * 17).toFixed(1) + '%,' + (y * 17).toFixed(1) + '%)' });
   const end = e => { if (e.pointerId === id) { id = null; stickUp() } }; for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) st.addEventListener(ev, end) } }
 addEventListener('pointerdown', e => { if (e.pointerType === 'mouse') keyNames(true); else if (e.pointerType === 'touch') keyNames(false) }, true); keyNames(true);   // (a finger: the letters; the mouse or a key: the keys)
@@ -4913,8 +4913,13 @@ let inN = 0, inSeen = -1, restN = 0, capTs = 0;   // (Build 71) presses so far, 
 let frameTs = 0, ftLast = 0, artTs = 0; const stepsSince = t0 => t0 && frameTs > t0 ? Math.min(4, Math.max(.25, Math.round((frameTs - t0) * .24) / 4)) : 1; const stepMem = [[], [], []];
 const perf = {n: 0, sum: 0, max: 0}; A.perf = perf;
 let frameErr = '';
+/* (Build 79) THE D-PADS ROCK: whatever holds an arrow (a finger, the mouse, a key, a controller), the drawn cross leans into it, and a quick tap is still seen */
+const tiltPads = document.querySelectorAll('.dpad, .disc.dp'), tiltTill = {}; let tiltWas = '';
+function padTilt() { const t = performance.now(), on = k => { if (down.has(k)) { if (!tiltWas.includes(k[0])) tiltTill[k] = t + 80; return true } return t < (tiltTill[k] || 0) };
+  const now = ['up', 'down', 'left', 'right'].filter(on).map(k => k[0]).join(''); if (now === tiltWas) return; tiltWas = now; const h = c => now.includes(c);
+  for (const el of tiltPads) { for (const c of 'udlr') el.classList.toggle(c, h(c)); el.classList.toggle('on', !!now); el.style.setProperty('--ty', h('u') - h('d')); el.style.setProperty('--tx', h('r') - h('l')) } }
 function frame(ts) { if (ts && ts < capTs - 4) { requestAnimationFrame(frame); return } capTs = ts > capTs + 1000 / 60 ? ts + 1000 / 60 : capTs + 1000 / 60;   // (Build 71) never more than 60 pictures a second, whatever the screen's rate (a 120 Hz screen draws every other refresh)
-  frameTs = ts || 0; try { hearWatch(); testWatch(); plWatch(); if (arc.on && S.screen !== 'arcade') { arc.on = false; arc.settings = false } if (S.recipe && !(S.screen === 'menu' && S.mlv === 1 && MENU[S.menuIdx] && MENU[S.menuIdx].k === 'SAVES')) S.recipe = false; drawFrame() } catch (e) { const m = String(e && e.stack || e); if (m !== frameErr) { frameErr = m; A.log('ERROR frame', m.slice(0, 300)); console.error('ARPCADE frame: ' + m) } } requestAnimationFrame(frame) }   // one bad frame is skipped, never the end of the picture
+  frameTs = ts || 0; try { padTilt(); hearWatch(); testWatch(); plWatch(); if (arc.on && S.screen !== 'arcade') { arc.on = false; arc.settings = false } if (S.recipe && !(S.screen === 'menu' && S.mlv === 1 && MENU[S.menuIdx] && MENU[S.menuIdx].k === 'SAVES')) S.recipe = false; drawFrame() } catch (e) { const m = String(e && e.stack || e); if (m !== frameErr) { frameErr = m; A.log('ERROR frame', m.slice(0, 300)); console.error('ARPCADE frame: ' + m) } } requestAnimationFrame(frame) }   // one bad frame is skipped, never the end of the picture
 function drawFrame() {
   au.setHid(hidNow());   // (Build 78) the hidden level follows the sound you are on, whichever way it was changed (it glides: js/audio.js setHid)
   const f0 = performance.now();

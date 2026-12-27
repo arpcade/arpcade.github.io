@@ -4,7 +4,7 @@ if(!ARP.owner){page('ENGINE','SOUND');tap('x');await fr(3);if(S.test||ch()!==min
 page('ENGINE','SOUND');tap('x');await fr(3);if(!S.test)bad.push('X did not start the TEST');
 tap('b');await fr(2);if(S.mlv!==0)bad.push('B did not go back to the list');if(!S.test)bad.push('B to the list ended the TEST (Build 69: it stays on, to be sharpened anywhere)');
 page('ENGINE','ENGINE');tap('left');await fr(2);if(!S.test||S.mlv!==0)bad.push('◀ back to the list ended the TEST');
-dispatchEvent(new KeyboardEvent('keydown',{code:'Escape',key:'Escape',bubbles:true,cancelable:true}));dispatchEvent(new KeyboardEvent('keyup',{code:'Escape',key:'Escape',bubbles:true}));await fr(2);if(!S.test)bad.push('Esc ended the TEST');
+dispatchEvent(new KeyboardEvent('keydown',{code:'KeyS',key:'s',bubbles:true,cancelable:true}));dispatchEvent(new KeyboardEvent('keyup',{code:'KeyS',key:'s',bubbles:true}));await fr(2);if(!S.test)bad.push('S (START) ended the TEST');
 page('ENGINE','SOUND');tap('x');await fr(3);if(S.test||ch()!==mine)bad.push('X back on ENGINE did not end the TEST and bring back exactly what you had');if(S.playing)bad.push('it kept playing');
 S.screen='play';if(S.playing)tap('select');
 return (bad.length?'FAIL '+bad.join('; '):'ok')+' (Build 69) the owner TEST stays on when you leave the ENGINE page (B, ◀ or Esc), to be sharpened anywhere; X back on ENGINE ends it and brings back exactly what you had, stopped as it was'})()

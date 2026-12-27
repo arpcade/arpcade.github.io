@@ -79,7 +79,7 @@ grep -qF 'if (gone || now - quitAt < 3000' $H || miss="$miss the-home-screen-ask
 # a clean public build and the owner's build with his pack go through, the owner's naming the pack once
 X=$T/ios; mkdir -p $X/src/ios $X/src/js $X/src/img $X/home/Documents/Arpcade-private
 plutil -convert json -o - $R/ios/Arpcade.xcodeproj/project.pbxproj 2>/dev/null | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const o=JSON.parse(s).objects;for(const k in o)if(o[k].isa==="PBXShellScriptBuildPhase"&&o[k].name==="Copy the game")process.stdout.write(o[k].shellScript)})' > $X/phase.sh
-cp $R/index.html $X/src/; echo '{}' > $X/src/manifest.webmanifest; echo "const VERSION = 'check';" > $X/src/js/main.js; for f in device.jpg stick.png logo-mark.svg favicon-32.png icon-192.png icon-512.png apple-touch-icon.png; do : > $X/src/img/$f; done
+cp $R/index.html $X/src/; echo '{}' > $X/src/manifest.webmanifest; echo "const VERSION = 'check';" > $X/src/js/main.js; for f in device.jpg stick.png dpad.png logo-mark.svg favicon-32.png icon-192.png icon-512.png apple-touch-icon.png; do : > $X/src/img/$f; done
 iph() { rm -rf $X/out; mkdir -p $X/out; env -i PATH=/usr/bin:/bin HOME=$X/home SRCROOT=$X/src/ios TARGET_BUILD_DIR=$X/out UNLOCALIZED_RESOURCES_FOLDER_PATH=Arpcade.app ARP_OWNER=$1 /bin/sh $X/phase.sh 2>&1 }
 miss=; [ -s $X/phase.sh ] || miss="$miss the-phase-not-found"
 o=$(iph NO) || miss="$miss a-clean-public-build-stopped"; [ -f $X/out/Arpcade.app/www/js/pack.js ] && miss="$miss a-pack-in-a-clean-public-build"

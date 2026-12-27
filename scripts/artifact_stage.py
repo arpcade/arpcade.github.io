@@ -10,7 +10,7 @@ arpcade.github.io and the apps.
 import os, re, shutil, sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-IMAGES = ['img/device.jpg', 'img/stick.png', 'img/logo-mark.svg', 'img/favicon-32.png', 'img/apple-touch-icon.png']
+IMAGES = ['img/device.jpg', 'img/stick.png', 'img/dpad.png', 'img/logo-mark.svg', 'img/favicon-32.png', 'img/apple-touch-icon.png']
 
 def main(out, pack=None):
     src = open(os.path.join(ROOT, 'index.html'), encoding='utf-8').read()

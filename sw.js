@@ -2,7 +2,7 @@
    Bump VERSION on every release so players get the new files. */
 const VERSION = 'arpcade-79';
 const FILES = ['./', 'index.html', 'privacy.html', 'manifest.webmanifest', 'js/sfx.js', 'js/theory.js', 'js/arp.js', 'js/synth.js', 'js/effects.js', 'js/audio.js', 'js/gfx.js', 'js/retro.js', 'js/scenes.js', 'js/punchart.js', 'js/lab.js', 'js/samples.js', 'js/recordings.js', 'js/main.js',
-  'img/device.jpg', 'img/stick.png', 'img/icon-192.png', 'img/icon-512.png', 'img/apple-touch-icon.png', 'img/favicon-32.png', 'img/icon-maskable-512.png', 'img/logo-mark.svg'];
+  'img/device.jpg', 'img/stick.png', 'img/dpad.png', 'img/icon-192.png', 'img/icon-512.png', 'img/apple-touch-icon.png', 'img/favicon-32.png', 'img/icon-maskable-512.png', 'img/logo-mark.svg'];
 // (Build 67 audit) asked afresh from the site, file by file, past the browser's own short-term copy: an unchanged file is confirmed with a short answer instead of being downloaded again, and a new release is never stored from ten-minute-old files
 self.addEventListener('install', e => { e.waitUntil(caches.open(VERSION).then(c => c.addAll(FILES.map(f => new Request(f, {cache: 'no-cache'})))).then(() => self.skipWaiting())) });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== VERSION).map(k => caches.delete(k)))).then(() => self.clients.claim())) });
