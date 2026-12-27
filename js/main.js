@@ -3573,6 +3573,7 @@ function pickPad() { let pads = []; try { pads = navigator.getGamepads ? [...nav
   return pads.slice().sort((a, b) => (padLast[b.index] || 0) - (padLast[a.index] || 0) || (b.mapping === 'standard') - (a.mapping === 'standard') || a.index - b.index)[0] }
 const hatDirs = v => { if (!(Math.abs(v) <= 1.05) || Math.abs((v + 1) * 3.5 - Math.round((v + 1) * 3.5)) > .15) return []; /* (Build 67 audit) only one of the hat's eight steps counts: an axis resting at 0 is not "down" */ const i = ((Math.round((v + 1) * 3.5) % 8) + 8) % 8; return [['up'], ['up', 'right'], ['right'], ['down', 'right'], ['down'], ['down', 'left'], ['left'], ['up', 'left']][i] };
 let stickDir = null;
+const duo = {on: false, t: -9, scr: '', was: false};   // SELECT + START: held as the randomizer · the first of the two: when, on which screen, playing or not
 let padAge = 0;   // (Build 66 audit) how long ago, in s, the press being handled really happened (a controller is read once a frame)
 const evAge = e => S.screen === 'arcade' && e && e.timeStamp > 0 ? clamp((performance.now() - e.timeStamp) / 1000, 0, .06) : 0;   // (Build 66) a key or a touch: its own time stamp
 let trig = {};   // (Build 77) the analog triggers as last judged
@@ -3618,6 +3619,13 @@ function pollPad() {
     if (on) { state[map[i]] = true; b.pending = false } }
   if (stickDir) state[stickDir] = true;
   if (pr.codes === 'raw') { const h = axes.length > 9 ? axes[9] : null; if (h != null) for (const d of hatDirs(h)) state[d] = true }   // a raw pad's d-pad is its hat (Build 67 audit: whoever made it)
+  /* (Build 79, Zac 12-26: "that randomizer is an incredibly important button, and we need to make sure there's something on every controller") SELECT + START TOGETHER = the randomizer, on every controller there is: a
+     small one has no middle button and no stick to click. Whichever came first has already done its own thing (each acts on the press): that is put back, then the dice roll. Only from the play screen, both within .6 s */
+  { const a = !!state.select, b = !!state.start;
+    if (duo.on) { state.home = a && b; state.select = state.start = false; if (!a && !b) duo.on = false }
+    else if (a && b && !(padPrev.select && padPrev.start)) { const f = padPrev.select || padPrev.start ? duo : {t: nowS(), scr: S.screen, was: S.playing};
+      if (!held0 && f.scr === 'play' && nowS() - f.t < .6 && (S.screen === 'play' || S.screen === 'menu')) { if (S.screen !== 'play') resume(); if (S.playing !== f.was) play(f.was); duo.on = true; state.home = true; state.select = state.start = false } }
+    else if ((a || b) && !padPrev.select && !padPrev.start) { duo.t = nowS(); duo.scr = S.screen; duo.was = S.playing } }
   for (const k of ['up', 'down', 'left', 'right', 'a', 'b', 'x', 'y', 'l', 'r', 'l2', 'r2', 'select', 'start', 'home']) {
     if (held0 || first && k === 'home') { padPrev[k] = !!state[k]; continue }   // back in view with buttons down: whatever is already held must be released first   // (Build 77) and a controller never seen before that arrives with its middle button down (it was switched on with it) does not roll the randomizer: every other first press counts
     if (state[k] && !padPrev[k]) { down.set(k, {t: nowS(), last: nowS(), scr: S.screen}); padAge = S.screen === 'arcade' && p.timestamp ? clamp((performance.now() - p.timestamp) / 1000, 0, .04) : 0; press(k); padAge = 0 }
@@ -4933,7 +4941,7 @@ let frameErr = '';
 /* (Build 79) THE HANDHELD SHOWS EVERY PRESS: whatever holds a button (a finger, the mouse, a key, a controller), the drawn one goes down with it, and a quick tap is still seen (80 ms) · the d-pads rock
    (a controller's stick used as arrows moves the joystick, not the cross) · a click of a stick dips the joystick, not the middle button it stands for · the joystick goes where the controller's stick is */
 const tiltPads = document.querySelectorAll('.dpad, .disc.dp'), PADK = ['a', 'b', 'x', 'y', 'home', 'select', 'start', 'l', 'r', 'l2', 'r2'], padEls = PADK.map(k => document.querySelectorAll('[data-p=' + k + ']')), padShown = {}, tiltTill = {}; let tiltWas = '';
-const padHeld = k => down.has(k) && !(padPrev[k] && (k === stickDir || k === 'home' && (clickOn[0] || clickOn[1])));
+const padHeld = k => duo.on && (k === 'select' || k === 'start') || down.has(k) && !(padPrev[k] && (k === stickDir || k === 'home' && (clickOn[0] || clickOn[1])));
 function padTilt() { const t = performance.now(), on = k => { if (padHeld(k)) { if (!padShown[k]) tiltTill[k] = t + 80; return padShown[k] = true } return t < (tiltTill[k] || 0) || (padShown[k] = false) };
   PADK.forEach((k, i) => { const was = !!padEls[i].on, v = on(k); if (v !== was) { padEls[i].on = v; for (const el of padEls[i]) el.classList.toggle('on', v) } }); stickShow(); faceLay();
   const now = ['up', 'down', 'left', 'right'].filter(on).map(k => k[0]).join(''); if (now === tiltWas) return; tiltWas = now; const h = c => now.includes(c);
