@@ -1,0 +1,19 @@
+/* (Build 79, Zac 12-26) "every time I press LB and RB at the same time ... change the key to the next related key and change the pattern? Basically like bridge section button" */
+(async()=>{const G=ARP.game,S=G.S,w=ms=>new Promise(r=>setTimeout(r,ms)),bad=[];if(S.screen==='boot')G.enterPlay();const keep=G.capture(),was=S.playing,brk=S.screen;
+const key=(t,c,k)=>dispatchEvent(new KeyboardEvent(t,{code:c,key:k,bubbles:true})),pair=async(gap,rev)=>{const a=rev?['Minus','-']:['Digit0','0'],b=rev?['Digit0','0']:['Minus','-'];key('keydown',...a);await w(gap);key('keydown',...b);await w(40);key('keyup',...a);key('keyup',...b)};
+const lines=()=>G.barTimes();
+try{S.screen='play';
+/* stopped: at once, a fourth up, the minor or major stays, COMPLEXITY as it was from either end and in either order */
+for(const [n,cx,rev] of [['STITCHWORK',8,false],['MIDNIGHT SEQUENCE',1,true],['HARMATTAN',4,false]]){G.loadFactory(G.factory.findIndex(f=>f.name===n));S.screen='play';if(S.playing){G.press('select');G.release('select')}S.cx=cx;const k=S.key,m=S.mode,v=S.machSeed+'/'+S.take,d=S.dir,p=S.pattern,b=S.bpm;await pair(30,rev);await w(60);if(S.key!==(k+5)%12||S.mode!==m)bad.push(n+' stopped: key '+k+' > '+S.key);if(S.cx!==cx)bad.push(n+' COMPLEXITY '+cx+' > '+S.cx);if(S.machSeed+'/'+S.take===v)bad.push(n+' the same pattern');if(S.dir!==d||S.pattern!==p||S.bpm!==b)bad.push(n+' lost its machine, groove or tempo')}
+/* twelve come home, the chords near where they were */
+G.loadFactory(G.factory.findIndex(f=>f.name==='STITCHWORK'));S.screen='play';const k0=S.key,c0=JSON.stringify(S.slots.map(c=>c.map(x=>x%12)));for(let i=0;i<12;i++)G.bridge.go();if(S.key!==k0||JSON.stringify(S.slots.map(c=>c.map(x=>x%12)))!==c0)bad.push('twelve do not come home: '+k0+' > '+S.key);if(S.slots.flat().some(x=>x<36||x>84))bad.push('the chords left the keyboard');
+/* one alone is still COMPLEXITY, and a slow pair is two presses */
+S.cx=4;const k1=S.key;key('keydown','Minus','-');await w(60);key('keyup','Minus','-');if(S.cx!==5)bad.push('RB alone: COMPLEXITY '+S.cx);key('keydown','Digit0','0');await w(450);key('keydown','Minus','-');await w(30);key('keyup','Digit0','0');key('keyup','Minus','-');if(S.key!==k1)bad.push('a slow pair is a bridge');
+/* playing, with drums: nothing moves before the bar line, it lands there, and the bar lines stay where they were */
+G.loadFactory(G.factory.findIndex(f=>f.name==='LOCKED ORBIT'));S.screen='play';S.drums=1;if(!S.playing){G.press('select');G.release('select')}await w(700);
+for(let t=0;t<3;t++){await w(300+t*230);const k=S.key,n0=lines().length,last=lines()[n0-1];await pair(20,!!(t%2));const early=S.key!==k&&lines().length===n0;if(early)bad.push('it did not wait for the bar line');for(let i=0;i<60&&S.key===k;i++)await w(50);if(S.key!==(k+5)%12)bad.push('playing: key '+k+' > '+S.key);if(S.slot!==0)bad.push('it did not land on the first chord')}
+await w(2200);const L=lines().slice(-6),per=240/S.bpm;for(let i=1;i<L.length;i++)if(Math.abs((L[i]-L[i-1])/per-Math.round((L[i]-L[i-1])/per))*per>.002)bad.push('a bar line moved by '+((L[i]-L[i-1])-per).toFixed(4)+' s');if(L.length<4)bad.push('only '+L.length+' bar lines');
+/* a preset chosen before it lands: the preset plays as it is */
+await pair(20,false);G.loadFactory(0);const f=S.key,v=S.machSeed;if(G.bridge.wait())bad.push('a waiting bridge outlived the preset');await w(2600);if(S.key!==f||S.machSeed!==v)bad.push('the preset was bridged')
+}catch(e){bad.push('threw '+String(e&&e.message||e))}finally{G.loadPatch(keep);S.screen=brk==='boot'?'play':brk;if(S.playing!==was){const x=S.screen;S.screen='play';G.press('select');G.release('select');S.screen=x}}await w(120);
+return (bad.length?'FAIL '+bad.slice(0,8).join('; '):'ok')+' THE BRIDGE (Build 79): LB + RB = a fourth up and a sibling of the pattern, on the next bar line, COMPLEXITY and the clock untouched, twelve come home'})()
