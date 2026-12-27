@@ -15,7 +15,7 @@
       if (JSON.stringify(run(10)) !== JSON.stringify(last)) say('two runs differ') }
     if (n < 30 || !chords || !one) bad.push('set-up: ' + n + ' patterns, ' + chords + ' with chords, ' + one + ' one note at a time');
     /* round and round: UP on one chord, straight sixteenths: the second phrase is struck as the first, and it is not flat inside */
-    G.applyFactory(G.factory[0]); Object.assign(S, {engine: 1, dir: R.dirIndex('up'), slots: [[60, 64, 67, 71]], orders: [[]], slot: 0, auto: false, src: 0, pattern: 0, rate: R.RATES.findIndex(r => r.mul === .5), plen: 1, life: 0, was: 0, chance: 0, swing: 0, poly: 0, ghost: 0, line: '', lab: -1, user: false, dyn: 6});
+    G.applyFactory(G.factory.find(f => f.name === 'MIDNIGHT SEQUENCE')); Object.assign(S, {engine: 1, dir: R.dirIndex('up'), slots: [[60, 64, 67, 71]], orders: [[]], slot: 0, auto: false, src: 0, pattern: 0, rate: R.RATES.findIndex(r => r.mul === .5), plen: 1, life: 0, was: 0, chance: 0, swing: 0, poly: 0, ghost: 0, line: '', lab: -1, user: false, dyn: 6});
     { const x = G.simNotes(8).notes, h = x.length / 2, v = q => q.v.toFixed(6); if (!(x.length >= 64) || !x.slice(0, h).every((q, i) => q.m === x[h + i].m && v(q) === v(x[h + i]))) bad.push('the second phrase is not struck as the first (' + x.length + ' notes)');
       const by = k => x.filter(q => (q.t * .5) % 16 === k).reduce((a, q) => a + dB(q.v), 0); if (!(by(0) > by(8) && by(8) > by(2) && by(2) > by(1))) bad.push('the bar\'s one, its middle, the offbeat and what lies between do not step down') }
     seen.push(n + ' patterns, ' + chords + ' with chords; ' + lowest.toFixed(1) + ' to +' + highest.toFixed(1) + ' dB')

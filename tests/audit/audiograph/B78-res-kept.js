@@ -5,7 +5,7 @@
   if (S.screen === 'boot') G.enterPlay(); if (S.playing) { S.screen = 'play'; tap('select') } keep = G.capture(); st0 = localStorage.getItem('arpcade.v1'); eb = S.exportBars;
   const file = async () => { let s = 7; Math.random = () => (s = (s * 16807) % 2147483647) / 2147483647; try { S.exportBars = 0; return await G.exportLoop() } finally { Math.random = R0 } };
   const apart = (a, b) => { let d = 0, q = 0; for (let c = 0; c < 2; c++) { const x = a.ch[c], y = b.ch[c], n = Math.min(x.length, y.length); for (let i = 0; i < n; i++) { d += (x[i] - y[i]) * (x[i] - y[i]); q += x[i] * x[i] + y[i] * y[i] } } return d ? 10 * Math.log10(2 * d / q) : -999 };
-  const f = G.factory.find(x => x.name === 'SIX CORNERS') || G.factory[0]; G.applyFactory(f); S.plen = 1; S.line = ''; S.auto = false; S.drums = 0; const base = G.capture();
+  const f = G.factory.find(x => x.name === 'SIX CORNERS') || G.factory.find(f => f.name === 'MIDNIGHT SEQUENCE'); G.applyFactory(f); S.plen = 1; S.line = ''; S.auto = false; S.drums = 0; const base = G.capture();
   const save = (wets, fres, evo, now) => { const p = JSON.parse(JSON.stringify(base)); delete p.dial78fxdials; delete p.resOld; delete p.foldOld; if (now) p.dial78fxdials = 1; for (const k in p.wets) p.wets[k] = 0; for (const k in p.fxe) p.fxe[k] = 0; Object.assign(p.wets, wets); p.fxp = Object.assign({}, p.fxp, {fres}); if (evo) p.fxe.flt = evo; return p };
   for (const [nm, wets, evo] of [['TOUCH 50', {touch: 50}, 0], ['VOWEL 50', {vowel: 50}, 0], ['STRINGS 50', {strng: 50}, 0], ['FILTER EVOLUTION 60', {}, 60]]) {
     G.loadPatch(save(wets, 5, evo)); const at5 = await file(); let worst = -999;

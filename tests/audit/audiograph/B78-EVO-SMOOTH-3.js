@@ -3,7 +3,7 @@
      a fourth at 94), and round two's smoothing left STUTTER dead at points (36 to 46). Now five points apart are never more than 4 dB apart, across the old stairs on every kind, and every
      point of STUTTER from 1 to 12 and from 36 to 46 sounds different from the one before (the files are not the same). Through EXPORT, STITCHWORK at 120 dry, four bars */
   if (S.screen === 'boot') G.enterPlay(); if (S.playing) { G.press('select'); G.release('select') } keep = G.capture();
-  G.applyFactory(G.factory.find(f => f.name === 'STITCHWORK') || G.factory[0]); S.evo78 = []; S.drums = 0; S.auto = false; S.plen = 1; S.bpm = 120; au.setTempo(120); S.exportBars = 2; for (const id in au.wets) if (au.wets[id]) au.setWet(id, 0); for (const u in au.evo) au.setEvo(u, 0);
+  G.applyFactory(G.factory.find(f => f.name === 'STITCHWORK') || G.factory.find(f => f.name === 'MIDNIGHT SEQUENCE')); S.evo78 = []; S.drums = 0; S.auto = false; S.plen = 1; S.bpm = 120; au.setTempo(120); S.exportBars = 2; for (const id in au.wets) if (au.wets[id]) au.setWet(id, 0); for (const u in au.evo) au.setEvo(u, 0);
   const file = async evo => { for (const u in au.evo) au.setEvo(u, evo[u] || 0); let s = 7; Math.random = () => (s = (s * 16807) % 2147483647) / 2147483647; try { return await TA.renderLoop() } finally { Math.random = R0 } };
   const apart = (w, d) => { const a = Math.round(.5 * w.sr); let q = 0, s = 0; for (let c = 0; c < 2; c++) for (let i = a; i < w.n; i++) { q += (w.ch[c][i] - d.ch[c][i]) ** 2; s += d.ch[c][i] ** 2 } return 10 * Math.log10(q / s + 1e-30) };
   const dry = await file({});

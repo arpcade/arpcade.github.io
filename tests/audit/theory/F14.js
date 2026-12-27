@@ -19,7 +19,7 @@
     G.loadPatch(Object.assign({}, keep, {key: 9, mode: 1, progName: undefined, progIdx: 8}));
     if (S.progIdx !== at(1, 'DORIAN VAMP')) bad.push('a save at the old place of DEEP loaded ' + S.progIdx);
     /* a FACTORY edit kept under removed names reads the kept ones, and its recipe says so */
-    const f0 = G.factory[0], n0 = f0.name, w0 = [f0.maj, f0.min];
+    const f0 = G.factory.find(f => f.name === 'MIDNIGHT SEQUENCE'), n0 = f0.name, w0 = [f0.maj, f0.min];
     ARP.factoryEditsMerge({[n0]: Object.assign(JSON.parse(J(f0)), {maj: 'SALT AIR', min: 'PALE HARBOR', at: '2999-01-01T00:00:00.000Z', sv: 2})});
     if (f0.maj !== 'Imaj7 IVmaj7' || f0.min !== 'i VI III VII') bad.push('a FACTORY edit naming SALT AIR / PALE HARBOR reads ' + f0.maj + ' / ' + f0.min);
     { const ls = G.recipeLines(0).filter(l => l[0] === 'CHORDS').map(l => l[1]);   /* (Build 72) two lines: the preset's own key, then its progression */

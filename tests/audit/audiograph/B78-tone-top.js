@@ -3,7 +3,7 @@
      6 to 10 on TUBE, REVERB's TONE stopped at 7 on SPRING and at 9 on SHIMMER and BLOOM. Each step above 5, rendered through EXPORT with only that effect up: a step under -58 dB is
      as good as not heard. Below 5 nothing moved, and at 5 (where every preset sits) the sound is as it was */
   if (S.screen === 'boot') G.enterPlay(); if (S.playing) { G.press('select'); G.release('select') } keep = G.capture(); fxp0 = Object.assign({}, au.fxp); wets0 = Object.assign({}, au.wets);
-  G.applyFactory(G.factory.find(f => f.name === 'ROOFTOP PIANO') || G.factory[0]); S.plen = 1; S.line = ''; S.auto = false; S.drums = 0; S.exportBars = 0;
+  G.applyFactory(G.factory.find(f => f.name === 'ROOFTOP PIANO') || G.factory.find(f => f.name === 'MIDNIGHT SEQUENCE')); S.plen = 1; S.line = ''; S.auto = false; S.drums = 0; S.exportBars = 0;
   const off = () => { for (const id in au.wets) if (au.wets[id]) au.setWet(id, 0); for (const k in AU.FXP_DEF) if (au.fxp[k] !== AU.FXP_DEF[k]) au.setFx(k, AU.FXP_DEF[k]); for (const u in au.evo) au.setEvo(u, 0) };
   const file = async () => { let s = 7; Math.random = () => (s = (s * 16807) % 2147483647) / 2147483647; try { return await G.exportLoop() } finally { Math.random = R0 } };
   const apart = (a, b) => { let d = 0, q = 0; for (let c = 0; c < 2; c++) { const x = a.ch[c], y = b.ch[c], n = Math.min(x.length, y.length); for (let i = 0; i < n; i++) { d += (x[i] - y[i]) * (x[i] - y[i]); q += x[i] * x[i] + y[i] * y[i] } } return d ? 10 * Math.log10(2 * d / q) : -999 };

@@ -13,9 +13,9 @@
   let load = () => {};
   G.factory.forEach(f => { load = () => { S.key = 9; S.mode = 1; G.applyFactory(f) }; load(); check(f.name, 1) });
   TA.tests().flat().filter((t, i) => i % 6 === 0).forEach(t => { load = () => { S.key = 9; S.mode = 1; TA.applyShowcase(t) }; load(); check('TEST ' + t.eng + ':' + t.snd, 1) });
-  for (const pat of ['triplet', 'odd']) for (let rate = 0; rate < 3; rate++) for (const dir of ['up', 'acid', 'turing']) { load = () => { S.key = 9; S.mode = 1; G.applyFactory(G.factory[0]); Object.assign(S, {pattern: R.PATTERNS.findIndex(p => p.id === pat), rate, dir: R.DIRECTIONS.findIndex(d => d.id === dir), cx: 4, chance: 2, ghost: 1}) }; load(); check(pat + ' ' + R.RATES[rate].name + ' ' + dir, 1) }
+  for (const pat of ['triplet', 'odd']) for (let rate = 0; rate < 3; rate++) for (const dir of ['up', 'acid', 'turing']) { load = () => { S.key = 9; S.mode = 1; G.applyFactory(G.factory.find(f => f.name === 'MIDNIGHT SEQUENCE')); Object.assign(S, {pattern: R.PATTERNS.findIndex(p => p.id === pat), rate, dir: R.DIRECTIONS.findIndex(d => d.id === dir), cx: 4, chance: 2, ghost: 1}) }; load(); check(pat + ' ' + R.RATES[rate].name + ' ' + dir, 1) }
   /* the same on a phrase: LENGTH 4, its home bars are the phrase's own */
-  for (const i of [0, 9, 20]) { load = () => { S.key = 9; S.mode = 1; G.applyFactory(G.factory[i]) }; load(); check(G.factory[i].name + ' LENGTH 4', 4) }
+  for (const i of ['MIDNIGHT SEQUENCE', 'THIRTEEN STEPS', 'SUN ON WATER'].map(q => G.factory.findIndex(f => f.name === q))) { load = () => { S.key = 9; S.mode = 1; G.applyFactory(G.factory[i]) }; load(); check(G.factory[i].name + ' LENGTH 4', 4) }
   const avg = lv => (seen[lv].reduce((a, b) => a + b, 0) / Math.max(1, seen[lv].length)).toFixed(1);
   return (bad.length ? 'FAIL ' : 'ok ') + 'EVO2 EVOLUTION on ' + n + ' settings over 128 bars — bars varied on average: 3 → ' + avg(3) + ' · 6 → ' + avg(6) + ' · 10 → ' + avg(10) + ' (designed 48 · 80 · 112), only planned bars, chord tones, downbeats kept, repeatable' + (bad.length ? ' — ' + bad.slice(0, 6).join(' · ') : '')
 } catch (e) { return 'FAIL EVO2 threw: ' + String(e && e.message || e).slice(0, 160) } finally { S.evo = 0; S.plen = 1; if (keep) G.loadPatch(keep) } })()

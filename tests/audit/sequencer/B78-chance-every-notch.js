@@ -6,7 +6,7 @@
   if (S.screen === 'boot') G.enterPlay(); if (S.playing) { G.press('select'); G.release('select') } keep = G.capture(); const bad = []; let n = 0;
   const sig = () => { G.mach.state().key = ''; return G.simNotes(16).notes.filter(q => !q.g).map(q => q.k + ':' + q.m + ':' + Math.round(q.v * 100)).join(',') };
   const dc = G.ctls('PATTERN').find(q => q.n === 'CHANCE'), dial = what => { const c0 = S.chance, sg = []; for (let c = 0; c <= 10; c++) { dc.put(c); sg.push(sig()) } S.chance = c0; n++; const same = []; for (let c = 0; c < 10; c++) if (sg[c] === sg[c + 1]) same.push(c + '=' + (c + 1)); if (same.length) bad.push(what + ' ' + same.join(' ')) };
-  const plain = cx => { G.applyFactory(G.factory[0]); Object.assign(S, {dir: 0, pattern: R.PATTERNS.findIndex(p => p.id === 'straight'), cx, rate: 1, poly: 0, plen: 1, life: 0, was: 0, user: false, chance: 0}) };
+  const plain = cx => { G.applyFactory(G.factory.find(f => f.name === 'MIDNIGHT SEQUENCE')); Object.assign(S, {dir: 0, pattern: R.PATTERNS.findIndex(p => p.id === 'straight'), cx, rate: 1, poly: 0, plen: 1, life: 0, was: 0, user: false, chance: 0}) };
   for (let cx = 1; cx <= 8; cx++) { plain(cx); dial('STRAIGHT UP CX' + cx) }
   plain(3); S.poly = 3; S.plen = 8; dial('STRAIGHT UP 7/8 LENGTH 8');   // (a phrase of nine passes and a bit: its count was held to two passes, and 9 = 10)
   for (const name of ['MIDNIGHT SEQUENCE', 'SOLAR NOON', 'EVENING STATION', 'BACK BOOTH', 'GLITTER ENGINE', 'LOW CLOUD', 'SEARCHLIGHT', 'SHIFTING SAND']) { const f = G.factory.find(x => x.name === name); if (!f) return 'FAIL B78 CHANCE: no preset ' + name; G.applyFactory(f); dial(name) }

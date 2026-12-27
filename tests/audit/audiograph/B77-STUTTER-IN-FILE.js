@@ -3,7 +3,7 @@
      reached the bars where they play. REVERSE at 10 % in a one-bar file: not in the file at all, though the game plays it every other bar. EXPORT now counts the
      round as part of the phrase (as it does LENGTH and a written line): BARS passes over the lengths that cannot hold it, and the effect is in the file */
   if (S.screen === 'boot') G.enterPlay(); if (S.playing) { G.press('select'); G.release('select') } keep = G.capture(); fxp0 = Object.assign({}, au.fxp); wets0 = Object.assign({}, au.wets);
-  S.key = 0; S.mode = 0; G.applyFactory(G.factory.find(f => f.name === 'ROOFTOP PIANO') || G.factory[0]); S.plen = 1; S.line = ''; S.auto = false; S.drums = 0; for (const id in au.wets) if (au.wets[id]) au.setWet(id, 0); for (const u in au.evo) au.setEvo(u, 0);
+  S.key = 0; S.mode = 0; G.applyFactory(G.factory.find(f => f.name === 'ROOFTOP PIANO') || G.factory.find(f => f.name === 'MIDNIGHT SEQUENCE')); S.plen = 1; S.line = ''; S.auto = false; S.drums = 0; for (const id in au.wets) if (au.wets[id]) au.setWet(id, 0); for (const u in au.evo) au.setEvo(u, 0);
   const file = async () => { let s = 7; Math.random = () => (s = (s * 16807) % 2147483647) / 2147483647; try { return await G.exportLoop() } finally { Math.random = R0 } }, bars = x => Math.round(x.secs / (240 / S.bpm) * 100) / 100;
   const apart = (a, b) => { if (a.n !== b.n) return 0; let d = 0, q = 0; for (let c = 0; c < 2; c++) { const x = a.ch[c], y = b.ch[c]; for (let i = 0; i < x.length; i++) { d += (x[i] - y[i]) ** 2; q += y[i] * y[i] } } return 10 * Math.log10(d / q + 1e-12) };
   const dry = {}; for (const [i, b] of [[0, 1], [1, 2], [2, 4]]) { S.exportBars = i; dry[b] = await file(); if (bars(dry[b]) !== b) bad.push('with no effect up BARS ' + b + ' writes ' + bars(dry[b]) + ' bars') }
