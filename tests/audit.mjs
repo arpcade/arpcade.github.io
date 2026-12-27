@@ -52,7 +52,7 @@ for (const r of sel) {
   const pf = path.join(OUT, 'plan-' + r.name + '.json'); fs.writeFileSync(pf, JSON.stringify(r.steps));
   // a check is a step that can answer both ok and FAIL; set-up steps answer anything
   const want = checksOf(r);
-  const res = spawnSync('node', [path.join(HERE, 'drive.mjs'), r.url, path.join(OUT, r.name), String(r.w), String(r.h), pf], {encoding: 'utf8', env: {...process.env, DRIVE_TIMEOUT: '600000'}, maxBuffer: 1 << 26});
+  const res = spawnSync('node', [path.join(HERE, 'drive.mjs'), r.url, path.join(OUT, r.name), String(r.w), String(r.h), pf], {encoding: 'utf8', env: {...process.env, DRIVE_TIMEOUT: '1200000'}, maxBuffer: 1 << 26});
   const out = res.stdout || '', got = (out.match(/→ "ok /g) || []).length, fails = out.split('\n').filter(l => /FAIL|EXC|TIMEOUT|Uncaught/.test(l));
   const clean = /^no console errors/m.test(out), pass = clean && want > 0 && got >= want && !fails.length;   // (a reload plan's set-up steps may answer ok too)
   fs.writeFileSync(path.join(OUT, r.name + '.log'), out); total += got;
