@@ -11,9 +11,9 @@ try{const look=async(k,mlv)=>{S.screen='menu';S.menuIdx=idx(k);S.mlv=mlv;S.ctl=0
  for(const mlv of [0,1]){const p=await look('PATTERN',mlv),d=await look('DIRECTION',mlv);
   if(!p.includes('WHEN NOTES PLAY'))bad.push('PATTERN does not say WHEN NOTES PLAY');if(!d.includes('WHICH NOTE NEXT'))bad.push('DIRECTION does not say WHICH NOTE NEXT');
   for(const s of ['TURING','VARIATION','LIFE 3','WHICH NOTE NEXT'])if(p.includes(s))bad.push('PATTERN draws '+s);
-  for(const s of ['RATE','GATE','SWING','METER','CHANCE','GHOSTS','COMPLEXITY','WHEN NOTES PLAY',R.PATTERNS[0].name])if(d.includes(s))bad.push('DIRECTION draws '+s);
+  for(const s of ['RATE','GATE','SWING','METER','RESTS','GHOSTS','COMPLEXITY','WHEN NOTES PLAY',R.PATTERNS[0].name])if(d.includes(s))bad.push('DIRECTION draws '+s);
   if(!d.includes('TURING')||!d.includes('LIFE 3')||!d.includes('VARIATION'))bad.push('DIRECTION does not draw its machine, LIFE and VARIATION');   /* (Build 72, approved: DRIFT is LIFE) */
-  for(const s of ['RATE','GATE','SWING','METER','CHANCE','GHOSTS','COMPLEXITY',R.PATTERNS[0].name])if(!p.includes(s))bad.push('PATTERN does not draw '+s)}
+  for(const s of ['RATE','GATE','SWING','METER','RESTS','GHOSTS','COMPLEXITY',R.PATTERNS[0].name])if(!p.includes(s))bad.push('PATTERN does not draw '+s)}
  /* X: the whole list of 40 belongs to DIRECTION */
  await look('PATTERN',1);tap('x');if(S.pickList)bad.push('X on PATTERN opened the list of directions');S.pickList=null;
  await look('DIRECTION',1);tap('x');if(!S.pickList)bad.push('X on DIRECTION did not open the whole list');tap('b');

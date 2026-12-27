@@ -197,9 +197,9 @@ function dsp() {
   /* (12-26, the 33 for the listening lounge) five new motions, every one written, none random: each is the same every time round */
   const stepOf = (v, t, m) => { const x = (v.t0 + t) * (v.ev.bt || 4) * (m || 1); return x + 2e-3 };
   /* two players share the overtones of a held chord, one counting sixteen, the other twelve, each sounding only in the other's gaps */
-  BANKS.loom = {h: [.5, 1, 2, 3, 4, 6, 8, 9, 12, 16], w: [.4, .56, .4, .34, .42, .36, .34, .2, .22, .18], soft: 1700, ev: 0, a(B, T, t, sp, v) { const x = stepOf(v, t), k = Math.floor(x), r = v.ev.bt || 4;
+  BANKS.loom = {h: [.5, 1, 2, 3, 4, 4, 8, 8, 16, 2], w: [.4, .58, .42, .16, .42, .36, .3, .24, .14, .3], soft: 1700, ev: 0, a(B, T, t, sp, v) { const x = stepOf(v, t), k = Math.floor(x), r = v.ev.bt || 4;
     for (let i = 0; i < B.n; i++) { B.A[i] = i < 2 ? .62 : .05; B.Q[i] = 0 }
-    for (let j = 0; j < 9; j++) { const q = k - j, a = LOOMA[(q % 16 + 16) % 16], b = LOOMB[(q % 12 + 12) % 12], u = (x - q) / r; for (const [i, side, d] of [[a, -.7, .34], [b, .7, .26]]) if (i) { const g = 1.5 * Math.exp(-u / d); if (g > B.A[i]) { B.A[i] = g; B.Q[i] = side } } } }};
+    for (let j = 0; j < 9; j++) { const q = k - j, a = LOOMA[(q % 16 + 16) % 16], b = LOOMB[(q % 12 + 12) % 12], u = (x - q) / r; for (const [i, side, d] of [[a, -.7, .55], [b, .7, .45]]) if (i) { const g = .85 * (1 - Math.exp(-u / .07)) * Math.exp(-u / d);  /* (Build 81, Zac 12-26: "weird volume spikes in here") each thread swells in and is no louder than the chord it is woven into */ if (g > B.A[i]) { B.A[i] = g; B.Q[i] = side } } } }};
   const LOOMA = [4, 0, 0, 5, 0, 0, 3, 0, 6, 0, 0, 4, 0, 0, 5, 0], LOOMB = [0, 2, 8, 0, 6, 0, 0, 9, 0, 4, 0, 7];
   /* a held chord as snow: a grain every thirty-second, each one overtone, softly shaped, falling side to side in a figure of sixteen */
   BANKS.snow = {h: [.5, 1, 2, 3, 4, 6, 8, 9, 12, 16, 18], w: [.42, .6, .46, .36, .4, .36, .34, .2, .26, .2, .14], soft: 1700, ev: .2, a(B, T, t, sp, v) { const x = stepOf(v, t, 2), k = Math.floor(x), deep = .5 + .5 * swell(T, 23, sp * .2);
