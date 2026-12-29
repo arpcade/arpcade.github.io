@@ -15,7 +15,9 @@ const plan = (d, f) => JSON.parse(fs.readFileSync(path.join(A, d, f), 'utf8'));
 const runs = [], add = (name, url, w, h, steps) => runs.push({name, url, w, h, steps});
 const OWNONLY = new Set(['SAME75.js']);   // (Build 75) A SAVE is only ever offered in the owner's build
 const std = (d, last) => { let f = js(d, x => !OWNONLY.has(x)); if (last) f = f.filter(x => x !== last).concat([last]); add(d, PAGE + '?skipintro', 600, 1000, [{wait: 900}, ...evs(d, f), ...(NOLOG.has(d) ? [] : [{eval: LOG}])]) };
-for (const d of ['theory', 'copy', 'state', 'controls', 'sequencer', 'audiograph', 'synth']) std(d);
+for (const d of ['theory', 'copy', 'state', 'controls', 'audiograph', 'synth']) std(d);
+// (Build 82) the sequencer's ninety guards outgrew one run's ten minutes: two runs, the Build 77-81 guards and the older ones with the long phrase counts
+{ const f = js('sequencer'), n = x => /^B\d+-/.test(x); for (const [name, l] of [['sequencer', f.filter(n)], ['sequencer-long', f.filter(x => !n(x))]]) add(name, PAGE + '?skipintro', 600, 1000, [{wait: 900}, ...evs('sequencer', l)]) }
 // (Build 69) the guards of the owner's tools run a second time in the owner's build (the flag set before the page loads, as his apps and the staged preview do)
 const OWN = {state: ['L1.js', 'L2.js', 'L6.js', 'L9.js', 'S2.js', 'SAME75.js'], controls: ['L7.js', 'M5.js', 'M8.js']};
 for (const d in OWN) OWN[d].push(...js(d, f => /^B\d+-OWN-/.test(f)));   // (Build 77) a guard named B<build>-OWN-… is about the owner's tools: it joins this pass by its name (in the public pass it answers that it is the owner's)
@@ -34,7 +36,7 @@ add('platform', PAGE + '?skipintro', 600, 1000, plan('platform', 'plan_all.json'
 // counted from whatever files were present, so an area whose guards were moved, renamed or lost passed on the log check alone, and a run whose plan was gone was simply not run.
 // Now a run below its floor, or missing, fails before any browser opens. A new guard needs nothing here; taking one away on purpose means lowering its number.
 //   node tests/audit.mjs --floors     only this count, no browser
-const FLOOR = {theory: 11, copy: 15, state: 15, controls: 31, sequencer: 25, audiograph: 9, synth: 11, 'state-owner': 7, 'controls-owner': 4, arcade: 12, worlds: 18, 'worlds-4a': 1, 'worlds-4b': 1,
+const FLOOR = {theory: 11, copy: 15, state: 15, controls: 31, sequencer: 40, 'sequencer-long': 22, audiograph: 9, synth: 11, 'state-owner': 7, 'controls-owner': 4, arcade: 12, worlds: 18, 'worlds-4a': 1, 'worlds-4b': 1,
   'state-EVO': 1, 'state-L8': 1, 'state-M2': 1, 'state-M4a': 1, 'state-M4b': 1, 'arcade-L7': 2, 'state-M4b-owner': 1, pages: 10, 'pages-phone': 10, platform: 3, 'platform-static': 26, 'platform-sw': 1, 'platform-pack': 2};
 const NOPAGE = ['platform-static', 'platform-sw', 'platform-pack'], checksOf = r => r.steps.filter(s => s.eval && /FAIL/.test(s.eval) && /\bok\b/.test(s.eval)).length;
 const dry = process.argv[2] === '--floors', only = dry ? undefined : process.argv[2], sel = only ? runs.filter(r => r.name === only || r.name.startsWith(only + '-')) : runs;
@@ -43,7 +45,7 @@ const dry = process.argv[2] === '--floors', only = dry ? undefined : process.arg
   if (dry) { console.log('ok every audit run is here and holds at least its floor (' + runs.length + ' runs, ' + runs.reduce((a, r) => a + checksOf(r), 0) + ' checks)'); process.exit(0) } }
 if (!sel.length) { console.log('no such area: ' + only); process.exit(1) }
 const EACH = new Set(['audiograph', 'synth']);   // (Build 78) nearly every guard here renders: a fresh page each, or the tab fills the Mac's memory
-const ALONE = new Set(['state', 'controls', 'sequencer', 'audiograph', 'synth', 'state-owner', 'controls-owner']);
+const ALONE = new Set(['state', 'controls', 'sequencer', 'sequencer-long', 'audiograph', 'synth', 'state-owner', 'controls-owner']);
 let bad = 0, total = 0;
 for (const r of sel) {
   /* (Build 78) a check that renders files leaves each one in the page's memory until the page goes (a Chrome limit, about 60 MB for four bars): one tab passed 5 GB. Each such check starts on a fresh page of its own, and

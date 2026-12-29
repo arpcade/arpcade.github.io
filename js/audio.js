@@ -955,7 +955,7 @@ const FB_TRIM = [[-4.3, -5.3, -3.4, -5.5], [-3.7, -2.0, -4.5, -3.9], [2.2, 4.0, 
 const SMP = {};
 function smpGet(id) { if (SMP[id]) return SMP[id]; const S = A.SMP_SRC && A.SMP_SRC[id]; if (!S) return null; const s = atob(S.b), n = Math.floor(s.length / 65), d = new Int16Array(n * 64); let p1 = 0, p2 = 0, j = 0;
   for (let i = 0; i < n * 65; i += 65) { const sh = s.charCodeAt(i); for (let k = 1; k < 65; k++) { let c = s.charCodeAt(i + k); if (c > 127) c -= 256; let r = (p1 * 7 >> 2) - (p2 * 13 >> 4) + (c << sh); if (r > 32767) r = 32767; else if (r < -32768) r = -32768; d[j++] = r; p2 = p1; p1 = r } }
-  const o = {d, sr: S.sr, z: S.z, u: S.u}; return S.own ? o : SMP[id] = o }
+  const o = {d, sr: S.sr, z: S.z, u: S.u, st: S.st, rr: S.rr}; return S.own ? o : SMP[id] = o }
 /* (Build 79) the real instruments (js/recordings.js, own: 1) are seven times the size of ours: each is unpacked when its sound is first chosen, given to the audio thread whole, and not kept here as well.
    Their file loads beside the game: until it is in, such a sound is silent, and it plays from its next note */
 const smpIds = L => L && L.p && L.p.o ? L.p.o.filter(o => o.t === 'smp').map(o => o.ks) : [];
@@ -1462,7 +1462,7 @@ const LNOTES = [[24, 36, 48, 60, 72], [36, 48, 60, 72, 84], [48, 60, 72, 84, 96]
 const LCURVE = [[[3.3, 1.6, 0.0, -0.5, -1.3], [3.6, 2.0, 0.0, -0.1, -0.8], [4.3, 2.2, 0.0, 1.4, 0.9], [3.7, 2.3, 0.0, 0.7, -0.7], [4.1, 1.6, 0.0, 1.2, 4.6], [4.1, 1.7, 0.0, -0.4, -0.3], [3.0, 1.5, 0.0, -0.2, -0.9], [1.8, 0.1, 0.0, 0.6, -0.1], [2.8, 1.4, 0.0, -0.2, -0.6], [3.6, 2.5, 0.0, 0.2, -0.3], [3.3, 1.8, 0.0, 1.2, 0.2], [3.9, 2.2, 0.0, 0.7, -0.4], [1.7, 0.9, 0.0, 1.0, 1.0]],
   [[2.4, -0.6, 0.0, -0.2, -0.6], [1.7, -0.7, 0.0, 0.3, 0.5], [0, 0, 0, 0, 0], [2.4, 0.0, 0.0, 0.2, 0.4], [2.2, 0.0, 0.0, -0.1, -0.5], [1.5, -0.6, 0.0, 0.9, -0.7], [5.6, 3.0, 0.0, 1.4, 1.9], [2.8, -0.1, 0.0, 0.1, 0.2], [2.4, -0.2, 0.0, -0.2, -0.9], [2.1, -1.5, 0.0, -0.1, -0.1], [2.1, 0.0, 0.0, -0.1, -0.5], [-0.2, -0.5, 0.0, -0.7, 0.0], [3.2, 0.6, 0.0, -0.3, -0.1]],
   [[-0.2, -0.3, 0.0, -0.7, -1.4], [0.7, 0.3, 0.0, 0.5, -2.2], [0, 0, 0, 0, 0], [0.9, 0.3, 0.0, -0.6, -2.1], [1.6, 1.4, 0.0, -0.3, -0.4], [2.0, 1.7, 0.0, -0.9, -2.9], [0.0, 1.1, 0.0, -1.4, -3.6], [-1.2, 0.3, 0.0, -0.9, -2.5], [1.5, 0.5, 0.0, -0.4, -3.4], [-3.3, -1.4, 0.0, 2.4, 5.8], [0.0, -0.2, 0.0, -0.1, -0.5], [1.0, 2.3, 0.0, -0.7, -2.7], [-5.4, -1.8, 0.0, -0.6, -0.7]]];
-const lcurve = (eng, snd, m) => { const N = LNOTES[eng], C = LCURVE[eng][snd]; if (m <= N[0]) return Math.pow(10, C[0] / 20); if (m >= N[4]) return Math.pow(10, C[4] / 20); let i = 0; while (m > N[i + 1]) i++; const u = (m - N[i]) / (N[i + 1] - N[i]); return Math.pow(10, (C[i] + (C[i + 1] - C[i]) * u) / 20) };
+const lcurve = (eng, snd, m) => { const bd = bedsOf(eng, snd); if (bd >= 0) { eng = 1; snd = bd } /* (Build 82) on the notes it was measured at */ const N = LNOTES[eng], C = LCURVE[eng][snd]; if (m <= N[0]) return Math.pow(10, C[0] / 20); if (m >= N[4]) return Math.pow(10, C[4] / 20); let i = 0; while (m > N[i + 1]) i++; const u = (m - N[i]) / (N[i + 1] - N[i]); return Math.pow(10, (C[i] + (C[i + 1] - C[i]) * u) / 20) };
 /* (Build 79, Zac 12-26, of the glides: "muddy, murky nonsense") GLIDE's third value, 1 = SLIDE ON TIED NOTES ONLY, as a TB-303's slide and a Minimoog's legato do: a note
    struck on its own is on its pitch from its first cycle, and one played while the last is still held slides there in the second value's time (js/synth.js legato),
    its filter with it. A LAB patch says it in its own glide: [0, .03, 1]. Only sounds that carry the 1 do this; every other glides as it always has */
@@ -1523,10 +1523,15 @@ const dialPos = (side, v) => side > 0 ? Math.max(0, 2 * (v - 5)) : side < 0 ? Ma
 function holdFor(dur, sh, f) { const tail = ((sh || DEF_SHAPE)[3] - 5) / 5; if (tail >= 0) return dur; const tiny = Math.max(.03, Math.min(.055, 2.5 / Math.max(20, f || 440))); if (tail <= -1) return Math.min(dur, tiny * Math.pow(dur / .25, .2)); return dur <= tiny ? dur : dur * Math.pow(tiny / dur, -tail) }
 /* per-sound loudness trim (dB), measured so every sound sits at the same level */
 const TRIM = [[-4.72, -0.67, -5.4, -9.3, -7.4, -2.4, 0, -0.8, -4.1, 0, 0, 0, 0], [5.0, -0.76, 2.66, 3.0, -3.6, 1.4, .8, -2.6, .8, 0, 0, 0, 0], [14, 3.35, 6.9, 16.0, -0.1, 7.8, .8, 3.8, 2.9, 0, 0, 0, 0]].map(r => r.map(db => Math.pow(10, db / 20)));   // 2.21 + 2.26: each new sound measured (offline render, RMS of the middle) to sit level with the engine's originals; the two subs 2 dB over, as low sine reads quieter than it measures
+/* (Build 82, Zac 12-28: his yes to six struck and keyed sounds moving from PADS to LEAD) FOUR OF THE PADS' OWN SOUNDS, PLAYED FROM LEAD: LEAD's 13 to 16 are SEA GLASS, LANTERN KEYS,
+   DRIFTWOOD and AMBER, the same voice, level, width and release to the last number (js/synth.js FROM_BEDS makes them the same way). The PADS keep theirs in seats no list shows, for the
+   saves and presets made on them (js/main.js TO_LEAD) */
+const FROM_BEDS = [1, 5, 8, 10], bedsOf = (eng, snd) => eng === 2 && snd > 12 ? FROM_BEDS[snd - 13] : -1;
+FROM_BEDS.forEach((b, i) => { const n = 13 + i; ENGINES[2].sounds[n] = Object.assign({}, ENGINES[1].sounds[b]); for (const T of [ENV, PEAK, SYN_TRIM, WIDTH, TRIM, LCURVE]) T[2][n] = T[1][b]; GLIDE[2][n] = GLIDE[1][b] || null });
 const VOWEL = [[300, 870], [460, 850], [620, 1000], [730, 1250], [560, 1800]];   // CHOIR HAZE: oo → oh → ah → eh as TONE turns up
 Audio.prototype.note = function (time, midi, vel, dur, eng, snd, o) {
   const ac = this.ac; if (!ac || !this.voiceBus || !Number.isFinite(midi) || !Number.isFinite(time) || !(vel >= 0) || !(dur >= 0) || midi < 0 || midi > 127) return;   // (Build 66 audit) never a NaN note · (Build 67 audit) nor a velocity or a length that is not a number (the voice put out NaN for its whole life, or never ended)
-  o = o || {}; if (eng === 0) this.bassWay(o.under && o.dry); /* (Build 82) */ const s0 = o.shape || DEF_SHAPE, sh = Array.from({length: Math.max(4, s0.length)}, (_, k) => Number.isFinite(s0[k]) ? Math.max(0, Math.min(10, s0[k])) : k > 6 ? 0 : 5), W = this.W;   // (Build 67 audit) every dial a number from 0 to 10, whatever was handed in
+  o = o || {}; if (eng === 0) this.bassWay(o.under && o.dry); /* (Build 82) */ const eng0 = eng, s0 = o.shape || DEF_SHAPE, sh = Array.from({length: Math.max(4, s0.length)}, (_, k) => Number.isFinite(s0[k]) ? Math.max(0, Math.min(10, s0[k])) : k > 6 ? 0 : 5), W = this.W;   // (Build 67 audit) every dial a number from 0 to 10, whatever was handed in
   /* (Build 65, Zac 12-18: "maybe echoes need to EQ out the lows or something. This could get sloppy") the BASS engine's echoes keep the bite of a
      note, not its body: DELAY and PING PONG hear nothing below 260 Hz while a bass plays (150 Hz for BEDS and LEAD), so a repeat never thickens the
      line under it. Glided, so a change of engine never clicks. */
@@ -1553,6 +1558,7 @@ Audio.prototype.note = function (time, midi, vel, dur, eng, snd, o) {
     if (LB && LB.cuts && !this.offline) { const Q = this.cutQ || (this.cutQ = []); Q.push({id: LB.id, t: time, off: ev.off, end: ev.off + E.r, f, midi, cut: ev.cut}); if (Q.length > 64) Q.splice(0, 32) }   // (Build 73) what the SOUND page lights
     const sn = this.synthNodes[eng]; if (sn) { if (sn.to) { this.wakeEngine(eng); sn.sent++ } if (LB) this.smpReady(LB, eng); sn.port.postMessage(ev) } else (this.synthPend[eng] = this.synthPend[eng] || []).push(ev);   // (Build 68) a parked engine is put back before its note is handed over
     return }
+  { const bd = bedsOf(eng, snd); if (bd >= 0) { eng = 1; snd = bd } }   // (Build 82) the older voices, on a device without the audio thread: as the PADS play it
   const cut = hz => Math.min(17000, Math.max(40, hz));
   const amp = ac.createGain(), flt = ac.createBiquadFilter(); amp.gain.value = 0; flt.connect(amp);
   amp.connect(eng ? this.seats[eng][Math.max(0, Math.min(4, Math.round((o.pan || 0) / .3) + 2))] : this.bassBus);
@@ -1684,9 +1690,9 @@ Audio.prototype.note = function (time, midi, vel, dur, eng, snd, o) {
   oscs[0].onended = () => { try { amp.disconnect() } catch (e) {} };
   // voice limit: long pad tails can pile up at high complexity; past the limit the oldest note fades out in ~30 ms
   const now = ac.currentTime; this.voices = this.voices.filter(v => v.end > now);
-  if (o.mono) this.voices.forEach(v => { if (v.eng !== eng || v.choked || Math.abs(v.start - time) < .003) return; v.choked = true; const at = Math.max(now, time), p = v.amp.gain, mf = .008 + .072 * Math.max(0, tail);   // MONO: the note before it stops as this one starts
+  if (o.mono) this.voices.forEach(v => { if (v.eng !== eng0 || v.choked || Math.abs(v.start - time) < .003) return; v.choked = true; const at = Math.max(now, time), p = v.amp.gain, mf = .008 + .072 * Math.max(0, tail);   // MONO: the note before it stops as this one starts
     if (p.cancelAndHoldAtTime) p.cancelAndHoldAtTime(at); else p.cancelScheduledValues(at); p.setTargetAtTime(0, at, mf / 3); v.oscs.forEach(x => { try { x.stop(at + mf * 2 + .05) } catch (e) {} }) });
-  this.voices.push({amp, oscs, end, start: time, eng, hold: o.hold});   // (Build 77) hold: releaseHeld finds it
+  this.voices.push({amp, oscs, end, start: time, eng: eng0, hold: o.hold});   // (Build 77) hold: releaseHeld finds it
   while (this.voices.length > MAX_VOICES) { const v = this.voices.shift(), at = Math.max(now, v.start);
     const p = v.amp.gain; if (p.cancelAndHoldAtTime) p.cancelAndHoldAtTime(at); else p.cancelScheduledValues(at);   // hold the level it has reached (cancelling alone would snap a note still fading in to silence: a click)
     p.setTargetAtTime(0, at, .01); v.oscs.forEach(x => { try { x.stop(at + .08) } catch (e) {} }) }

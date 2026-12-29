@@ -96,7 +96,7 @@ svg.rw{display:inline-block;vertical-align:-.04em;overflow:visible}
 kbd svg.rw{vertical-align:middle}
 /* UNDER THE HANDHELD, SMALL, EVERYWHERE (Zac 12-15): the byline in white, CONTROLS in orange */
 .phfoot{display:flex;flex-direction:column;align-items:center;gap:12px;position:absolute;left:0;right:0;top:calc(100% + 22px)}
-body.phone .phfoot,body.appmode .phfoot{top:calc(100% + var(--up) * .34);transform:translateY(-50%);gap:6px}
+body.phone .phfoot,body.appmode .phfoot{top:calc(100% + var(--up) * .5);transform:translateY(-50%);gap:8px}
 body.phone .phfoot p,body.appmode .phfoot p{font-size:8px}
 body.phone .phfoot .ctlbtn,body.appmode .phfoot .ctlbtn{font-size:7.5px;padding:4px 9px 3px}
 .phfoot p{margin:0;color:var(--ink);font-size:14px;letter-spacing:.26em}
@@ -158,7 +158,7 @@ body.full .stack{width:100%;height:100%}
 /* on a phone (browser or app) the phone IS the handheld (Zac 12-16): it fills the width, sits dead centre, nothing else on the page */
 body.phone{padding:0;justify-content:center;min-height:100svh;height:100svh;overflow:hidden;background:#000}
 body.phone .testbar,body.phone header{display:none}
-body.phone .dev,body.appmode .dev{--dw:min(100vw,calc((100svh - 64px) * .6466));width:var(--dw);--up:max(0px,calc((100svh - var(--dw) * 1.5464) / 2))}   /* 64px stays free for the byline and CONTROLS under the handheld: on a short screen they used to hang off the bottom */
+body.phone .dev,body.appmode .dev{--dw:min(90vw,calc((100svh - 104px) * .6466));width:var(--dw);--up:max(0px,calc((100svh - var(--dw) * 1.5464) / 2))}   /* (12-28, Zac: "the screen is just crammed") the handheld is a tenth smaller than the glass and 104px stays free for the byline and CONTROLS under the handheld: on a short screen they used to hang off the bottom */
 /* the shoulders' printed names, just above each one; they light orange while held */
 .lbl{position:absolute;bottom:100%;margin-bottom:18px;text-align:center;font-size:10px;letter-spacing:.12em;color:#68635e;pointer-events:none;transition:color .08s}
 .lbl.on{color:#fb5701}
@@ -197,7 +197,7 @@ body{--vw:100vw;--vh:100svh}
 body.turn{--vw:100svh;--vh:100vw;position:fixed;left:50%;top:50%;width:var(--vw);height:var(--vh);min-height:0;transform:translate(-50%,-50%) rotate(-90deg)}
 body.turn.turnR{transform:translate(-50%,-50%) rotate(90deg)}
 body.turn.turnU{--vw:100vw;--vh:100svh;transform:translate(-50%,-50%) rotate(180deg)}   /* the phone turned all the way round: the page turns a half back */
-body.turn:not(.full) .dev{--dw:min(var(--vw),calc((var(--vh) - 64px) * .6466));--up:max(0px,calc((var(--vh) - var(--dw) * 1.5464) / 2))}
+body.turn:not(.full) .dev{--dw:min(calc(var(--vw) * .9),calc((var(--vh) - 104px) * .6466));--up:max(0px,calc((var(--vh) - var(--dw) * 1.5464) / 2))}
 /* THE HORIZONTAL FULL SCREEN ON A PHONE (Build 65, Zac 12-18: "make the 4:3 screen take up as much of the iPhone screen as you can ... copy exactly how
    these buttons kind of look and feel. Same kind of shape ... some on the left, some on the right" · "just draw in that vectored style ... Similar to how
    you have LB, L, R, and RB, do the same thing for all the other ones"): the screen as tall as the phone, and the handheld's controls drawn in hairline
@@ -260,10 +260,10 @@ body.phone,body.appmode{touch-action:none}
   @media (max-height:913px){.dev{width:min(600px,100%,max(320px,calc((100vh - 168px) * .6466)))}}
   body.phone{min-height:100vh;height:100vh}
   body.appmode{min-height:100vh}
-  body.phone .dev,body.appmode .dev{--dw:min(100vw,calc((100vh - 64px) * .6466));--up:max(0px,calc((100vh - var(--dw) * 1.5464) / 2))}
+  body.phone .dev,body.appmode .dev{--dw:min(90vw,calc((100vh - 104px) * .6466));--up:max(0px,calc((100vh - var(--dw) * 1.5464) / 2))}
   @media (orientation:landscape){body.phone:not(.turn) .dev,body.appmode:not(.turn) .dev{width:calc(86vh * .6466);--up:7vh;margin-top:7vh}}
   body.turn{width:100vh}
-  body.turn .dev{--dw:min(100vh,calc((100vw - 64px) * .6466));--up:max(0px,calc((100vw - var(--dw) * 1.5464) / 2))}
+  body.turn .dev{--dw:min(90vh,calc((100vw - 104px) * .6466));--up:max(0px,calc((100vw - var(--dw) * 1.5464) / 2))}
 }
 </style>
 </head>

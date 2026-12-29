@@ -59,7 +59,7 @@ node tests/audit.mjs > $T/audit.log 2>&1 && grep -o "^audit ok.*" $T/audit.log |
 # (Build 78, after the 12-25 crash) a page keeps every finished render's audio memory until it closes (about 25 MB each): three browsers of 561 filled the Mac.
 # The plan takes a fresh page every 2 sounds, and no more than two browsers run side by side.
 shard() { gate sound-$1-$2 "file://$PWD/index.html?skipintro&engine=$1&slots=$2" 600 1000 tests/fx_audit.json 900000 }
-ALL=(); for E in 0 1 2; do for P in 0-10 11-21 22-32; do ALL+=($E:$P); done; done; ALL+=(0:49-54 1:49-56 2:49-54)   # (Build 81) and the new sounds past the older saves' own
+ALL=(); for E in 0 1 2; do for P in 0-10 11-21 22-32; do ALL+=($E:$P); done; done; ALL+=(0:49-54 1:49-56 2:49-54 2:57-62 1:63-66 2:63-65)   # (Build 82) the seven of the lounge's rounds three and four, 63 on · (Build 82: the six that moved from PADS to LEAD, 57 to 62) (Build 81) and the new sounds past the older saves' own
 bad=0; for A B in $ALL; do ( shard ${A%:*} ${A#*:} ) > $T/sound-a.out 2>&1 & pa=$!; pb=; if [ -n "$B" ]; then sleep 2; ( shard ${B%:*} ${B#*:} ) > $T/sound-b.out 2>&1 & pb=$!; fi
   wait $pa || bad=1; cat $T/sound-a.out; if [ -n "$pb" ]; then wait $pb || bad=1; cat $T/sound-b.out; fi
   [ $bad = 0 ] || { echo "sound audit failed"; exit 1; }; done

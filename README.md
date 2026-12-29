@@ -4,7 +4,7 @@ An arcade inspired synthesizer. A Bazooka Zac production.
 
 Plays at **https://arpcade.github.io** — on a phone, on a computer, or full-screen on a 4:3 handheld with a controller (add `?nova` for screen-only).
 
-Three engines (BASS, PADS, LEAD) with 39, 41 and 39 sounds, 119 in all, played by an arpeggiator: 9 directions or 25 machines, 8 grooves, 8 levels of complexity, 4 effect racks (30 effects) and EVOLUTION, which moves them, drums, 60 FACTORY presets, and ARCADE, a rhythm game played on the arp itself.
+Three engines (BASS, PADS, LEAD) with 39, 39 and 48 sounds, 126 in all, played by an arpeggiator: 9 directions or 25 machines, 8 grooves, 8 levels of complexity, 4 effect racks (30 effects) and EVOLUTION, which moves them, drums, 67 FACTORY presets, and ARCADE, a rhythm game played on the arp itself.
 
 - `index.html` — the page and the handheld
 - `js/theory.js` — chords, their names, keys and progressions · `js/arp.js` — directions, grooves, complexity
