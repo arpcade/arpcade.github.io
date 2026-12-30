@@ -152,8 +152,9 @@ body.full{padding:0;justify-content:center;background:#000}
 body.full .testbar,body.full header,body.full .help,body.full .z,body.full .phfoot{display:none}
 body.full .dev,body.phone .dev,body.appmode .dev{margin-bottom:0}
 body.full .dev{width:min(100vw,133.333vh);aspect-ratio:4/3;background:none}
+body.full.wide .dev{width:var(--fw)!important;height:var(--fh);aspect-ratio:auto}   /* (Build 84) the full width of a wide screen */
 body.full .glass{position:static;width:100%;height:100%;background:#000}
-body.full .stack{width:100%;height:100%}
+body.full .stack{width:100%;height:100%}body.full.wide .stack{aspect-ratio:auto}
 @media (max-width:480px){body{padding:12px 10px 30px}.testbar{width:calc(100% + 20px);margin:-12px -10px 12px}}
 /* on a phone (browser or app) the phone IS the handheld (Zac 12-16): it fills the width, sits dead centre, nothing else on the page */
 body.phone{padding:0;justify-content:center;min-height:100svh;height:100svh;overflow:hidden;background:#000}
@@ -315,67 +316,50 @@ body.phone,body.appmode{touch-action:none}
   <div class="shead"><button class="title" id="ctl-title" type="button" aria-label="Close controls">CONTROLS</button><button class="close" id="ctl-close" type="button" aria-label="Close controls">✕</button></div>
   <div class="grp"><h2>Play</h2>
     <div class="row"><span class="keys"><kbd class="w">SELECT</kbd></span><span>Play / stop</span></div>
-    <div class="row"><span class="keys"><kbd class="w">START</kbd></span><span>Menu. The music keeps playing</span></div>
-    <div class="row"><span class="keys"><kbd class="dot">●</kbd></span><span>Randomize: one of the FACTORY presets, at its own tempo</span></div>
-    <div class="row"><span class="keys"><kbd class="w">ENGINE</kbd></span><span>Change engine (BASS, PADS, LEAD): tap its name at the top of the game screen, or MENU › ENGINE</span></div>
-  </div>
-  <div class="grp"><h2>Shape the pattern</h2>
-    <div class="row"><span class="keys"><kbd>LB</kbd><kbd>RB</kbd></span><span>Complexity, 1 to 8 (the bumpers)</span></div>
-    <div class="row"><span class="keys"><kbd>LB</kbd><kbd>RB</kbd></span><span>Both together: the B SECTION. On the next bar, the next related key and a related pattern</span></div>
-    <div class="row"><span class="keys"><kbd>LT</kbd><kbd>RT</kbd></span><span>Previous / next chord (the triggers). Hold either for AUTO: the chords change by themselves until you tap one</span></div>
-    <div class="row"><span class="keys"><kbd class="w">MENU</kbd></span><span>Direction, machine and groove: MENU › DIRECTION and MENU › PATTERN</span></div>
+    <div class="row"><span class="keys"><kbd class="w">START</kbd></span><span>Menu</span></div>
+    <div class="row"><span class="keys"><kbd class="dot">●</kbd></span><span>Random preset</span></div>
+    <div class="row"><span class="keys"><kbd class="w">ENGINE</kbd></span><span>BASS, PADS, LEAD: tap its name on the screen</span></div>
+    <div class="row"><span class="keys"><kbd>LB</kbd><kbd>RB</kbd></span><span>Complexity. Both together: the B section</span></div>
+    <div class="row"><span class="keys"><kbd>LT</kbd><kbd>RT</kbd></span><span>Chords. Hold for AUTO</span></div>
   </div>
   <div class="grp"><h2>Effects</h2>
-    <div class="row"><span class="keys quad"><kbd class="o">A</kbd><kbd>B</kbd><kbd>X</kbd><kbd>Y</kbd></span><span>Punch-in effects, for as long as you hold the button. To start with: A&nbsp;OCTAVE&nbsp;JUMP · B&nbsp;ECHO&nbsp;THROW · X&nbsp;REPEAT · Y&nbsp;FILTER</span></div>
-    <div class="row"><span class="keys quad"><kbd>▲</kbd><kbd>▼</kbd><kbd>◀</kbd><kbd>▶</kbd></span><span>Four more on the d-pad: ▲&nbsp;FREEZE · ▼&nbsp;TAPE&nbsp;STOP · ◀&nbsp;GATE · ▶&nbsp;WASH</span></div>
-    <div class="row"><span class="keys"><kbd class="w">TAP</kbd></span><span>A tap hits for one beat. Every punch lets go in time with the music, and the sound comes back exactly as it was</span></div>
-    <div class="row"><span class="keys"><kbd class="w">STICKS</kbd></span><span>While you hold a punch, either stick plays it like a pad: up and down change one thing, left and right another, and the middle is the punch as it is. REPEAT: up 1/8, 1/16, 1/32, down triplets; left darker, right thinner. FILTER: up and down the cutoff; right resonance, left a narrow band. ECHO&nbsp;THROW: left and right the time; up longer and wider, down shorter and darker</span></div>
-    <div class="row"><span class="keys"><kbd class="w">MENU</kbd></span><span>MENU › EFFECTS: six kinds of effect, each with seven dials and EVOLUTION, heard as you turn them. Under them, what each of the eight buttons plays: any of 48 on any button</span></div>
+    <div class="row"><span class="keys quad"><kbd class="o">A</kbd><kbd>B</kbd><kbd>X</kbd><kbd>Y</kbd></span><span>Hold for an effect</span></div>
+    <div class="row"><span class="keys quad"><kbd>▲</kbd><kbd>▼</kbd><kbd>◀</kbd><kbd>▶</kbd></span><span>Four more</span></div>
+    <div class="row"><span class="keys"><kbd class="w">STICKS</kbd></span><span>Blend filters, or shape the effect you hold</span></div>
+    <div class="row"><span class="keys"><kbd class="w">MENU</kbd></span><span>EFFECTS: any of 48 on any button</span></div>
   </div>
   <div class="grp"><h2>Menu</h2>
-    <div class="row"><span class="keys"><kbd>▲</kbd><kbd>▼</kbd></span><span>Move: down the list, or from box to box on a page</span></div>
-    <div class="row"><span class="keys"><kbd>◀</kbd><kbd>▶</kbd></span><span>Move between boxes. A grabs the box (it lights orange); then every arrow changes it, A sets it, B puts it back</span></div>
-    <div class="row"><span class="keys"><kbd class="o">A</kbd></span><span>Open a page. On a page: its action (tap, export, save), or done</span></div>
+    <div class="row"><span class="keys quad"><kbd>▲</kbd><kbd>▼</kbd><kbd>◀</kbd><kbd>▶</kbd></span><span>Move</span></div>
+    <div class="row"><span class="keys"><kbd class="o">A</kbd></span><span>Open a page, grab a box, set it</span></div>
     <div class="row"><span class="keys"><kbd>B</kbd></span><span>Back</span></div>
     <div class="row"><span class="keys"><kbd>Y</kbd></span><span>Hear it</span></div>
-    <div class="row"><span class="keys"><kbd class="w">START</kbd></span><span>Back to playing</span></div>
   </div>
   <div class="grp touch"><h2>Touch</h2>
-    <div class="row"><span class="keys"><kbd class="w">HOLD</kbd></span><span>Hold one punch with one finger and another with a second finger: they play together</span></div>
-    <div class="row"><span class="keys"><kbd class="w">TOP</kbd></span><span>The top of the screen is the shoulders: LT · LB · RB · RT</span></div>
-    <div class="row"><span class="keys"><kbd class="w">TAP</kbd></span><span>Tap the middle of the game screen to play / stop. The words along its top and bottom edges are buttons too</span></div>
+    <div class="row"><span class="keys"><kbd class="w">TOP</kbd></span><span>The shoulders: LT · LB · RB · RT</span></div>
+    <div class="row"><span class="keys"><kbd class="w">SCREEN</kbd></span><span>Tap to play / stop. The corners are buttons too</span></div>
   </div>
   <div class="grp mouse"><h2>Mouse</h2>
-    <div class="row"><span class="keys"><kbd class="w">CLICK</kbd></span><span>Click any button on the handheld. In the menu: hover a row to see it, click to open, click the ◀ ▶ sides to change a choice</span></div>
-    <div class="row"><span class="keys quad"><kbd class="o">A</kbd><kbd>B</kbd><kbd>X</kbd><kbd>Y</kbd></span><span>Hold the mouse button down on A B X Y or the d-pad to punch in, let go to punch out</span></div>
-    <div class="row"><span class="keys"><kbd class="w">CLICK</kbd></span><span>Click the middle of the game screen to play / stop. The words along its top and bottom edges are buttons too</span></div>
-    <div class="row"><span class="keys"><kbd class="w">WHEEL</kbd></span><span>Scroll: through the menu, a value under the pointer, or the complexity while playing. Drag a dial up or down to turn it</span></div>
+    <div class="row"><span class="keys"><kbd class="w">CLICK</kbd></span><span>Any button. Hold for an effect</span></div>
+    <div class="row"><span class="keys"><kbd class="w">SCREEN</kbd></span><span>Click to play / stop. The corners are buttons too</span></div>
+    <div class="row"><span class="keys"><kbd class="w">WHEEL</kbd></span><span>Scroll, or change a value</span></div>
   </div>
   <div class="grp kbd"><h2>Keyboard</h2>
-    <div class="row"><span class="keys quad"><kbd>1</kbd><kbd>2</kbd><kbd>3</kbd><kbd>4</kbd></span><span>D-pad: left, up, down, right</span></div>
+    <div class="row"><span class="keys quad"><kbd>1</kbd><kbd>2</kbd><kbd>3</kbd><kbd>4</kbd></span><span>Left · up · down · right</span></div>
     <div class="row"><span class="keys quad"><kbd>5</kbd><kbd>6</kbd><kbd>7</kbd><kbd class="o">8</kbd></span><span>Y · X · B · A</span></div>
     <div class="row"><span class="keys quad"><kbd>9</kbd><kbd>0</kbd><kbd>-</kbd><kbd>=</kbd></span><span>LT · LB · RB · RT</span></div>
-    <div class="row"><span class="keys"><kbd class="w">ESC</kbd></span><span>Select: play / stop</span></div>
-    <div class="row"><span class="keys"><kbd>S</kbd></span><span>Start: the menu, and back to playing</span></div>
-    <div class="row"><span class="keys"><kbd>R</kbd></span><span>● the randomizer</span></div>
-    <div class="row"><span class="keys"><kbd class="w">STICK</kbd></span><span>Hold the mouse on the joystick and move it: SWIRL. Hold a number at the same time and it plays that effect</span></div>
-    <div class="row"><span class="keys"><kbd>F</kbd></span><span>The handheld or full screen (VISUAL in the menu)</span></div>
-  </div>
-  <div class="grp kbd"><h2>Shortcuts</h2>
-    <div class="row"><span class="keys quad"><kbd>↑</kbd><kbd>↓</kbd><kbd>←</kbd><kbd>→</kbd></span><span>D-pad too. ENTER opens and sets, BACKSPACE goes back</span></div>
+    <div class="row"><span class="keys quad"><kbd>↑</kbd><kbd>↓</kbd><kbd>←</kbd><kbd>→</kbd></span><span>Move. ENTER opens, BACKSPACE goes back</span></div>
     <div class="row"><span class="keys"><kbd class="w">SPACE</kbd></span><span>Play / stop</span></div>
+    <div class="row"><span class="keys"><kbd>S</kbd></span><span>Menu</span></div>
+    <div class="row"><span class="keys"><kbd>R</kbd></span><span>Random preset</span></div>
     <div class="row"><span class="keys"><kbd class="w">TAB</kbd></span><span>Next engine</span></div>
-    <div class="row"><span class="keys"><kbd>[</kbd><kbd>]</kbd></span><span>Tempo down / up. With SHIFT, by 5</span></div>
+    <div class="row"><span class="keys"><kbd>[</kbd><kbd>]</kbd></span><span>Tempo. With SHIFT, by 5</span></div>
     <div class="row"><span class="keys"><kbd>T</kbd></span><span>Tap the tempo</span></div>
-    <div class="row"><span class="keys"><kbd>M</kbd></span><span>Menu, and back</span></div>
+    <div class="row"><span class="keys"><kbd>F</kbd></span><span>Full screen</span></div>
   </div>
   <div class="grp"><h2>Controller</h2>
-    <div class="row"><span class="keys"><kbd class="w">PLUG</kbd></span><span>Plug one in and play. The handheld stays in view; VISUAL in the menu takes it full screen</span></div>
-    <div class="row"><span class="keys"><kbd class="w">A B X Y</kbd></span><span>Every controller uses its own printed letters. If one comes out swapped: MENU › BUTTONS, set it once, it remembers that controller</span></div>
-    <div class="row"><span class="keys"><kbd class="w">SHARE</kbd></span><span>● the randomizer, like the middle button. With no punch held, a stick click randomizes too</span></div>
-    <div class="row"><span class="keys"><kbd class="w">SELECT</kbd><kbd class="w">START</kbd></span><span>Both together: ● the randomizer, on every controller</span></div>
-    <div class="row"><span class="keys"><kbd class="w">R STICK</kbd></span><span>SWIRL: lean it to filter the sound. Up HIGH-PASS, down LOW-PASS, left RADIO, right PEAK. Let go and the sound is back as it was. While you hold a punch SWIRL waits where it is, and the stick shapes the punch. On a controller with one stick, that stick is SWIRL</span></div>
-    <div class="row"><span class="keys"><kbd class="w">L STICK</kbd></span><span>While you hold a punch, it shapes the punch too. In the menu it is the d-pad</span></div>
+    <div class="row"><span class="keys"><kbd class="w">PLUG</kbd></span><span>Plug in and play</span></div>
+    <div class="row"><span class="keys"><kbd class="w">SHARE</kbd></span><span>Random preset. SELECT + START does it too</span></div>
+    <div class="row"><span class="keys"><kbd class="w">SWAPPED?</kbd></span><span>MENU › BUTTONS</span></div>
   </div>
   <p class="sfoot">TAP CONTROLS TO CLOSE</p>
   <p class="sfoot2"><button class="ctlbtn" id="log-open" type="button">GAME LOG</button></p>
@@ -395,13 +379,12 @@ body.phone,body.appmode{touch-action:none}
   <div class="shead"><button class="title" id="dl-title" type="button" aria-label="Close downloads">DOWNLOADS</button><button class="close" id="dl-close" type="button" aria-label="Close downloads">✕</button></div>
   <p class="dlup" id="dl-up" role="status" hidden></p>
   <div class="grp"><h2>Get ARPCADE</h2>
-    <div class="row"><span class="keys"><kbd class="w o">ANDROID</kbd></span><span>Phones and Android handhelds: Nova, Mangmi, Anbernic, Retroid</span></div>
+    <div class="row"><span class="keys"><kbd class="w o">ANDROID</kbd></span><span>Phones and handhelds</span></div>
     <p class="dlgo"><a class="ctlbtn" id="dl-apk" href="https://github.com/arpcade/arpcade.github.io/releases/latest/download/ARPCADE.apk">DOWNLOAD THE APK</a></p>
-    <div class="row"><span class="keys"><kbd class="w o">LINUX</kbd></span><span>Steam Deck and Linux PCs, 64-bit Intel or AMD. Allow it to run as a program, then open it. On a Steam Deck: Desktop Mode first, then add it to Steam as a non-Steam game</span></div>
+    <div class="row"><span class="keys"><kbd class="w o">LINUX</kbd></span><span>Steam Deck and 64-bit PCs. Allow it to run as a program. On a Deck: Desktop Mode, then add it to Steam</span></div>
     <p class="dlgo"><a class="ctlbtn" id="dl-linux" href="https://github.com/arpcade/arpcade.github.io/releases/latest/download/ARPCADE.AppImage">DOWNLOAD FOR LINUX</a></p>
-    <div class="row"><span class="keys"><kbd class="w">MAC · PC</kbd></span><span>The desktop app. Coming soon</span></div>
-    <div class="row"><span class="keys"><kbd class="w">IPHONE · IPAD</kbd></span><span>On the App Store. Coming soon</span></div>
-    <div class="row"><span class="keys"><kbd class="w">BROWSER</kbd></span><span>Right here, nothing to install. To keep it like an app: Chrome or Edge, Install ARPCADE. Safari, Add to Home Screen</span></div>
+    <div class="row"><span class="keys"><kbd class="w">MAC · PC</kbd></span><span>Coming soon</span></div>
+    <div class="row"><span class="keys"><kbd class="w">IPHONE · IPAD</kbd></span><span>Coming soon</span></div>
   </div>
   <div class="grp" id="dl-give"><h2>Support the creator</h2>
     <p class="givewhy">If you love ARPCADE, please consider a donation to the creator. Thank you</p>

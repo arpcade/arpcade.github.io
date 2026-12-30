@@ -4,7 +4,7 @@
           m = {rms, low, mid, high}, pcs (the chord's pitch classes above its root), fx (every effect's level)} */
 (function (A) {
 'use strict';
-const G = A.gfx, W = G.W, H = G.H, hash = G.hash;
+const G = A.gfx, W = G.W, H = G.H, VIEW = G.VIEW, hash = G.hash;
 const TAU = Math.PI * 2;
 function Boot() {}
 /* ───────── THE HOME SCREEN AND ITS INTRO: Zac's own design, made with Claude Design and handed over on 12-16 as one page (kept as it arrived in
@@ -13,6 +13,7 @@ function Boot() {}
    is locked to the sound (pull-in heard 0.37 s, strongest 1.2 s, silent from 1.9 s, hit 2.61 s, roar peak 4.77 s). ───────── */
 const HOME = (() => {
   // ---------------------------------------------------------------- constants
+  let OX = 0;   // (Build 84) a wider screen: how far the film runs past its 960 on each side
   const REF_W = 960, REF_H = 720;           // design reference; everything scales from here
   const C = {
     // (Build 65, Zac 12-18: the milky home background clashed with the flat worlds) bg: the worlds' own black
@@ -114,6 +115,9 @@ const HOME = (() => {
     for (let i = 0; i < 170; i++) o.push({ x: Math.round(rnd() * 240) * 4, y: Math.round(rnd() * 180) * 4, hot: rnd() < 0.07, lag: rnd() * 0.35 });
     return o;
   })();
+  /* (Build 84) the sky past the film's own edges, as thick with stars: only those the screen can show are drawn */
+  const FAR = (() => { let s = 11; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647, o = []; for (let i = 0; i < 60; i++) for (const side of [-1, 1]) { const d = Math.round(rnd() * 42) * 4, st = {y: Math.round(rnd() * 180) * 4, hot: rnd() < .07, lag: rnd() * .35, d}; st.x = side < 0 ? -4 - d : 960 + d; o.push(st) } return o })();
+  let SKYS = STARS;
 
   const FLOW_DEFAULT = [[0.62, 1.2, 0.16, 0], [0.28, 2.3, 0.23, 1.3], [0.12, 3.7, 0.31, 2.2]];
 
@@ -151,7 +155,7 @@ const HOME = (() => {
 
     // (Build 65, Zac 12-18: "the more nebulous, milky background could be conflicting with the very flat backgrounds of our three engines") no nebula, no lift: flat black and the stars
 
-    ctx.setTransform(S, 0, 0, S, 0, 0);         // from here: reference px (960×720)
+    ctx.setTransform(S, 0, 0, S, OX * S, 0);         // from here: reference px (960×720)
     ctx.lineCap = 'butt'; ctx.lineJoin = 'round';
 
     drawStars(t);
@@ -169,7 +173,7 @@ const HOME = (() => {
             const env = Math.pow(Math.sin(Math.PI * u), 1.1);
             let y = 0;
             for (let n = 0; n < flow.length; n++) { const f = flow[n]; y += f[0] * Math.sin(2 * Math.PI * (f[1] * u + f[2] * tt) + f[3]); }
-            const x = CX + side * (HALO + u * (REF_W / 2 - HALO));
+            const x = CX + side * (HALO + u * (REF_W / 2 + OX - HALO));
             const py = CY + sign * AMP * env * y;
             if (i === 0) ctx.moveTo(x, py); else ctx.lineTo(x, py);
           }
@@ -308,9 +312,9 @@ const HOME = (() => {
     if (t < T.pullIn) return;
     if (t >= T.land) {
       ctx.fillStyle = C.cream; ctx.globalAlpha = 0.45;
-      const SZ = Math.max(2, 1.4 / S); for (const s of STARS) if (!s.hot) ctx.fillRect(s.x, s.y, SZ, SZ);
+      const SZ = Math.max(2, 1.4 / S); for (const s of SKYS) if (!s.hot) ctx.fillRect(s.x, s.y, SZ, SZ);
       ctx.fillStyle = C.orange; ctx.globalAlpha = 0.8;
-      for (const s of STARS) if (s.hot) ctx.fillRect(s.x, s.y, SZ, SZ);
+      for (const s of SKYS) if (s.hot) ctx.fillRect(s.x, s.y, SZ, SZ);
       ctx.globalAlpha = 1;
       return;
     }
@@ -344,7 +348,7 @@ const HOME = (() => {
     for (const hot of [false, true]) {
       ctx.strokeStyle = hot ? C.orange : C.cream; ctx.globalAlpha = alpha;
       ctx.beginPath();
-      for (const s of STARS) {
+      for (const s of SKYS) {
         if (s.hot !== hot) continue;
         const [a, b] = segFor(s);
         const dx = s.x - CX, dy = s.y - CY;
@@ -360,12 +364,12 @@ const HOME = (() => {
   const blockSVG = (str, color, gap = 2) => { let x = 0, rects = ''; for (const ch of str) { const g = GLYPHS[ch]; if (!g) { x += SPACE_W + gap; continue }
       for (let r = 0; r < 5; r++) for (let c = 0; c < g[r].length; c++) if (g[r][c] === '#') rects += `<rect x="${x + c}" y="${r}" width="1.02" height="1.02"/>`; x += g[0].length + gap }
     return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${x - gap} 5" fill="${color}" shape-rendering="crispEdges">${rects}</svg>` };
-  return {T, blockSVG, draw(c, w, h, t) { ctx = c; DW = w; DH = h; S = DH / REF_H;
+  return {T, blockSVG, draw(c, w, h, t) { ctx = c; DW = w; DH = h; S = DH / REF_H; { const o = Math.max(0, (DW / S - REF_W) / 2), n = o < .5 ? 0 : o; if (n !== OX) { OX = n; SKYS = n ? STARS.concat(FAR.filter(s => s.d < n)) : STARS } }
     if (madeFor !== DH) { madeFor = DH; tagCanvas = makeTextCanvas('AN ARCADE INSPIRED SYNTHESIZER', 2, C.tagline, true); bylineCanvas = makeTextCanvas('A BAZOOKA ZAC PRODUCTION', 2, C.byline, true); startCanvas = makeTextCanvas('PRESS START', 4.5, C.orange) }   // the soft nebula and the small lettering are made once per screen size
     draw(t); ctx.globalAlpha = 1 }};
 })();
 /* before the first press the screen is black; from then on it is the home screen's own film */
-Boot.prototype.draw = function (v, c) { if (c.wait) return; const x = v.ctx; HOME.draw(x, v.cv.width, v.cv.height, c.t); x.setTransform(v.k, 0, 0, v.k, 0, 0); x.lineCap = 'round'; x.lineJoin = 'round' };
+Boot.prototype.draw = function (v, c) { if (c.wait) return; const x = v.ctx; HOME.draw(x, v.cv.width, v.cv.height, c.t); x.setTransform(v.k, 0, 0, v.k, v.ox, 0); x.lineCap = 'round'; x.lineJoin = 'round' };
 
 /* ───────── THE BLUEPRINT LOOK: a black field with room to breathe, hairlines, a few flat shapes, one orange. Nothing is shaded,
    nothing is textured; what moves is a part of the machine, and every part is the music. ───────── */
@@ -379,15 +383,20 @@ const ORB_SC = 141, CORNERS = [[8, 24], [W - 8, 24], [8, 206], [W - 8, 206]];   
 /* (Build 68) the corner stars' four paths: from a corner straight toward a world's centre. (Build 70, Zac 12-20: "even those ones are getting a
    little bit too close to the outer Saturn ring. I want it to have a little more space") each stops a quarter of the way short of the world's outer edge —
    a clear gap, never touching a ring. Mirror images, left to right and (to within 2 units) top to bottom. edge(dx, dy): how far toward the centre the edge is */
-const cornerPaths = (ox, oy, edge) => CORNERS.map(([px, py]) => { const dx = px - ox, dy = py - oy, s = 1 - .75 * (1 - edge(dx, dy)); return [px, py, ox + dx * s, oy + dy * s] });
+const cornerPaths = (ox, oy, edge) => { let at = -1, P = null; return () => { if (at !== VIEW.off) { at = VIEW.off; P = CORNERS.map(([qx, py]) => { const px = qx < W / 2 ? qx - at : qx + at; const dx = px - ox, dy = py - oy, s = 1 - .75 * (1 - edge(dx, dy)); return [px, py, ox + dx * s, oy + dy * s] }) } return P } };   // (Build 84) from the screen's true corners, however wide it is
 const CORNER = cornerPaths(ORB.cx, ORB.cy, (dx, dy) => 1 / Math.hypot(dx / (ORB_SC + 5), dy / ((ORB_SC + 5) * ORB.tilt)));   // BASS: the outer scale ring's tick tips
 /* (Build 76, Zac 12-24: "that outermost circle on our lead instrument artwork is now too crushed up against the boxes above and below it ... suck that box in just a bit,
    like 10% ... a little more breathing room on the outside") the whole of LEAD's figure, ring, wheel, spokes, solids and the punches drawn on it (js/punchart.js),
    at nine tenths of its size about its own centre: every proportion as it was, a clear gap to the sound's box above and the step box below */
 const LEAD_K = A.LEAD_K = .9, leadIn = x => { x.save(); x.translate(W / 2, 115); x.scale(LEAD_K, LEAD_K); x.translate(-W / 2, -115) }; A.leadIn = leadIn;
 const LEAD_CORNER = cornerPaths(W / 2, 115, (dx, dy) => 98 * LEAD_K / Math.hypot(dx, dy));   // LEAD: the ends of its dashed spokes, its outermost line
+/* (Build 84) the stars past the 4:3 picture's edges, in mirrored pairs, spread evenly (each one clear of the last), as thick as those inside it; clear of the words in the corners */
+function farStars(own, seed, y0, y1, per) { let at = -1, all = own; return () => { if (at === VIEW.off) return all; at = VIEW.off; if (at < 3) return all = own; const o = [], want = Math.round(at * (y1 - y0) / per);
+    for (let k = 0; o.length < want && k < 500; k++) { const x = 6 - at + hash(k, seed) * (at + 4), y = y0 + hash(k, seed + 1) * (y1 - y0); if (o.every(q => Math.hypot(q[0] - x, q[1] - y) > 13) && own.every(q => Math.hypot(q[0] - x, q[1] - y) > 10)) o.push([x, y]) }
+    return all = own.concat(o.flatMap(([x, y]) => [[x, y], [W - x, y]])) } }
 function Saturn() { this.stars = []; for (let k = 0; this.stars.length < 28 && k < 400; k++) { const x = 8 + hash(k, 71) * 148, y = 27 + hash(k, 72) * 176, ex = (x - ORB.cx) / 151, ey = (y - ORB.cy) / (141 * ORB.tilt + 8);   // (Build 64, Zac 12-18: "twinkling stars should be outside of the orbit") only beyond the outer scale, clear of the two waves
     if (ex * ex + ey * ey > 1 && !(x > 92 && (Math.abs(y - 34) < 11 || Math.abs(y - 194) < 11))) this.stars.push([x, y], [W - x, y]) }   // mirrored pairs (symmetry everywhere), clear of the centre line's labels and the corner readings
+  this.sky = farStars(this.stars, 471, 44, 200, 560);
   this.rip = []; this.flash = 0 }
 /* ───────── THE SHARED BEAT (Build 62): each world keeps its own memory of what it heard — every beat while the music plays (the downbeat of
    the bar marked), every note of the arp (with its height in the chord) — so all the art below answers the same events, once per frame. ───────── */
@@ -466,7 +475,7 @@ Saturn.prototype.draw = function (g, c) {
   const v = c.vx; if (!v) return; const x = v.ctx, t = c.t, I = c.I, PI = Math.PI, {cx, cy, R, tilt, rings} = ORB, SC = ORB_SC;
   const lanes = c.lanes && c.lanes.length ? c.lanes : [{n: 16, hits: []}], h0 = c.hits[0];
   if (h0.fresh) this.flash = 1; this.flash *= Math.pow(.86, c.steps || 1);
-  c.ownShots = CORNER;   // (Build 68) this world draws its own shooting stars, from the four corners (see cornerStars): the sky leaves its own out
+  c.ownShots = CORNER();   // (Build 68) this world draws its own shooting stars, from the four corners (see cornerStars): the sky leaves its own out
   /* (Build 68) CALM: 0 up to level 5, 1 at level 8. The things that are not the notes themselves (the stars' flashes, the beat's moon, the planet's
      turning) come in with it, so at the lower levels the arp's moon and the pulse on the one lead the eye, and only at the top does everything fire */
   const calm = smooth01((c.cx - 5) / 3);
@@ -476,7 +485,7 @@ Saturn.prototype.draw = function (g, c) {
   if (c.open) { this.openT = t; for (let li = 1; li < 3; li++) { const on = !!c.ahead && c.ahead.evs.some(e => e.lane === li); lp[li] = on ? 1 : 0; lt[li] = on ? t : -99 } }   // (Build 76) just opened: no moon of the sound before, and this one's are there whole on their first note, not faded in
   for (let li = 1; li < 3; li++) { const h = c.hits[li]; if (h && h.fresh) { lt[li] = t; if (t - this.openT < 2) lp[li] = 1 } if (c.stepNow >= 0) { const ln = lanes[li], on = !!ln && t - lt[li] < ln.n * sdur * 2 + .3; lp[li] += ((on ? 1 : 0) - lp[li]) * Math.min(1, .1 * (c.steps || 1)) } }
   // ── the chart it is all drawn on: stars as plus marks, the graticule of the orbital plane, a scale ring lettered by step, the axes ──   (Build 76, Zac 12-24: the four corner brackets are gone, "just remove them")
-  glitter(v, c, this, this.stars, .3 + .7 * calm);   // (Build 62) the chart's stars ping on the notes
+  glitter(v, c, this, this.sky(), .3 + .7 * calm);   // (Build 62) the chart's stars ping on the notes
   /* THE RINGS, OPENED UP (Build 63, Zac 12-17: "rings to have some space in between them"): three orbits, well apart, clear of the planet — the
      pattern's lanes (a second from level 4, a third from level 7); the beat rides the outer scale ring. (Build 64: the free-orbiting planets and their strings are gone —
      Zac 12-18: "all the visual elements in the orbital pathway should make sense and be deliberate, punctual".) */
@@ -504,7 +513,7 @@ Saturn.prototype.draw = function (g, c) {
       for (const [lag, op, w] of [[.035, .5, 1.6], [.07, .25, 1.1]]) if (a > lag) wv.push({r: pr(a - lag), ry: pr(a - lag) * flat(), op: op * k.p, w, col: C.ink}) }
     else land = Math.max(land, k.p * Math.exp(-(a - TT) / .22)) }
   // (Build 64, Zac 12-18: "no just extra noise") the thin orange note waves are gone — every note now lights its own circle on its orbit
-  const waves = front => { if (front) { x.save(); x.beginPath(); x.rect(0, 0, W, H); x.arc(cx, cy, R + .6, 0, TAU); x.clip('evenodd') }   // the near half never crosses the planet's face: it comes out from behind its rim
+  const waves = front => { if (front) { x.save(); x.beginPath(); x.rect(VIEW.L, 0, VIEW.w, H); x.arc(cx, cy, R + .6, 0, TAU); x.clip('evenodd') }   // the near half never crosses the planet's face: it comes out from behind its rim
     for (const q of wv) { x.globalAlpha = q.op; v.ell(cx, cy, q.r, q.ry, q.col, q.w, front ? 0 : PI, front ? PI : TAU) } x.globalAlpha = 1; if (front) x.restore() };
   for (let o = 0; o < 3; o++) { const R1 = ORBS[o]; let op = 0; for (const k of bm.kicks) { if (!k.p) continue; const a = t - k.t0; if (a >= TT) continue; const u = (R1 - pr(a)) / 6; op += .9 * k.p * Math.exp(-u * u) } if (op > .03) { x.globalAlpha = Math.min(1, op); v.ell(cx, cy, R1, R1 * tilt, C.g1); x.globalAlpha = 1 } }
   if (land > .02) { x.globalAlpha = land; v.ell(cx, cy, SC, SC * tilt, C.ink, 1 + 1.8 * land);   // the landing: the outer ring and its ticks flash and settle
@@ -563,7 +572,7 @@ Saturn.prototype.draw = function (g, c) {
   waves(true);   // the near halves of the waves, in front of the planet
   // ── the near half of every orbit, then everything that is on the near side ──
   side(false);
-  cornerStars(this, c, bm, v, CORNER);
+  cornerStars(this, c, bm, v, CORNER());
 };
 
 /* the sign above the PADS sun (Build 66, Zac 12-18: "I want that shape on top of the sunset water image to be a 3-dimensional shape" · of LEAD's side
@@ -596,16 +605,17 @@ const TIDE_SKY = [32, 48];   // (Build 68) the band of sky above the flock: the 
    played and as loud as the music is, swelling in slowly on a soft pad and flashing at once on a pluck, glowing longer with REVERB. Only the root's pair
    glints orange. Between notes they rest, faint and still: nothing twinkles on its own. Clear of the corner readings and, at level 8, of the sun's clockwork */
 const TIDE_STARS = (() => { const o = new Float32Array(24); for (let k = 0; k < 12; k++) { o[2 * k] = 112 - k * 7 + (hash(k, 95) - .5) * 3; o[2 * k + 1] = TIDE_SKY[0] + 4 + (k % 2 ? 5 : 0) + hash(k, 96) * 4 } return o })();
+const tideX = k => TIDE_STARS[2 * k] - (112 - TIDE_STARS[2 * k]) * VIEW.off / 85;   // (Build 84) spread to the edges of a wider sky
 function tideStars(v, c, o) { const x = v.ctx, t = c.t || 0, T0 = o.tsT || (o.tsT = new Float64Array(12).fill(-99)), TA = o.tsA || (o.tsA = new Float32Array(12)), TB = o.tsB || (o.tsB = new Float32Array(12)), G = o.tsG || (o.tsG = new Float32Array(12));
   const tail = .3 + 1.8 * ((c.fx && c.fx.verb) || 0), att = .03 + .3 * Math.max(0, Math.min(1, (1 - (o.en == null ? 1 : o.en)) / .65)), loud = .5 + .5 * Math.min(1, ((c.m && c.m.rms) || 0) * 2);
   const glow = k => { const a = t - T0[k]; return a < 0 || a > 8 * tail ? 0 : Math.max(TB[k] * Math.exp(-a / tail), TA[k] * (1 - Math.exp(-a / att)) * Math.exp(-a / tail)) };
   if (c.stepNow >= 0) for (let li = 0; li < 3; li++) { const h = c.hits[li]; if (!h || !h.fresh) continue; const k = ((((h.pc != null ? h.pc : h.idx || 0) % 12) + 12) % 12), amp = Math.min(1, (h.vel == null ? .8 : h.vel) * (li ? .6 : 1) * loud), now = glow(k);
     if (amp >= now) { TB[k] = now; TA[k] = amp; T0[k] = t } }   // a note on a pair still glowing swells it again from where it is
   for (let k = 0; k < 12; k++) G[k] = glow(k);
-  x.globalAlpha = .16; { const p = v.pen(C.g1, 1); p.beginPath(); for (let k = 0; k < 12; k++) { if (G[k] > .02) continue; for (let m = 0; m < 2; m++) { const sx = m ? W - TIDE_STARS[2 * k] : TIDE_STARS[2 * k], sy = TIDE_STARS[2 * k + 1]; p.moveTo(sx - 1, sy); p.lineTo(sx + 1, sy); p.moveTo(sx, sy - 1); p.lineTo(sx, sy + 1) } } p.stroke() }   // at rest: one faint stroke for all of them
+  x.globalAlpha = .16; { const p = v.pen(C.g1, 1); p.beginPath(); for (let k = 0; k < 12; k++) { if (G[k] > .02) continue; for (let m = 0; m < 2; m++) { const sx = m ? W - tideX(k) : tideX(k), sy = TIDE_STARS[2 * k + 1]; p.moveTo(sx - 1, sy); p.lineTo(sx + 1, sy); p.moveTo(sx, sy - 1); p.lineTo(sx, sy + 1) } } p.stroke() }   // at rest: one faint stroke for all of them
   for (let k = 0; k < 12; k++) { const g = G[k]; if (g <= .02) continue; const arm = 1 + 2.4 * g, col = g > .1 ? (k === 0 ? C.or : C.ink) : C.g1; x.globalAlpha = Math.min(1, .18 + .82 * g); const p = v.pen(col, g > .4 ? 1.2 : 1); p.beginPath();
-    for (let m = 0; m < 2; m++) { const sx = m ? W - TIDE_STARS[2 * k] : TIDE_STARS[2 * k], sy = TIDE_STARS[2 * k + 1]; p.moveTo(sx - arm, sy); p.lineTo(sx + arm, sy); p.moveTo(sx, sy - arm); p.lineTo(sx, sy + arm) } p.stroke();
-    if (g > .15) for (let m = 0; m < 2; m++) v.disc(m ? W - TIDE_STARS[2 * k] : TIDE_STARS[2 * k], TIDE_STARS[2 * k + 1], .4 + .9 * g, col) }   // a glint: the pair and its mirror twin together
+    for (let m = 0; m < 2; m++) { const sx = m ? W - tideX(k) : tideX(k), sy = TIDE_STARS[2 * k + 1]; p.moveTo(sx - arm, sy); p.lineTo(sx + arm, sy); p.moveTo(sx, sy - arm); p.lineTo(sx, sy + arm) } p.stroke();
+    if (g > .15) for (let m = 0; m < 2; m++) v.disc(m ? W - tideX(k) : tideX(k), TIDE_STARS[2 * k + 1], .4 + .9 * g, col) }   // a glint: the pair and its mirror twin together
   x.globalAlpha = 1 }
 const SEA_GREY = Array.from({length: 97}, (_, i) => `rgb(${58 + i},${58 + i},${58 + i})`);   // (Build 76) calm water, from the horizon's dim grey to the shore's
 const NB = 96, FLOCK_BARS = 4, BIRD_S = [2.3, 3.7, 5.3];   // BIRD_S: a bird's span by its size (far, middle, near) · FLOCK_BARS: how many bars the quickest voice takes to circle the sun once (Zac 12-15: one bar was too fast). Whole numbers keep the bar-line symmetry; fours keep it on the phrase.
@@ -613,7 +623,7 @@ function Ocean() {
   this.x = new Float32Array(NB); this.y = new Float32Array(NB); this.vx = new Float32Array(NB); this.vy = new Float32Array(NB);
   this.ph = new Float32Array(NB); this.lit = new Float32Array(NB); this.j1 = new Float32Array(NB); this.j2 = new Float32Array(NB); this.sz = new Uint8Array(NB);
   for (let i = 0; i < NB; i++) { this.j1[i] = hash(i, 61) * 2 - 1; this.j2[i] = hash(i, 62) * 2 - 1; this.ph[i] = hash(i >> 1, 63) * TAU; const q = hash(i, 64); this.sz[i] = q < .5 ? 0 : q < .86 ? 1 : 2;
-    this.x[i] = hash(i, 65) < .5 ? -30 - hash(i, 66) * 80 : 670 + hash(i, 66) * 80; this.y[i] = 60 + hash(i, 67) * 160 }
+    { const d = 30 + hash(i >> 1, 66) * 80; this.x[i] = i & 1 ? -d : 640 + d } this.y[i] = 60 + hash(i >> 1, 67) * 160 }
   this.order = [...Array(NB).keys()].sort((a, b) => this.sz[a >> 1] - this.sz[b >> 1]);   // far birds first, near birds on top
   this.lines = []; this.lastStep = -1; this.hits = []; this.disorder = 0; this.key = ''; this.zz = new Float32Array(NB);
 }
@@ -623,14 +633,14 @@ Ocean.prototype.draw = function (g, c) {
   c.skyBand = TIDE_SKY;   // (Build 68) the sky's own stars stay out of this world — (Build 71) and so do all its shooting stars and comets (see Sky.front)
   tideStars(v, c, this);   // (Build 71) the twinkling stars, on the notes
   // ── the horizon is a ruler, measured out from under the sun to both sides (drawn first: the sun's instrument stands in front of it) ──
-  { const p = v.pen(C.g2); p.beginPath(); for (let d = 4; d <= 160; d += 4) { const l = d % 40 === 0 ? 5 : d % 20 === 0 ? 3 : 1.5; p.moveTo(sx + d, hz); p.lineTo(sx + d, hz - l); p.moveTo(sx - d, hz); p.lineTo(sx - d, hz - l) } p.stroke();
-    for (let d = 40; d <= 120; d += 40) { v.num(String(d / 10), sx + d, hz - 11, 3.2, C.g3, 'c'); v.num(String(d / 10), sx - d, hz - 11, 3.2, C.g3, 'c') } }
+  { const p = v.pen(C.g2); p.beginPath(); for (let d = 4; d <= 160 + VIEW.off; d += 4) { const l = d % 40 === 0 ? 5 : d % 20 === 0 ? 3 : 1.5; p.moveTo(sx + d, hz); p.lineTo(sx + d, hz - l); p.moveTo(sx - d, hz); p.lineTo(sx - d, hz - l) } p.stroke();
+    for (let d = 40; d <= 152 + VIEW.off - 14; d += 40) { v.num(String(d / 10), sx + d, hz - 11, 3.2, C.g3, 'c'); v.num(String(d / 10), sx - d, hz - 11, 3.2, C.g3, 'c') } }
   // ── the sun: one solid orange disc climbing out of the sea, inside a fine ring that answers each note and a scale of altitude ──
   /* (Build 67 audit) the sign's place, worked out before the sun's instrument is drawn: never lower than y 95, so it stands clear of the stopped screen's prompt at
      the lowest level. At the high levels the top bar holds the sign down inside the clockwork: there a black ground 2 units wider than the sign is laid
      under it (see below), so no arc, arm or notch touches it */
   const sgR = 10, sgY = Math.min(95, Math.max(30 + sgR, sy - sR - [17, 17, 23, 23, 30, 30, 34, 34][Math.max(0, Math.min(7, (c.cx || 1) - 1))] - 6 - sgR));
-  x.save(); x.beginPath(); x.rect(0, 0, W, hz); x.clip();
+  x.save(); x.beginPath(); x.rect(VIEW.L, 0, VIEW.w, hz); x.clip();
   const wp = wahPulse(c); v.disc(sx, sy, sR + 19, '#000'); v.disc(sx, sy, sR, C.or); v.ell(sx, sy, sR + 5 + 3 * wp, sR + 5 + 3 * wp, pulse > .45 || wp > .5 ? C.ink : C.g2); v.ell(sx, sy, sR + 10 + 5 * wp, sR + 10 + 5 * wp, C.g4);
   /* the ring of ticks is a CLOCK (Zac 12-15: "flowing, circling around like a clock, and bouncing with the beat"): it turns once every four bars, an
      (the orange hand is gone, Build 53) and on every beat it kicks outward and the long ticks stretch, then settle — a note kicks it harder */
@@ -662,7 +672,9 @@ Ocean.prototype.draw = function (g, c) {
     { const p = v.pen(C.g4), y0 = sgY + sgR + 3, y1 = Math.max(y0, sy - sR - 16), cut = c.playingNow === false && y0 < 120 && y1 > 107;   // (Build 67 audit) stopped, the sign's thread is not drawn through the line where the prompt blinks (y 107 to 120)
     p.setLineDash([1.4, 3]); p.beginPath(); if (!cut) { p.moveTo(sx, y0); p.lineTo(sx, y1) } else { if (y0 < 107) { p.moveTo(sx, y0); p.lineTo(sx, 107) } if (y1 > 120) { p.moveTo(sx, 120); p.lineTo(sx, y1) } } p.stroke(); p.setLineDash([]) }
   v.disc(sx, sgY, sgR + 2, '#000'); sigil(x, Object.assign({}, c, {bars: pr.warp(c.bars || 0)}), this, sx, sgY, sgR * pr.scale); x.restore() }   // (the black ground: it covers nothing at levels 1 to 5, where the sign rides above the instrument)
-  v.line(0, hz, W, hz, C.g1);
+  v.line(VIEW.L, hz, VIEW.R, hz, C.g1);
+  /* (Build 84) the water is worked out every 2 units: 80 to a side at 4:3, as many more as the screen is wide. X0 is where it starts, WR how much wider it is */
+  const NQ = 80 + Math.ceil(VIEW.off / 2), X0 = W / 2 - 2 * NQ, WR = VIEW.w / W; if (this.nq !== NQ) { this.nq = NQ; if (this.lines.length) { this.lines.length = 0; this.ys = null } }
   // ── the sea is the rhythm: every step sends one ridge out from the horizon toward us, sixteen deep, so a whole bar lies on the water. A step that
   //    plays raises a pair of mirrored crests (low notes near the middle, high notes wide); a rest runs calm. Each nearer ridge hides what is behind it ──
   /* THE SEA RUNS ON ONE SMOOTH CLOCK (Build 76, Zac 12-24: "incoming waves on the pads graphic look a little bit stuttered or sluggish ... I want the incoming waves to be so
@@ -670,7 +682,7 @@ Ocean.prototype.draw = function (g, c) {
      step sounded (not since the frame that noticed it). So every ridge glides at one speed, a new tempo changes the speed and never the place, and the ridges lie evenly */
   const sd = c.stepDur || .134, pn = Math.max(2, c.poolN || 6), ROWS = 16, nowF = c.ft || t, dt = this.seaT == null ? 0 : nowF - this.seaT; this.seaT = nowF;
   if (dt < 0 || dt > Math.max(.4, sd * 3)) this.lines.length = 0; else this.sea = (this.sea || 0) + dt / sd;
-  const sea = this.sea || 0, ridge = b => { const sd1 = (this.lineN = (this.lineN || 0) + 1) * 2.13, tx = new Float32Array(81); for (let q = 0; q <= 80; q++) { const px = q * 2; tx[q] = .5 * (Math.max(0, sn(px * .09 + sd1) * sn(px * .023 + sd1 * 1.7)) + Math.max(0, sn((W - px) * .09 + sd1) * sn((W - px) * .023 + sd1 * 1.7))) }   // a little living water on every ridge, its own from the day it is born — (Build 67 audit) each swell and its mirror image, so the sea is the same on both sides of the sun
+  const sea = this.sea || 0, ridge = b => { const sd1 = (this.lineN = (this.lineN || 0) + 1) * 2.13, tx = new Float32Array(NQ + 1); for (let q = 0; q <= NQ; q++) { const px = X0 + q * 2; tx[q] = .5 * (Math.max(0, sn(px * .09 + sd1) * sn(px * .023 + sd1 * 1.7)) + Math.max(0, sn((W - px) * .09 + sd1) * sn((W - px) * .023 + sd1 * 1.7))) }   // a little living water on every ridge, its own from the day it is born — (Build 67 audit) each swell and its mirror image, so the sea is the same on both sides of the sun
     this.lines.push({b, bumps: [], tx}) };
   /* the sea is always whole: coming back to this world after a while (or seeing it for the first time) it is already ruled with a bar's worth of calm ridges */
   if (!this.lines.length) { const A0 = c.ahead, at = {}; if (A0) for (const e of A0.evs) (at[Math.floor(e.t)] = at[Math.floor(e.t)] || []).push(e);   // (Build 83) a preset just dealt: the bar on the water is its own, as if it had been playing
@@ -683,9 +695,9 @@ Ocean.prototype.draw = function (g, c) {
   while (this.lines.length && sea - this.lines[0].b >= ROWS + 6) this.lines.shift();   // (Build 63, Zac 12-17: the front wave vanished abruptly) a ridge rolls on under the strip and is let go only once it is out of sight
   /* the sun's light on the water grows with every level the sun climbs: a sliver at first light; at 8 the whole sea burns orange, only its very
      edges black and white — and the swells grow with it, small at 1, big enough at 8 to fill the sea (Zac 12-15) */
-  const glint = this.glint = (this.glint === undefined ? 14 : this.glint) + (14 + 134 * Math.pow(Math.max(0, Math.min(1, (c.cx - 1) / 7)), 1.25) - (this.glint === undefined ? 14 : this.glint)) * Math.min(1, .07 * st), KX = Math.max(0, Math.min(1, c.I || 0)), ys = this.ys || (this.ys = new Float32Array(161)), swell = this.sw = (this.sw == null ? .5 : this.sw) + (.5 + Math.min(1, c.m.rms * 1.6) - (this.sw == null ? .5 : this.sw)) * (1 - Math.pow(.93, st));   // (Build 76) the water rises and falls with the loudness over a quarter of a second: read raw, it shook with every frame's reading
+  const glint = this.glint = (this.glint === undefined ? 14 : this.glint) + (14 + 134 * Math.pow(Math.max(0, Math.min(1, (c.cx - 1) / 7)), 1.25) - (this.glint === undefined ? 14 : this.glint)) * Math.min(1, .07 * st), KX = Math.max(0, Math.min(1, c.I || 0)), ys = this.ys || (this.ys = new Float32Array(2 * NQ + 1)), swell = this.sw = (this.sw == null ? .5 : this.sw) + (.5 + Math.min(1, c.m.rms * 1.6) - (this.sw == null ? .5 : this.sw)) * (1 - Math.pow(.93, st));   // (Build 76) the water rises and falls with the loudness over a quarter of a second: read raw, it shook with every frame's reading
   const calm = 1 - (c.pres ? c.pres.calm : 0);   // (Build 75, Zac 12-24: "when I see the little waves bubbling up over the freeze, it looks accidental") under FREEZE and TAPE STOP the swells lie down
-  x.save(); x.beginPath(); x.rect(0, 0, W, 209.5); x.clip();   // the sea ends where the bottom strip begins (the layout law)
+  x.save(); x.beginPath(); x.rect(VIEW.L, 0, VIEW.w, 209.5); x.clip();   // the sea ends where the bottom strip begins (the layout law)
   /* ORANGE FROM THE HORIZON ON (Build 76, Zac 12-24: "I don't like that the tips of some of the distant waves are black and white when all the others are orange. When they first
      summon on the very back of the horizon, they should already be orange lines, not white lines"): a ridge that carries a note is born orange — the light runs out along the horizon
      from under the sun as the note sounds, the crests rising in it — and it stays orange from the sun to past its outermost crest all the way in. Only calm water beyond the light
@@ -693,20 +705,20 @@ Ocean.prototype.draw = function (g, c) {
   for (let li = this.lines.length - 1; li >= 0; li--) { const ln = this.lines[li], a = sea - ln.b, z = a / ROWS, y0 = hz + 2 + .9 * a + .165 * a * a; if (a < 0 || y0 > 236) continue;
     const gone = smooth01((ROWS + 1 - a) / 5) * smooth01(a / .7 + .15); if (gone < .01) continue;   // (Build 68) a ridge that has dissolved is skipped before its shape is worked out
     const ease = smooth01((ROWS + 5 - a) / 9), gap = 1 + .4 * a, B = ln.bumps, wide = .3 + .7 * z, sig = 5 + 12 * z, tex = (.2 + 1.7 * z) * swell * (.6 + 1.6 * KX) * (.3 + .7 * calm), big = .6 + 2.4 * Math.pow(KX, 1.5), soft = 10 + 16 * z, T = ln.tx;
-    let half = Math.min(glint, sR * .9 + glint * KX * KX) * (1 - z) + glint * z, top = 1e9, lit = 0; const h0 = half;
-    for (let q = 0; q <= 80; q++) ys[q] = y0 - tex * T[q];
-    for (let k = 0; k < B.length; k++) { const rise = smooth01((sea - B[k].at) / Math.max(.8, .1 / sd) + .08), d = (10 + B[k].u * 104) * wide, h = calm * ease * rise * Math.min(gap * (2.2 + 6 * KX * KX), B[k].v * (2 + 9 * z) * big);
+    let half = (Math.min(glint, sR * .9 + glint * KX * KX) * (1 - z) + glint * z) * WR, top = 1e9, lit = 0; const h0 = half;
+    for (let q = 0; q <= NQ; q++) ys[q] = y0 - tex * T[q];
+    for (let k = 0; k < B.length; k++) { const rise = smooth01((sea - B[k].at) / Math.max(.8, .1 / sd) + .08), d = (10 + B[k].u * 104) * wide * WR, h = calm * ease * rise * Math.min(gap * (2.2 + 6 * KX * KX), B[k].v * (2 + 9 * z) * big);
       half = Math.max(half, h0 + (d + 1.6 * sig + soft - h0) * rise); lit = Math.max(lit, rise);
-      for (let q = Math.max(0, Math.floor((sx - d - 3.4 * sig) / 2)); q <= 80; q++) { const e1 = (q * 2 - sx - d) / sig, e2 = (q * 2 - sx + d) / sig; ys[q] -= h * (Math.exp(-e1 * e1) + Math.exp(-e2 * e2)) } }   // (the sea is mirrored: its left half is worked out, the right half is the same)
-    for (let q = 0; q <= 80; q++) { ys[160 - q] = ys[q]; if (ys[q] < top) top = ys[q] }
+      for (let q = Math.max(0, Math.floor((sx - d - 3.4 * sig - X0) / 2)); q <= NQ; q++) { const X1 = X0 + q * 2, e1 = (X1 - sx - d) / sig, e2 = (X1 - sx + d) / sig; ys[q] -= h * (Math.exp(-e1 * e1) + Math.exp(-e2 * e2)) } }   // (the sea is mirrored: its left half is worked out, the right half is the same)
+    for (let q = 0; q <= NQ; q++) { ys[2 * NQ - q] = ys[q]; if (ys[q] < top) top = ys[q] }
     if (top > 210.5) continue; x.globalAlpha = gone;   // (Build 68) a ridge wholly below the sea's edge would be clipped away entirely: not drawn · (Build 63, Zac 12-17: "when they hit the very end of the screen, the exit is way too abrupt") the last rows dissolve
-    const fl = lit * (1 - smooth01((a - .5) / 2.5)); half += Math.max(0, W / 2 + soft - half) * fl;   // the light of a new note runs the whole horizon, then draws in to its crests
-    const trace = (q0, q1) => { x.beginPath(); x.moveTo(q0 * 2, ys[q0]); for (let q = q0 + 1; q <= q1; q++) x.lineTo(q * 2, ys[q]) };
-    trace(0, 160); x.lineTo(W, y0 + gap * 5 + 8); x.lineTo(0, y0 + gap * 5 + 8); x.closePath(); x.fillStyle = '#000'; x.fill();
-    const full = half - soft >= sx; if (!full) { v.pen(SEA_GREY[Math.round(96 * smooth01((a - 1) / 12))]); trace(0, 160); x.stroke() }
-    if (half + soft > 1.5) { const q0 = Math.max(0, Math.floor((sx - half - soft) / 2)), wd = 1.3 + .5 * fl; if (full) v.pen(C.or, wd); else { const g = x.createLinearGradient(0, 0, W, 0), x0 = sx - half - soft, x1 = sx - half + soft, a0 = x0 < 0 ? -x0 / (x1 - x0) : 0, e0 = Math.max(0, x0) / W, e1 = Math.min(.5, x1 / W);
+    const fl = lit * (1 - smooth01((a - .5) / 2.5)); half += Math.max(0, VIEW.w / 2 + soft - half) * fl;   // the light of a new note runs the whole horizon, then draws in to its crests
+    const trace = (q0, q1) => { x.beginPath(); x.moveTo(X0 + q0 * 2, ys[q0]); for (let q = q0 + 1; q <= q1; q++) x.lineTo(X0 + q * 2, ys[q]) };
+    trace(0, 2 * NQ); x.lineTo(W - X0, y0 + gap * 5 + 8); x.lineTo(X0, y0 + gap * 5 + 8); x.closePath(); x.fillStyle = '#000'; x.fill();
+    const full = half - soft >= VIEW.w / 2; if (!full) { v.pen(SEA_GREY[Math.round(96 * smooth01((a - 1) / 12))]); trace(0, 2 * NQ); x.stroke() }
+    if (half + soft > 1.5) { const q0 = Math.max(0, Math.floor((sx - half - soft - X0) / 2)), wd = 1.3 + .5 * fl; if (full) v.pen(C.or, wd); else { const g = x.createLinearGradient(VIEW.L, 0, VIEW.R, 0), x0 = VIEW.w / 2 - half - soft, x1 = VIEW.w / 2 - half + soft, a0 = x0 < 0 ? -x0 / (x1 - x0) : 0, e0 = Math.max(0, x0) / VIEW.w, e1 = Math.min(.5, x1 / VIEW.w);
         g.addColorStop(e0, `rgba(251,87,1,${a0.toFixed(3)})`); g.addColorStop(e1, C.or); g.addColorStop(1 - e1, C.or); g.addColorStop(1 - e0, `rgba(251,87,1,${a0.toFixed(3)})`); v.pen(g, wd) }
-      trace(q0, 160 - q0); x.stroke() } x.globalAlpha = 1 }   // where a ridge passes under the sun it carries the sun's light — (Build 68) traced only where the light can show it
+      trace(q0, 2 * NQ - q0); x.stroke() } x.globalAlpha = 1 }   // where a ridge passes under the sun it carries the sun's light — (Build 68) traced only where the light can show it
   x.restore();
   /* (Build 68) the part of the sun under the sea is no longer outlined: below the horizon there is only water */
   /* THE FLOCK IS THE SOUND WAVE (Build 62, Zac 12-17: "I really want the sound waves and the birds to become one, to become liquid ribbons of flocking
@@ -730,10 +742,11 @@ Ocean.prototype.draw = function (g, c) {
     if (i < n) { const p = i >> 1, side = i & 1 ? -1 : 1, row = p % rowsN, k = (p / rowsN) | 0; u = Math.max(0, Math.min(1, (k + (k ? .25 * (hash(p, 68) * 2 - 1) : 0)) / (perRow - 1)));   // (Build 68) uneven gaps: each bird up to a quarter of a place off its even spot along the ribbon (its mirror twin the same)
       const td = t - u * 1.4, mv = mel5(td);
       let lift = 0; for (const q of bm.notes) { const a = t - q.t0, d = (u - a * .7) / .11; lift += 14 * en * q.vel * Math.exp(-d * d) * Math.exp(-a / .9) }   // (Build 68) a wider, gentler lift
-      const off = 58 + u * 266 + row * 13 + this.disorder * 40 * (this.j1[p] * .5 + .5);
+      const off = 58 + u * (266 + 2 * VIEW.off) + row * 13 + this.disorder * 40 * (this.j1[p] * .5 + .5);
       tx = X + side * (off + this.j1[p] * 8 + sn(t * .7 + p * 2.1) * 6);   // (Build 68) each bird drifts and bobs slowly on its own, all the time: a flock is never frozen
       ty = HZ - 95 - 72 * Math.sin(PI * u * .9) - (mv - .5) * 90 * (.4 + .6 * en) + 24 * (.5 + .5 * en) * sn(TAU * (u * 1.6 - bars / 2)) + row * 18 - lift + this.j2[p] * (5 + row) + sn(t * 1 + p * 1.3) * 5 + this.disorder * this.j2[p] * 24 }
-    else { tx = this.j1[i] < 0 ? -90 : 730; ty = 90 + this.j2[i] * 60 }   // not needed at this level: off beyond the edge of the sky
+    else { tx = i & 1 ? -90 - 2 * VIEW.off : 730 + 2 * VIEW.off; ty = 90 + this.j2[i >> 1] * 60 }   // (Build 84) each bird waits on its own side, its twin opposite: a flock that grows comes in from both sides alike
+        // not needed at this level: off beyond the edge of the sky
     if (ty > HZ - 12) ty = HZ - 12; if (ty < 112) ty = 84 + 28 * Math.exp((ty - 112) / 28);   // (Build 68) a soft ceiling: no bird flies above y 42 (the high sky is the stars'), and none is pressed flat against a line
     /* (Build 68) each bird glides to its place on a spring, easing into every move and out of it (a note or a new chord never jerks it), each pair at its
        own pace, so the flock trails and settles like a flock. Worked in steps of at most a sixtieth of a second, whatever the screen's rate */
@@ -745,7 +758,7 @@ Ocean.prototype.draw = function (g, c) {
     if (i & 1) this.ph[i] = this.ph[i - 1] }   // mirror twins beat their wings together: the flock is symmetric in every frame, not only in its places
   // each bird is two fine curved strokes; against the sun it is a black cut-out, on its note it turns white there and orange in the open sky
   const batch = this.batch || (this.batch = {ink: [], g1: [], or: [], blk: []}); for (const k in batch) batch[k].length = 0;
-  for (const i of this.order) { const bx = this.x[i], by = this.y[i]; if (bx < -10 || bx > 650 || by < 44 || by > HZ - 4) continue;
+  for (const i of this.order) { const bx = this.x[i], by = this.y[i]; if (bx < -10 - 2 * VIEW.off || bx > 650 + 2 * VIEW.off || by < 44 || by > HZ - 4) continue;
     const sz = this.sz[i >> 1], fx = bx - X, fy = by - Y, d2 = fx * fx + fy * fy, back = this.zz[i] < -.15; if (back && d2 < R2) continue;   // gone behind the sun
     const lit = this.lit[i], s = BIRD_S[this.sz[i >> 1]], glide = lit < .2 && this.vy[i] > 1.2, f = glide ? -s * .1 : Math.sin(this.ph[i]) * s * .55 * (.5 + .5 * (this.en == null ? 1 : this.en)), bank = Math.max(-.5, Math.min(.5, this.vx[i] * .14)), over = d2 < R2;   // (Build 68) the wings always beat, a little more gently than before
     batch[over ? (lit > .3 ? 'ink' : 'blk') : lit > .3 ? 'or' : (back || sz === 0) ? 'g1' : 'ink'].push(bx / 2, by / 2, s, f, bank) }
@@ -792,14 +805,15 @@ function chordWaves(pcs) { const set = [...new Set([0, ...pcs.map(k => ((k % 12)
   return [...new Set(out)].slice(0, 8) }
 function Sculpture() {
   this.stars = []; for (let k = 0; k < 12; k++) { const x = 8 + hash(k, 41) * 56, y = 46 + hash(k, 43) * 150; this.stars.push([x, y], [W - x, y]) }   // mirrored pairs about the centre line, kept to the margins and clear of the corner readings
+  this.sky = farStars(this.stars, 481, 44, 200, 640);
   this.out = []; this.node = new Float32Array(12); this.px = new Float32Array(64); this.py = new Float32Array(64); this.pz = new Float32Array(64); this.fl = new Float32Array(64);
 }
 Sculpture.prototype.draw = function (g, c) {
   const v = c.vx; if (!v) return; const x = v.ctx, t = c.t, I = c.I, PI = Math.PI, cx = W / 2, cy = 115, RR = 86, pcs = c.pcs || [0, 4, 7], at = k => -PI / 2 + k / 12 * TAU;
-  glitter(v, c, this, this.stars);   // (Build 62) the stars ping on the notes
+  glitter(v, c, this, this.sky());   // (Build 62) the stars ping on the notes
   const bm = beatMem(this, c), kE = bm.kT > -9 ? Math.exp(-(t - bm.kT) / .2) : 0;
   leadIn(x);
-  c.ownShots = LEAD_CORNER;   // (Build 70, Zac 12-20: LEAD's shooting stars "need to copy the format ... for the Saturn shooting stars") its own corner stars, drawn last; the sky leaves its streaks out
+  c.ownShots = LEAD_CORNER();   // (Build 70, Zac 12-20: LEAD's shooting stars "need to copy the format ... for the Saturn shooting stars") its own corner stars, drawn last; the sky leaves its streaks out
   // the ring: one cream circle inside a fine scale. Its twelve ticks are the twelve notes, the chord's root at twelve o'clock, so the chord you are
   // playing sits on the ring as a set of nodes — change the chord and the nodes move.
   { const p = v.pen(C.g4); p.setLineDash([1, 2.8]); p.beginPath(); for (let k = 0; k < 6; k++) { const a = k / 6 * PI + PI / 12; p.moveTo(cx + Math.cos(a) * 98, cy + Math.sin(a) * 98); p.lineTo(cx - Math.cos(a) * 98, cy - Math.sin(a) * 98) } p.stroke(); p.setLineDash([]) }
@@ -891,7 +905,7 @@ Sculpture.prototype.draw = function (g, c) {
         const hw = 2.1 + 1.5 * hit, ht = 4.2; x.beginPath(); x.moveTo(cx + ca * R1 - sa * hw, cy + sa * R1 + ca * hw); x.lineTo(cx + ca * (R1 + ht), cy + sa * (R1 + ht)); x.lineTo(cx + ca * R1 + sa * hw, cy + sa * R1 - ca * hw); x.closePath();   // its base on the ring, its point outward, its tip just touching the notched ring (Build 64, Zac 12-18): a hit widens it, never lengthens it
         x.globalAlpha = .35 + .6 * hit; x.fillStyle = C.or; x.fill(); x.globalAlpha = 1; v.pen(C.or, 1); x.stroke() } } }
   x.restore();
-  cornerStars(this, c, bm, v, LEAD_CORNER);
+  cornerStars(this, c, bm, v, LEAD_CORNER());
 };
 
 /* ───────── THE INSTRUMENTS: the same four in every world, one small reading in each corner and nothing more:
@@ -923,8 +937,8 @@ Sky.prototype.back = function (v, c) { const x = v.ctx, f = c.fx || {}, t = c.t 
   const rt = this.rt || (this.rt = new Float64Array(this.stars.length).fill(-99)), h0 = c.hits && c.hits[0];
   if (st > .02 && !this.band) { const n = Math.max(2, Math.round(this.stars.length * Math.min(1, st * 1.25))), tg = c.grid || 16, gate = f.trem > .02 ? ((c.stepNow >= 0 ? (bars * (tg === 12 ? 12 : tg / 2)) % 1 : (t * beat * 2) % 1) < .5 ? 1 : 1 - .85 * f.trem) : 1, tail = .25 + 1.6 * (f.verb || 0);   // (Build 67 audit) while the music plays the blink is counted from the bar line, as the sound's own gate is
     if (h0 && h0.fresh && c.playing) { this.rn = (this.rn || 0) + 1; rt[Math.floor(hash(this.rn, 306) * n)] = t }
-    for (let i = 0; i < n; i++) { const s = this.stars[i], ag = t - rt[i], tw = ag >= 0 && ag < 8 * tail ? Math.exp(-ag / tail) : 0, a = Math.min(1, st * 2.2) * (.3 + .7 * tw) * gate, arm = 1 + 1.9 * tw, col = s.c < .62 ? SKY.cream : s.c < .86 ? SKY.amber : SKY.or;
-      x.globalAlpha = a; for (let sd = 0; sd < 2; sd++) { const X = sd ? W - s.x : s.x, p = v.pen(col, .9); p.beginPath(); p.moveTo(X - arm, s.y); p.lineTo(X + arm, s.y); p.moveTo(X, s.y - arm); p.lineTo(X, s.y + arm); p.stroke(); v.disc(X, s.y, .7 + .5 * tw, col) } }
+    for (let i = 0; i < n; i++) { const s = this.stars[i], sX = s.x - (W / 2 - s.x) * VIEW.off / (W / 2), ag = t - rt[i], tw = ag >= 0 && ag < 8 * tail ? Math.exp(-ag / tail) : 0, a = Math.min(1, st * 2.2) * (.3 + .7 * tw) * gate, arm = 1 + 1.9 * tw, col = s.c < .62 ? SKY.cream : s.c < .86 ? SKY.amber : SKY.or;
+      x.globalAlpha = a; for (let sd = 0; sd < 2; sd++) { const X = sd ? W - sX : sX, p = v.pen(col, .9); p.beginPath(); p.moveTo(X - arm, s.y); p.lineTo(X + arm, s.y); p.moveTo(X, s.y - arm); p.lineTo(X, s.y + arm); p.stroke(); v.disc(X, s.y, .7 + .5 * tw, col) } }
     x.globalAlpha = 1 }
 };
 /* in front of the world: the shooting stars and the comets */
@@ -937,7 +951,7 @@ Sky.prototype.front = function (v, c) { const x = v.ctx, f = c.fx || {}, t = c.t
      phrase one star streaks across the top of the sky in 1.3 s, its long tail growing and fading, from the left or from the right */
   { const ph = Math.floor((c.bars || 0) / 4 + 1e-6); if (this.phr === undefined) this.phr = ph;
     if (ph !== this.phr) { if (!own && !band && c.playing && c.stepNow >= 0 && ph > this.phr && hash(ph, 343) < .55) this.star = {t0: t, dir: hash(ph, 344) < .5 ? -1 : 1, r1: hash(ph, 341), r2: hash(ph, 342)}; this.phr = ph }   // (Build 63, Zac 12-17: "a lone random event once in a while, but to the music ... out in the black")
-    const sr = this.star; if (sr) { const p = (t - sr.t0) / 1.3; if (p >= 1) this.star = null; else { const pe = p * p * (3 - 2 * p), x0 = sr.dir > 0 ? 14 + 22 * sr.r1 : W - 14 - 22 * sr.r1, y0 = 28 + 10 * sr.r2, L = 78, sl = .32, hx = x0 + sr.dir * L * pe, hy = y0 + L * sl * pe, tl = 34 * Math.sin(Math.PI * p), lum = Math.sqrt(Math.sin(Math.PI * p));
+    const sr = this.star; if (sr) { const p = (t - sr.t0) / 1.3; if (p >= 1) this.star = null; else { const pe = p * p * (3 - 2 * p), x0 = sr.dir > 0 ? VIEW.L + 14 + 22 * sr.r1 : VIEW.R - 14 - 22 * sr.r1, y0 = 28 + 10 * sr.r2, L = 78, sl = .32, hx = x0 + sr.dir * L * pe, hy = y0 + L * sl * pe, tl = 34 * Math.sin(Math.PI * p), lum = Math.sqrt(Math.sin(Math.PI * p));
         for (let k = 0; k < 6; k++) { const u0 = k / 6 * tl, u1 = (k + 1) / 6 * tl; x.globalAlpha = (1 - k / 6) * .95 * lum; v.line(hx - sr.dir * u0, hy - u0 * sl, hx - sr.dir * u1, hy - u1 * sl, k ? SKY.cream : SKY.hot, 1.6 - k * .2) }
         x.globalAlpha = lum; v.disc(hx, hy, 1.1, SKY.hot); x.globalAlpha = 1 } } }
   if (!own && !band && h0 && h0.fresh && c.playing) { this.n++;
@@ -949,13 +963,13 @@ Sky.prototype.front = function (v, c) { const x = v.ctx, f = c.fx || {}, t = c.t
   { const a = this.shots; let w = 0; for (let i = 0; i < a.length; i++) if (t < a[i].t0 + a[i].dur) a[w++] = a[i]; a.length = w }
   const streak = (hx, hy, dx, dy, len, a, col) => { const g = x.createLinearGradient(hx, hy, hx - dx * len, hy - dy * len); g.addColorStop(0, col); g.addColorStop(1, 'rgba(251,87,1,0)'); x.globalAlpha = a; x.strokeStyle = g; x.lineWidth = 1.1; x.beginPath(); x.moveTo(hx, hy); x.lineTo(hx - dx * len, hy - dy * len); x.stroke(); v.disc(hx, hy, 1.1, SKY.hot) };
   for (const s of this.shots) { if (t < s.t0) continue; const u = (t - s.t0) / s.dur, e = 1 - Math.pow(1 - u, 2), fade = u < .7 ? 1 : 1 - (u - .7) / .3, dx = Math.cos(s.a), dy = Math.sin(s.a), len = s.L * .55 * Math.min(1, u * 4);
-    for (const side of s.pair ? [-1, 1] : [s.side]) { const hx0 = s.x0 + dx * s.L * e, X = side < 0 ? hx0 : W - hx0; if (!skyFree(side < 0 ? hx0 : hx0, s.y0 + dy * s.L * e) && s.y0 + dy * s.L * e > 188) continue; streak(X, s.y0 + dy * s.L * e, side < 0 ? dx : -dx, dy, len, s.al * fade, SKY.cream) } }
+    for (const side of s.pair ? [-1, 1] : [s.side]) { const hx0 = s.x0 + dx * s.L * e, X = side < 0 ? hx0 - VIEW.off : W - hx0 + VIEW.off; if (!skyFree(side < 0 ? hx0 : hx0, s.y0 + dy * s.L * e) && s.y0 + dy * s.L * e > 188) continue; streak(X, s.y0 + dy * s.L * e, side < 0 ? dx : -dx, dy, len, s.al * fade, SKY.cream) } }
   x.globalAlpha = 1;
   // (Build 65, Zac 12-18: "the rising embers kind of visual element, I don't like that. I don't want that anywhere in the game") DISTORT's embers are gone
   /* RINGS (REPEAT): while it stutters, a ring leaves the middle on every sixteenth and fades as it grows */
   if (c.stutter) { const ph = c.stepNow >= 0 ? ((c.bars || 0) * (c.grid || 16)) % 1 : (t * beat * 4) % 1;   // (Build 67 audit) counted from the bar line while the music plays
     for (let k = 0; k < 3; k++) { const u = (ph + k) / 3, r = 14 + u * 118; x.globalAlpha = (1 - u) * .55; v.ell(W / 2, 114, r, r * .78, SKY.amber, 1) } x.globalAlpha = 1 }
-  if (f.flang > .02 && !own && !band) { const ph = ((c.bars || 0) % 1), tri = ph < .5 ? ph * 2 : 2 - ph * 2, hx = 20 + 118 * smooth01(ph), hy = 56 + 26 * Math.sin(ph * Math.PI);   // the jet you can see: two comets meet in the middle and part again, once a bar
+  if (f.flang > .02 && !own && !band) { const ph = ((c.bars || 0) % 1), tri = ph < .5 ? ph * 2 : 2 - ph * 2, hx = 20 - VIEW.off + (118 + VIEW.off) * smooth01(ph), hy = 56 + 26 * Math.sin(ph * Math.PI);   // the jet you can see: two comets meet in the middle and part again, once a bar
     for (const side of [-1, 1]) streak(side < 0 ? hx : W - hx, hy, side < 0 ? 1 : -1, .18, 20 + 26 * f.flang, f.flang * (.45 + .55 * tri), SKY.amber) ; x.globalAlpha = 1 }
   /* (Build 68) in BASS (and LEAD, Build 70) the two comets ride the top two corner stars' paths instead: in from the corners to where the stars stop and back, once a bar,
      their tails kept on the path, so nothing streaks into the rings */

@@ -2,7 +2,7 @@
 (function (A) {
 'use strict';
 const T = A.theory, R = A.arp, AU = A.audio, G = A.gfx, SC = A.scenes;
-const RAMP = G.RAMP, EMB = G.EMBER, W = G.W, H = G.H, VERSION = '83';   // THE BUILD NUMBER (Zac 12-16: plain numbers from Build 46, after 2.45.1 — one more every LOCK IN ARP) · keep in step with sw.js and the Android / iOS version
+const RAMP = G.RAMP, VIEW = G.VIEW, EMB = G.EMBER, W = G.W, H = G.H, VERSION = '84';   // THE BUILD NUMBER (Zac 12-16: plain numbers from Build 46, after 2.45.1 — one more every LOCK IN ARP) · keep in step with sw.js and the Android / iOS version
 /* THE GAME LOG (Zac 12-15: "are there game logs or anything?"). A short diary kept on the device itself — never sent anywhere: errors, the
    sound system stopping or starting, the audio clock falling behind, every roll, tempo change, effect setting and RESET, and a health line
    every 30 s while playing. The last 400 lines survive a reload. CONTROLS › GAME LOG shows it, with COPY, so it can be pasted to us. */
@@ -359,6 +359,9 @@ function applyLayout() { const b = document.body.classList, full = b.contains('f
   const v = full ? 'full' : 'hand'; if (v !== toldView) { toldView = v;
     try { if (window.ArpNative && ArpNative.view) ArpNative.view(v) } catch (e) {}
     try { const h = window.webkit && webkit.messageHandlers && webkit.messageHandlers.arpView; if (h) h.postMessage(v) } catch (e) {} }
+  /* (Build 84) THE FULL WIDTH: the screen alone fills a wide screen from edge to edge, up to 16:9 (a wider one keeps black at its sides). Not with the copied controls, which stand beside a 4:3 picture */
+  { const st = document.body.style, de = document.documentElement, iw = de.clientWidth || innerWidth || screen.width, ih = de.clientHeight || innerHeight || screen.height, w = full && !pads && iw / ih > 4 / 3 + .004; b.toggle('wide', w);
+    if (w) { st.setProperty('--fw', Math.min(iw, Math.round(ih * 16 / 9)) + 'px'); st.setProperty('--fh', ih + 'px') } else { st.removeProperty('--fw'); st.removeProperty('--fh') } }
   vec.fit(); hi.fit() }
 function setView(v) { S.view = v; applyView() }
 addEventListener('resize', applyLayout); addEventListener('orientationchange', () => { applyLayout(); setTimeout(applyLayout, 80); setTimeout(applyLayout, 400) });   // (at once, so the page turns back with the phone's own turn; again once the phone has settled its size)
@@ -3621,10 +3624,10 @@ if (hear) hear.addEventListener('click', () => { au.unlock(); hear.classList.add
    menu: click a row to go to it (again = A); on the page, the left third is ◀, the right third ▶, the middle A; a SAVES row picks that slot
    library: click a root, a family or a chord (a chosen chord again = use it) · chord editor: click the keys */
 const tapKey = k => { press(k); release(k) }, screenPoint = e => { const r = hiCv.getBoundingClientRect(), b = document.body.classList;
-  if (b.contains('turnL')) return [(r.bottom - e.clientY) / r.height * W, (e.clientX - r.left) / r.width * H];   // (Build 65) the handheld turned a quarter left on the page: the glass's x runs up, its y to the right
-  if (b.contains('turnR')) return [(e.clientY - r.top) / r.height * W, (r.right - e.clientX) / r.width * H];
-  if (b.contains('turnU')) return [(r.right - e.clientX) / r.width * W, (r.bottom - e.clientY) / r.height * H];   // turned a half
-  return [(e.clientX - r.left) / r.width * W, (e.clientY - r.top) / r.height * H] };
+  if (b.contains('turnL')) return [(r.bottom - e.clientY) / r.height * VIEW.w + VIEW.L, (e.clientX - r.left) / r.width * H];   // (Build 65) the handheld turned a quarter left on the page: the glass's x runs up, its y to the right
+  if (b.contains('turnR')) return [(e.clientY - r.top) / r.height * VIEW.w + VIEW.L, (r.right - e.clientX) / r.width * H];
+  if (b.contains('turnU')) return [(r.right - e.clientX) / r.width * VIEW.w + VIEW.L, (r.bottom - e.clientY) / r.height * H];   // turned a half
+  return [(e.clientX - r.left) / r.width * VIEW.w + VIEW.L, (e.clientY - r.top) / r.height * H] };
 /* a click or tap on the BPM opens the TEMPO page (Zac 12-15: "if I click on the BPM ... it should just open the TEMPO") */
 function openTempo(k) { if (S.screen === 'play') tapKey('start'); if (S.screen !== 'menu') return; if (S.naming) nameDone(true); /* (Build 67 audit) a name being typed is kept, not left behind unseen */ S.menuIdx = MENU.findIndex(m => m.k === (k || 'TEMPO')); S.mlv = 0; enterPage() }
 function screenClick(e) { const [x, y] = screenPoint(e), s = S.screen, now = nowS();
@@ -3633,9 +3636,9 @@ function screenClick(e) { const [x, y] = screenPoint(e), s = S.screen, now = now
   if (s !== 'play' && hintTap(x, y)) return;
   if (s === 'chords') return edTap(x, y, e);
   if (s === 'play') {
-    if (y < 20 || (y < LIVE[1] + LIVE[3] && x > LIVE[0] && x < LIVE[0] + LIVE[2])) { if (x < 112) return nextEngine(); if (x > 232 || (x > LIVE[0] + LIVE[2] + 4 && y < 13 && S.presetName)) /* (Build 77) the whole wave box, down to its bottom edge (below y 20 it started and stopped the music), and the whole of a long name (22 letters begin at x 192) */ return openTempo(y < 13 && S.presetName ? 'SAVES' : 'TEMPO'); /* (Build 67 audit) the preset's name opens PRESETS, the tempo under it TEMPO */ if (x > LIVE[0] - 4 && x < LIVE[0] + LIVE[2] + 4) openTempo('SOUND'); return }   // top bar: the engine's name = next engine · the wave = SOUND (Build 76) · the tempo = the menu
-    if (y > 208) { if (x < 110) { if (notesOn() || notesRest()) { if (!S.playing) preview(); return } /* (Build 78) your NOTES: no chord to step, by finger as by LT · RT */ if (y < 220 && S.slots.length > 1) { S.auto = !S.auto; chordBars = 0; return } return chordStep(1) }   // the small line = AUTO, the chord under it = the next chord
-      if (x > 190) { if (y < 220) { stepDir(1); S.cfD = nowS() } else S.cx = S.cx % 8 + 1 } return }   // (Build 70: by themselves — the shoulders and the d-pad do other things on this screen now)   // (Build 62) the direction on top, the level under it   // bottom strip: the chord = next chord · the level = one more (round again after 8) · the direction = next
+    if (y < 20 || (y < LIVE[1] + LIVE[3] && x > LIVE[0] && x < LIVE[0] + LIVE[2])) { if (x < 112 - VIEW.off) return nextEngine(); if (x > 232 + VIEW.off || (x > LIVE[0] + LIVE[2] + 4 && y < 13 && S.presetName)) /* (Build 77) the whole wave box, down to its bottom edge (below y 20 it started and stopped the music), and the whole of a long name (22 letters begin at x 192) */ return openTempo(y < 13 && S.presetName ? 'SAVES' : 'TEMPO'); /* (Build 67 audit) the preset's name opens PRESETS, the tempo under it TEMPO */ if (x > LIVE[0] - 4 && x < LIVE[0] + LIVE[2] + 4) openTempo('SOUND'); return }   // top bar: the engine's name = next engine · the wave = SOUND (Build 76) · the tempo = the menu
+    if (y > 208) { if (x < 110 - VIEW.off) { if (notesOn() || notesRest()) { if (!S.playing) preview(); return } /* (Build 78) your NOTES: no chord to step, by finger as by LT · RT */ if (y < 220 && S.slots.length > 1) { S.auto = !S.auto; chordBars = 0; return } return chordStep(1) }   // the small line = AUTO, the chord under it = the next chord
+      if (x > 190 + VIEW.off) { if (y < 220) { stepDir(1); S.cfD = nowS() } else S.cx = S.cx % 8 + 1 } return }   // (Build 70: by themselves — the shoulders and the d-pad do other things on this screen now)   // (Build 62) the direction on top, the level under it   // bottom strip: the chord = next chord · the level = one more (round again after 8) · the direction = next
     return tapKey('select') }
   if (s === 'menu' && y < 18 && x > W - 70) return openTempo();   // the BPM in the corner opens TEMPO, wherever you are
   if (s === 'menu') { const it = MENU[S.menuIdx];
@@ -4001,28 +4004,28 @@ const LIVE = [133.5, 5.5, 53, 16], STEPS_BOX = [115, 210, 90, 23.5], CORNER_W = 
 /* the note the wave locks to: the line's newest, for as long as it can still ring (a BEDS note lasts for bars, and live() lets go of it after a second) */
 let waveEv = null; const waveNote = () => { if (!S.playing) return waveEv = null; const at = au.heard(); for (let i = events.length - 1; i >= 0; i--) { const e = events[i]; if (e.t <= at && e.lane === 0) { waveEv = e; break } } return waveEv && at - waveEv.t < 16 ? waveEv : null };   // kept here: events forgets a note after two seconds
 function liveGlass() { const [x, y, w, h] = LIVE; hi.rect(x, y, w, h, INK); scopeWave(x, y, w, h, waveNote(), EMB, 1.6, true); hi.frame(x, y, w, h, WHITE) }   // (Zac 12-24: "make the one sound wave inside that new top center box orange, please, inside a white box")
-function drawPlay(t, c) {
+function drawPlay(t, c) { const SL = VIEW.L, SR = VIEW.R;   // (Build 84) the readings stand in the screen's true corners: SL and SR are its edges (0 and 320 at 4:3)
   // top bar
   /* (Build 62, the Claude Design layout) TOP LEFT: the sound, big; under it its engine and the level, small. TOP RIGHT: the preset, big; under it ▶ and the tempo. */
   const BIG = 1.05, big = (str, xx, yy, al, room) => { const k = Math.min(BIG, room / (hi.textW(str) + (str.length - 1) * .45)); hi.text(str, xx, yy + 3.6 * (BIG - k), {c: WHITE, sc: k, track: .45, align: al, shadow: INK}) };
-  big(labPage() ? 'LAB · ' + labPage().name : slotName(S.engine, S.sound[S.engine]), 8, 6, undefined, 120);
-  { const ew = hi.text(engLabel(S.engine), 8, 17.5, {c: LIGHT, sc: .5, track: .6, shadow: INK}), lit = Math.round(Math.min(1, ((c && c.m && c.m.rms) || 0) * 1.6) * 16);
-    for (let i = 0; i < 16; i++) hi.rect(12 + ew + i * 2, 17.6, 1.2, 3.4, i < lit ? (i < 13 ? LIGHT : EMB) : HD) }   // the level, sixteen cells
-  { const bw = hi.text('BPM', W - 8, 18.2, {c: MID, sc: .45, track: .4, align: 'r'}), nw = hi.text(String(S.bpm), W - 10.5 - bw, 17.5, {c: WHITE, sc: .55, track: .4, align: 'r'});
-    hi.text(S.playing ? '▶' : '❚', W - 14 - bw - nw, 17.9, {c: S.playing ? EMB : MID, sc: .45, align: 'r'}) }
-  if (S.presetName) big(S.presetName, W - 8, 6, 'r', 120);   // (Build 52, Zac 12-16: "top right is reserved for a PRESET NAME DESIGN and BPM") the preset's name; its tempo sits under it (js/scenes.js hudMini), NOTE moved to the bottom right
+  big(labPage() ? 'LAB · ' + labPage().name : slotName(S.engine, S.sound[S.engine]), SL + 8, 6, undefined, 120);
+  { const ew = hi.text(engLabel(S.engine), SL + 8, 17.5, {c: LIGHT, sc: .5, track: .6, shadow: INK}), lit = Math.round(Math.min(1, ((c && c.m && c.m.rms) || 0) * 1.6) * 16);
+    for (let i = 0; i < 16; i++) hi.rect(SL + 12 + ew + i * 2, 17.6, 1.2, 3.4, i < lit ? (i < 13 ? LIGHT : EMB) : HD) }   // the level, sixteen cells
+  { const bw = hi.text('BPM', SR - 8, 18.2, {c: MID, sc: .45, track: .4, align: 'r'}), nw = hi.text(String(S.bpm), SR - 10.5 - bw, 17.5, {c: WHITE, sc: .55, track: .4, align: 'r'});
+    hi.text(S.playing ? '▶' : '❚', SR - 14 - bw - nw, 17.9, {c: S.playing ? EMB : MID, sc: .45, align: 'r'}) }
+  if (S.presetName) big(S.presetName, SR - 8, 6, 'r', 120);   // (Build 52, Zac 12-16: "top right is reserved for a PRESET NAME DESIGN and BPM") the preset's name; its tempo sits under it (js/scenes.js hudMini), NOTE moved to the bottom right
   liveGlass();   // TOP CENTRE: the sound itself
   /* (Build 75, Zac 12-24: "underneath that base dial showing the volume, whatever punch in is happening should just display there, but no like placeholder stuff.
      Just if B is being held down, show a B. If up on the D-pad is being also pressed, show up on the D-pad and B ... max it out at 3 ... a D-pad with an orange
      light up on whichever direction is being pressed") THE PUNCHES SOUNDING, under the sound's name and its level: a lit button for each of A B X Y, ONE small
      D-pad with its pressed arms lit for the four directions (a diagonal lights two), at most three of them, each with its punch's name beside it while the
      names fit; nothing at all while none sounds. They used to float over the middle of the picture (his 12-24 note: "that text is interfering with the artwork") */
-  const mdLit = k => !!mdDown[k] || nowS() - (mdSeen[k] || -9) < .16; if (S.mdr) hi.text('MANUAL DRUMS', 8, 26.6, {c: EMB, sc: .5, track: .6, shadow: INK});   // (Build 83, Zac 12-29: "it would say manual drums ... in orange underneath the top left zone")
+  const mdLit = k => !!mdDown[k] || nowS() - (mdSeen[k] || -9) < .16; if (S.mdr) hi.text('MANUAL DRUMS', SL + 8, 26.6, {c: EMB, sc: .5, track: .6, shadow: INK});   // (Build 83, Zac 12-29: "it would say manual drums ... in orange underneath the top left zone")
   { const lit = S.mdr ? mdLit : pkShown, face = ['a', 'b', 'x', 'y'].filter(lit), pad = ['up', 'down', 'left', 'right'].filter(lit), items = face.map(k => ({k: [k]}));
     if (pad.length) items.push({k: pad, pad: true});
     const show = items.slice(0, 3), sw = S.swirlXY, sc = .5, tr = .6, R = btnR(), y = S.mdr ? 37 : 28.5, u = 2.3, nameOf = it => it.k.map(k => S.mdr ? MD_KIT[k][1] : PUNCH_NAME[pkOf(k)] || '--').join(' · '),
       wOf = s => hi.textW(s, sc) + Math.max(0, s.length - 1) * tr, named = show.reduce((a, it) => a + (it.pad ? 3 * u : 2 * R) + 2.5 + wOf(nameOf(it)) + 5, 0) <= 190;   // three long names: the buttons alone
-    let x = 8;
+    let x = SL + 8;
     for (const it of show) {
       if (it.pad) { const cx = x + 1.5 * u; [['', 0, 0], ['up', 0, -1], ['down', 0, 1], ['left', -1, 0], ['right', 1, 0]].forEach(([d, dx, dy]) => { const px = cx + dx * u - u / 2, py = y + dy * u - u / 2;
           hi.rect(px - .4, py - .4, u + .8, u + .8, INK); hi.rect(px, py, u, u, d && it.k.includes(d) ? EMB : d ? MID : DIM) }); x += 3 * u }   // the cross: its middle dark, an arm orange while held
@@ -4035,19 +4038,19 @@ function drawPlay(t, c) {
     for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if (dx || dy) hi.text(s, W / 2 + dx * .5, 110 + dy, {c: [0, 0, 0], sc: 1, align: 'c', track: 1});
     hi.text(s, W / 2, 110, {c: WHITE, sc: 1, align: 'c', shadow: INK, track: 1}) }
   // bottom strip
-  hi.veil(0, 210, W, 30);
+  hi.veil(SL, 210, VIEW.w, 30);
   /* (Build 62, the Claude Design layout) BOTTOM LEFT: the chord's dots and AUTO small, the chord big under them (Zac 12-17: switch them). BOTTOM RIGHT: the
      direction small, the level big under it. BOTTOM CENTRE: the step and the note over the bar in eight cells — the one sounding orange, the ones played grey. */
   if (notesOn()) { const nn = T.spellNotes(chordNow()), wOf = (s, sc) => hi.textW(s, sc) + Math.max(0, s.length - 1) * .5; let s = nn.join(' '), sc = .55, q = nn.length;
     /* (Build 67 audit) ten or more notes ran into STEP: the list keeps to its corner — smaller letters first, then as many notes as fit and a count of the rest */
     while (sc > .42 && wOf(s, sc) > CORNER_W) sc -= .01; while (q > 1 && wOf(s, sc) > CORNER_W) s = nn.slice(0, --q).join(' ') + ' +' + (nn.length - q);
-    hi.text(s, 8, 213.6 + 3.5 * (.55 - sc), {c: EMB, sc, track: .5}) }   // your own NOTES playing: the notes themselves take the dots' place
-  else if (!notesRest()) { for (let i = 0; i < S.slots.length; i++) hi.text(i === S.slot ? '●' : '○', 8 + i * 5.5, 213.2, {c: i === S.slot ? EMB : MID, sc: .6});
-    { const ax = 10.5 + S.slots.length * 5.5, aw = hi.text('AUTO', ax, 213.8, {c: S.auto ? EMB : DIM, sc: .5, track: .5});
+    hi.text(s, SL + 8, 213.6 + 3.5 * (.55 - sc), {c: EMB, sc, track: .5}) }   // your own NOTES playing: the notes themselves take the dots' place
+  else if (!notesRest()) { for (let i = 0; i < S.slots.length; i++) hi.text(i === S.slot ? '●' : '○', SL + 8 + i * 5.5, 213.2, {c: i === S.slot ? EMB : MID, sc: .6});
+    { const ax = SL + 10.5 + S.slots.length * 5.5, aw = hi.text('AUTO', ax, 213.8, {c: S.auto ? EMB : DIM, sc: .5, track: .5});
       /* (Build 75, Zac 12-24: "after the word auto on the home screen, you'll need to say hold RT or whatever it is in parentheses next to it") how to turn it on, while it is off
          and there are chords to walk (on a phone the shoulders are the top corners of the screen, named the same) */
-      if (!S.auto && S.slots.length > 1) { let hw = '(HOLD ' + capOf(SHOULDERS.r2[0] === 'chord' ? 'RT' : 'RB') + ')'; const tr = hi.scOf(.5) > .5 ? 0 : .5, fits = () => ax + aw + 2.5 + hi.textW(hw, .5) + (hw.length - 1) * tr <= 8 + CORNER_W; if (!fits()) hw = hw.replace('HOLD ', ''); /* (Build 77) eight chords and large letters left no room and the hint was dropped: there it is its short form, (RT) */ if (fits()) hi.text(hw, ax + aw + 2.5, 213.8, {c: DIM, sc: .5, track: tr}) } } }
-  big(notesRest() ? '--' : chordName(), 8, 222.5, undefined, 100);   // (Build 69) NOTES with nothing lit rests: no chord is named
+      if (!S.auto && S.slots.length > 1) { let hw = '(HOLD ' + capOf(SHOULDERS.r2[0] === 'chord' ? 'RT' : 'RB') + ')'; const tr = hi.scOf(.5) > .5 ? 0 : .5, fits = () => ax + aw + 2.5 + hi.textW(hw, .5) + (hw.length - 1) * tr <= SL + 8 + CORNER_W; if (!fits()) hw = hw.replace('HOLD ', ''); /* (Build 77) eight chords and large letters left no room and the hint was dropped: there it is its short form, (RT) */ if (fits()) hi.text(hw, ax + aw + 2.5, 213.8, {c: DIM, sc: .5, track: tr}) } } }
+  big(notesRest() ? '--' : chordName(), SL + 8, 222.5, undefined, 100);   // (Build 69) NOTES with nothing lit rests: no chord is named
   /* (Build 76, Zac 12-24: "that whole thing should be in its own little white rectangle, just to visually separate it from its surrounding information") the step, the note
      and the eight cells in a frame of their own, the twin of the sound's at the top */
   { const LN = lanesNow(), g = LN.grid, on = !!c && c.stepF >= 0, c8 = on ? Math.min(7, Math.floor((c.stepF % g) / g * 8)) : -1, [bx, by, bw, bh] = STEPS_BOX, x0 = bx + 4, iw = bw - 8, st = String(c8 + 1).padStart(2, '0') + '/08', nt = (c && c.note) || '--';
@@ -4064,8 +4067,8 @@ function drawPlay(t, c) {
     let tr = .5; const sc = .55, wOf = s => hi.textW(s, sc) + Math.max(0, s.length - 1) * tr, parts = [[gN, fl(S.cfG) ? WHITE : LIGHT], [' · ', MID], [dN, fl(S.cfD) ? WHITE : m ? EMB : LIGHT]];
     if (dr && parts.reduce((a, [s]) => a + wOf(s) + tr, 0) + wOf(' · ' + dr) + tr <= CORNER_W) parts.push([' · ', MID], [dr, m ? EMB : LIGHT]);
     { const over = () => parts.reduce((a, [s]) => a + wOf(s) + tr, 0) - tr > CORNER_W; if (over()) tr = 0; if (over()) parts[1][0] = '·' }   // (Build 67 audit) where the letters are drawn larger the two names could reach NOTE: they close up first
-    let x = W - 8 - parts.reduce((a, [s]) => a + wOf(s) + tr, 0) + tr; for (const [s, col] of parts) { hi.text(s, x, 213.8, {c: col, sc, track: tr}); x += wOf(s) + tr } }
-  big('CX' + S.cx + ' · ' + R.LEVEL_NAMES[S.cx - 1], W - 8, 222.5, 'r', 92);   // (Zac 12-17: CX8 with no space, clear of the step meter)   // (Build 62) as the PATTERN page writes it
+    let x = SR - 8 - parts.reduce((a, [s]) => a + wOf(s) + tr, 0) + tr; for (const [s, col] of parts) { hi.text(s, x, 213.8, {c: col, sc, track: tr}); x += wOf(s) + tr } }
+  big('CX' + S.cx + ' · ' + R.LEVEL_NAMES[S.cx - 1], SR - 8, 222.5, 'r', 92);   // (Zac 12-17: CX8 with no space, clear of the step meter)   // (Build 62) as the PATTERN page writes it
 }
 /* ───────── the menu: the list on the left, a live drawing on the right for whatever row you're on — every line a hairline ───────── */
 const PX = 104, PY = 30, PW = 200, PH = 180, PC = PX + PW / 2, LISTW = 96;   // (Build 62, the menu law) panel frame x 100–308 × y 26–214, content 4 inside it; the rail left of LISTW   // the list lives left of LISTW, the workstation right of it; both keep an 8-unit margin to the screen's edge
@@ -4081,7 +4084,7 @@ function live() {
   return {step: st.n, beat: Math.floor(tk / per), ph: Math.min(.999, (tk % per) / per), ev: ev && at - ev.t < 1 ? ev : null, on: true, beats: Math.ceil(st.grid / per)};
 }
 function drawMenu(t) {
-  hi.rect(0, 0, W, H, BG);   // (Build 62, the menu law) a clean ground: no world behind the menu
+  hi.rect(VIEW.L, 0, VIEW.w, H, BG);   // (Build 62, the menu law) a clean ground: no world behind the menu
   const L = live(), it = S.menuIdx;
   const cs = ctlsOf(MENU[it]); if (S.mlv > 0 && cs.length && S.ctl >= cs.length) { S.ctl = 0; S.editing = false }   // (Build 73) the control you were on is gone with its sound: the page's first one takes the focus
   const cc = cs[S.ctl], inPage = S.mlv > 0 && !!cc;
@@ -4091,7 +4094,7 @@ function drawMenu(t) {
   { const bw = hi.text('BPM', 308, 7.4, {c: LIGHT, sc: .6, track: .65, align: 'r'}), nx = 308 - bw - 4, nw = hi.text(String(S.bpm), nx, 6.6, {c: WHITE, sc: .96, track: .4, align: 'r'}), px = nx - nw - 6;
     if (S.playing) { const g = hi.pen(WHITE); g.fillStyle = g.strokeStyle; g.beginPath(); g.moveTo(px - 3, 6.8); g.lineTo(px + .5, 10); g.lineTo(px - 3, 13.2); g.closePath(); g.fill() }
     else { hi.rect(px - 3.2, 7, 1.2, 6, WHITE); hi.rect(px - .8, 7, 1.2, 6, WHITE) } }
-  hi.uline(0, 20, W, 20, HAIR);
+  hi.uline(VIEW.L, 20, VIEW.R, 20, HAIR);
   /* THE RAIL: 17 even rows, a line icon and a word; the chosen row a dark band with an orange edge, its icon orange */
   MENU.forEach((m, i) => { const top = RAIL.y + i * railP(), cy = top + railP() / 2, sel = i === it, nm = MENU_NAME[m.k] || m.k;
     if (sel) { hi.rect(RAIL.x, top, RAIL.w, railP(), SELF); hi.rect(RAIL.x, top, 1, railP(), EMB) }
@@ -4108,7 +4111,7 @@ function drawMenu(t) {
   /* the control you are on: a white frame (BOX GLOW); a chooser box wears ◀ ▶ at its ends (see chips); the hint below says what ◀▶ and A do */
   /* (Build 66) on a list (the engines, the sounds) the frame sits on the picked row, not round the whole list */
   if (inPage && cc && !cc.noFrame && !S.pickList) { const [bx, by, bw, bh] = cc.box(), fb = S.editing && cc.panel ? [4.5, 79, PW - 9, 99] : cc.row && !(cc.k === 'cbars' && cbMixed) && cc.row.at() >= 0 && cc.row.at() < cc.row.n() ? cc.row.rect(cc.row.at()) : cc.grid && cc.k === 'pick' ? cellBox(cc, Math.max(0, cc.get())) : [bx, by, bw, bh]; hi.frame(PX + fb[0], PY + fb[1], fb[2], fb[3], S.editing ? EMB : WHITE); const lg = legends.find(q => Math.abs(q.x - PX - bx) < .5 && Math.abs(q.y - PY - by) < .5); if (lg) lg.draw(true) }   // (Build 62) a legend keeps its gap in the focus frame   // (Zac 12-16: one neat line — white while moving, orange while grabbed)   // (2.43) moving = white · grabbed = orange
-  hi.uline(0, 220, W, 220, HAIR);
+  hi.uline(VIEW.L, 220, VIEW.R, 220, HAIR);
   { const say = t < S.toastUntil && !!S.toast; if (say) hi.text(S.toast, 160, 227.6, {c: EMB, sc: .67, track: .5, align: 'c'}); else hintBar(hintOf(MENU[it]), 230, inPage ? PX : 16.5, inPage ? PX + PW : PX - 6) }
 }
 /* THE MENU ICONS (2.22, Zac 12-15: "make every icon TE level"). One system: every icon sits in the same 8 × 8 box, drawn with the same
@@ -4989,7 +4992,7 @@ const arMinEl = () => arc.min.on ? arc.min.el + (arc.settings ? 0 : nowS() - arc
 const arOn = () => arc.armed.map((v, i) => v ? i : -1).filter(i => i >= 0), arLaneX = L => 62 + L * 28, arLaneOf = k => AR_LANES.findIndex(l => l.keys.includes(k));
 const arQ = dt => (1 / (1 + 4 * dt / AR.APP) - .2) / .8, arY = q => AR.VY + (AR.HY - AR.VY) * q, arX = (lx, q) => AR.VX + (lx - AR.VX) * q;   // the road's perspective: q = 1 at the gates, 0 at the vanishing point
 const arToast = s => { arc.toast = s; arc.toastT = nowS() };
-function arFresh() { arc.min = {on: false, el: 0, t0: 0, score: 0, k: 0}; arc.streak = 0; arc.judged = 0; arc.acc = 0; arc.fx.length = 0; arc.ghosts.length = 0; arc.lastT = arc.dryT = arc.realT = -9; arc.win.length = 0; arc.run = [-1, 0, 0]; arc.fillN = arc.gapR = arc.gapP = 0; arc.mp = -1; arc.lock.fill(-9); arDuck(false) }   // a fresh minute and streak (the session's totals stay)
+function arFresh() { arc.min = {on: false, el: 0, t0: 0, score: 0, k: 0}; arc.streak = 0; arc.judged = 0; arc.acc = 0; arc.fx.length = 0; arc.ghosts.length = 0; arc.lastT = arc.dryT = arc.realT = -9; arc.win.length = 0; arc.run = [-1, 0, 0]; arc.runP = null; arc.fillN = arc.gapR = arc.gapP = 0; arc.mp = -1; arc.lock.fill(-9); arDuck(false) }   // a fresh minute and streak (the session's totals stay)
 function arcOpen() { if (arc.on) return; arc.on = true; arc.settings = false; arc.far = ''; arc.wasPlaying = S.playing; arFresh(); arc.notes.length = 0; arc.bars.length = 0; S.screen = 'arcade'; S.held = null;
   { const LF = lanesNow(), len = Math.round(LF.grid / R.RATES[S.rate].mul) * stepSeconds(LF.grid); barTimes.forEach((t, i) => arc.bars.push({t, len, n: barNo - (barTimes.length - 1 - i)})) }   // the bar lines already planned: the chart knows the beat from the first note
   if (S.playing) { const now = arNow(); for (const e of events) if (e.t > now + .05) arFeed(e) }   // what is already planned flies in from where it is — (Build 67 audit) only while the music plays: after a stop those notes were taken back and would never sound
@@ -5011,7 +5014,7 @@ function arFar() { if (!arc.far) return; const now = au.now(); if (nextT < now +
    disarms its own lane */
 function arSettings(open) { if (open === arc.settings) return; const m = arc.min;
   if (open) { arDuck(false); if (m.on) m.el += nowS() - m.t0; arc.settings = true; arc.toastT = -9; play(false); au.cutSynth(); arc.notes.length = 0; arc.bars.length = 0; arSave() }
-  else { arc.settings = false; m.t0 = nowS(); arc.lastT = arc.dryT = arc.realT = -9; arc.run = [-1, 0, 0]; arc.mp = -1; play(true, true) } }   // (Build 78) a resume: the chord and the bar it paused on
+  else { arc.settings = false; m.t0 = nowS(); arc.lastT = arc.dryT = arc.realT = -9; arc.run = [-1, 0, 0]; arc.runP = null; arc.mp = -1; play(true, true) } }   // (Build 78) a resume: the chord and the bar it paused on
 /* (Build 67 audit) a phone that takes the focus away (a shade pulled down, a call, the app leaving the screen) silences the game: the run waits in
    SETTINGS instead of missing notes nobody can hear */
 const arAway = () => { if (arc.on && !arc.settings) arSettings(true) };
@@ -5039,24 +5042,24 @@ function arFeed(e) { if (arc.settings) return; const on = arOn(), N = on.length;
   const E0 = AU.shaped(S.engine, sndB(), shapeNow(), ((labPage() || slotLab(S.engine, S.sound[S.engine])) || {}).env), t = e.t + Math.min(.07, E0.a * .4);   // (its strike: a pad's slow rise is heard later than it starts)
   const beat = 60 / S.bpm / au.tapeSpeed(), main = !e.lane; if (arc.dryT < 0) arc.dryT = t;   // (dryT: nothing has been kept since here)
   const rep = main && e.pos === arc.mp && e.t - arc.mt < stepSeconds(R.lanesFor(S.pattern, c, S.poly).grid) - .002; if (main && !rep) { arc.mp = e.pos; arc.mt = e.t }   // a ratchet's later strokes: the same step again inside its own length
-  const keep = (main ? c >= 7 || (!rep && arBorn(e.pos) <= c) : c >= 8) || t - arc.dryT > arUnit(beat) * .98, fingers = c <= 4 || N < 3 ? 1 : c <= 6 || N < 5 ? 2 : 3, floor = Math.max(AR_FLOOR[c], AR_NFLOOR[N] * (c >= 8 ? .7 : c >= 6 ? .75 : 1));   // (Build 83) a rest longer than a pulse takes whatever sounds next
+  const keep = (main ? c >= 7 || (!rep && arBorn(e.pos) <= c) : c >= 8) || t - arc.dryT > arUnit(beat) * .98, fingers = c <= 4 || N < 3 ? 1 : c <= 6 || N < 5 ? 2 : 3, floor = Math.max(AR_FLOOR[c], AR_NFLOOR[N] * (N < 4 ? 1 : c >= 8 ? .7 : c >= 6 ? .75 : 1));   // (Build 84, Zac 12-29: "playable, doable, simple, nice") up to three buttons the road stays easy at every COMPLEXITY: arming a fourth is what lets it run · (Build 83) a rest longer than a pulse takes whatever sounds next
   if (main) { arc.win.push(e.idx); if (arc.win.length > 24) arc.win.shift() }   // (… or nothing was kept for two beats: the road is never empty)
   const mono = labPage() ? labTweak(labPage()).mono : monoNow();   // a MONO sound plays one note at a time: only that one is on the road
   const lanes = [...new Set((mono || fingers === 1 ? [e.idx] : (e.all || [e.idx]).slice(0, fingers)).map(place))], r = Math.min(N, n), chord = !mono && Math.abs(t - arc.lastT) < .003; arc.pool = n;   // (chord: the same moment as the note before — another finger, not a gap)
   /* two notes too close for these buttons: the one on the stronger beat stays. The later one takes the place of the earlier only while that is still at the far end of the road */
   const w = arWeight(e.t, beat); let shut = !chord && t - arc.lastT < floor - .002;
-  if (keep && shut && w > arc.lastW && t - arc.prevT >= floor - .002) { const old = arc.notes.filter(q => !q.done && Math.abs(q.t - arc.lastT) < .003); if (old.length && old[0].t - arNow() > 1.2) { arc.notes = arc.notes.filter(q => !old.includes(q)); for (const q of old) arc.ghosts.push({t: q.t, lane: q.lane}); shut = false; arc.lastT = arc.prevT } }
-  if (keep && !shut && lanes.length === 1 && N > 1) lanes[0] = arHand(lanes[0], e.idx, on);
+  if (keep && shut && w > arc.lastW && t - arc.prevT >= floor - .002) { const old = arc.notes.filter(q => !q.done && Math.abs(q.t - arc.lastT) < .003); if (old.length && old[0].t - arNow() > 1.2) { arc.notes = arc.notes.filter(q => !old.includes(q)); for (const q of old) arc.ghosts.push({t: q.t, lane: q.lane}); shut = false; arc.lastT = arc.prevT; if (arc.runP) arc.run = arc.runP } }   // (Build 84) the fingering forgets the note taken back too: the road piled onto one button where every other note was
+  const run0 = arc.run.slice(); if (keep && !shut && lanes.length === 1 && N > 1) lanes[0] = arHand(lanes[0], e.idx, on);
   if (!keep || t - arNow() < AR.WARN || shut || (mono && arc.notes.some(q => Math.abs(q.t - t) < .003))) { for (const lane of lanes) arc.ghosts.push({t, lane}); return }
   let put = false; for (const lane of lanes) { let same = 0, p1 = -9, p2 = -9; for (const q of arc.notes) { if (q.lane === lane) { if (q.t > p1) { p2 = p1; p1 = q.t } else if (q.t > p2) p2 = q.t } else if (Math.abs(q.t - t) < .02) same++ }
     if (!(t - p1 < AR.OK - .002 || (t - p1 < AR.SAME - .002 && p1 - p2 < AR.SAME - .002)) && same < fingers) { arc.notes.push({t, lane, r, c, born: arNow(), done: 0}); put = true } else arc.ghosts.push({t, lane}) }   // (on one button: never two notes inside the hit window, never three quick ones in a row · a note that cannot go on the road is free to play along, like every other)
-  if (put) { if (!chord) arc.prevT = arc.lastT; if (arc.realT > 0 && t - arc.realT > .02) { const gp = t - arc.realT; arc.gapR = Math.min(gp, arc.gapP || gp); arc.gapP = gp }   // (gapR: how far apart the arp's own notes lie, the nearer of the last two)
+  if (put) { if (!chord) { arc.prevT = arc.lastT; arc.runP = run0 } if (arc.realT > 0 && t - arc.realT > .02) { const gp = t - arc.realT; arc.gapR = Math.min(gp, arc.gapP || gp); arc.gapP = gp }   // (gapR: how far apart the arp's own notes lie, the nearer of the last two)
     arc.lastT = arc.dryT = arc.realT = t; arc.lastW = w } }
 /* never three in a row under one finger (Build 83): the third goes to the button beside, the way the tune is moving, or away and back for one note over and over, so a drone and a repeated chord are drummed and not tapped */
 function arHand(L, v, on) { const u = arc.run; if (on.length < 2) return L; if (L !== u[0]) { arc.run = [L, 1, v, u[3]]; return L } if (u[1] < 2) { u[1]++; u[2] = v; return L }
   const i = on.indexOf(L); let d = v > u[2] ? 1 : v < u[2] ? -1 : u[3] === 1 ? -1 : 1; if (i + d < 0 || i + d >= on.length) d = -d; const q = on[i + d]; arc.run = [q, 1, v, d]; return q }
 /* the pulse of a tempo: its beats, or its half beats when slow, or every second beat when very fast, so it is always between .4 and .8 s · how strong a moment of the bar is: a beat 3, an eighth 2, the rest 1 */
-const arUnit = beat => beat > .8 ? beat / 2 : beat < .4 ? beat * 2 : beat, AR_NFLOOR = [0, .4, .3, .22, .17, .14, .125, .11, .11];
+const arUnit = beat => beat > .8 ? beat / 2 : beat < .4 ? beat * 2 : beat, AR_NFLOOR = [0, .45, .36, .3, .17, .14, .125, .11, .11];
 const arWeight = (t, beat) => { if (!(drumT > 0) || !clockKey) return 1; const x = (t - (drumT - (drumNo % clockGrid) * clockTick)) / beat, near = y => Math.abs(y - Math.round(y)) < .06; return near(x) ? 3 : near(x * 2) ? 2 : 1 };
 /* THE ROAD IS NEVER EMPTY (Build 83). A pad that breathes once in four seconds, or a tune with long rests, left nothing to play. On a pulse with no note of the arp near it, the road takes what else is sounding there: the
    beat's kick (left), snare or clap (right) and hats (middle), or the BASS underneath (left). Where nothing sounds and the arp has been quiet for two pulses, ARCADE adds its own soft part, GLASS ARP on the chord's notes, so there
@@ -5068,7 +5071,7 @@ function arFill(x, t0, L, tick, P, bass) { if (arc.settings) return; const on = 
   const B = S.drums && !S.drumMute ? BEATS[S.drums].lv[S.drumLv] : null, d = drumStep(L.grid, q), has = a => !!B && a.includes(d); let at = has(B && B.k) || has(B && B.f) ? 0 : has(B && B.s) || has(B && B.c) ? 1 : has(B && B.h) || has(B && B.o) ? .5 : bass ? 0 : -1;
   if (at < 0) { if (t0 - arc.realT < (arc.gapR > 1.9 * u ? 1 : 2) * u - .01 || !P.length) return; const f = AR_FIG[k % 8]; if (f < 0) return; const pcs = [...new Set(P.map(m => m % 12))].map(c => 67 + (c + 5) % 12).sort((a, b) => a - b), tn = pcs.length > 3 ? pcs.slice(0, 4) : [...pcs, ...pcs.map(m => m + 12)].slice(0, 4), i = f % tn.length;
     if (arGlass < 0) arGlass = Math.max(0, NSOUND.findIndex(x => slotName(2, x) === 'GLASS ARP')); at = tn.length > 1 ? i / (tn.length - 1) : .5; au.note(t0, tn[i], .55, u * .8, 2, slotB(2, arGlass), {lab: slotLab(2, arGlass), mono: false, shape: [5, 5, 5, 5, 5, 5, 5, 0, 0, 5], pan: (at - .5) * .5, amp: .6}) }
-  const lane = arHand(on[Math.min(N - 1, Math.floor(at * N))], at, on); arc.notes.push({t: t0, lane, r: Math.min(N, arc.pool || N), c: arCx(), born: arNow(), done: 0, fill: 1}); arc.prevT = arc.lastT; arc.lastT = arc.dryT = t0; arc.lastW = 1 }
+  arc.runP = arc.run.slice(); const lane = arHand(on[Math.min(N - 1, Math.floor(at * N))], at, on); arc.notes.push({t: t0, lane, r: Math.min(N, arc.pool || N), c: arCx(), born: arNow(), done: 0, fill: 1}); arc.prevT = arc.lastT; arc.lastT = arc.dryT = t0; arc.lastW = 1 }
 function arcPress(k, rep) { if (rep) return;
   if (k === 'start') { arcQuit(); return }
   if (k === 'select') { arSettings(!arc.settings); return }
@@ -5118,12 +5121,14 @@ function arSym(L, x, y, c, k) { k = k || 1; const s = AR_LANES[L].sym, g = hi.pe
   else if (s === '>') poly([5, 0, 1, -4, 1, -1.5, -4.5, -1.5, -4.5, 1.5, 1, 1.5, 1, 4]);
   else if (s === '^') poly([0, -6, 3.8, -2.2, 1.4, -2.2, 1.4, 2.2, 3.8, 2.2, 0, 6, -3.8, 2.2, -1.4, 2.2, -1.4, -2.2, -3.8, -2.2]);
   else { const sc = (s.length > 1 ? .62 : 1.12) * k; hi.text(s, x + .3 * k, y - 3.3 * sc + .2, {c, sc, align: 'c', weight: .95, track: s.length > 1 ? .2 : 0}) } }
-function drawArcade(t) { const now = arNow(), T = nowS(), g = hi.ctx, TAU = Math.PI * 2; arTick(now);
+function drawArcade(t) { const SL = VIEW.L, SR = VIEW.R;   // (Build 84) its readings stand in the true corners
+  const now = arNow(), T = nowS(), g = hi.ctx, TAU = Math.PI * 2; arTick(now);
   const sh = T - arc.shake < .12 ? (1 - (T - arc.shake) / .12) * .5 : 0; g.save(); if (sh) g.translate(Math.sin(T * 91) * sh, Math.cos(T * 73) * sh * .6);   // a very small shake on a miss
   const lastHit = arc.fx.length ? arc.fx[arc.fx.length - 1] : null, kick = lastHit && lastHit.j < 3 ? Math.max(0, 1 - (T - lastHit.t) / .3) : 0, run = S.playing && !arc.settings;
   /* hyperspace: long thin streaks, the field mirrored about the centre line, quicker with the tempo, a little longer on each hit */
-  { const sp = run ? S.bpm / 120 * .36 : .015; for (let k = 0; k < 60; k++) { const an = -Math.PI / 2 + Math.PI * hashU(k * 17 + 3), z = 1 - ((hashU(k * 29 + 5) + T * sp * (.7 + .6 * hashU(k * 7 + 2))) % 1);
-      const r0 = 8 / (z + .05), r1 = 8 / (Math.max(.001, z - .1 * (1 + kick)) + .05), a = 30 + 130 * (1 - z), dx = Math.cos(an), dy = Math.sin(an);
+  { const sp = run ? S.bpm / 120 * .36 : .015; const far = VIEW.off > 0 ? (VIEW.w / 2 + 8) / 157 : 1, NS = Math.round(60 * VIEW.w / W);   // (Build 84) on a wide screen the lines fly on to its true edges (they ended 157 out, the 4:3 picture's), and there are as many more of them
+    for (let k = 0; k < NS; k++) { const an = -Math.PI / 2 + Math.PI * hashU(k * 17 + 3), z = 1 - ((hashU(k * 29 + 5) + T * sp * (.7 + .6 * hashU(k * 7 + 2))) % 1);
+      const r0 = 8 * far / (z + .05), r1 = 8 * far / (Math.max(.001, z - .1 * (1 + kick)) + .05), a = 30 + 130 * (1 - z), dx = Math.cos(an), dy = Math.sin(an);
       for (const m of [1, -1]) hi.uline(AR.VX + m * dx * r0, AR.VY + dy * r0, AR.VX + m * dx * Math.min(r1, 420), AR.VY + dy * Math.min(r1, 420), WHITE, a) } }
   for (const r of [arc.ui.tl, arc.ui.tr, arc.ui.bl, arc.ui.br, arc.ui.top, arc.ui.say]) if (r) hi.rect(r[0], r[1], r[2], r[3], BG, 0);   // (Build 67 audit) the streaks stop short of the words: each block of the HUD, where it was last drawn, is wiped clear of them
   /* the hoops you fly through: one on every bar line, orange every fourth; thin, a fine tick every 15° */
@@ -5163,25 +5168,25 @@ function drawArcade(t) { const now = arNow(), T = nowS(), g = hi.ctx, TAU = Math
   g.restore();
   /* the HUD. Top left: this session's total, the big chunky number, then the streak and the accuracy (pixels). Top centre: the live wave, START and SELECT under it. Top right:
      what is playing. Bottom left: the level — your buttons as a sky. Bottom right: the minute — its clock, its score, the best minute. Thin corner brackets. */
-  for (const [cx0, cy0, sx, sy] of [[5, 5, 1, 1], [315, 5, -1, 1], [5, 235, 1, -1], [315, 235, -1, -1]]) { hi.uline(cx0, cy0, cx0 + 6 * sx, cy0, MID); hi.uline(cx0, cy0, cx0, cy0 + 6 * sy, MID) }
-  { const s = arDigits(arc.ses.total, 8), sz = Math.min(1.15, 82 / (s.length * 6)); pxText(s, 14, 10 + (1.15 - sz) * 3.5, sz, WHITE);
-    pxText('×' + arDigits(Math.min(999, arc.streak), 3), 14, 22.5, .8, arc.streak ? WHITE : LIGHT);
-    pxText((arc.judged ? arc.acc / arc.judged * 100 : 100).toFixed(1) + '%', 14 + 4 * 4.8 + 6, 22.5, .8, LIGHT);
-    const sx2 = arStreakX(arc.streak), y = 32.5; let x = 14; const seg = (s2, c) => { hi.text(s2, x, y, {c, sc: .42, track: .3}); x += hi.textW(s2, .42) + .3 * (s2.length - 1) + 2.2 };
-    seg('STREAK', MID); seg('×' + sx2, sx2 > 1 ? EMB : LIGHT); seg('BEST', MID); seg(String(arc.ses.bestStreak), arc.streak && arc.streak >= arc.ses.bestStreak ? EMB : LIGHT); arc.ui.tl = [12, 8, Math.max(s.length * 6 * sz, 55, x - 14) + 4, 30] }
+  for (const [cx0, cy0, sx, sy] of [[SL + 5, 5, 1, 1], [SR - 5, 5, -1, 1], [SL + 5, 235, 1, -1], [SR - 5, 235, -1, -1]]) { hi.uline(cx0, cy0, cx0 + 6 * sx, cy0, MID); hi.uline(cx0, cy0, cx0, cy0 + 6 * sy, MID) }
+  { const s = arDigits(arc.ses.total, 8), sz = Math.min(1.15, 82 / (s.length * 6)); pxText(s, SL + 14, 10 + (1.15 - sz) * 3.5, sz, WHITE);
+    pxText('×' + arDigits(Math.min(999, arc.streak), 3), SL + 14, 22.5, .8, arc.streak ? WHITE : LIGHT);
+    pxText((arc.judged ? arc.acc / arc.judged * 100 : 100).toFixed(1) + '%', SL + 14 + 4 * 4.8 + 6, 22.5, .8, LIGHT);
+    const sx2 = arStreakX(arc.streak), y = 32.5; let x = SL + 14; const seg = (s2, c) => { hi.text(s2, x, y, {c, sc: .42, track: .3}); x += hi.textW(s2, .42) + .3 * (s2.length - 1) + 2.2 };
+    seg('STREAK', MID); seg('×' + sx2, sx2 > 1 ? EMB : LIGHT); seg('BEST', MID); seg(String(arc.ses.bestStreak), arc.streak && arc.streak >= arc.ses.bestStreak ? EMB : LIGHT); arc.ui.tl = [SL + 12, 8, Math.max(s.length * 6 * sz, 55, x - SL - 14) + 4, 30] }
   { const tw = s => hi.textW(s, .45) + .3 * (s.length - 1), box = (lbl, act, x) => { const w = 8 + tw(lbl) + 4 + tw(act); hi.rect(x, 24, w, 11.5, BG, 200); hi.frame(x, 24, w, 11.5, LIGHT);
       hi.text(lbl, x + 4, 27.4, {c: MID, sc: .45, track: .3}); hi.text(act, x + w - 4, 27.4, {c: WHITE, sc: .45, track: .3, align: 'r'}); return [x, 24, w, 11.5] };
     const w1 = 8 + tw('START') + 4 + tw('QUIT'), w2 = 8 + tw('SELECT') + 4 + tw('BUTTONS'), x1 = 160 - (w1 + 4 + w2) / 2;
     arc.ui.start = box('START', 'QUIT', x1); arc.ui.set = box('SELECT', 'BUTTONS', x1 + w1 + 4);   // (Zac 12-18: no colours up here — it just says what SELECT does)
     arc.ui.top = [x1 - 1, 23, w1 + 4 + w2 + 2, 13.5]; liveGlass();   // (Build 76, Zac 12-24: the live wave "on all 4 screens, just top center in the middle") START and SELECT sit under it
-    { const tw4 = s => hi.textW(s, .42) + .3 * (s.length - 1), msg = !arc.settings && T - arc.toastT < 2.6 && arc.toast, side = msg && 306 - tw4(msg) >= x1 + w1 + 4 + w2 + 5, say = msg && !side ? arFit(msg.split(' · '), 126, .42, .3) : msg, sw = say ? tw4(say) : 0, sy = side ? 28.2 : 38.2;   // (Build 67 audit) not under SETTINGS, which shows its own · under the sound's line at the right, clear of the boxes and of the streak
+    { const tw4 = s => hi.textW(s, .42) + .3 * (s.length - 1), msg = !arc.settings && T - arc.toastT < 2.6 && arc.toast, side = msg && SR - 14 - tw4(msg) >= x1 + w1 + 4 + w2 + 5, say = msg && !side ? arFit(msg.split(' · '), 126, .42, .3) : msg, sw = say ? tw4(say) : 0, sy = side ? 28.2 : 38.2;   // (Build 67 audit) not under SETTINGS, which shows its own · under the sound's line at the right, clear of the boxes and of the streak
       /* (Build 77) where captions are drawn larger (a phone, a small window) the line no longer fits beside the two boxes and was written through them: there it takes its own row under them, right of the ship, with as many of its parts as fit */
-      if (say) hi.text(say, 306, sy, {c: LIGHT, sc: .42, track: .3, align: 'r'}); arc.ui.say = say ? [303 - sw, sy - 2.2, sw + 6, 7.6] : null } }
-  { const nm = slotName(S.engine, S.sound[S.engine]) || '', sc = Math.min(1.05, 80 / Math.max(1, hi.textW(nm, 1) + .9 * nm.length)); hi.text(nm, 306, 9.5, {c: WHITE, sc, track: .9, align: 'r'});
-    const sub = arFit([S.bpm + ' BPM', A.theory.keyName(S.key, S.mode), engLabel(S.engine)], 301 - arc.ui.top[0] - arc.ui.top[2], .42, .3); /* (Build 77) it ends on the boxes' line: with larger captions it ran into SELECT BUTTONS, so it keeps the parts that fit beside them */ hi.text(sub, 306, 21.5, {c: LIGHT, sc: .42, track: .3, align: 'r'}); hi.text('▶', 306 - hi.textW(sub, .42) - .3 * (sub.length - 1) - 4, 21.5, {c: S.playing ? EMB : MID, sc: .42}); { const tw = Math.max(hi.textW(nm, sc) + .9 * nm.length, hi.textW(sub, .42) + .3 * sub.length + 9); arc.ui.tr = [304 - tw, 7, tw + 4, 20] } }
+      if (say) hi.text(say, SR - 14, sy, {c: LIGHT, sc: .42, track: .3, align: 'r'}); arc.ui.say = say ? [SR - 17 - sw, sy - 2.2, sw + 6, 7.6] : null } }
+  { const nm = slotName(S.engine, S.sound[S.engine]) || '', sc = Math.min(1.05, 80 / Math.max(1, hi.textW(nm, 1) + .9 * nm.length)); hi.text(nm, SR - 14, 9.5, {c: WHITE, sc, track: .9, align: 'r'});
+    const sub = arFit([S.bpm + ' BPM', A.theory.keyName(S.key, S.mode), engLabel(S.engine)], SR - 19 - arc.ui.top[0] - arc.ui.top[2], .42, .3); /* (Build 77) it ends on the boxes' line: with larger captions it ran into SELECT BUTTONS, so it keeps the parts that fit beside them */ hi.text(sub, SR - 14, 21.5, {c: LIGHT, sc: .42, track: .3, align: 'r'}); hi.text('▶', SR - 14 - hi.textW(sub, .42) - .3 * (sub.length - 1) - 4, 21.5, {c: S.playing ? EMB : MID, sc: .42}); { const tw = Math.max(hi.textW(nm, sc) + .9 * nm.length, hi.textW(sub, .42) + .3 * sub.length + 9); arc.ui.tr = [SR - 16 - tw, 7, tw + 4, 20] } }
   { const n = arOn().length; { const P = arWorthS(), one = P.join(' · '), nm = AR_LEVELS[n], o = {c: MID, sc: .42, track: .3}, tw = s => hi.textW(s, .42) + .3 * s.length, fits = tw(one) <= 131, r1 = fits ? one : arFit([P[0]].concat(P.slice(2)), 131, .42, .3);   // (Build 67 audit) beside the ship, never under it: where captions are drawn bigger the worth takes two lines
-      hi.text(nm, 14, fits ? 213 : 211, {c: WHITE, sc: .8, track: .8}); hi.text(r1, 14, fits ? 224 : 219.5, o); if (!fits) hi.text(P[1], 14, 226.5, o); arc.ui.bl = [12, 209, Math.max(hi.textW(nm, .8) + .8 * nm.length, tw(r1), fits ? 0 : tw(P[1])) + 4, 23] } }   // (the sound has fewer notes than buttons: it pays for the notes)   // (the sound has fewer notes than buttons: it pays for the notes)
-  { const m = arc.min, el = Math.min(60, arMinEl()), x1 = 306, clk = m.on ? Math.floor(el / 60) + ':' + String(Math.floor(el) % 60).padStart(2, '0') : '0:00', best = arc.ses.bestMin, hot = m.score > 0 && m.score >= best;
+      hi.text(nm, SL + 14, fits ? 213 : 211, {c: WHITE, sc: .8, track: .8}); hi.text(r1, SL + 14, fits ? 224 : 219.5, o); if (!fits) hi.text(P[1], SL + 14, 226.5, o); arc.ui.bl = [SL + 12, 209, Math.max(hi.textW(nm, .8) + .8 * nm.length, tw(r1), fits ? 0 : tw(P[1])) + 4, 23] } }   // (the sound has fewer notes than buttons: it pays for the notes)   // (the sound has fewer notes than buttons: it pays for the notes)
+  { const m = arc.min, el = Math.min(60, arMinEl()), x1 = SR - 14, clk = m.on ? Math.floor(el / 60) + ':' + String(Math.floor(el) % 60).padStart(2, '0') : '0:00', best = arc.ses.bestMin, hot = m.score > 0 && m.score >= best;
     { const lbl = m.on ? 'MINUTE ' + m.k : 'FIRST PRESS STARTS THE MINUTE', bare = !m.on && hi.scOf(.42) > .42, cw = bare ? 0 : hi.textW(clk, .45) + .3 * (clk.length - 1) + 3, rw = Math.max(70, cw + hi.textW(lbl, .42) + .3 * lbl.length);   // (Build 67 audit) where captions are drawn bigger, the waiting clock's 0:00 gives its room to the words, which then stand clear of the ship
       if (!bare) hi.text(clk, x1, 205, {c: m.on ? WHITE : MID, sc: .45, track: .3, align: 'r'}); hi.text(lbl, x1 - cw, 205, {c: MID, sc: .42, track: .3, align: 'r'}); arc.ui.br = [x1 - rw - 2, 203.6, rw + 4, 27] }
     hi.uline(x1 - 70, 211.5, x1, 211.5, HD); if (m.on) hi.uline(x1 - 70, 211.5, x1 - 70 + 70 * el / 60, 211.5, EMB);
@@ -5192,7 +5197,7 @@ function drawArcade(t) { const now = arNow(), T = nowS(), g = hi.ctx, TAU = Math
 function arStats(x0, y0, w, sc) { const cs = x0 + w * .64, ca = x0 + w - 2, row = (lb, a, b, y, c) => { hi.text(lb, x0 + 2, y, {c: MID, sc, track: .3}); hi.text(a, cs, y, {c, sc, track: .3, align: 'r'}); hi.text(b, ca, y, {c, sc, track: .3, align: 'r'}) };
   row('', 'SESSION', 'ALL TIME', y0, LIGHT); hi.uline(x0, y0 + 6.2, x0 + w, y0 + 6.2, HD);
   row('BEST MINUTE', arDigits(arc.ses.bestMin), arDigits(arc.all.bestMin), y0 + 9, WHITE); row('BEST STREAK', arDigits(arc.ses.bestStreak), arDigits(arc.all.bestStreak), y0 + 17, WHITE); row('TOTAL', arDigits(arc.ses.total), arDigits(arc.all.total), y0 + 25, WHITE) }
-function arSettingsPanel(T) { const x0 = 52, y0 = 44, w = 216, h = 126; hi.rect(0, 0, W, H, BG, 150); hi.rect(x0, y0, w, h, BG, 245); hi.frame(x0, y0, w, h, HL);
+function arSettingsPanel(T) { const x0 = 52, y0 = 44, w = 216, h = 126; hi.rect(VIEW.L, 0, VIEW.w, H, BG, 150); hi.rect(x0, y0, w, h, BG, 245); hi.frame(x0, y0, w, h, HL);
   pxText('SETTINGS', 160, y0 + (hi.scOf(.4) > .4 ? 5.5 : 7), .9, WHITE, 'c');
   { const a = 'ARMED BUTTONS', b = 'PRESS ANY BUTTON TO ARM OR DISARM IT', one = a + ' · ' + b, o = {c: LIGHT, sc: .4, track: .2, align: 'c'};   // (Build 67 audit) a word from SETTINGS takes its instruction's place for a moment · where captions are drawn bigger (a small screen) the instruction goes on two lines, inside the panel
     if (T - arc.toastT < 2.2 && arc.toast) hi.text(arc.toast, 160, y0 + 19, {c: EMB, sc: .45, track: .3, align: 'c'});
@@ -5227,13 +5232,13 @@ function pgArcade() { const x0 = PX + 20, y0 = PY + 4, w = 160, h = 76, vx = PC,
 A.testsApi = {slotName, applyShowcase, tests: () => TESTS, renderLoop: () => renderLoop()};   // (for the tests: read only)
 A.arcade = arc; A.arcadeRules = {buttons: AR_BUTTONS_X, base: AR_BASE, streak: arStreakX, lanes: AR_LANES.map(l => l.keys[0]), levels: AR_LEVELS, cx: AR_CX_X, floor: AR_FLOOR};   // (for the tests: the run and the rules, read only)
 function drawChords(t) {
-  hi.veil(0, 0, W, H, true); const row = edRow(), cx = W / 2;
+  hi.veil(VIEW.L, 0, VIEW.w, H, true); const row = edRow(), cx = W / 2;
   /* THE CHORDS: a card each, its name and how many bars it lasts, and + for one more */
   S.slots.forEach((c, i) => { const [x, y, w, h] = edChip(i), sel = i === S.slot && !(row === 0 && S.edAdd), hot = sel && row === 0, nm = T.nameChord(c, keyCtx()).name, k = Math.min(.8, (w - 5) / hi.textW(nm)), b = barsOf(i);
     if (sel) hi.rect(x, y, w, h, TINT); hi.frame(x, y, w, h, hot ? EMB : sel ? WHITE : HD); hi.text(nm, x + w / 2, y + 5 + 3.5 * (.8 - k), {c: hot ? EMB : sel ? WHITE : LIGHT, sc: k, align: 'c'});
     if (S.slots.length > 1) hi.text(b + (S.slots.length > 6 ? '' : b > 1 ? ' BARS' : ' BAR'), x + w / 2, y + 15.5, {c: S.auto ? LIGHT : MID, sc: .5, track: .3, align: 'c'}) });
   if (edPlus()) { const [x, y, w, h] = edChip(S.slots.length), hot = row === 0 && S.edAdd; if (hot) hi.rect(x, y, w, h, TINT); hi.frame(x, y, w, h, hot ? EMB : HD); hi.text('+', x + w / 2, y + 8.5, {c: hot ? EMB : MID, align: 'c'}) }
-  hi.uline(8, 38, W - 8, 38, HAIR);
+  hi.uline(VIEW.L + 8, 38, VIEW.R - 8, 38, HAIR);
   /* THE CHORD: its name, large, then its notes and what it is, on one line */
   const nm = T.nameChord(S.slots[S.slot], keyCtx()), q = T.QUALITIES.find(x => x.sym === nm.quality);
   { const k = Math.min(2.6, (W - 16) / hi.textW(nm.name)); hi.text(nm.name, cx, 45 + 3.5 * (2.6 - k), {c: WHITE, sc: k, align: 'c'}) }   // (Build 67 audit) a long name — C7♭9(no5) +A,D — shrinks to fit
@@ -5269,13 +5274,13 @@ function drawChords(t) {
     if (on) { const a = edBarBox(0); hi.frame(a[0] - 2.5, a[1] - 2.5, 5 * a[2] + 5, a[3] + 5, WHITE) } }
   /* THE TOOLS */
   ED_TOOLS.forEach((n, i) => { const [x, y, w, h] = edToolBox(i), on = row === 3 && (S.edTool || 0) === i, off = i === 3 && S.slots.length < 2; if (on) hi.rect(x, y, w, h, TINT); hi.frame(x, y, w, h, on ? EMB : HD); hi.text(i === 3 && nowS() < (S.edDel || 0) ? 'SURE?' : n, x + w / 2, y + 4.6, TX(on ? EMB : off ? DIM : LIGHT, {align: 'c', track: .45})) });
-  hi.uline(0, 215, W, 215, HAIR); if (nowS() < S.toastUntil && S.toast) hi.text(S.toast, cx, 225, {c: EMB, sc: .67, track: .5, align: 'c'}); else hintBar(edHint(), 227.5, 8, W - 8, true);   // (Build 78, the menu law) the hint bar, as on every page, centred
+  hi.uline(VIEW.L, 215, VIEW.R, 215, HAIR); if (nowS() < S.toastUntil && S.toast) hi.text(S.toast, cx, 225, {c: EMB, sc: .67, track: .5, align: 'c'}); else hintBar(edHint(), 227.5, 8, W - 8, true);   // (Build 78, the menu law) the hint bar, as on every page, centred
 }
 /* THE CHORD LIBRARY, laid out the way chord books are: ROOT (the twelve keys in keyboard order, a black key under both of its names), FAMILY
    (triads → suspended → sixths and added notes → sevenths → ninths → elevenths → thirteenths → altered), CHORD (major first, then dominant,
    then minor). Under the chord: its full name, its formula in scale degrees, and its notes, properly spelled. */
 function drawLib() {
-  hi.veil(0, 0, W, H, true);
+  hi.veil(VIEW.L, 0, VIEW.w, H, true);
   const F = T.FAMILIES, fi = Math.max(0, F.findIndex(f => f.q.includes(S.libQ))), fam = F[fi], q = T.QUALITIES[S.libQ], col = S.libCol, fit = (s, w) => { while (hi.textW(s) > w && s.length > 1) s = s.slice(0, -1); return s };
   const nmOf = qi => T.nameChord(T.buildChord(S.libRoot, qi, S.libRoot > 6 ? 36 : 48), keyCtx()).name;   // (Build 78) spelled by the key, as the editor spells it (B♭♭maj9 in E♭ minor): the name no longer changes after A USE. ROOT keeps both names
   hi.text('CHORD LIBRARY', 12, 9, {c: WHITE, track: 2}); hi.text(nmOf(S.libQ), W - 12, 9, {c: EMB, align: 'r'}); hi.uline(8, 21, W - 8, 21, HD);
@@ -5447,7 +5452,7 @@ function rebuildAudio(why, lead) { const was = au.ac && au.ac.state; A.log('SOUN
   const gw = joinGrid || gridOnWall(); punchesOff(); octP = null;   // (Build 78) gw: the grid it was on (see gridOnWall) · (Build 77) every punch is let go first, and OCTAVE JUMP's times go with the old clock: A stayed lit with no button down, and when the new clock reached the old press time the notes leapt an octave by themselves
   try { au.rebuild() } catch (e) { A.log('ERROR rebuild', String(e)); if (rebErr !== String(e)) { rebErr = String(e); console.error('ARPCADE rebuild: ' + rebErr) } if (!au.dead) toast('PRESS ANY BUTTON FOR SOUND'); return }
   if (bt !== null) { S.boot.handles = []; S.boot.bed = null; S.boot.t0 = au.ac ? au.heard() - bt : 0; S.boot.wall0 = nowS() - bt }
-  arc.notes.length = 0; arc.bars.length = 0; arc.ghosts.length = 0; arc.lastT = arc.dryT = arc.realT = -9; arc.win.length = 0; arc.run = [-1, 0, 0]; arc.fillN = arc.gapR = arc.gapP = 0; arc.mp = -1; /* (Build 67 audit) and all it remembered on the old clock: the road stayed empty until the new clock caught the old one up */   // (Build 66 audit) ARCADE's chart belonged to the old clock
+  arc.notes.length = 0; arc.bars.length = 0; arc.ghosts.length = 0; arc.lastT = arc.dryT = arc.realT = -9; arc.win.length = 0; arc.run = [-1, 0, 0]; arc.runP = null; arc.fillN = arc.gapR = arc.gapP = 0; arc.mp = -1; /* (Build 67 audit) and all it remembered on the old clock: the road stayed empty until the new clock caught the old one up */   // (Build 66 audit) ARCADE's chart belonged to the old clock
   /* the music comes back ON A BAR LINE: the arp jumps to the start of its next bar and the drums rejoin on that same line, so the two can never
      come back out of step with each other (Zac 12-15: "my clock just got OFF on the nova") */
   const pb = Math.round(lanesNow().grid / R.RATES[S.rate].mul); stepNo = Math.ceil(stepNo / pb) * pb; nextT = au.now() + (lead || .1); drumT = nextT; drumNo = 0; au.rptLive(false);
@@ -5471,6 +5476,6 @@ try { au.build(); prepIntro().catch(() => {}); const ac = au.ac; A.log('load', {
   // sound back after the phone took it away (a call, the lock screen): no stutter or chop is left half-way; both rejoin on the next bar line
   watchAc(au.ac) } catch (e) {}   // the launch waits for a press on every device (Zac 12-15: "it needs to launch right on PRESS ANY BUTTON"); it never starts by itself because the browser happens to allow sound
 A.game = {worlds, sky, setView, viewNow, toggleView: () => setView(viewNow() === 'full' ? 'hand' : 'full'), padView: has => { appPad = !!has; if (!has) nativePad.connected = false; /* (Build 77) the app says its controller has left: it is no longer the one in hand (BUTTONS kept its name and its LAYOUT) */ applyView() },   // (Build 62) the apps: a controller = the screen alone, unless VISUAL was picked by hand (Build 65: and the copied controls step aside)
-   bootPreset, capture, loadPatch, packIn, simNotes, applyFactory, recipeLines, recipeGo, machIds: MACH_IDS, tuneCount: [0, 1, 2].map(e => [(e ? TUNES : BASS_TUNES).length, LINES[e].length, LINES[e].map(l => (l.match(/[#b]\d/g) || []).length)]), machOn, nSimple, barsOf, kickVel, bass: {on: bassOn, lanes: lanesNow, step: bassStep, plan: i => fowPlan(i), chord: bassCh, home: bassHome, now: () => bassSt, log: () => bassLog.slice(), hits: b => { const L = lanesNow(), mul = R.RATES[S.rate].mul; return bassHits(L, mul, Math.round(L.grid / mul), b) }, line: bars => { const L = lanesNow(), mul = R.RATES[S.rate].mul, pb = Math.round(L.grid / mul), o = []; for (let n = 0; n < bars * pb; n++) { const q = bassLine(n, L, mul, pb, false); if (q) o.push([n, q.m, q.len]) } return o }, chord: () => Object.assign({}, bassCh())},   barTimes: () => barTimes.slice(), noteEvents: () => events.slice(), bridge: {go: bridgeGo, wait: () => !!bridge, score: () => bridge && {v: bridge.v, q: bridge.q, at: bridge.at}},   // (Build 79) for the tests
+   bootPreset, capture, pool, loadPatch, packIn, simNotes, applyFactory, recipeLines, recipeGo, machIds: MACH_IDS, tuneCount: [0, 1, 2].map(e => [(e ? TUNES : BASS_TUNES).length, LINES[e].length, LINES[e].map(l => (l.match(/[#b]\d/g) || []).length)]), machOn, nSimple, barsOf, kickVel, bass: {on: bassOn, lanes: lanesNow, step: bassStep, plan: i => fowPlan(i), chord: bassCh, home: bassHome, now: () => bassSt, log: () => bassLog.slice(), hits: b => { const L = lanesNow(), mul = R.RATES[S.rate].mul; return bassHits(L, mul, Math.round(L.grid / mul), b) }, line: bars => { const L = lanesNow(), mul = R.RATES[S.rate].mul, pb = Math.round(L.grid / mul), o = []; for (let n = 0; n < bars * pb; n++) { const q = bassLine(n, L, mul, pb, false); if (q) o.push([n, q.m, q.len]) } return o }, chord: () => Object.assign({}, bassCh())},   barTimes: () => barTimes.slice(), noteEvents: () => events.slice(), bridge: {go: bridgeGo, wait: () => !!bridge, score: () => bridge && {v: bridge.v, q: bridge.q, at: bridge.at}},   // (Build 79) for the tests
    /* (Build 73) for the tests: read only */ swingNow: () => swingNow(lanesNow(), lanesNow().grid), swingStep: k => { const L = lanesNow(); return arpSwing(k * R.RATES[S.rate].mul, swingNow(L, L.grid), 1, L) },   /* (Build 75) for the tests: step k's swing, in ticks */ schedule: () => schedule(), gridNow: () => ({bar: drumT - (drumNo % clockGrid) * clockTick, tick: clockTick, len: clockGrid * clockTick}), tickSwing: q => { const L = lanesNow(); return arpSwing(q, swingNow(L, L.grid), 1, L) }, swingUnit: () => swingUnit(lanesNow()), lanes: () => lanesNow(), beats: BEATS, factory: FACTORY, sndOrder: SND_ORDER, fxToWet, fxToDial, loadFactory, lastPreset: () => lastRecipe, mach: {step: machStep, state: () => mst, seq: dirSequence, pass: id => machPass(id)}, evo: {at: b => evoBar(b, lanesNow()), block: B => { const o = evoBlock(B); return {fill: [...o.fill], vary: [...o.vary]} }, heard: () => heardPass()},   /* (Build 69) for the tests: read only */ recRange: () => recRange().slice(), loadRange, rebuild: why => rebuildAudio(why || 'test'), ctls: k => CTL[k] || [], pointing: v => { pointForce = v === undefined ? null : !!v; return pointing() }, S, press, release, au, enterPlay, roll, clock: () => ({steps: stepLog.slice(), drumT, drumNo}), played: () => events.slice(), recipes: RECIPES, bars: () => barsAcc, menu: MENU, menuY, beats: BEATS, bootT: () => bootTime(), saves: () => saves, exportLoop, exportName};
 })(window.ARP = window.ARP || {});

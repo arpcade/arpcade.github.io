@@ -39,7 +39,7 @@ add('platform', PAGE + '?skipintro', 600, 1000, plan('platform', 'plan_all.json'
 const FLOOR = {theory: 11, copy: 15, state: 15, controls: 31, sequencer: 40, 'sequencer-long': 22, audiograph: 9, synth: 11, 'state-owner': 7, 'controls-owner': 4, arcade: 12, worlds: 18, 'worlds-4a': 1, 'worlds-4b': 1,
   'state-EVO': 1, 'state-L8': 1, 'state-M2': 1, 'state-M4a': 1, 'state-M4b': 1, 'arcade-L7': 2, 'state-M4b-owner': 1, pages: 10, 'pages-phone': 10, platform: 3, 'platform-static': 29, 'platform-sw': 1, 'platform-pack': 2};
 const NOPAGE = ['platform-static', 'platform-sw', 'platform-pack'], checksOf = r => r.steps.filter(s => s.eval && /FAIL/.test(s.eval) && /\bok\b/.test(s.eval)).length;
-const dry = process.argv[2] === '--floors', only = dry ? undefined : process.argv[2], sel = only ? runs.filter(r => r.name === only || r.name.startsWith(only + '-')) : runs;
+const dry = process.argv[2] === '--floors', lane = /^--lane=[12]$/.test(process.argv[2] || '') ? +process.argv[2].slice(-1) : 0, only = dry || lane ? undefined : process.argv[2], LANE2 = new Set(['controls', 'audiograph', 'pages', 'pages-phone', 'state', 'state-owner', 'worlds', 'theory', 'copy']) /* (Build 84) --lane=1 and --lane=2: the two halves, side by side (never more than two browsers) */, sel = lane ? runs.filter(r => LANE2.has(r.name) === (lane === 2)) : only ? runs.filter(r => r.name === only || r.name.startsWith(only + '-')) : runs;
 { const short = Object.keys(FLOOR).filter(k => !NOPAGE.includes(k) && (!only || k === only || k.startsWith(only + '-'))).map(k => { const r = runs.find(x => x.name === k), n = r ? checksOf(r) : 0; return !r ? k + ' (the run is gone)' : n < FLOOR[k] ? k + ' (' + n + ' check' + (n === 1 ? '' : 's') + ' where ' + FLOOR[k] + ' are expected)' : '' }).filter(Boolean);
   if (short.length) { console.log('  FAIL audit: guards are missing: ' + short.join(', ')); console.log('audit FAIL (the gate has shrunk)'); process.exit(1) }
   if (dry) { console.log('ok every audit run is here and holds at least its floor (' + runs.length + ' runs, ' + runs.reduce((a, r) => a + checksOf(r), 0) + ' checks)'); process.exit(0) } }
@@ -63,7 +63,7 @@ for (const r of sel) {
 }
 // the platform guards that need no page of the game: the staging script, the Android shell, the offline worker on a local server, (Build 77) the private pack by its content
 for (const [name, cmd, args] of [['platform-static', 'zsh', [path.join(A, 'platform', 'static.sh'), ROOT]], ['platform-sw', 'node', [path.join(A, 'platform', 'M2_sw_probe.mjs')]], ['platform-pack', 'node', [path.join(A, 'platform', 'B77-pack-content.mjs')]]]) {
-  if (only && !name.startsWith(only)) continue;
+  if (only && !name.startsWith(only) || lane === 2) continue;
   const res = spawnSync(cmd, args, {encoding: 'utf8', env: {...process.env, ARP_ROOT: ROOT}, maxBuffer: 1 << 26, timeout: 300000}), out = (res.stdout || '') + (res.stderr || '');
   const oks = out.split('\n').filter(l => /^ok /.test(l)).length, fl = out.split('\n').filter(l => /^FAIL/.test(l)), pass = res.status === 0 && oks >= (FLOOR[name] || 1) && !fl.length;   // (Build 77) these three have a floor too
   fs.writeFileSync(path.join(OUT, name + '.log'), out); total += oks;

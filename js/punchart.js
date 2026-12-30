@@ -9,7 +9,7 @@
    back(): behind the world (fills) · front(): over it (what must be seen on top). With no punch sounding neither touches the canvas. */
 (function (A) {
 'use strict';
-const PI = Math.PI, TAU = PI * 2, W = 320, INK = '#f2f2f2', OR = '#fb5701', G1 = '#9a9a9a', KEYS = ['wash', 'filter', 'freeze', 'gate', 'tape', 'octave', 'repeat', 'echo'];
+const PI = Math.PI, TAU = PI * 2, W = 320, VIEW = A.gfx.VIEW, INK = '#f2f2f2', OR = '#fb5701', G1 = '#9a9a9a', KEYS = ['wash', 'filter', 'freeze', 'gate', 'tape', 'octave', 'repeat', 'echo'];
 const B = {cx: 160, cy: 114, R: 32, k: .46, out: 141}, HZ = 150, SEA = 209, L = {cx: 160, cy: 115, R: 86};   // BASS's ring plane · PADS's horizon and the foot of its sea · LEAD's ring
 const cl = (v, a, b) => v < a ? a : v > b ? b : v, sm = u => { u = cl(u, 0, 1); return u * u * (3 - 2 * u) }, up = v => Math.max(0, -v), pos = v => Math.max(0, v), mod1 = u => u - Math.floor(u);
 const st = {}, TAIL = {filter: .3, gate: .12, repeat: .12, octave: .25, freeze: .5, tape: .16, drive: .3, motion: .4};
@@ -177,59 +177,59 @@ function presence(c, au, at, eng) { const e = c.open ? 1 /* (Build 77) a picture
 
 /* ═════════ PADS · the sea, the sky over it, the sun between them ═════════ */
 { const D = back[1], F = front[1], sunY = c => HZ + 28 - cl((c.I || 0) * 1.1, 0, 1) * 80;
-  const row = (x, y) => { x.moveTo(0, y); x.lineTo(W, y) };
+  const row = (x, y) => { x.moveTo(VIEW.L, y); x.lineTo(VIEW.R, y) };
   D.filter = (v, q) => { const x = v.ctx, top = 1.5 + cutoff(q.y) * 19.2, lo = up(q.x) * top * .8, rs = pos(q.x), y1 = HZ - ridge(top), y0 = HZ - ridge(lo);   // the sea's own ridges climb the sky, as high as the filter lets through
-    x.globalAlpha = q.k * (.16 + .1 * rs); x.fillStyle = OR; x.fillRect(0, y1, W, y0 - y1); pen(v, OR, .9, q.k * .55); x.beginPath(); let a = lo + 1.4; for (; a < top - 1.4; a += 1.4) row(x, HZ - ridge(a)); x.stroke(); if (a < top) { x.globalAlpha = cl(q.k * .55 * (top - a) / 1.4, 0, 1); x.beginPath(); row(x, HZ - ridge(a)); x.stroke() }
-    const col = tint(sm(rs)); pen(v, col, 2 + rs, q.k); x.beginPath(); for (let s = 0; s <= 80; s++) { const X = s * 4, d = Math.abs(X - 160) - 100, y = y1 - 15 * rs * Math.exp(-d * d / 160); if (s) x.lineTo(X, y); else x.moveTo(X, y) } x.stroke(); edge(v, row, y0, 2 + rs, col, q.k * cl(lo / 2, 0, 1)) };
+    x.globalAlpha = q.k * (.16 + .1 * rs); x.fillStyle = OR; x.fillRect(VIEW.L, y1, VIEW.w, y0 - y1); pen(v, OR, .9, q.k * .55); x.beginPath(); let a = lo + 1.4; for (; a < top - 1.4; a += 1.4) row(x, HZ - ridge(a)); x.stroke(); if (a < top) { x.globalAlpha = cl(q.k * .55 * (top - a) / 1.4, 0, 1); x.beginPath(); row(x, HZ - ridge(a)); x.stroke() }
+    const col = tint(sm(rs)); pen(v, col, 2 + rs, q.k); x.beginPath(); const s0 = -Math.ceil(VIEW.off / 4); for (let s = s0; s <= 80 - s0; s++) { const X = s * 4, d = Math.abs(X - 160) - 100, y = y1 - 15 * rs * Math.exp(-d * d / 160); if (s > s0) x.lineTo(X, y); else x.moveTo(X, y) } x.stroke(); edge(v, row, y0, 2 + rs, col, q.k * cl(lo / 2, 0, 1)) };
   /* (Build 75, Zac 12-24: ECHO THROW "is okay, but again, it's like cutting through the wave patterns, which isn't great in the ocean") the sun's ring thrown out
      into the sky, once per repeat — further out and fainter each time — a pair of arcs either side, open at the top where the sign stands, never down into the
      water; the longer the echo, the further round. Each lands with its repeat */
   D.echo = (v, q, c, au) => { const x = v.ctx, {eT: T, eF: fb} = q.s, sy = sunY(c), w = (PI / 2 - .3) * Math.sqrt(cl(T / (1.125 * q.beat), .16, 1));
-    x.save(); x.beginPath(); x.rect(0, 22, W, HZ - 23); x.clip();   // (Build 77) the stage: under the top bar as well as over the horizon. With the sun high (COMPLEXITY 5 to 8) the rings ran up behind the wave box and the names
+    x.save(); x.beginPath(); x.rect(VIEW.L, 22, VIEW.w, HZ - 23); x.clip();   // (Build 77) the stage: under the top bar as well as over the horizon. With the sun high (COMPLEXITY 5 to 8) the rings ran up behind the wave box and the names
     for (let n = 0; n < 5; n++) { const e = echoHit(q, fb, n + 1), r = 64 + n * 13, go = () => { x.beginPath(); for (const sg of [-1, 1]) { const a0 = -PI / 2 + sg * .3; x.moveTo(160 + Math.cos(a0) * r, sy + Math.sin(a0) * r); x.arc(160, sy, r, a0, a0 + sg * w, sg < 0) } x.stroke() };
       pen(v, OR, 1, q.k * .62 * Math.pow(fb, n)); go(); if (e > .03) { pen(v, OR, 5.5, q.k * e * .32); go(); pen(v, tint(sm((e - .5) / .45)), 1.2 + 2 * e, q.k * e); go() } } x.restore() };
   /* (Build 75, Zac 12-24: REPEAT "too noisy, it's cutting through the waves, it's not working for me") the sun's own clock — its band of ticks, the time of the bar —
      lit in the slices of the bar: every slice fills again each time it goes round, as the sound does. Nothing on the water */
   F.repeat = (v, q, c, au) => { const x = v.ctx, {u, n} = slice(q), g = 1 - Math.pow(1 - u, 2.2), sy = sunY(c), half = PI / n * .84 * g;
-    x.save(); x.beginPath(); x.rect(0, 22, W, HZ - 23); x.clip();
+    x.save(); x.beginPath(); x.rect(VIEW.L, 22, VIEW.w, HZ - 23); x.clip();
     for (const [r, wd, f] of [[53.5, 3.4, 1], [61, 1, .5]]) { pen(v, OR, wd, q.k * f * tone(q.x, r > 55 ? 1 : 0) * (1 - .45 * u)); x.beginPath(); for (let k = 0; k < n; k++) { const a = -PI / 2 + k / n * TAU - half; x.moveTo(160 + Math.cos(a) * r, sy + Math.sin(a) * r); x.arc(160, sy, r, a, a + 2 * half) } x.stroke() }
     x.restore() };
-  const sky = (v, go) => { const x = v.ctx; x.save(); x.beginPath(); x.rect(0, 22, W, HZ - 23); x.clip(); go(); x.restore() };
+  const sky = (v, go) => { const x = v.ctx; x.save(); x.beginPath(); x.rect(VIEW.L, 22, VIEW.w, HZ - 23); x.clip(); go(); x.restore() };
   D.drive = (v, q, c) => sky(v, () => drive(v, q, c, 160, sunY(c), 1, [[69, 7, 24], [90, 8, 32]], .3));
   D.motion = (v, q, c) => sky(v, () => motion(v, q, 160, sunY(c), 1, [58, 74, 90], 22, .3));
   /* THE HORIZON IS A STRING (Build 73, Zac 12-22: "we need a whole new rework of octave jump ... reimagine that"; the small suns beside the sun are gone). Half a
      string sounds an octave higher: held, the horizon swings in two bows, one either side of the sun; two octaves up in four; an octave down in one, shore to
      shore under the water. Every note is a light that leaves the sun and leaps along the bows, both ways at once. On the way from one octave to the next the
      string passes through the shapes between, as a real one does */
-  const bow = (q, X) => { const u = (X - 160) / 160, m = cl(q.s.sp - 1, 0, 1); return Math.abs((1 - m) * 86 * Math.sin(PI * u) + m * 62 * Math.sin(TAU * u)) }, belly = X => 54 * Math.sin(PI * X / W);
+  const bow = (q, X) => { const u = (X - 160) / (VIEW.w / 2), m = cl(q.s.sp - 1, 0, 1); return Math.abs((1 - m) * 86 * Math.sin(PI * u) + m * 62 * Math.sin(TAU * u)) }, belly = X => 54 * Math.sin(PI * (X - VIEW.L) / VIEW.w);
   const strum = q => { let e = 0; for (const n of q.s.notes) { const d = q.at - n.t; if (d < 1.2) e = Math.max(e, (1 - Math.exp(-d / .02)) * Math.exp(-d / .22)) } return e };
   const line = (x, Y, f, a, b) => { const n = Math.max(2, Math.ceil((b - a) / 4)); for (let s = 0; s <= n; s++) { const X = a + (b - a) * s / n; if (s) x.lineTo(X, Y(X) * f + HZ); else x.moveTo(X, Y(X) * f + HZ) } };
   const string = (v, q, Y, wt, N) => { const x = v.ctx, e = strum(q), al = q.k * wt * (q.x < 0 ? 1 + .5 * q.x : 1), g = q.k * wt * (.86 + .14 * e), col = tint(sm(q.x)); if (al < .01) return;
-    x.fillStyle = OR; x.globalAlpha = al * (.1 + .12 * e); x.beginPath(); line(x, Y, g, 0, W); x.closePath(); x.fill();
-    for (let i = 1; i < N; i++) { const f = Math.sin(PI / 2 * i / N); pen(v, col, .9, al * (.2 + .5 * f) * (i % 2 ? 1 - q.s.hv : 1)); x.beginPath(); line(x, Y, g * f, 0, W); x.stroke() }
-    pen(v, col, 2 + .8 * e, al); x.beginPath(); line(x, Y, g, 0, W); x.stroke();
-    const T = q.beat * 1.1; for (const n of q.s.notes) { const u = (q.at - n.t) / T; if (u <= 0 || u >= 1.25) continue; const a = 160 * cl(u - .2, 0, 1), b = 160 * cl(u, 0, 1), f = al * Math.min(1, u * 8) * (1 - sm((u - .7) / .55));
+    x.fillStyle = OR; x.globalAlpha = al * (.1 + .12 * e); x.beginPath(); line(x, Y, g, VIEW.L, VIEW.R); x.closePath(); x.fill();
+    for (let i = 1; i < N; i++) { const f = Math.sin(PI / 2 * i / N); pen(v, col, .9, al * (.2 + .5 * f) * (i % 2 ? 1 - q.s.hv : 1)); x.beginPath(); line(x, Y, g * f, VIEW.L, VIEW.R); x.stroke() }
+    pen(v, col, 2 + .8 * e, al); x.beginPath(); line(x, Y, g, VIEW.L, VIEW.R); x.stroke();
+    const T = q.beat * 1.1; for (const n of q.s.notes) { const u = (q.at - n.t) / T; if (u <= 0 || u >= 1.25) continue; const a = VIEW.w / 2 * cl(u - .2, 0, 1), b = VIEW.w / 2 * cl(u, 0, 1), f = al * Math.min(1, u * 8) * (1 - sm((u - .7) / .55));
       for (let h = 0; h < 4; h++) { const c = a + (b - a) * h / 4; if (b - c < .5) continue; pen(v, INK, 1.4 + h * .7, f * (.25 + .25 * h)); x.beginPath(); line(x, Y, g, 160 + c, 160 + b); line(x, Y, g, 160 - b, 160 - c); x.stroke() } } };
   D.octave = (v, q) => string(v, q, X => -bow(q, X), 1 - q.s.dn, 8);
-  F.octave = (v, q) => { const x = v.ctx, dn = q.s.dn; x.save(); x.beginPath(); x.rect(0, HZ + 1, W, SEA - HZ - 1); x.clip(); if (dn > .01) { x.globalAlpha = .8 * q.k * dn; x.fillStyle = '#000'; x.beginPath(); line(x, belly, q.k * dn, 0, W); x.closePath(); x.fill() } string(v, q, belly, dn, 7); x.restore() };
+  F.octave = (v, q) => { const x = v.ctx, dn = q.s.dn; x.save(); x.beginPath(); x.rect(VIEW.L, HZ + 1, VIEW.w, SEA - HZ - 1); x.clip(); if (dn > .01) { x.globalAlpha = .8 * q.k * dn; x.fillStyle = '#000'; x.beginPath(); line(x, belly, q.k * dn, VIEW.L, VIEW.R); x.closePath(); x.fill() } string(v, q, belly, dn, 7); x.restore() };
   F.gate = (v, q) => { const x = v.ctx, {per, sw, j} = chop(q), V = 16 / q.beat, l = up(q.x), thin = pos(q.x), Y = a => Math.min(SEA, HZ + ridge(a) - 1);   // the light comes over the water in pieces: every open half of the chop one swell, rolling in from the horizon in a beat
     for (let n = j; n > j - 34; n--) { const t0 = sw + n * per; if (t0 + per * .5 < q.p.t0) break; const a1 = (q.at - t0) * V, a0 = a1 - per * .5 * V; if (a0 > 16) break; const y0 = Y(Math.max(0, a0)), y1 = Y(a1), f = 1 - .5 * cl(a0 / 16, 0, 1);
-      x.globalAlpha = q.k * f * .6 * (1 - .8 * thin); x.fillStyle = OR; x.fillRect(0, y0, W, y1 - y0); if (y1 < SEA) edge(v, row, y1, 1.5, tint(sm((f - .72) / .26)), q.k * f); if (a0 > 0) edge(v, row, y0, 1.5, OR, q.k * f * thin) }
-    if (l > .02) { x.globalAlpha = q.k * .22 * l; x.fillStyle = OR; x.fillRect(0, HZ + 1, W, SEA - HZ - 1) } };
+      x.globalAlpha = q.k * f * .6 * (1 - .8 * thin); x.fillStyle = OR; x.fillRect(VIEW.L, y0, VIEW.w, y1 - y0); if (y1 < SEA) edge(v, row, y1, 1.5, tint(sm((f - .72) / .26)), q.k * f); if (a0 > 0) edge(v, row, y0, 1.5, OR, q.k * f * thin) }
+    if (l > .02) { x.globalAlpha = q.k * .22 * l; x.fillStyle = OR; x.fillRect(VIEW.L, HZ + 1, VIEW.w, SEA - HZ - 1) } };
   const mist = (v, q, c, sea) => { const x = v.ctx, u = up(q.y), d = pos(q.y), big = pos(q.x), m = c.m ? Math.min(1, c.m.rms * 1.6) : 0, h = sea ? 59 : 46 + 34 * u + 20 * big, a = q.k * (sea ? .2 + .3 * d : (.36 + .2 * big) * (1 - .8 * d)) * (.75 + .45 * m); if (a < .01) return;   // the hall: light lying along the horizon, up into the air or down into the water
-    const g = x.createLinearGradient(0, HZ, 0, HZ + (sea ? h : -h)); g.addColorStop(0, glow(d, 0, a)); g.addColorStop(.4, glow(d, .4, a * .4)); g.addColorStop(1, glow(d, 1, 0)); x.globalAlpha = 1; x.fillStyle = g; x.fillRect(0, sea ? HZ + 1 : HZ - h, W, h - (sea ? 1 : 0));
-    const N = sea ? 4 : 5, ph = mod1(q.at / (q.beat * 4)); for (let n = 0; n < N; n++) { const w = mod1(n / N + ph), y = sea ? HZ + 2 + w * 55 : HZ - w * h; pen(v, tint(1 - heat(d, w)), .9, q.k * .55 * Math.sin(PI * w) * (sea ? .4 + .6 * d : 1 - .8 * d)); x.beginPath(); for (let s = 0; s <= 40; s++) { const X = s * 8, dd = (X - 160) / 90, Y = y + (sea ? 1 : -1) * 6 * w * Math.exp(-dd * dd); if (s) x.lineTo(X, Y); else x.moveTo(X, Y) } x.stroke() } };
+    const g = x.createLinearGradient(0, HZ, 0, HZ + (sea ? h : -h)); g.addColorStop(0, glow(d, 0, a)); g.addColorStop(.4, glow(d, .4, a * .4)); g.addColorStop(1, glow(d, 1, 0)); x.globalAlpha = 1; x.fillStyle = g; x.fillRect(VIEW.L, sea ? HZ + 1 : HZ - h, VIEW.w, h - (sea ? 1 : 0));
+    const N = sea ? 4 : 5, ph = mod1(q.at / (q.beat * 4)); for (let n = 0; n < N; n++) { const w = mod1(n / N + ph), y = sea ? HZ + 2 + w * 55 : HZ - w * h; pen(v, tint(1 - heat(d, w)), .9, q.k * .55 * Math.sin(PI * w) * (sea ? .4 + .6 * d : 1 - .8 * d)); x.beginPath(); const s0 = -Math.ceil(VIEW.off / 8); for (let s = s0; s <= 40 - s0; s++) { const X = s * 8, dd = (X - 160) / 90, Y = y + (sea ? 1 : -1) * 6 * w * Math.exp(-dd * dd); if (s > s0) x.lineTo(X, Y); else x.moveTo(X, Y) } x.stroke() } };
   D.wash = (v, q, c) => mist(v, q, c, false); F.wash = (v, q, c) => mist(v, q, c, true);
   F.freeze = (v, q) => { const x = v.ctx, cap = q.p.capEnd ? cl((q.at - q.p.t0) / Math.max(.05, q.p.capEnd - q.p.t0), 0, 1) : 1, loose = pos(q.y), hard = up(q.y), Y = [0, 5, 13, 25, 40, 59], C = 5 * sm(cap);   // the sea sets, from the horizon to the shore, while the beat is caught: ice, in facets, perfectly still
-    x.save(); x.beginPath(); x.rect(0, HZ + 1, W, SEA - HZ - 1); x.clip(); x.globalAlpha = q.k * (.84 - .5 * loose); x.fillStyle = '#000'; x.fillRect(0, HZ + 1, W, 58 * sm(cap));
+    x.save(); x.beginPath(); x.rect(VIEW.L, HZ + 1, VIEW.w, SEA - HZ - 1); x.clip(); x.globalAlpha = q.k * (.84 - .5 * loose); x.fillStyle = '#000'; x.fillRect(VIEW.L, HZ + 1, VIEW.w, 58 * sm(cap));
     const P = (i, k) => { const s = 17 + i * 11, jit = i && i < 5 ? 1.6 * Math.sin(Math.abs(k + (i % 2 ? .5 : 0)) * 2.4 + i * 1.7) * i * .5 : 0; return [160 + (k + (i % 2 ? .5 : 0)) * s, HZ + Y[i] + jit] };
-    for (let i = 0; i < 5; i++) { const g = cl(C - i, 0, 1); if (g <= 0) break; const sh = q.k * g * tone(q.x, 1 - i / 4), N = Math.ceil(180 / (17 + i * 11)) + 1, od = i % 2;
+    for (let i = 0; i < 5; i++) { const g = cl(C - i, 0, 1); if (g <= 0) break; const sh = q.k * g * tone(q.x, 1 - i / 4), N = Math.ceil((180 + VIEW.off) / (17 + i * 11)) + 1, od = i % 2;
       x.fillStyle = INK; x.globalAlpha = sh * (.14 + .16 * hard) * (1 - .7 * loose); x.beginPath(); for (let k = -N; k <= N; k++) { const kk = Math.abs(od ? k + .5 : k); if (Math.floor(kk) % 2) continue; const a = P(i, k), b = P(i + 1, od ? k : k - 1), e = P(i + 1, od ? k + 1 : k); x.moveTo(a[0], a[1]); x.lineTo(b[0], b[1]); x.lineTo(e[0], e[1]); x.closePath() } x.fill();
       const al = sh * (.85 - .45 * loose), tie = 1 - sm((loose - .15) / .6); pen(v, grey(sm(-q.x)), .9 + .5 * hard, al); x.beginPath(); for (let k = -N; k <= N; k++) { const a = P(i, k), b = P(i + 1, od ? k : k - 1), e = P(i + 1, od ? k + 1 : k); x.moveTo(b[0], b[1]); x.lineTo(a[0], a[1]); x.lineTo(e[0], e[1]) } x.stroke();
       if (tie > .01) { x.globalAlpha = cl(al * tie, 0, 1); x.beginPath(); for (let k = -N; k <= N + 1; k++) { const b = P(i + 1, od ? k : k - 1); if (k > -N) x.lineTo(b[0], b[1]); else x.moveTo(b[0], b[1]) } x.stroke() } } x.restore() };
   F.tape = (v, q) => { const x = v.ctx, V = slow(q, 1.6 * q.beat, 40);   // the surface sinks as the tape slows: now at the middle, a beat and a half ago at the shores
-    x.save(); x.beginPath(); x.rect(0, HZ + 1, W, SEA - HZ - 1); x.clip(); x.globalAlpha = q.k * .8; x.fillStyle = '#000'; x.fillRect(0, HZ + 1, W, 58);
-    for (let n = 0; n < 7; n++) { const y0 = 3 + n * 2.3, dp = 14 + n * 4; pen(v, n < 6 ? OR : INK, n < 6 ? 1.3 : 2, q.k * (n < 6 ? .4 + n * .1 : 1)); x.beginPath(); for (let s = -40; s <= 40; s++) { const y = HZ + y0 + V[Math.abs(s)] * dp; if (s > -40) x.lineTo(160 + s * 4, y); else x.moveTo(160 + s * 4, y) } x.stroke() } x.restore() };
+    x.save(); x.beginPath(); x.rect(VIEW.L, HZ + 1, VIEW.w, SEA - HZ - 1); x.clip(); x.globalAlpha = q.k * .8; x.fillStyle = '#000'; x.fillRect(VIEW.L, HZ + 1, VIEW.w, 58);
+    for (let n = 0; n < 7; n++) { const y0 = 3 + n * 2.3, dp = 14 + n * 4; pen(v, n < 6 ? OR : INK, n < 6 ? 1.3 : 2, q.k * (n < 6 ? .4 + n * .1 : 1)); x.beginPath(); for (let s = -40; s <= 40; s++) { const y = HZ + y0 + V[Math.abs(s)] * dp; const X = 160 + s * VIEW.w / 80; if (s > -40) x.lineTo(X, y); else x.moveTo(X, y) } x.stroke() } x.restore() };
 }
 
 /* ═════════ LEAD · the ring of twelve round the solid ═════════ */
@@ -269,7 +269,7 @@ function presence(c, au, at, eng) { const e = c.open ? 1 /* (Build 77) a picture
 
 const ONE = [{w: 1}], pass = (set, v, c, au, eng, w) => { if (!now.length) return; const x = v.ctx, two = 1 - .2 * many; for (const q of now) { const f = set[eng][q.f]; if (!f || q.k < .004) continue; const k = q.k, L = q.f === 'gate' || q.f === 'repeat' ? q.s.lay : ONE; for (const l of L) { q.lay = l; q.k = k * two * l.w; if (eng === 2) A.leadIn(x); else x.save(); try { f(v, q, c, au, w) } finally { x.restore(); q.k = k } } } };
 /* WASH pushed left: the music itself sinks away into the hall */
-const sink = v => { for (const q of now) if (q.f === 'wash' && q.x < 0) { const x = v.ctx; x.save(); x.globalAlpha = .5 * -q.x * q.k; x.fillStyle = '#000'; x.fillRect(0, 0, W, 240); x.restore() } };
+const sink = v => { for (const q of now) if (q.f === 'wash' && q.x < 0) { const x = v.ctx; x.save(); x.globalAlpha = .5 * -q.x * q.k; x.fillStyle = '#000'; x.fillRect(VIEW.L, 0, VIEW.w, 240); x.restore() } };
 A.punchArt = {stick, live, KEYS, state: now,
   back(v, c, au, at, eng, w) { read(au, c, at); presence(c, au, at, eng); if (!now.length) return; pass(back, v, c, au, eng, w) },
   front(v, c, au, at, eng, w) { if (!now.length) return; sink(v); pass(front, v, c, au, eng, w) } };   // (Build 76, Zac 12-24: "I see the black box where the effect name being played used to sit ... Remove that black box. I want to see my artwork") the black patch that made room for the punch's name is gone with the name

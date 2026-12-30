@@ -5,6 +5,12 @@
 (function (A) {
 'use strict';
 const W = 320, H = 240;
+/* THE FULL WIDTH (Build 84, Zac 12-29: "build it for the Steam Deck size and not 4x3 ... push the corner text into the corners, scatter that star field"): the units stay 320 x 240 with
+   0 to 320 in the middle; on a wider screen the picture runs from VIEW.L (below 0) to VIEW.R (above 320). off: how much more there is on each side, 0 at 4:3, where nothing changes by a pixel */
+const VIEW = {off: 0, L: 0, R: W, w: W};
+function fitView(cv, r) { const d = (typeof window !== 'undefined' && window.devicePixelRatio) || 1, rh = cv.offsetHeight || 0, wide = rh > 0 && r.width / rh > 4 / 3 + .004; let w = Math.max(320, Math.min(1920, Math.round((r.width || 320) * d))), h = Math.round(w * .75), k = w / W, ox = 0, css = (r.width || 320) / W;
+  if (wide) { h = Math.round(w * rh / r.width); k = h / H; ox = Math.round((w - W * k) / 2); css = rh / H }
+  const off = ox / k; if (Math.abs(off - VIEW.off) > 1e-9) { VIEW.off = off; VIEW.L = -off; VIEW.R = W + off; VIEW.w = W + 2 * off } return {w, h, k, ox, css} }
 const RAMP = [[7,6,6],[19,18,17],[33,31,30],[53,50,47],[77,73,70],[106,101,97],[139,134,130],[174,170,166],[209,206,201],[243,240,232]];   // warm neutrals: never a trace of blue (the heat-map law — no cold colour anywhere)
 const EMBER = [251, 87, 1], EMBER_DIM = [148, 52, 4];   // the logo's orange
 /* ── fast sine: a 4096-step table (handhelds' web engines are slow at Math.sin in big loops) ── */
@@ -89,10 +95,10 @@ Rec.prototype.play = function () { const a = this.ops, N = this.n, x = this.real
         case 8: x[f](a[i], a[i + 1], a[i + 2], a[i + 3], a[i + 4], a[i + 5], a[i + 6], a[i + 7]); break; default: x[f](a[i], a[i + 1], a[i + 2], a[i + 3], a[i + 4], a[i + 5], a[i + 6], a[i + 7], a[i + 8]) }
       i += k } } };
 function Hi(canvas) { this.cv = canvas; this.ctx = new Rec(canvas.getContext('2d')); this.k = 2; this.lw = .5; this.fit() }
-Hi.prototype.fit = function () { const r = {width: this.cv.offsetWidth || (this.cv.getBoundingClientRect ? this.cv.getBoundingClientRect().width : 0)}, d = (typeof window !== 'undefined' && window.devicePixelRatio) || 1, w = Math.max(320, Math.min(1920, Math.round((r.width || 320) * d))), h = Math.round(w * .75);
-  if (this.cv.width !== w || this.cv.height !== h) { this.cv.width = w; this.cv.height = h; this.ctx.sync() } this.k = w / W; this.css = (r.width || 320) / W; this.lw = Math.max((this.k >= 3.5 ? 1.5 : this.k >= 2.5 ? 1.25 : 1) / this.k, .7 / this.css) };   // (2.24.8) and never thinner than 0.7 of a CSS pixel, so a small screen stays readable   // a hairline: one and a half screen pixels on a sharp screen
+Hi.prototype.fit = function () { const r = {width: this.cv.offsetWidth || (this.cv.getBoundingClientRect ? this.cv.getBoundingClientRect().width : 0)}, {w, h, k, ox, css} = fitView(this.cv, r);
+  if (this.cv.width !== w || this.cv.height !== h) { this.cv.width = w; this.cv.height = h; this.ctx.sync() } this.k = k; this.ox = ox; this.css = css; this.lw = Math.max((this.k >= 3.5 ? 1.5 : this.k >= 2.5 ? 1.25 : 1) / this.k, .7 / this.css) };   // (2.24.8) and never thinner than 0.7 of a CSS pixel, so a small screen stays readable   // a hairline: one and a half screen pixels on a sharp screen
 Hi.prototype.clear = function () { const x = this.ctx; if (x.n) { x.play(); x.vol = true } x.n = 0; for (let n = 0; n < 6; n++) x.restore();   // (Build 71) a new frame's list begins (one left unfinished, by a frame that threw, is painted first, so the canvas and the list agree)   // (Build 67 audit) as Vec.begin: a clip left by a frame that threw is unwound
-  x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, this.cv.width, this.cv.height); x.setTransform(this.k, 0, 0, this.k, 0, 0); x.globalAlpha = 1; x.lineCap = 'round'; x.lineJoin = 'round'; x.setLineDash(REC_NONE) };
+  x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, this.cv.width, this.cv.height); x.setTransform(this.k, 0, 0, this.k, this.ox, 0); x.globalAlpha = 1; x.lineCap = 'round'; x.lineJoin = 'round'; x.setLineDash(REC_NONE) };
 Hi.prototype.flush = function () {};
 Hi.prototype.commit = function () { return this.ctx.commit() };   // (Build 71) the end of a frame: painted only if it changed (see Rec)
 /* (Build 64, Zac 12-18 "make sure these button texts are centered") on a small screen a caption is drawn bigger than asked so it stays readable;
@@ -161,8 +167,8 @@ Hi.prototype.text = function (s, x, y, o) {
    bend never piles up inside the echo trails, and the bending keeps moving even on frames where the world itself is not redrawn. */
 function Vec(canvas) { this.out = canvas; this.octx = canvas.getContext('2d'); const mk = () => document.createElement('canvas');
   this.cv0 = mk(); this.cx0 = this.cv0.getContext('2d'); this.cv = canvas; this.ctx = this.octx; this.direct = true; this.fresh = false; this.tmp = mk(); this.tctx = this.tmp.getContext('2d'); this.k = 1; this.shown = false; this.fit() }
-Vec.prototype.fit = function () { const r = {width: this.out.offsetWidth || this.out.getBoundingClientRect().width}, d = window.devicePixelRatio || 1, w = Math.max(320, Math.min(1920, Math.round(r.width * d))), h = Math.round(w * .75);
-  for (const c of [this.cv0, this.out]) if (c.width !== w || c.height !== h) { c.width = w; c.height = h } this.k = w / W };
+Vec.prototype.fit = function () { const r = {width: this.out.offsetWidth || this.out.getBoundingClientRect().width}, {w, h, k, ox} = fitView(this.out, r);
+  for (const c of [this.cv0, this.out]) if (c.width !== w || c.height !== h) { c.width = w; c.height = h } this.k = k; this.ox = ox };
 /* THE EFFECTS BEND THE WORLDS (Zac 12-15: "when you turn up bit crush, it should be distorting the whole screen ... I want the effects to create
    changes in the three artistic backgrounds"). P = every effect's level 0..1, m = the music's loudness, t = time, beat = beats a second.
    DRIVE: bitcrush breaks the picture into blocks that grow with the dial · distort tears it sideways in bands, harder on loud notes, with a
@@ -274,7 +280,7 @@ Vec.prototype.mosaic = function (src, c, P, m, t, beat) { const w = src.width, h
    worked out from a finished picture, so then the world is drawn on the unseen canvas and present() lays the display over the screen. off: BITCRUSH is on */
 Vec.prototype.begin = function (trail, off) { if (!off !== this.direct) { this.direct = !off; this.cv = off ? this.cv0 : this.out; this.ctx = off ? this.cx0 : this.octx } this.fresh = true; const x = this.ctx; for (let n = 0; n < 6; n++) x.restore();   // (Build 67 audit) a frame that threw inside a clipped section leaves its clip behind: unwind it (nothing happens when the stack is empty)
   x.setTransform(1, 0, 0, 1, 0, 0); x.globalAlpha = trail > .01 && this.shown ? 1 - trail : 1; x.fillStyle = '#000'; x.fillRect(0, 0, this.cv.width, this.cv.height); x.globalAlpha = 1;
-  x.setTransform(this.k, 0, 0, this.k, 0, 0); x.lineCap = 'round'; x.lineJoin = 'round'; x.setLineDash([]); this.shown = true };
+  x.setTransform(this.k, 0, 0, this.k, this.ox, 0); x.lineCap = 'round'; x.lineJoin = 'round'; x.setLineDash([]); this.shown = true };
 Vec.prototype.hide = function () { if (!this.shown) return; for (const x of [this.ctx, this.octx]) { x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, this.cv.width, this.cv.height) } this.shown = false };   // the intro and title belong to the art layer beneath
 Vec.prototype.pen = function (c, w) { const x = this.ctx; x.strokeStyle = c; x.lineWidth = (w || 1) / this.k * (this.k < 3 ? 1 : 1.25); return x };   // a hairline is about one real pixel wide, whatever the screen
 Vec.prototype.line = function (x0, y0, x1, y1, c, w) { const x = this.pen(c, w); x.beginPath(); x.moveTo(x0, y0); x.lineTo(x1, y1); x.stroke() };
@@ -315,5 +321,5 @@ Vec.prototype.glitch = function (amt, t) { if (!(amt > 0)) return;
 Hi.prototype.glitch = Vec.prototype.glitch;
 // the same glitch on the picture as it is shown (REPEAT's stutter, 2.25.1)
 Vec.prototype.glitchOut = function (amt, t) { const keep = [this.ctx, this.cv]; this.ctx = this.octx; this.cv = this.out; try { this.glitch(amt, t) } finally { this.ctx = keep[0]; this.cv = keep[1] } };
-A.gfx = { strokesOf, GLYPH, Hi, Vec, W, H, RAMP, EMBER, EMBER_DIM, hash, fsin, fcos };
+A.gfx = {VIEW,  strokesOf, GLYPH, Hi, Vec, W, H, RAMP, EMBER, EMBER_DIM, hash, fsin, fcos };
 })(typeof window !== 'undefined' ? (window.ARP = window.ARP || {}) : (globalThis.ARP = globalThis.ARP || {}));

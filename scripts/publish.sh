@@ -46,12 +46,20 @@ gate layout-ipad "file://$PWD/index.html?skipintro&ios" 820 1180 tests/layout_ga
 # the text gate (Build 76, Zac 12-24: "make sure that all of our text fits"): every groove × direction, every sound, every preset and every menu page — no two words may touch, cross a frame or leave the screen, on a computer and on a phone
 gate text-desk "file://$PWD/index.html?skipintro" 600 1000 tests/text_gate.json 400000
 gate text-phone "file://$PWD/index.html?skipintro" 390 844 tests/text_gate.json 400000
+# the full width (Build 84): the Steam Deck's 16:10 and a 16:9 screen
+gate wide-deck "file://$PWD/index.html?skipintro&full" 1280 800 tests/wide_gate.json
+gate wide-169 "file://$PWD/index.html?skipintro&full" 1280 720 tests/wide_gate.json
+gate text-wide "file://$PWD/index.html?skipintro&full" 1280 800 tests/text_gate.json 400000
 # the launch cannot be skipped (the real page, no ?skipintro)
 gate launch "file://$PWD/index.html" 600 1000 tests/launch_noskip.json
 # the monkey: thousands of random presses, clicks, drags, wheel turns and focus losses across every screen — the instrument must stay in a valid state, with no errors
 gate monkey "file://$PWD/index.html?skipintro" 600 1000 tests/monkey.json 300000
 # the audit gate (Build 67): every guard written in the capstone audit (tests/audit/<area>/), one fresh browser per area — each fix must still hold
-node tests/audit.mjs > $T/audit.log 2>&1 && grep -o "^audit ok.*" $T/audit.log | sed "s/^/  ok  /" || { cat $T/audit.log; echo "audit gate failed — log: $T/audit.log"; exit 1; }
+# (Build 84) in two halves, side by side; both must hold
+node tests/audit.mjs --lane=1 > $T/audit1.log 2>&1 & A1=$!
+node tests/audit.mjs --lane=2 > $T/audit2.log 2>&1 & A2=$!
+AR=0; wait $A1 || AR=1; wait $A2 || AR=1; cat $T/audit1.log $T/audit2.log > $T/audit.log
+[ $AR = 0 ] && [ $(grep -c "^audit ok" $T/audit.log) = 2 ] && grep "^audit ok" $T/audit.log | sed "s/^/  ok  /" || { cat $T/audit.log; echo "audit gate failed — log: $T/audit.log"; exit 1; }
 # the sound audit: all 99 sounds a player can pick (33 an engine, each as the game plays it: its LAB patch, MONO / POLY, its own octave) through
 # all 12 effects (30/60/100%) and 11 stacks — no clipping, no NaN, no silence, no level jump over 5 dB, no tail that grows.
 # (Build 67 audit) 51 renders a sound, each loading the synth engine into its own audio thread: one browser takes 11 sounds, so nine browsers.

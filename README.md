@@ -12,9 +12,9 @@ Three engines (BASS, PADS, LEAD) with 39, 39 and 48 sounds, 126 in all, played b
 - `js/sfx.js` — the intro and Start sounds, baked in (see Sound effects)
 - `js/gfx.js` + `js/scenes.js` — the vector drawing layers and the worlds · `js/punchart.js` — the punch-in pictures · `js/retro.js` — the page's lettering · `js/main.js` — the game
 - `sw.js` — the website's offline copy and its updates · `manifest.webmanifest` · `privacy.html`
-- `tests/` — logic tests: `node tests/theory_test.js`, `arp_test.js`, `glyphs_test.js`, `scenes_test.js`, `progressions_test.js`, `comment_lint.js`; `drive.mjs` drives headless Chrome through the gate plans (`regress.json`, `phone_gate.json`, `layout_gate.json`, `launch_noskip.json`, `monkey.json`, `fx_audit.json`, `quality_gate.json`)
+- `tests/` — logic tests: `node tests/theory_test.js`, `arp_test.js`, `glyphs_test.js`, `scenes_test.js`, `progressions_test.js`, `comment_lint.js`; `drive.mjs` drives headless Chrome through the gate plans (`regress.json`, `phone_gate.json`, `layout_gate.json`, `wide_gate.json`, `launch_noskip.json`, `monkey.json`, `fx_audit.json`, `quality_gate.json`)
 - `tests/regress.json` — the behaviour gate (sound, sequencer, inputs, saved settings): `node tests/drive.mjs "file://$PWD/index.html?skipintro" /tmp/gate 600 1000 tests/regress.json` must print only `ok` lines
-- `scripts/publish.sh` — release: runs every gate (the logic tests, then behaviour, owner, phone, layout, text, launch, monkey, audit, sound audit, quality, levels), then pushes. `scripts/publish.sh --check` runs the gates only. Bump the version first (below).
+- `scripts/publish.sh` — release: runs every gate (the logic tests, then behaviour, owner, phone, layout, text, wide, launch, monkey, audit, sound audit, quality, levels), then pushes. `scripts/publish.sh --check` runs the gates only. Bump the version first (below).
 - `scripts/lockin.sh` — a whole release: publish, tag, the public APK and Linux app on the GitHub release (the page's two download buttons), snapshot, then the test devices. Which devices, which signing team and where the snapshots go are read from `scripts/local.env`, which is never committed.
 - `scripts/artifact_stage.py` — stages a copy of the page for a hosted preview
 
