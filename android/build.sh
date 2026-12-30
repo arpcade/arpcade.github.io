@@ -1,11 +1,14 @@
 #!/bin/zsh
 # Build the ARPCADE Android app (Nova and other Android handhelds). Output: android/out/ARPCADE-<version>.apk
 #   ./build.sh          a test build: the Mac can inspect and time the game on the device over USB
+#   ./build.sh web      the website's download: a store build with CHECK FOR UPDATES on its ABOUT page
 #   ./build.sh store    a store build: inspection switched off (sign it with the store key before uploading)
 #   (Build 69) ./build.sh with no word is the owner's build (his ratings and TEST on ENGINE and PRESETS, for the handhelds LOCK IN installs); ./build.sh plain is a test build without them; a store build never has them
 set -e
 # (Build 77) the three kinds and no other: any other word (Store, release, public) used to make a connected, inspectable build under the owner build's file name
-case "$1" in ''|plain|store) ;; *) echo "unknown build kind '$1': ./build.sh (the owner's build), ./build.sh plain or ./build.sh store"; exit 2;; esac
+case "$1" in ''|plain|store|web) ;; *) echo "unknown build kind '$1': ./build.sh (the owner's build), ./build.sh plain, ./build.sh store or ./build.sh web"; exit 2;; esac
+# (Build 83) web = the store build in every way, and CHECK FOR UPDATES on ABOUT: the website's own download, never handed to a store (a store brings its own updates)
+WEB=false; if [ "$1" = web ]; then WEB=true; set -- store; fi
 cd "${0:A:h}"
 export JAVA_HOME=/opt/homebrew/opt/openjdk@17; export PATH="$JAVA_HOME/bin:$PATH"
 SDK=~/Library/Android/sdk; BT=$SDK/build-tools/36.1.0; JAR=$SDK/platforms/android-36/android.jar
@@ -13,7 +16,7 @@ SDK=~/Library/Android/sdk; BT=$SDK/build-tools/36.1.0; JAR=$SDK/platforms/androi
 # A phone takes an update only when it is signed with the key it was installed with, so this key is never replaced: if it is missing the build stops
 KEYS=~/Documents/Arpcade-keys; KS=$KEYS/arpcade.jks
 VER=$(grep -o 'versionName="[^"]*"' AndroidManifest.xml | cut -d'"' -f2)
-if [ "$1" = store ]; then DBG=(); NAME=ARPCADE-$VER-store; elif [ "$1" = plain ]; then DBG=(--debug-mode); NAME=ARPCADE-$VER-plain; else DBG=(--debug-mode); NAME=ARPCADE-$VER; fi
+if [ "$1" = store ]; then DBG=(); NAME=ARPCADE-$VER-store; $WEB && NAME=ARPCADE-$VER-web; elif [ "$1" = plain ]; then DBG=(--debug-mode); NAME=ARPCADE-$VER-plain; else DBG=(--debug-mode); NAME=ARPCADE-$VER; fi
 OWN=false; [ -z "$1" ] && OWN=true; [ "$1" = store ] && OWN=false   # (Build 69) the owner's tools: the build with no word only, never plain or store
 rm -rf build out; mkdir -p build/assets/www build/res build/gen build/classes build/dex out
 # a STORE build has no internet permission at all: it needs no connection and can make none (updates then come only as new builds through the store);
@@ -34,6 +37,7 @@ mkdir build/assets/www/img; for f in device.jpg stick.png dpad.png caps.png shou
 $BT/aapt2 compile --dir res -o build/res/res.zip
 $BT/aapt2 link $DBG -I $JAR --manifest build/AndroidManifest.xml -A build/assets build/res/res.zip --java build/gen -o build/base.apk --min-sdk-version 24 --target-sdk-version 36
 mkdir -p build/gen/io/github/arpcade; printf 'package io.github.arpcade;\n/** (Build 69) written by build.sh: true only in the owner build */\nfinal class Owner { static final boolean ON = %s; }\n' $OWN > build/gen/io/github/arpcade/Owner.java
+UPD=$OWN; $WEB && UPD=true; printf 'package io.github.arpcade;\n/** (Build 83) written by build.sh: true in the website download and the owner build, never in a store build */\nfinal class Updates { static final boolean ON = %s; }\n' $UPD > build/gen/io/github/arpcade/Updates.java
 javac -source 11 -target 11 -Xlint:-options -classpath $JAR -d build/classes $(find src build/gen -name '*.java')
 $BT/d8 --release --min-api 24 --lib $JAR --output build/dex $(find build/classes -name '*.class')
 cp build/base.apk build/unsigned.apk; (cd build/dex && zip -q ../unsigned.apk classes.dex)

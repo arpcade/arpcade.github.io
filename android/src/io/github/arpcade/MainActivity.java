@@ -53,7 +53,7 @@ public class MainActivity extends Activity {
     /* (Build 62 fix: no drawn handheld on a real one) a gaming handheld often wires its own controls in over USB, so Android calls
        them EXTERNAL (on one such device they show up as an external wireless controller). So a device is a handheld when its controls are built in,
        OR when it has a controller and its maker or model is a known gaming handheld. A phone with a controller still starts as the drawn handheld. */
-    private static final java.util.regex.Pattern HANDHELD = java.util.regex.Pattern.compile("retroid|moorechip|\\bayn\\b|odin|anbernic|mangmi|air ?x|ayaneo|\\bgpd\\b|g cloud|razer edge|powkiddy|trimui|\\bthor\\b|miyoo");
+    private static final java.util.regex.Pattern HANDHELD = java.util.regex.Pattern.compile("retroid|moorechip|\\bayn\\b|odin|anbernic|mangmi|air ?x|ayaneo|\\bgpd\\b|g cloud|razer edge|powkiddy|trimui|\\bthor\\b|miyoo|\\brg[ _]?(\\d{2,3}|cube|ds\\b|slide|rotate|vita)");   // (Build 83) an Anbernic can name its maker "QUALCOMM" and its brand "qti": known by its model, RG 47G1
     private boolean isHandheld() { String id = (android.os.Build.MANUFACTURER + " " + android.os.Build.BRAND + " " + android.os.Build.MODEL + " " + android.os.Build.DEVICE + " " + android.os.Build.PRODUCT).toLowerCase(java.util.Locale.ROOT);
         return hasBuiltInPad() || (hasPad() && HANDHELD.matcher(id).find()); }
     private void applyPad() {   // a controller came or went (phones only): the screen alone and on its side with one, the handheld upright without
@@ -99,7 +99,7 @@ public class MainActivity extends Activity {
        printed. A by-letter device is turned back into places here, and the game is told where A is printed (ARP.native.pad), so its LAYOUT is
        right by itself. The devices' own Xbox / Nintendo switch (Settings.System flip_button_layout, abxy_mode) is read and watched. */
     private final android.util.SparseBooleanArray sorted = new android.util.SparseBooleanArray(), byLetter = new android.util.SparseBooleanArray();
-    private final android.util.SparseArray<String> printOf = new android.util.SparseArray<>(), nameOf = new android.util.SparseArray<>();
+    private final android.util.SparseArray<String> printOf = new android.util.SparseArray<>(), nameOf = new android.util.SparseArray<>(), showOf = new android.util.SparseArray<>();
     private int lastPad = Integer.MIN_VALUE;
     private int sysInt(String k) { try { return android.provider.Settings.System.getInt(getContentResolver(), k, -1); } catch (Exception e) { return -1; } }
     private void sortPad(int id) {
@@ -122,6 +122,11 @@ public class MainActivity extends Activity {
             else if (mm.contains("mangmi")) { print = "right"; letter = v == 0x4001 || n.startsWith("AIR"); }                     // Mangmi (AIR Y measured 12-19 with getevent: printed A B X Y send BTN_SOUTH EAST NORTH WEST from "AIR X Controller" 4001:0428 = BY LETTER, A printed on the right; its "Xbox Wireless Controller" 2020:0112 twin takes the Retroid branch above, by position)
             else if (mm.contains("logitech") || mm.contains("razer")) print = "bottom";                                          // G Cloud, Edge
         }
+        /* (Build 83, Zac 12-29: "it says Air X controller, but I'm on the Air Y handheld") a handheld's own controls go by the handheld's name: the AIR Y's call themselves "AIR X Controller", the Nova's "Xbox Wireless Controller" */
+        boolean own = d != null && isHandheld() && (n.startsWith("AIR") || d.getVendorId() == 0x2022 || d.getVendorId() == 0x2020 || d.getVendorId() == 0x484b || android.os.Build.VERSION.SDK_INT >= 29 && !d.isExternal());
+        String mk = android.os.Build.MANUFACTURER == null ? "" : d != null && d.getVendorId() == 0x484b ? "Anbernic" : android.os.Build.MANUFACTURER.replace('_', ' ').trim(), md = android.os.Build.MODEL == null ? "" : android.os.Build.MODEL.replace('_', ' ').trim();
+        String show = !own || md.isEmpty() ? "" : mk.equalsIgnoreCase("moorechip") || md.toLowerCase(java.util.Locale.ROOT).startsWith(mk.toLowerCase(java.util.Locale.ROOT)) ? md : mk + " " + md;
+        showOf.put(id, show.replaceAll("[^A-Za-z0-9 ._:()-]", ""));
         byLetter.put(id, letter && print.equals("right")); printOf.put(id, print); nameOf.put(id, n.replaceAll("[^A-Za-z0-9 ._:()-]", ""));
         Log.i("ARPCADE", "pad " + n + " byLetter=" + letter + " print=" + print);
     }
@@ -343,6 +348,9 @@ public class MainActivity extends Activity {
     @Override public boolean dispatchKeyEvent(KeyEvent e) {
         if (volumeKey(e)) return true;
         int s = slot(e.getKeyCode());
+        /* (Build 83, Zac 12-29: "when I press the center Anbernic button, it does a start function, not a randomizer function") an Anbernic's centre button sends BACK from its
+           own controls (key 158): there it is the randomizer. A Back swipe, or B handed back by the system, comes from elsewhere and still opens the menu */
+        if (e.getKeyCode() == KeyEvent.KEYCODE_BACK && e.getScanCode() == 158 && (e.getFlags() & KeyEvent.FLAG_FALLBACK) == 0 && e.getDevice() != null && e.getDevice().getVendorId() == 0x484b) s = 16;
         if (s < 0) {
             /* a handheld's extra buttons (the KONKR Pocket BLOCK's AYA, 1, 2, = …): ARPCADE keeps them and does nothing with them, so no press
                ever throws the player out of the game. Each one is written to the game log the first time, so it can be given a job later. */
@@ -358,7 +366,7 @@ public class MainActivity extends Activity {
         if (e.getDevice() != null && !e.getDevice().isVirtual()) {   // (Build 62) a by-letter device is turned back into places; the game learns where this device prints A. (Build 77) Never a virtual device: a Back swipe was announced as the controller, and the layout changed until the next real press
             if (!sorted.get(dev, false)) sortPad(dev);
             if (s <= 3 && byLetter.get(dev, false)) s = new int[]{1, 0, 3, 2}[s];
-            if (dev != lastPad) { lastPad = dev; js("ARP.native.pad&&ARP.native.pad('" + printOf.get(dev, "") + "','" + nameOf.get(dev, "") + "')"); }
+            if (dev != lastPad) { lastPad = dev; js("ARP.native.pad&&ARP.native.pad('" + printOf.get(dev, "") + "','" + nameOf.get(dev, "") + "','" + showOf.get(dev, "") + "')"); }
         }
         int a = e.getAction();
         if (a == KeyEvent.ACTION_DOWN) js("ARP.native.button(" + s + ",true)");
@@ -389,6 +397,14 @@ public class MainActivity extends Activity {
 
     class Bridge {
         @JavascriptInterface public void quit() { runOnUiThread(() -> { HomeActivity.quitAt = android.os.SystemClock.uptimeMillis(); finishAndRemoveTask(); }); }
+        /* (Build 83) CHECK FOR UPDATES: hands the website's address to the device's own browser. The app makes no connection itself, and what follows the # stays in that browser */
+        @JavascriptInterface public boolean updates() { return Updates.ON; }
+        @JavascriptInterface public boolean getUpdate() {
+            if (!Updates.ON) return false;
+            try { String v = getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
+                startActivity(new android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("https://arpcade.github.io/#update=" + v)).addCategory(android.content.Intent.CATEGORY_BROWSABLE).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)); return true;
+            } catch (Exception e) { return false; }
+        }
         @JavascriptInterface public boolean owner() { return ownerOn(); }   // (Build 69) the owner's tools: only an owner build (build.sh with no word), which is always a test build with its connection
         @JavascriptInterface public void view(String v) { final boolean f = "full".equals(v); runOnUiThread(() -> { if (f != viewFull) { viewFull = f; orient(); } }); }   // (Build 65) THE HANDHELD or FULL SCREEN
         /* EXPORT: a file made in the game (an audio loop, a MIDI file) is written to Downloads/ARPCADE, where the Files app and any computer the device

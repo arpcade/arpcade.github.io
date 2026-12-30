@@ -3,7 +3,7 @@ const au=G.au,keep=JSON.stringify([S.octs,S.engine,S.slot,S.dir,S.dirSimple]),se
 /* the ARCADE row says what A does */
 page('ARCADE');let h=await H();if(h!=='▲▼ CHOOSE · A PLAY')bad.push('the ARCADE row reads "'+h+'"');page('SOUND');h=await H();if(h!=='▲▼ CHOOSE · A OPEN')bad.push('a page row reads "'+h+'"');
 /* PRESETS › FACTORY: Y and A say what they will do on THIS preset, X is told */
-page('SAVES',1);S.facSel=3;await fr(2);h=await H();if(!/Y HEAR/.test(h)||!/A (LOAD|SAVE)/.test(h)||!/X RECIPE/.test(h))bad.push('FACTORY reads "'+h+'" (want Y HEAR, A LOAD, X RECIPE)');
+page('SAVES',1);tap('down');S.facSel=3;await fr(2);h=await H();if(!/Y HEAR/.test(h)||!/A (LOAD|SAVE)/.test(h)||!/X RECIPE/.test(h))bad.push('FACTORY reads "'+h+'" (want Y HEAR, A LOAD, X RECIPE)');
 tap('y');await fr(3);h=await H();if(!S.playing)bad.push('Y did not play the preset');if(!/Y STOP/.test(h)||!/A KEEP/.test(h))bad.push('while the preset is heard FACTORY reads "'+h+'" (want Y STOP, A KEEP)');
 tap('down');await fr(2);h=await H();if(!/Y HEAR/.test(h)||!/A LOAD/.test(h))bad.push('on ANOTHER preset while one is heard FACTORY reads "'+h+'" (want Y HEAR, A LOAD)');
 tap('up');await fr(2);tap('y');await fr(3);if(S.playing)bad.push('Y STOP did not stop');h=await H();if(!/Y HEAR/.test(h))bad.push('stopped, FACTORY reads "'+h+'"');
@@ -13,7 +13,7 @@ S.octs=[0,null,null];page('RANGE','KEYBOARD 1');h=await H();if(/ Y /.test(' '+h)
 S.ctl=1;h=await H();if(!/Y ON/.test(h))bad.push('RANGE, a keyboard that is off, reads "'+h+'" (want Y ON)');tap('y');if(S.octs[1]===null)bad.push('Y ON did not switch it on');
 S.ctl=0;h=await H();if(!/Y OFF/.test(h))bad.push('RANGE, one of two keyboards, reads "'+h+'" (want Y OFF)');tap('y');if(S.octs[0]!==null)bad.push('Y OFF did not switch it off');S.octs=[0,null,null];
 /* CHANGES: the chord cards' own line, and Y HEAR told on the boxes */
-page('CHORDS','EDIT');h=await H();if(h!==(S.slots.length>1?'◀▶ CHORD · A EDIT · X BARS · Y HEAR · ▲▼ MOVE':'◀▶ CHORD · A EDIT · Y HEAR · ▲▼ MOVE'))bad.push('the chord cards read "'+h+'"');   /* (Build 74) X BARS: straight to the bars of the chord you are on, when there is more than one */page('CHORDS','KEY');h=await H();if(!/Y HEAR/.test(h)||!/A EDIT/.test(h))/* (Build 80: the shoulders walk left and right on every page, so the line no longer names them) */bad.push('CHANGES › KEY reads "'+h+'"');
+page('CHORDS','EDIT');h=await H();if(h!=='◀▶ CHORD · A EDIT · Y HEAR · ▲▼ MOVE')bad.push('the chord cards read "'+h+'"');   /* (Build 83) no X BARS: a chord's bars are set inside its own page */page('CHORDS','KEY');h=await H();if(!/Y HEAR/.test(h)||!/A EDIT/.test(h))/* (Build 80: the shoulders walk left and right on every page, so the line no longer names them) */bad.push('CHANGES › KEY reads "'+h+'"');
 /* ENGINE: ▶ SOUNDS is true on all three engines */
 for(const e of [0,1,2]){page('ENGINE','ENGINE');S.engine=e;h=await H();tap('right');if(/▶ SOUNDS/.test(h)&&G.ctls('ENGINE')[S.ctl].n!=='SOUND')bad.push('ENGINE '+(e+1)+' says ▶ SOUNDS and ▶ goes to '+G.ctls('ENGINE')[S.ctl].n)}
 /* on every page, from every box: Y does something only where the line tells it, and where the line tells it, it does */

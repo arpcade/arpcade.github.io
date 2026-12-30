@@ -103,7 +103,7 @@ body.phone .phfoot .ctlbtn,body.appmode .phfoot .ctlbtn{font-size:7.5px;padding:
 .phfoot .ctlbtn{margin:0;color:var(--ember);border-color:var(--ember);font-size:17px;padding:9px 18px 8px;letter-spacing:.22em;border-radius:99px}
 .phfoot .ctlbtn:hover{color:#fff;border-color:#fff}
 /* (Build 75, Zac 12-24: "Downloads button on the GitHub screen ... click to open a menu of download options") beside CONTROLS, the same pill; never inside the apps */
-.phbtns{display:flex;gap:12px;justify-content:center}body.phone .phbtns,body.appmode .phbtns{gap:7px}body.inapp #dl-open{display:none}
+.phbtns{display:flex;gap:12px;justify-content:center}body.phone .phbtns,body.appmode .phbtns{gap:7px}body.inapp #dl-open{display:none}.dlup{margin:14px 0 4px;color:#fff}
 .dlgo{margin:4px 0 10px 156px;display:flex;flex-wrap:wrap;gap:8px}.dlgo .ctlbtn{margin:0;color:var(--ember);border-color:var(--ember)}.dlgo .ctlbtn:hover{color:#fff;border-color:#fff}
 /* SUPPORT (Zac 12-24): each row = a hairline key with its mark, the app's name in orange, the handle in white, a copy icon at the end.
    On a phone a tap opens the app itself on his page; on a computer a click opens the QR code to scan. Coins open their QR and address everywhere. */
@@ -389,14 +389,17 @@ body.phone,body.appmode{touch-action:none}
   <pre id="log-text"></pre>
  </div>
 </section>
-<!-- (Build 75) DOWNLOADS: one sheet like CONTROLS, every way to get ARPCADE (the words: OK by Zac 12-24). The APK is the newest GitHub release's: scripts/lockin.sh attaches it at every LOCK IN -->
+<!-- (Build 75) DOWNLOADS: one sheet like CONTROLS, every way to get ARPCADE (the words: OK by Zac 12-24). The APK and the Linux app are the newest GitHub release's: scripts/lockin.sh attaches both at every LOCK IN -->
 <section class="help" id="dl" aria-label="Downloads" hidden>
  <div class="sheet">
   <div class="shead"><button class="title" id="dl-title" type="button" aria-label="Close downloads">DOWNLOADS</button><button class="close" id="dl-close" type="button" aria-label="Close downloads">✕</button></div>
+  <p class="dlup" id="dl-up" role="status" hidden></p>
   <div class="grp"><h2>Get ARPCADE</h2>
     <div class="row"><span class="keys"><kbd class="w o">ANDROID</kbd></span><span>Phones and Android handhelds: Nova, Mangmi, Anbernic, Retroid</span></div>
     <p class="dlgo"><a class="ctlbtn" id="dl-apk" href="https://github.com/arpcade/arpcade.github.io/releases/latest/download/ARPCADE.apk">DOWNLOAD THE APK</a></p>
-    <div class="row"><span class="keys"><kbd class="w">MAC · PC · LINUX</kbd></span><span>The desktop app, Steam Deck too. Coming soon</span></div>
+    <div class="row"><span class="keys"><kbd class="w o">LINUX</kbd></span><span>Steam Deck and Linux PCs, 64-bit Intel or AMD. Allow it to run as a program, then open it. On a Steam Deck: Desktop Mode first, then add it to Steam as a non-Steam game</span></div>
+    <p class="dlgo"><a class="ctlbtn" id="dl-linux" href="https://github.com/arpcade/arpcade.github.io/releases/latest/download/ARPCADE.AppImage">DOWNLOAD FOR LINUX</a></p>
+    <div class="row"><span class="keys"><kbd class="w">MAC · PC</kbd></span><span>The desktop app. Coming soon</span></div>
     <div class="row"><span class="keys"><kbd class="w">IPHONE · IPAD</kbd></span><span>On the App Store. Coming soon</span></div>
     <div class="row"><span class="keys"><kbd class="w">BROWSER</kbd></span><span>Right here, nothing to install. To keep it like an app: Chrome or Edge, Install ARPCADE. Safari, Add to Home Screen</span></div>
   </div>
@@ -468,6 +471,11 @@ if(!window.ARP||!ARP.game){var cant=document.getElementById('cant');if(/[?&](nat
   if (/[?&](native|ios)(&|=|$)/.test(location.search)) document.body.classList.add('inapp');
   document.getElementById('dl-open').addEventListener('click', dopen); for (const id of ['dl-close', 'dl-title']) document.getElementById(id).addEventListener('click', dclose);
   dl.addEventListener('click', e => { if (e.target === dl) dclose() });
+  /* (Build 83) an app's CHECK FOR UPDATES lands here with its own build number after the # (which a browser never sends anywhere): the sheet opens and says which build is the newest */
+  const dup = () => { const m = /^#update=(\d{1,5})$/.exec(location.hash); if (!m || document.body.classList.contains('inapp')) return; const have = +m[1], el = document.getElementById('dl-up');
+    const say = now => { el.hidden = false; el.textContent = el.dataset.text = have >= now ? 'You have the newest: Build ' + have : 'Build ' + now + ' is out. You have Build ' + have + '. Your saves stay'; if (window.ARP && ARP.retro) ARP.retro.letter(el) };
+    dopen(); fetch('sw.js', {cache: 'no-store'}).then(r => r.text()).then(t => say(+/arpcade-(\d+)/.exec(t)[1])).catch(() => {}) };
+  dup(); addEventListener('hashchange', dup);
   /* SUPPORT: on a phone the app rows are plain links, so the app opens; with a mouse (and for the coins everywhere) a click opens the QR code, one at a time */
   const gives = [...document.querySelectorAll('.gvm')], qrOf = b => document.getElementById(b.getAttribute('aria-controls'));
   for (const b of gives) b.addEventListener('click', e => { if (b.href && matchMedia('(pointer:coarse)').matches) return; e.preventDefault(); const on = b.getAttribute('aria-expanded') !== 'true'; for (const q of gives) { const o = on && q === b; q.setAttribute('aria-expanded', o); qrOf(q).hidden = !o } if (on) qrOf(b).scrollIntoView({block: 'nearest'}) });

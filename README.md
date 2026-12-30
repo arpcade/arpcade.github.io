@@ -15,7 +15,7 @@ Three engines (BASS, PADS, LEAD) with 39, 39 and 48 sounds, 126 in all, played b
 - `tests/` — logic tests: `node tests/theory_test.js`, `arp_test.js`, `glyphs_test.js`, `scenes_test.js`, `progressions_test.js`, `comment_lint.js`; `drive.mjs` drives headless Chrome through the gate plans (`regress.json`, `phone_gate.json`, `layout_gate.json`, `launch_noskip.json`, `monkey.json`, `fx_audit.json`, `quality_gate.json`)
 - `tests/regress.json` — the behaviour gate (sound, sequencer, inputs, saved settings): `node tests/drive.mjs "file://$PWD/index.html?skipintro" /tmp/gate 600 1000 tests/regress.json` must print only `ok` lines
 - `scripts/publish.sh` — release: runs every gate (the logic tests, then behaviour, owner, phone, layout, text, launch, monkey, audit, sound audit, quality, levels), then pushes. `scripts/publish.sh --check` runs the gates only. Bump the version first (below).
-- `scripts/lockin.sh` — a whole release: publish, tag, the public APK on the GitHub release (the page's DOWNLOAD THE APK), snapshot, then the test devices. Which devices, which signing team and where the snapshots go are read from `scripts/local.env`, which is never committed.
+- `scripts/lockin.sh` — a whole release: publish, tag, the public APK and Linux app on the GitHub release (the page's two download buttons), snapshot, then the test devices. Which devices, which signing team and where the snapshots go are read from `scripts/local.env`, which is never committed.
 - `scripts/artifact_stage.py` — stages a copy of the page for a hosted preview
 
 © 2026 Bazooka Zac. All rights reserved.
@@ -29,8 +29,13 @@ Android's `versionCode` goes with it: the build × 1000, and it may only ever go
 and reads the handheld's buttons and sticks directly. Install with `adb install -r android/out/ARPCADE-<version>.apk`.
 - `./build.sh plain` makes a test build (`ARPCADE-<version>-plain.apk`): it can be inspected over USB, and it has the internet permission so that it can look for a newer release on the website.
 - `./build.sh` with no word makes the owner's build: a test build with his own tools and, where his machine has one, his private pack of saves (never in this repository). It is not for handing out.
-- `./build.sh store` makes a store build (`ARPCADE-<version>-store.apk`): no internet permission at all, inspection off. It is the public download: `scripts/lockin.sh` attaches it to the GitHub release as `ARPCADE.apk`, signed with the same key as every other build, because a device only takes an update signed with the key it was installed with. Google Play needs an App Bundle (.aab), which this script does not make yet.
+- `./build.sh web` makes the public download: a store build with CHECK FOR UPDATES on its ABOUT page, which opens the website in the device's browser.
+- `./build.sh store` makes a store build (`ARPCADE-<version>-store.apk`): no internet permission at all, inspection off. It is for app stores. `scripts/lockin.sh` attaches the `web` build to the GitHub release as `ARPCADE.apk`, signed with the same key as every other build, because a device only takes an update signed with the key it was installed with. Google Play needs an App Bundle (.aab), which this script does not make yet.
 - Any other word is refused.
+
+## Linux and Steam Deck
+`linux/build.sh` packs the same game into one file for Linux PCs and the Steam Deck (`linux/out/ARPCADE-<version>.AppImage`, 64-bit Intel and AMD): full screen, controller or keyboard, no connection at all. F11 or `--windowed` gives a window. An EXPORT goes to Downloads/ARPCADE.
+The three kinds are Android's: no word is the owner's build, `plain` a test build, `web` the public download (with CHECK FOR UPDATES), `store` the one for Steam, which also leaves the folder Steam takes in `linux/out/steam` (`linux/steam/upload.sh` sends it).
 
 ## iPhone and iPad
 `ios/Arpcade.xcodeproj` wraps the same game files in a small native app (controller support, plays with the ring switch off, no internet needed).

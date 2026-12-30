@@ -21,7 +21,8 @@ const holds = (text, M) => { const t = flat(text); if (M.id.length >= 6 && t.inc
 const tracked = root => spawnSync('git', ['ls-files', '-z', '--cached', '--others', '--exclude-standard'], {cwd: root, encoding: 'utf8', maxBuffer: 1 << 26}).stdout.split('\0').filter(Boolean);
 const inTree = (root, M) => tracked(root).map(f => { let why = ''; try { why = holds(fs.readFileSync(path.join(root, f), 'latin1'), M) } catch (e) { } return why ? f + ' (' + why + ')' : '' }).filter(Boolean);
 // an APK: no file named pack.js in it, and nothing of the pack in anything it holds (unzip -p hands every file over, unpacked)
-const inApk = (apk, M) => { const ls = spawnSync('unzip', ['-Z1', apk], {encoding: 'utf8', maxBuffer: 1 << 26}), all = spawnSync('unzip', ['-p', apk], {encoding: 'latin1', maxBuffer: 1 << 28});
+const inApk = (apk, M) => { if (/\.asar$/.test(apk)) { const t = fs.readFileSync(apk, 'latin1'); return /"pack\.js":/.test(t) ? 'a file named pack.js' : holds(t, M) }   // (Build 83) the Linux app's files, one after another in one plain file
+  const ls = spawnSync('unzip', ['-Z1', apk], {encoding: 'utf8', maxBuffer: 1 << 26}), all = spawnSync('unzip', ['-p', apk], {encoding: 'latin1', maxBuffer: 1 << 28});
   if (ls.status !== 0 || all.status !== 0) return 'it could not be read';
   return ls.stdout.split('\n').some(f => /(^|\/)pack\.js$/.test(f)) ? 'a file named pack.js' : holds(all.stdout, M) };
 
@@ -39,7 +40,8 @@ const inApk = (apk, M) => { const ls = spawnSync('unzip', ['-Z1', apk], {encodin
 
 /* the real pack against this repo */
 const apks = process.argv.slice(2), out = path.join(ROOT, 'android', 'out');
-if (fs.existsSync(out)) for (const f of fs.readdirSync(out).sort()) if (/-(store|plain)\.apk$/.test(f)) apks.push(path.join(out, f));
+if (fs.existsSync(out)) for (const f of fs.readdirSync(out).sort()) if (/-(store|plain|web)\.apk$/.test(f)) apks.push(path.join(out, f));
+{ const a = path.join(ROOT, 'linux', 'out', 'steam', 'resources', 'app.asar'); if (fs.existsSync(a) && !apks.includes(a) && !apks.some(x => path.resolve(x) === a)) apks.push(a) }
 if (!fs.existsSync(PACK)) console.log('ok no private pack on this machine (' + (process.env.ARP_PACK ? 'ARP_PACK' : '~/Documents/Arpcade-private/pack.js') + '): nothing to compare' + (apks.length ? ', ' + apks.length + ' APK not read' : ''));
 else { let M = null; try { M = marks(fs.readFileSync(PACK, 'utf8')) } catch (e) { say(false, '', 'the private pack could not be read, so nothing can be compared with it: ' + String(e.message || e).slice(0, 120)) }
   if (M) { const hit = inTree(ROOT, M), n = tracked(ROOT).length;

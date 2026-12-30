@@ -1,13 +1,11 @@
 (async()=>{const G=ARP.game,S=G.S,bad=[],fr=()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))),tap=k=>{G.press(k);G.release(k)};
-if(S.screen==='boot')G.enterPlay();const was=S.screen==='chords'||S.screen==='lib'?'play':S.screen,slot=S.slot,cur=S.cursor;
-S.screen='chords';S.cursor=60;await fr();const h=ARP.hints().map(x=>x.s),all=h.join(' // ');
-if(!/◀▶ KEY\b/.test(all))bad.push('◀▶ (the cursor) is not named');if(!/▲▼ TRANSPOSE\b/.test(all))bad.push('▲▼ is not named TRANSPOSE');
-if(/▲▼ KEY\b/.test(all))bad.push('▲▼ is still called KEY');if(!/LB RB CHORD\b/.test(all))bad.push('LB RB (previous / next chord) are not named');
-for(const s of h){if(s.length*6-1>304)bad.push('a line is wider than the screen: '+s);for(const ch of s)if(!ARP.gfx.GLYPH[ch])bad.push('no glyph for "'+ch+'"')}
-/* the words must be true: ◀▶ moves the cursor a key, ▲▼ moves the whole chord a semitone, RB / LB step the chord */
-const n0=S.slots[S.slot].slice();tap('right');if(S.cursor!==61)bad.push('▶ did not move the cursor a key');tap('left');
-tap('up');const n1=S.slots[S.slot].slice();if(!(n1.length===n0.length&&n1.every((m,i)=>m===n0[i]+1)))bad.push('▲ did not move the whole chord up a semitone');tap('down');
-if(S.slots[S.slot].some((m,i)=>m!==n0[i]))bad.push('▼ did not bring the chord back');
-if(S.slots.length>1){const s0=S.slot;tap('r');if(S.slot===s0)bad.push('RB did not step to the next chord');tap('l');if(S.slot!==s0)bad.push('LB did not step back')}
-S.slot=slot;S.cursor=cur;S.screen=was;await fr();
-return (bad.length?'FAIL '+bad.join('; '):'ok')+' chord editor: the two bottom lines name ◀▶ KEY, ▲▼ TRANSPOSE and LB RB CHORD, and each does what it says'})()
+if(S.screen==='boot')G.enterPlay();const was=S.screen==='chords'||S.screen==='lib'?'play':S.screen,slot=S.slot,cur=S.cursor,k0=JSON.stringify([S.slots,S.orders,S.cbars,S.auto]);
+S.slots=[[57,60,64],[53,57,60]];S.orders=[[],[]];S.cbars=[1,1];S.slot=0;S.screen='chords';S.cursor=60;
+/* (Build 83) one line, for the row you are on: its words are true on every row, it fits, and every letter can be drawn */
+const line=async()=>{S.toastUntil=0;await fr();const h=ARP.hints();if(h.length!==1)bad.push('the editor has '+h.length+' lines');for(const q of h){if(q.cut)bad.push('cut: '+q.s);for(const ch of q.s)if(!ARP.gfx.GLYPH[ch])bad.push('no glyph for "'+ch+'"')}return h.map(q=>q.s).join(' // ')},want=(l,w)=>{if(!l.includes(w))bad.push('"'+l+'" does not say '+w)};
+S.edRow=1;want(await line(),'◀▶ KEY · A REMOVE');tap('right');if(S.cursor!==61)bad.push('▶ did not move the cursor a key');want(await line(),'A ADD');tap('a');if(S.slots[0].join()!=='57,60,61,64')bad.push('A did not add the note');want(await line(),'A REMOVE');tap('a');if(S.slots[0].join()!=='57,60,64')bad.push('A did not take the note off');
+tap('down');want(await line(),'◀▶ BARS');tap('right');if(S.cbars[0]!==2||S.cbars[1]!==1)bad.push('▶ did not give this chord, and only it, two bars ('+S.cbars+')');
+tap('down');S.edTool=0;want(await line(),'◀▶ TOOL · A OPEN');tap('right');want(await line(),'A HALF STEP DOWN');tap('a');if(S.slots[0].join()!=='56,59,63')bad.push('LOWER did not move the chord a half step down');tap('right');want(await line(),'A HALF STEP UP');tap('a');if(S.slots[0].join()!=='57,60,64')bad.push('HIGHER did not bring it back');tap('right');want(await line(),'A DELETE');tap('a');want(await line(),'A AGAIN TO DELETE');if(S.slots.length!==2)bad.push('one press deleted');tap('left');want(await line(),'A HALF STEP UP');
+tap('up');tap('up');tap('up');want(await line(),'◀▶ CHORD · A KEYBOARD');tap('right');if(S.slot!==1)bad.push('▶ did not go to the next chord');tap('right');want(await line(),'A ADD A CHORD');tap('a');if(S.slots.length!==3||S.slot!==2||S.cbars.length!==3)bad.push('A on + did not add a chord at the end');tap('a');if(S.edRow!==1)bad.push('A on a chord did not go to the keyboard');tap('l');if(S.slot!==1)bad.push('LB did not step back');tap('r');if(S.slot!==2)bad.push('RB did not step on');
+[S.slots,S.orders,S.cbars,S.auto]=JSON.parse(k0);S.slot=slot;S.cursor=cur;S.edRow=1;S.edTool=0;S.screen=was;await fr();
+return (bad.length?'FAIL '+bad.join('; '):'ok')+' chord editor (Build 83): its line names what ◀▶ and A do on the row you are on (the chords, the keyboard, the bars, the tools), and each does what it says'})()

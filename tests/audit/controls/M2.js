@@ -2,11 +2,11 @@
 const k0=JSON.stringify([S.slots,S.orders,S.slot]);S.slots=[[57,60,64],[53,57,60]];S.orders=[[],[]];S.slot=0;S.cfocus=null;page('CHORDS','EDIT');tap('a');await fr(3);
 const ww=280/15,wx=i=>20+i*ww+ww/2,now=()=>S.slots[S.slot].join('.');
 if(S.screen!=='chords')bad.push('the editor did not open');
-tapAt(wx(11),185);await fr(3);if(now()!=='57.60.64.67')bad.push('a tap on G4 (12th white key of C3–C5) gave '+now());
-tapAt(wx(11),185);await fr(3);if(now()!=='57.60.64')bad.push('the SAME spot again did not take G4 off: '+now()+' (the keyboard moved under the finger)');
-tapAt(wx(13),185,'mouse');await fr(3);tapAt(wx(13),185,'mouse');await fr(3);if(now()!=='57.60.64')bad.push('B4 on, B4 off with the mouse left '+now());
-tapAt(wx(0),185);await fr(3);tapAt(wx(0),185);await fr(3);if(now()!=='57.60.64')bad.push('C3 on, C3 off left '+now());
-/* the d-pad still carries the view along: cursor to A#4, the view becomes C4–C6, so the first white key is C4 */
-S.cursor=67;await fr(2);for(let i=0;i<3;i++)tap('right');await fr(3);tapAt(wx(0),185);await fr(2);if(S.cursor!==60)bad.push('after the d-pad took the cursor to A#4 the view did not follow (first white key = '+S.cursor+', want 60)');
+tapAt(wx(11),125);await fr(3);if(now()!=='57.60.64.67')bad.push('a tap on G4 (12th white key: the chord sits in the middle, so the view begins on C3) gave '+now());
+tapAt(wx(11),125);await fr(3);if(now()!=='57.60.64')bad.push('the SAME spot again did not take G4 off: '+now()+' (the keyboard moved under the finger)');
+tapAt(wx(13),125,'mouse');await fr(3);tapAt(wx(13),125,'mouse');await fr(3);if(now()!=='57.60.64')bad.push('B4 on, B4 off with the mouse left '+now());
+tapAt(wx(0),125);await fr(3);tapAt(wx(0),125);await fr(3);if(now()!=='57.60.64')bad.push('C3 on, C3 off left '+now());
+/* the d-pad carries the view along when it walks off its end: the cursor to C6, the last key there is, and the view ends on it, so its first white key is C4 */
+S.cursor=74;await fr(2);for(let i=0;i<10;i++)tap('right');await fr(3);tapAt(wx(0),125);await fr(2);if(S.cursor!==60)bad.push('after the d-pad took the cursor to C6 the view did not follow (first white key = '+S.cursor+', want 60)');
 S.screen='play';[S.slots,S.orders,S.slot]=JSON.parse(k0);
 return (bad.length?'FAIL '+bad.join('; '):'ok')+' THE CHORD EDITOR under a finger: the same spot is the same note (on, then off), at both ends of the keyboard; the view still follows the d-pad'})()

@@ -1,5 +1,5 @@
 (async()=>{const G=ARP.game,S=G.S,M=G.menu,bad=[],fr=n=>new Promise(r=>{let i=0;const f=()=>++i>=(n||2)?r():requestAnimationFrame(f);requestAnimationFrame(f)}),tap=k=>{G.press(k);G.release(k)};
-if(S.screen==='boot')G.enterPlay();const keep=G.capture(),sv=JSON.stringify(G.saves());S.pickList=null;S.recipe=false;S.editing=false;S.screen='menu';S.menuIdx=M.findIndex(m=>m.k==='SAVES');S.mlv=0;tap('a');S.bank=0;await fr(2);
+if(S.screen==='boot')G.enterPlay();const keep=G.capture(),sv=JSON.stringify(G.saves());S.pickList=null;S.recipe=false;S.editing=false;S.screen='menu';S.menuIdx=M.findIndex(m=>m.k==='SAVES');S.mlv=0;tap('a');tap('down');S.bank=0;await fr(2);
 /* naming a preset (22 places), the cursor on the last place */
 const ch=Array(22).fill(' ');S.naming={slot:98,ch,pos:21,was:'',ch0:ch.join('')};await fr(2);
 /* (Build 77) ◀ held: its repeats move the place, as held ▲▼ turn the letter; both stop at the ends */

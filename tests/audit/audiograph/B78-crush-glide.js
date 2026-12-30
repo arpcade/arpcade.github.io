@@ -7,7 +7,7 @@
   const file = async () => { let s = 7; Math.random = () => (s = (s * 16807) % 2147483647) / 2147483647; try { return await G.exportLoop() } finally { Math.random = R0 } };
   const apart = (a, b) => { let d = 0, q = 0; for (let c = 0; c < 2; c++) { const x = a.ch[c], y = b.ch[c], n = Math.min(x.length, y.length); for (let i = 0; i < n; i++) { d += (x[i] - y[i]) * (x[i] - y[i]); q += x[i] * x[i] + y[i] * y[i] } } return d ? 10 * Math.log10(2 * d / q) : -999 };
   const old = x => Math.round((16 - 13 * Math.pow(x, .55)) * 2) / 2, at = v => { au.setWet('crush', AU.fxToWet('crush', v)); return au.fx.crush.bits };
-  for (const v of [1, 3, 5, 9, 10]) { const b = at(v), o = old(AU.fxToWet('crush', v) / 100); if (b !== o) bad.push('BITCRUSH ' + v + ' is ' + b + ' bits where it was ' + o) }
+  au.setOld82(['drv']); /* (Build 83) in a song kept before; one made now is coarser from the first click */ for (const v of [1, 3, 5, 9, 10]) { const b = at(v), o = old(AU.fxToWet('crush', v) / 100); if (b !== o) bad.push('BITCRUSH ' + v + ' is ' + b + ' bits where it was ' + o) } au.setOld82([]);
   const R = {}; for (const v of [10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 40, 41, 70, 71, 98, 99, 100]) { at(v); R[v] = await file() }
   for (const [a, b] of [[10, 11], [11, 12], [12, 13], [13, 14], [14, 15], [15, 16], [16, 17], [17, 18], [18, 19], [19, 20], [40, 41], [70, 71], [98, 99], [99, 100]]) { const d = apart(R[a], R[b]); out.push(a + '>' + b + ' ' + d.toFixed(0)); if (!(d > -58)) bad.push('BITCRUSH ' + a + ' to ' + b + ' is not heard (' + d.toFixed(1) + ' dB)') }
   return (bad.length ? 'FAIL ' : 'ok ') + 'B78 BITCRUSH glides from 10 up, every value heard (dB a step: ' + out.join(' · ') + ')' + (bad.length ? ' — ' + bad.join(' · ') : '')

@@ -1,0 +1,7 @@
+/* (Build 83, Zac 12-29: "If I select menu and then select engine and then select base, pads, or lead, shouldn't it take me to the very first instrument once I select the engine category") A and ▶ on an engine both land on its top sound; what is loaded stays loaded until A */
+(async () => { const G = ARP.game, S = G.S, bad = [], tap = k => { G.press(k); G.release(k) }, fr = () => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))), cap = G.capture(), keep = [S.screen, S.menuIdx, S.mlv, S.ctl];
+  try { if (S.playing) tap('select'); const cs = G.ctls('ENGINE'), snd = cs.findIndex(c => c.n === 'SOUND');
+    for (const e of [0, 1, 2]) for (const k of ['a', 'right']) { S.screen = 'menu'; S.menuIdx = G.menu.findIndex(m => m.k === 'ENGINE'); S.mlv = 0; S.engine = e; S.sound[e] = 7; await fr(); tap('a'); await fr(); tap(k); await fr();
+      if (S.ctl !== snd || cs[snd].get() !== 0) bad.push('engine ' + e + ', ' + k + ': on row ' + cs[snd].get() + ', not the top sound'); if (S.sound[e] !== 7) bad.push('engine ' + e + ', ' + k + ' changed the loaded sound') }
+  } catch (e) { bad.push('threw ' + e) } finally { S.mlv = 0; await fr(); G.loadPatch(cap); [S.screen, S.menuIdx, S.mlv, S.ctl] = keep }
+  return (bad.length ? 'FAIL ' + bad.join('; ') : 'ok') + ' PICKING AN ENGINE LANDS ON ITS TOP SOUND, with A as with ▶, on BASS, PADS and LEAD, and the loaded sound stays' })()

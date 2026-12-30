@@ -1,0 +1,10 @@
+(async () => { const G = ARP.game, S = G.S, au = G.au, wait = ms => new Promise(r => setTimeout(r, ms)); const N = navigator.userActivation, d0 = Object.getOwnPropertyDescriptor(Navigator.prototype, 'userActivation'); try { const bad = [];
+  /* (Build 83, Mangmi 12-29 14:17) Android's sound service crashed as the app came back: the sound system stood suspended, PLAY was pressed four times in silence and nothing built a new one. A sound system that cannot
+     wake is put in its place here; within a few seconds of playing there must be a new one that runs. Stopped, nothing is built */
+  if (S.screen === 'boot') G.enterPlay(); Object.defineProperty(navigator, 'userActivation', {value: {hasBeenActive: true, isActive: true}, configurable: true});
+  if (S.playing) { G.press('select'); G.release('select') } const kill = async ac => { const r = ac.resume; await ac.suspend(); ac.resume = () => new Promise(() => {}); return ac };
+  const one = await kill(au.ac); await wait(3200); if (au.ac !== one) bad.push('a new sound system was built with nothing playing');
+  delete one.resume; await one.resume(); G.press('select'); G.release('select'); await wait(300); const dead = await kill(au.ac), t0 = performance.now(); while (au.ac === dead && performance.now() - t0 < 6000) await wait(100); const ms = Math.round(performance.now() - t0); await wait(700);
+  if (au.ac === dead) bad.push('six seconds of playing in silence and no new sound system'); else if (au.ac.state !== 'running') bad.push('the new one is ' + au.ac.state); else { const c = au.ac.currentTime; await wait(300); if (!(au.ac.currentTime > c)) bad.push('its clock stands still') } if (!S.playing) bad.push('the music stopped');
+  if (S.playing) { G.press('select'); G.release('select') } return (bad.length ? 'FAIL ' : 'ok ') + 'B83 sound that stays stopped is built afresh (after ' + ms + ' ms)' + (bad.length ? ' — ' + bad.join(' · ') : '')
+} catch (e) { return 'FAIL B83 sound-stays-stopped threw: ' + String(e && e.stack || e).slice(0, 300) } finally { delete navigator.userActivation } })()

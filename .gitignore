@@ -10,3 +10,6 @@ scripts/local.env
 .artifact/
 # the owner's private pack of saves never enters this repo (Build 76)
 js/pack.js
+# the Linux app as built (linux/build.sh)
+linux/build/
+linux/out/

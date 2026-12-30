@@ -3,15 +3,15 @@
      designed at one end of the dial step in halves across the half that is heard. A half is kept wherever such a dial can stand on one: in a save read back (USER, your
      settings, the songs) and in a FACTORY or TEST edit read back from storage or the shared copy. On every other dial a number stays whole: a damaged TONE 5.5 is still
      refused (M5) and a save's TONE 5.5 reads as a whole number */
-  const find = (e, nm) => [...ARP.slots.list[e].keys()].find(s => ARP.slots.name(e, s) === nm), pb = find(0, 'PICKED BASS'), mp = find(1, 'MUTED PIANO'), dm = find(0, 'DARK MATTER');
+  const find = (e, nm) => [...ARP.slots.list[e].keys()].find(s => ARP.slots.name(e, s) === nm), pb = find(0, 'PICKED BASS'), mp = find(1, 'MUTED PIANO'), dm = find(1, 'NIGHT WATER');
   if (pb === undefined || mp === undefined || dm === undefined) return 'FAIL set-up: a sound is missing';
   const i = F.findIndex(f => f.eng === 0), f = i >= 0 ? F[i] : null, was = J(f), k0 = f && ARP.factoryEdits()[f.name];
   try {
     /* a save read back */
-    const p = JSON.parse(J(keep)); p.shape[0][pb] = [5.5, 5, 6.5, 5, 5, 5, 7.5]; p.shape[1][mp] = [5, 5, 5, 5, 5, 3.5, 5]; p.shape[0][dm] = [5, 5, 5.5, 5, 5, 5, 5.5]; G.loadPatch(p);
+    const p = JSON.parse(J(keep)); p.shape[0][pb] = [5.5, 5, 6.5, 5, 5, 5, 7.5]; p.shape[1][mp] = [5, 5, 5, 5, 5, 3.5, 5]; p.shape[1][dm] = [5, 5, 5.5, 5, 5, 5, 5.5]; G.loadPatch(p);
     if (J(S.shape[0][pb].slice(0, 7)) !== '[6,5,6.5,5,5,5,7.5]') bad.push('PICKED BASS read back as ' + J(S.shape[0][pb]) + ' (ATTACK 6.5 and WIDTH 7.5 kept, TONE a whole number)');
     if (S.shape[1][mp][5] !== 3.5) bad.push('MUTED PIANO SUSTAIN 3.5 read back as ' + S.shape[1][mp][5]);
-    if (!(S.shape[0][dm][2] % 1 === 0 && S.shape[0][dm][6] % 1 === 0)) bad.push('DARK MATTER (turns both ways) kept a half: ' + J(S.shape[0][dm]));
+    if (!(S.shape[1][dm][2] % 1 === 0 && S.shape[1][dm][6] % 1 === 0)) bad.push('NIGHT WATER (turns both ways) kept a half: ' + J(S.shape[1][dm]));
     G.loadPatch(keep);
     /* an edit read back */
     if (!f) bad.push('set-up: no FACTORY preset on BASS');

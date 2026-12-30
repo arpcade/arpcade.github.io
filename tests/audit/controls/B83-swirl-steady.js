@@ -1,0 +1,16 @@
+/* (Build 83, Zac 12-29 on the Steam Deck: "it's just bouncing everywhere like nuts") SWIRL stays with one controller when the Deck's own and Steam's copy are both in the list, a shaky stick comes out calm, a full push still
+   arrives fast, let go it goes home, and picking up another controller still takes over at once */
+(async()=>{const G=ARP.game,S=G.S,w=ms=>new Promise(r=>setTimeout(r,ms)),bad=[],rep=[],own=Object.getOwnPropertyDescriptor(navigator,'getGamepads');if(S.screen==='boot')G.enterPlay();const keep=G.capture();let pads=[];
+const mk=(id,index,mapping,ax)=>({id,index,connected:true,mapping,timestamp:1,axes:ax,buttons:Array.from({length:17},()=>({pressed:false,value:0}))}),set=(p,i,v)=>{p.buttons[i]={pressed:v,value:+v}};
+const watch=async(ms,f)=>{const seen=[],t0=performance.now();while(performance.now()-t0<ms){if(f)f((performance.now()-t0)/1000);await new Promise(r=>requestAnimationFrame(r));seen.push(S.swirlXY?S.swirlXY.slice():[0,0])}return seen},step=a=>Math.max(0,...a.slice(1).map((q,i)=>Math.hypot(q[0]-a[i][0],q[1]-a[i][1])));
+try{Object.defineProperty(navigator,'getGamepads',{configurable:true,value:()=>pads});S.screen='play';S.held=null;
+ const raw=mk('Steam Deck Controller (Vendor: 28de Product: 1205)',0,'',[0,0,-1,0,0,-1]),std=mk('Microsoft X-Box 360 pad 0 (STANDARD GAMEPAD Vendor: 28de Product: 11ff)',1,'standard',[0,0,0,0]);pads=[raw,std];
+ for(const p of pads)set(p,8,false);set(std,4,true);await w(80);set(std,4,false);await w(600);
+ const idle=await watch(400);if(idle.some(q=>q[0]||q[1]))bad.push('with nobody touching it SWIRL leans to '+idle[idle.length-1].map(v=>v.toFixed(2)));
+ const circ=await watch(1500,t=>{const a=t*3;std.axes[2]=.45*Math.cos(a);std.axes[3]=.45*Math.sin(a);raw.axes[3]=.45*Math.cos(a+.05);raw.axes[4]=.45*Math.sin(a+.05)}),j=step(circ.slice(10));rep.push('circle, two pads: largest step '+j.toFixed(2));if(!(j<.2))bad.push('a slow circle jumps '+j.toFixed(2)+' in a frame');
+ let q=1;const sh=await watch(900,()=>{q=-q;std.axes[2]=.6+.12*q;std.axes[3]=.12*q}),k=step(sh.slice(20));rep.push('shaky stick '+k.toFixed(3));if(!(k<.09))bad.push('a shaking stick shakes the dot '+k.toFixed(2));
+ std.axes[2]=std.axes[3]=0;await w(500);if(S.swirlXY)bad.push('let go, it did not go home');
+ std.axes[2]=1;const t0=performance.now();while((!S.swirlXY||S.swirlXY[0]<.85)&&performance.now()-t0<1500)await new Promise(r=>requestAnimationFrame(r));const ms=performance.now()-t0;rep.push('full push in '+Math.round(ms)+' ms');if(!(ms<220))bad.push('a full push took '+Math.round(ms)+' ms');std.axes[2]=0;await w(700);
+ const two=mk('DualSense Wireless Controller (STANDARD GAMEPAD Vendor: 054c Product: 0ce6)',2,'standard',[0,0,0,0]);pads=[raw,std,two];await w(100);two.axes[2]=.9;await w(400);if(!(S.swirlXY&&S.swirlXY[0]>.6))bad.push('another controller picked up did not take over')
+}catch(e){bad.push('threw '+String(e&&e.message||e))}finally{pads=[];await w(100);if(own)Object.defineProperty(navigator,'getGamepads',own);else delete navigator.getGamepads;G.loadPatch(keep);S.screen='play'}await w(100);
+return (bad.length?'FAIL '+bad.join('; '):'ok')+' B83 SWIRL holds steady with the Deck and its Steam copy both there ('+rep.join(' · ')+')'})()

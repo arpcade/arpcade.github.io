@@ -1,0 +1,3 @@
+(async()=>{try{const f=ARP.game.au.outLat,bad=[],t=(o,b,w,n)=>{const g=f.call(null,{outputLatency:o,baseLatency:b});if(Math.abs(g-w)>1e-6)bad.push(n+': '+g+', not '+w)};
+t(.544,.02,.045,'the RG 47G1 (544 ms reported on its own speaker)');t(.528,.003,.028,'its fastest route');t(.041,.02,.041,'a usual handheld');t(.3,.02,.3,'Bluetooth');t(.44,.02,.44,'slow Bluetooth');t(0,.02,.02,'no figure given');t(undefined,undefined,0,'nothing given');
+return (bad.length?'FAIL '+bad.join('; '):'ok')+' NO FALSE DELAY (Build 83): a delay no device has never holds the picture back; every believable one is used as given'}catch(e){return 'FAIL B83-no-false-delay the check itself broke: '+(e&&e.stack||e)}})()

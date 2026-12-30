@@ -2,7 +2,7 @@
 const key=k=>{dispatchEvent(new KeyboardEvent('keydown',{code:k,key:k,bubbles:true,cancelable:true}));dispatchEvent(new KeyboardEvent('keyup',{code:k,key:k,bubbles:true}))};
 page('DIRECTION',1);tap('x');if(!S.pickList)bad.push('X did not open the whole list');key('Backspace');if(S.pickList)bad.push('Backspace did not close THE WHOLE LIST');if(S.screen!=='menu'||S.mlv!==1)bad.push('Backspace in the whole list went further than the page');
 key('Backspace');if(S.mlv!==0||S.screen!=='menu')bad.push('Backspace on a page did not go back to the list');
-page('SAVES',1);tap('x');if(!S.recipe)bad.push('X did not open the recipe');key('Backspace');if(S.recipe)bad.push('Backspace did not close THE RECIPE');if(S.screen!=='menu'||S.mlv!==1)bad.push('Backspace in the recipe went further than the page');
+page('SAVES',1);tap('down');tap('x');if(!S.recipe)bad.push('X did not open the recipe');key('Backspace');if(S.recipe)bad.push('Backspace did not close THE RECIPE');if(S.screen!=='menu'||S.mlv!==1)bad.push('Backspace in the recipe went further than the page');
 key('KeyS');if(S.screen!=='play')bad.push('S (START) on a page did not go back to playing');key('KeyS');if(S.screen!=='menu')bad.push('S (START) while playing did not open the menu');key('KeyS');if(S.screen!=='play')bad.push('S (START) on the list did not go back to playing');
 page('DIRECTION',1);tap('x');key('KeyS');if(S.pickList||S.screen!=='play')bad.push('S (START) in THE WHOLE LIST did not go back to playing');
 return (bad.length?'FAIL '+bad.join('; '):'ok')+' S IS START (Build 79): it opens the menu and closes it from anywhere in it; BACKSPACE closes the whole list and the recipe (as B does), then the page'})()
