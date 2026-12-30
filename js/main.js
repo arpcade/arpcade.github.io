@@ -4477,7 +4477,7 @@ function pgSound(L) {   // (Build 62, the menu law · 06-Sound)
      settles to (SUSTAIN); PUNCH lifts the peak or eases it. A dot rides the curve with every note that plays. */
   const E = AU.shaped(e, slotB(e, sd), sh, (slotLab(e, sd) || {}).env), ex = PX + 102.5, ew = 90.75, ey = by, eh = bh, x0 = ex + 5, x1 = ex + ew - 5, base = ey + eh - 11, topY = ey + 11, pk = 1 + .18 * (sh[1] - 5) / 5, yOf = v => base - v / 1.18 * (base - topY);
   /* the note's real length on this pattern (TAIL below 5 shortens the note itself) · an attack longer than the note is fitted inside it and blooms late */
-  const gate0 = [.85, 2.6, .7][e] * stepSeconds(R.PATTERNS[S.pattern].grid) * R.GATES[S.gate], gate = AU.holdFor(gate0, sh, hz || 220), ea = Math.min(E.a, gate), aw = E.a > gate ? Math.min(1, (E.a / gate - 1) / 3) : 0;
+  const gate0 = [.85, 2.6, .7][e] * stepSeconds(R.PATTERNS[S.pattern].grid) * R.GATES[S.gate], gate = AU.holdFor(gate0, sh, hz || 220), ea = Math.min(AU.shortEnv(E, slotLab(e, sd), gate, sh).a, gate), aw = E.a > gate ? Math.min(1, (E.a / gate - 1) / 3) : 0;
   const wr = x => Math.pow(Math.max(.002, x), .45), ws = [wr(E.a), wr(E.d), wr(.25 * gate / gate0), wr(E.r)], wt = ws[0] + ws[1] + ws[2] + ws[3], W4 = ws.map(w => w / wt * (x1 - x0)), X = [x0, x0 + W4[0], x0 + W4[0] + W4[1], x0 + W4[0] + W4[1] + W4[2], x1];
   const dk = u => (Math.exp(-4 * u) - Math.exp(-4)) / (1 - Math.exp(-4)), lev = [u => pk * u * (1 - aw + aw * u * u), u => E.s + (pk - E.s) * dk(u), () => E.s, u => E.s * dk(u)];
   hi.frame(ex, ey, ew, eh, HD); dots(ex, ey, ew, eh); hi.uline(x0, base, x1, base, HD); hi.dash(x0, yOf(E.s), x1, yOf(E.s), MID, 255, 1, 2);

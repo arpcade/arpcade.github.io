@@ -1648,6 +1648,8 @@ const dialPos = (side, v) => side > 0 ? Math.max(0, 2 * (v - 5)) : side < 0 ? Ma
    stretches a note either (see the voice in synth.js): notes keep their place and their length whatever the dials say. */
 /* (Build 78, Zac 12-25: "all dials need to do something") at TAIL 0 the blip still follows GATE, as at TAIL 1 (a fifth of a power of the note's length), only shorter:
    it was the same blip whatever GATE asked for. A note of a quarter second keeps the blip it had; shorter notes a shorter one, longer a longer one, never longer than the note */
+/* (Build 85) a pad that swells into a held chord still has to speak on a short note: es = its attack and release on the shortest one, and the length (s) from which it is as designed */
+function shortEnv(E, LB, hold, sh) { const q = LB && LB.es; if (!q || hold >= q[2]) return E; const w = Math.pow(hold / q[2], 2), e = LB.env, mix = (a, b) => a / b + (1 - a / b) * w; E.a *= mix(q[0], e[0]); E.r *= Math.pow(mix(q[1], e[3]), Math.min(1, sh[3] / 5)) /* TAIL 0 still stops dead */; return E }
 function holdFor(dur, sh, f) { const tail = ((sh || DEF_SHAPE)[3] - 5) / 5; if (tail >= 0) return dur; const tiny = Math.max(.03, Math.min(.055, 2.5 / Math.max(20, f || 440))); if (tail <= -1) return Math.min(dur, tiny * Math.pow(dur / .25, .2)); return dur <= tiny ? dur : dur * Math.pow(tiny / dur, -tail) }
 /* per-sound loudness trim (dB), measured so every sound sits at the same level */
 const TRIM = [[-4.72, -0.67, -5.4, -9.3, -7.4, -2.4, 0, -0.8, -4.1, 0, 0, 0, 0], [5.0, -0.76, 2.66, 3.0, -3.6, 1.4, .8, -2.6, .8, 0, 0, 0, 0], [14, 3.35, 6.9, 16.0, -0.1, 7.8, .8, 3.8, 2.9, 0, 0, 0, 0]].map(r => r.map(db => Math.pow(10, db / 20)));   // 2.21 + 2.26: each new sound measured (offline render, RMS of the middle) to sit level with the engine's originals; the two subs 2 dB over, as low sine reads quieter than it measures
@@ -1669,7 +1671,7 @@ Audio.prototype.note = function (time, midi, vel, dur, eng, snd, o) {
   const bright = Math.pow(2, tone * 1.5), envAmt = 1 + punch * .5, fr = Math.max(0, Math.min(4, Math.round(sh[0] / 10 * 4)));
   const LB = this.synthOn && o.lab ? o.lab : null, since = LB && o.t0 !== undefined ? (o.bar ? (((time - o.t0) % o.bar) + o.bar) % o.bar : time - o.t0) : null;   // a SOUND LAB patch (2.45): its own envelope, level, width, glide
   const E = shaped(eng, snd, sh, LB && LB.env), lv = vel * (o.amp || 1) * (LB ? Math.pow(10, (LB.trim || 0) / 20) : TRIM[eng][snd]), f = 440 * Math.pow(2, (midi - 69) / 12) * (o.speed || this.tapeSpeed());
-  const hold = o.hold ? dur : holdFor(dur, sh, f);   // (a key that is being held down sounds for as long as it is held)
+  const hold = o.hold ? dur : holdFor(dur, sh, f); shortEnv(E, LB, hold, sh);   // (a key that is being held down sounds for as long as it is held)
   if (!o.under) { const H = this.nH || (this.nH = []); H.push([time, time + hold + 1.5 * E.r + .02]); if (H.length > (this.offline ? 16384 : 1024)) H.splice(0, 256) }   // (Build 72) when this note sounds: let go, until its release is 40 dB down (the voice's fall is E.r / 3 a step: js/synth.js) — so REPEAT never loops a rest (rptQuiet)
   if (this.synthOn && SYNTH_ENGINES.includes(eng)) {   // ── the synth engine plays it ──
     { const wd = this.wide && this.wide[eng], wv = LB ? LB.width || 0 : WIDTH[eng][snd]; if (wd && wd.at !== wv) { wd.at = wv; wd.gain.setTargetAtTime(wd.at, ac.currentTime, .08) } }
@@ -1896,6 +1898,6 @@ Audio.prototype.meter = function () {
   return {rms: Math.min(1, Math.sqrt(s / this.abuf.length) * 3.2), low: band(1, 8), mid: band(8, 60), high: band(60, 260), wave: this.abuf};
 };
 
-A.audio = { metalReady, METAL_B, takesReady, TAKES, EVO_MV, ENGINES, RACKS, CHAIN, SLICE, ETIME, SPD, Audio, PLUS, KINDS, KIND, HDIAL, HSIDE, canHold, heldAsk, evoAt: evoAt78, fxK, fxToWet, fxToDial, pkRung, tapeWob, RPT_EDGES, RPT_LAD, GATE_EDGES, ECHO_EDGES, OCT_EDGES, ENV, shaped, dialSide, dialPos, dialVal, holdFor, DEF_SHAPE, TRIM, PHONE_BASS, FXP_DEF, FXP_MAX, SLICE, smpWave, loopExtra: () => LOOP_EXTRA };
+A.audio = { metalReady, METAL_B, takesReady, TAKES, EVO_MV, ENGINES, RACKS, CHAIN, SLICE, ETIME, SPD, Audio, PLUS, KINDS, KIND, HDIAL, HSIDE, canHold, heldAsk, evoAt: evoAt78, fxK, fxToWet, fxToDial, pkRung, tapeWob, RPT_EDGES, RPT_LAD, GATE_EDGES, ECHO_EDGES, OCT_EDGES, ENV, shaped, dialSide, dialPos, dialVal, holdFor, shortEnv, DEF_SHAPE, TRIM, PHONE_BASS, FXP_DEF, FXP_MAX, SLICE, smpWave, loopExtra: () => LOOP_EXTRA };
 A.audio.bfxHome = bfxHome; A.audio.bfxVol = bfxVol; A.audio.foldOld = foldOld; A.audio.foldNew = foldNew;   // (Build 78) WAVEFOLD's old curve inside the new (js/main.js, foldSettle; the worlds)
 })(typeof window !== 'undefined' ? (window.ARP = window.ARP || {}) : (globalThis.ARP = globalThis.ARP || {}));
