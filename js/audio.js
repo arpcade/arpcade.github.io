@@ -856,14 +856,22 @@ Audio.prototype.drumLean = function (v) { const k = this.dfx && this.dfx[0] || 0
 Audio.prototype.handWay = function () { const D = this.dk, ac = this.ac; if (D.hand) return D.hand; const h = D.hand = ac.createGain(); let at = h; D.hf = {};
   for (const n of ['sub', 'deep', 'silk', 'lp', 'hp']) { const f = D.hf[n] = ac.createBiquadFilter(), o = D[n]; f.type = o.type; f.Q.value = o.Q.value; f.gain.value = o.gain.value; f.frequency.value = o.frequency.value; at.connect(f); at = f }
   at.connect(D.cSum); return h };
-Audio.prototype.drumHand = function (kind, vel, time) { if (!this.ac || !this.drumBus || this.drumsMuted) return null; const L = [], lag = this.handLag(); this.dTap = L; this.dExact = true; this.dNow = time === undefined && !lag; try { this.drum(time === undefined ? this.ac.currentTime + lag : time, kind, vel) } finally { this.dTap = null; this.dExact = this.dNow = false } return L };
+Audio.prototype.drumHand = function (kind, vel, time, kit) { if (!this.ac || !this.drumBus || this.drumsMuted) return null; const L = [], lag = this.handLag(); this.dTap = L; this.dExact = true; this.dNow = time === undefined && !lag; try { this.drum(time === undefined ? this.ac.currentTime + lag : time, kind, vel, 0, false, kit) } finally { this.dTap = null; this.dExact = this.dNow = false } return L };
 Audio.prototype.drumUn = function (L) { if (!this.ac || !L) return; const now = this.ac.currentTime; for (const [t, p] of L) if (t > now) { try { p.cancelScheduledValues(now); p.setValueAtTime(0, now) } catch (e) {} } };
-Audio.prototype.drum = function (time, kind, vel, len, soft) { const ac = this.ac; if (!ac || !this.drumBus || this.drumsMuted) return;
+Audio.prototype.drum = function (time, kind, vel, len, soft, kit, no, lg) { const ac = this.ac; if (!ac || !this.drumBus || this.drumsMuted) return;
   { const D = this.dk; if (D.lazy) { D.lazy = false; D.cut[D.cut.length - 1].connect(D.vol); if (D.gone) { D.gone = false; for (const n of [D.vol, D.vRet, D.eRet]) n.connect(D.mix) } } D.lastT = Math.max(D.lastT || 0, time); if (D.room) this.unpark(D.room); if (!D.tm && !this.offline) D.tm = setTimeout(() => this.drumsRest(D), 20000) } let v = (vel == null ? 1 : vel) * DRUM_LEVEL; const noise = this.noise, bus = this.dNow ? this.handWay() : this.drumBus, lag = this.dNow ? 0 : this.dLag || 0; time = Math.max(0, time - lag);   // (Build 67 audit) struck early by the drum bus's own wait (see LAG), so the hit is heard on the grid; its dice below are still thrown from the grid's time   // (Build 68) the drums' chain joins the mix with the first hit; their room comes back with any hit (see park)
   /* ORGANIC (2.25, Zac 12-15: "way cooler more organic sounds on all the drums ... DNTEL and THE KOUNT inspired"): no two hits are the same — each
      one is a little louder or softer, a hair higher or lower, a few thousandths early or late (the kick stays on the grid) */
+  const tm0 = time;   // (Build 87) where the hit was asked for, before the dice
   const hz = k => { const q = Math.sin(((time + lag) * 1000 + kind * 17.3 + k * 91.7) * 12.9898) * 43758.5453; return q - Math.floor(q) };
   const dT = this.dTune || 1, pf = (1 + (hz(2) - .5) * .035) * this.tapeSpeed() * dT; /* (Build 66) dT: the drums' TUNE */ v *= .88 + .24 * hz(1); if (kind !== 0 && kind !== 7 && !this.dExact) time = Math.max(ac.currentTime, time + (hz(3) - .5) * .005);
+  /* (Build 87) a hit on a real kit: the take its strength asks for, the two or three of a kind in turn (no: the step it stands on, so a phrase is played the same each time round) */
+  const rk = kit && kitReady(kit) && KITB[kit][KV[kind]];
+  if (rk) { const a = vel == null ? 1 : vel, ids = (rk.q.find(q => a >= q[0]) || rk.q[rk.q.length - 1])[1], N = no === undefined ? Math.floor(hz(5) * 97) : no, g = ac.createGain(), src = ac.createBufferSource(), p = g.gain, at = no === undefined ? time : Math.max(ac.currentTime, tm0);
+    this.dReg(p, at); p.value = 0; p.setValueAtTime(a * KIT_G * (lg || 1) * (.96 + .08 * hz(1)), at); src.buffer = rk.b[ids[(N * 7 + (N >> 2)) % ids.length]]; src.playbackRate.value = dT * this.tapeSpeed() * (.995 + .01 * hz(2)); src.connect(g); g.connect(bus); src.start(at);
+    if (kind === 3) this.ohat = {t: at, gs: [p]}; else if (kind === 2 && this.ohat && at > this.ohat.t + .001) { for (const q of this.ohat.gs) { if (q.cancelAndHoldAtTime) q.cancelAndHoldAtTime(at); else q.cancelScheduledValues(at); q.setTargetAtTime(0, at, .012) } this.ohat = null }
+    return }
+  if (kind === 13) kind = 1; else if (kind === 14) { kind = 2; v *= .5 } else if (kind === 15) kind = 5;   // the kit not in yet: the ghost, the shaker and the cross-stick on the drawn one
   const name = KIT_OF(kind, soft);
   if (name) {   // the measured kit
     const lv0 = v * KIT_GAIN[name], air = .94 + .12 * hz(4), long = soft && kind === 3 ? 2.6 : 1;   // the soft open hat: the shaker held longer
@@ -904,6 +912,20 @@ Audio.prototype.drum = function (time, kind, vel, len, soft) { const ac = this.a
     f.frequency.setValueAtTime(400, time); f.frequency.exponentialRampToValueAtTime(7000, time + L); this.dReg(g.gain, time); g.gain.setValueAtTime(0, time); g.gain.linearRampToValueAtTime(v * .35, time + L * .97); g.gain.linearRampToValueAtTime(0, time + L);
     nz.connect(f); f.connect(g); g.connect(out); nz.start(time); nz.stop(time + L + .02) }
 };
+/* THE REAL KITS (Build 87, Zac 12-30: "all really bad and really basic ... find open source stuff ... no compromise"): each beat has its own kit, recorded drums cut and mixed for it (js/drums.js names the takes,
+   js/kits.js holds the sound and loads beside the game). Unpacked a few milliseconds at a time when its beat is first wanted; until then a beat plays on the drawn kit above. A hit is one source and one level:
+   less work than the layers it replaces. How hard it is struck picks the take, so a soft hit is a softer drum and not a quiet loud one */
+const KITB = {}, KITJ = {}, KV = {0: 'k', 1: 's', 2: 'h', 3: 'o', 4: 'y', 7: 'k', 8: 'u', 9: 'v', 10: 'j', 12: 'c', 13: 'g', 14: 'x', 15: 'i'}, KIT_G = 1;
+const kitReady = name => !!(KITB[name] && KITB[name].done);
+function kitStep(name, ms) { const I = A.KITS && A.KITS[name], src = A.KIT_SRC && A.KIT_SRC[name]; if (!I || !src) return false; if (kitReady(name)) return true; const t = performance.now();
+  let J = KITJ[name]; if (!J) { const n = Math.floor((src.length * 3 / 4 - (src.endsWith('==') ? 2 : src.endsWith('=') ? 1 : 0)) / 65); J = KITJ[name] = {S: {b: src}, d: new Int16Array(n * 64), n, at: 0, j: 0, p1: 0, p2: 0, vs: null} }
+  while (!J.vs) { if (!smpBit(J)) { J.vs = Object.keys(I); KITB[name] = {} } if (performance.now() - t > ms) return false }
+  while (J.vs.length) { const v = J.vs.shift(), [T, Q] = I[v]; KITB[name][v] = {q: Q, b: T.map(([at, n, lv]) => { const b = new AudioBuffer({length: n, sampleRate: 48000, numberOfChannels: 1}), x = b.getChannelData(0), g = lv / 29000; for (let i = 0; i < n; i++) x[i] = J.d[at + i] * g; return b })}; if (performance.now() - t > ms) return false }
+  KITB[name].done = true; delete KITJ[name]; return true }
+let kitTm = 0, kitQ = [];
+Audio.prototype.kitWant = function (...names) { for (const n of names) if (n && !kitReady(n) && !kitQ.includes(n)) kitQ.push(n); if (kitTm || !kitQ.length) return;
+  const go = () => { kitTm = 0; while (kitQ.length && kitReady(kitQ[0])) kitQ.shift(); if (!kitQ.length) return; if (!A.KIT_SRC) { kitTm = setTimeout(go, 250); return } if (!(A.KITS && A.KITS[kitQ[0]]) || kitStep(kitQ[0], 2.5)) kitQ.shift(); if (kitQ.length) kitTm = setTimeout(go, 10) }; kitTm = setTimeout(go, 10) };
+Audio.prototype.kitNow = function (name) { return !!name && kitStep(name, 1e9) };   // for an EXPORT: all of it, now
 /* THE LOOK-AHEAD LIMITER (2.6.0): the clean way to more level. It reads the sound two thousandths of a second before it plays it, so it has
    already turned a peak down, smoothly, by the time the peak arrives: no overshoot for a clipper to flatten. With it in place the whole
    instrument is lifted LOUD_DB and held under −1 dBFS. It runs as an audio worklet; where a device cannot load one, nothing changes and
