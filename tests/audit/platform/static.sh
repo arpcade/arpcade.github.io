@@ -43,7 +43,7 @@ miss=; grep -qF 'hide(android.view.WindowInsets.Type.systemBars())' $J || miss="
 [ -z "$miss" ] && say ok "Android: the status icons and the navigation pill are hidden again after the handheld wakes" || say FAIL "Android: after a sleep and wake the system's bars can stay over the game (hideBars lacks:$miss)"
 # (Build 77) NOTHING STAYS HELD: a controller that drops out, or a window that loses the focus without a pause, lets go of sticks, hat and triggers as the pause does;
 # a Back swipe (a virtual device) is never announced as the controller
-miss=; grep -qF 'private void letGo() { hatX = 0; hatY = 0; trigL = false; trigR = false; js("ARP.native.reset()"); }' $J || miss="$miss letGo()"; grep -q 'onInputDeviceRemoved(int id) {.*letGo();' $J || miss="$miss a-controller-removed"
+miss=; grep -qF 'private void letGo() { hatX = 0; hatY = 0; trigL = false; trigR = false; axDev = -1; js("ARP.native.reset()"); }' $J || miss="$miss letGo()"; grep -q 'onInputDeviceRemoved(int id) {.*letGo();' $J || miss="$miss a-controller-removed"
 grep -q 'onWindowFocusChanged(boolean f) {.*else letGo();' $J || miss="$miss the-focus-lost"; grep -qF 'if (e.getDevice() != null && !e.getDevice().isVirtual()) {' $J || miss="$miss a-virtual-device-announced"
 [ -z "$miss" ] && say ok "Android: a controller dropping out or a lost window focus lets go of everything held; a Back swipe is not taken for the controller" || say FAIL "Android: a stick, hat or trigger can stay held (MainActivity lacks:$miss)"
 # (Build 77) THE PAGE'S OWN PROCESS TAKEN AWAY (memory ran out): the app no longer dies with it. In front, the game starts again on a fresh page; in the background the
