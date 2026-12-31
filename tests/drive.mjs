@@ -33,6 +33,10 @@ const plan = JSON.parse(fs.readFileSync(planFile, 'utf8'));
 const phone = !!(plan[0] && plan[0].phone);
 /* (Build 69) a plan that starts with {"owner": true} runs as the owner's build: the page is told before it loads, as the apps' shells and the staged preview tell it */
 if (plan[0] && plan[0].owner) await cmd('Page.addScriptToEvaluateOnNewDocument', {source: 'window.ARP_OWNER = true;'});
+/* (Build 86) FULL_MENUS=1: PATTERN and DIRECTION whole, for the checks of what is tucked away on the two pages (the hidden directions, VARIATION, the five cards behind MORE) */
+if (process.env.FULL_MENUS === '1') await cmd('Page.addScriptToEvaluateOnNewDocument', {source: 'window.ARP_FULL_MENUS = true;'});
+/* (Build 86) RATE and TEST are retired from every copy: {"owner": true, "rate": true} brings the tools back for a check of the tools themselves */
+if (plan[0] && plan[0].owner && plan[0].rate) await cmd('Page.addScriptToEvaluateOnNewDocument', {source: 'window.ARP_RATE = true;'});
 await cmd('Emulation.setDeviceMetricsOverride', {width: +w, height: +h, deviceScaleFactor: phone ? 2 : 1, mobile: phone});
 if (phone) await cmd('Emulation.setTouchEmulationEnabled', {enabled: true, maxTouchPoints: 5});
 await cmd('Page.navigate', {url}); await sleep(phone ? 1500 : 800);

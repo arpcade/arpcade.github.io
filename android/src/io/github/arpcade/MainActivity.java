@@ -142,6 +142,11 @@ public class MainActivity extends Activity {
             volumeCount = new android.database.ContentObserver(new android.os.Handler(android.os.Looper.getMainLooper())) { @Override public void onChange(boolean self) { try { android.provider.Settings.Secure.putInt(r, k, 1); } catch (Exception e) { } } };
             r.registerContentObserver(android.provider.Settings.Secure.getUriFor(k), false, volumeCount);
         } catch (Exception e) { volumeCount = null; Log.i("ARPCADE", "volume count left alone: " + e); } }
+    /* (Build 86, the Anbernic, 12-30: the sound broke up while beats were being picked) the screen went from 60 to 120 pictures a second at every press and back again a moment later, 23 times in the 85 seconds
+       before, and the sound's load rose from a third to two thirds with it. The game draws 60: a screen that has a 60 at the size it is on is asked to stay there. Asked for only; a device may say no */
+    void steadyScreen() { try { android.view.Display d = getWindowManager().getDefaultDisplay(); android.view.Display.Mode now = d.getMode(); if (now == null) return;
+        for (android.view.Display.Mode m : d.getSupportedModes()) if (m.getPhysicalWidth() == now.getPhysicalWidth() && m.getPhysicalHeight() == now.getPhysicalHeight() && Math.abs(m.getRefreshRate() - 60f) < 1.5f) {
+            WindowManager.LayoutParams p = getWindow().getAttributes(); p.preferredDisplayModeId = m.getModeId(); getWindow().setAttributes(p); return; } } catch (Throwable t) { } }
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
         quietVolumeNotice();
@@ -150,6 +155,7 @@ public class MainActivity extends Activity {
         phone = testPhone || !isHandheld(); padNow = !phone;
         setRequestedOrientation(phone ? android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT : android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        steadyScreen();
         // test builds (./build.sh) let the Mac inspect and time the game on the device; store builds (./build.sh store) switch that off by themselves
         WebView.setWebContentsDebuggingEnabled((getApplicationInfo().flags & android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0);
         web = new WebView(this); pageAt = android.os.SystemClock.uptimeMillis();
@@ -272,7 +278,7 @@ public class MainActivity extends Activity {
     /* (Build 77) NOTHING STAYS HELD. When a controller drops out, or a system panel takes the window's focus, Android sends key-ups for the held buttons but no
        closing move for a stick, a hat d-pad or an analog trigger: the last lean stayed (SWIRL leaning by itself, an arrow repeating in the menu, a punch held on) until
        the next movement of any pad. Both moments now let go of everything, as the pause always has (onPause) */
-    private void letGo() { hatX = 0; hatY = 0; trigL = false; trigR = false; js("ARP.native.reset()"); }
+    private void letGo() { hatX = 0; hatY = 0; trigL = false; trigR = false; axDev = -1; js("ARP.native.reset()"); }
     static boolean alive = false;   // a game is open in this process
     /* (Build 77) QUIT ENDS THE GAME. Android keeps this app's process after QUIT, and the page went on living in it: its timers ran, its sound system stayed
        allocated, and the next open started a second game beside it (one more with every QUIT). Now what onCreate set up is taken down here: both watchers are
@@ -296,7 +302,7 @@ public class MainActivity extends Activity {
     private int plugged() { try { android.content.Intent i = registerReceiver(null, new android.content.IntentFilter(android.content.Intent.ACTION_BATTERY_CHANGED));
         return i == null ? -1 : i.getIntExtra(android.os.BatteryManager.EXTRA_PLUGGED, -1); } catch (Exception e) { return -1; } }
     @Override protected void onPause() { super.onPause(); plugAway = plugged(); HomeActivity.leftAt = android.os.SystemClock.uptimeMillis(); HomeActivity.left(this, true); try { slept = !((android.os.PowerManager) getSystemService(POWER_SERVICE)).isInteractive(); } catch (Exception e) { } js("(ARP.native.away?ARP.native.away():ARP.native.reset())");   // (Build 65) silent at once, nothing held
-        hatX = 0; hatY = 0; trigL = false; trigR = false; front = false; if (web != null) web.onPause(); }   // nothing stays held while the game is in the background
+        hatX = 0; hatY = 0; trigL = false; trigR = false; axDev = -1; front = false; if (web != null) web.onPause(); }   // nothing stays held while the game is in the background
     @Override protected void onResume() { super.onResume(); if (web == null) { recreate(); return; } front = true; HomeActivity.left(this, false); web.onResume(); boolean cable = plugAway == 0 && plugged() > 0; plugAway = -1; js("ARP.native.back&&ARP.native.back(" + (cable ? "'cable'" : "") + ")"); hideBars(); web.postDelayed(slept ? this::hideBarsHard : this::hideBars, 400); slept = false; web.postDelayed(this::hideBars, 1500); new Thread(this::liveUpdate).start(); }   // back from the background: look for a new release again
 
     /* Android button codes → the game's standard pad positions (0 bottom, 1 right, 2 left, 3 top face buttons). */
@@ -374,11 +380,15 @@ public class MainActivity extends Activity {
         return true;
     }
 
+    private float axX, axY, axZ, axW; private int axDev = -1;
+    private static int dev(MotionEvent e) { return e.getDeviceId(); }
+    private static float still(float v) { return Math.abs(v) < .06f ? 0f : Math.round(v * 40f) / 40f; }   // (in fortieths; the game's own dead zone is .18)
     @Override public boolean dispatchGenericMotionEvent(MotionEvent e) {
         if ((e.getSource() & InputDevice.SOURCE_JOYSTICK) == InputDevice.SOURCE_JOYSTICK && e.getAction() == MotionEvent.ACTION_MOVE) {
             final int rs = rightStick(e);
-            js("ARP.native.axes(" + e.getAxisValue(MotionEvent.AXIS_X) + "," + e.getAxisValue(MotionEvent.AXIS_Y) + ","
-                + (rs == 1 ? e.getAxisValue(MotionEvent.AXIS_Z) : rs == 2 ? e.getAxisValue(MotionEvent.AXIS_RX) : 0f) + "," + (rs == 1 ? e.getAxisValue(MotionEvent.AXIS_RZ) : rs == 2 ? e.getAxisValue(MotionEvent.AXIS_RY) : 0f) + ")");
+            /* (Build 86) the game hears of a stick when it has really moved: every trembling of a thumb was a new line of script for the page, up to 120 a second, beside the sound */
+            float ax = still(e.getAxisValue(MotionEvent.AXIS_X)), ay = still(e.getAxisValue(MotionEvent.AXIS_Y)), az = still(rs == 1 ? e.getAxisValue(MotionEvent.AXIS_Z) : rs == 2 ? e.getAxisValue(MotionEvent.AXIS_RX) : 0f), aw = still(rs == 1 ? e.getAxisValue(MotionEvent.AXIS_RZ) : rs == 2 ? e.getAxisValue(MotionEvent.AXIS_RY) : 0f);
+            if (dev(e) != axDev || ax != axX || ay != axY || az != axZ || aw != axW) { axDev = dev(e); axX = ax; axY = ay; axZ = az; axW = aw; js("ARP.native.axes(" + ax + "," + ay + "," + az + "," + aw + ")"); }
             // some handhelds report the d-pad as a hat axis instead of keys
             float hx = e.getAxisValue(MotionEvent.AXIS_HAT_X), hy = e.getAxisValue(MotionEvent.AXIS_HAT_Y);
             if (hx != hatX) { if (hatX < -.5f) js("ARP.native.button(14,false)"); if (hatX > .5f) js("ARP.native.button(15,false)");

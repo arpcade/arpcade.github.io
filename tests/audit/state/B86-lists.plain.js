@@ -1,0 +1,15 @@
+(async()=>{const G=ARP.game,S=G.S,bad=[],tap=k=>{G.press(k);G.release(k)},frame=()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))),H=()=>ARP.hints().map(x=>x.s).join(' / '),FK='arpcade.factory.edits.v1',ls0=localStorage.getItem(FK);
+if(S.screen==='boot')G.enterPlay();if(S.playing)tap('select');const keep=G.capture(),PR=ARP.gfx.Hi.prototype,t0=PR.text,look=async()=>{const w=[];PR.text=function(s){w.push(String(s));return t0.apply(this,arguments)};await frame();PR.text=t0;return w},rat=()=>JSON.stringify(ARP.ratings()),r0=rat();
+const nm=e=>G.sndOrder[e].map(s=>ARP.slots.name(e,s)),want=[['METEOR MUTE','WARP SWELL','ASTEROID CHOP'],['STARLIGHT HARP','OCEAN FLOOR','DEEP SPACE DRONE'],['RED DWARF STAB','SILVER ZITHER','NEBULA NYLON']];
+want.forEach((w,e)=>{if(nm(e).slice(0,3).join()!==w.join())bad.push('engine '+e+' opens with '+nm(e).slice(0,3));if(new Set(G.sndOrder[e]).size!==G.sndOrder[e].length)bad.push('a sound twice in engine '+e)});
+const F=G.factory,first=e=>F.filter(f=>f.eng===e)[0].name;if([0,1,2].map(first).join()!=='GRAPHITE,HARP AND HAZE,SODIUM LIGHT')bad.push('the presets open with '+[0,1,2].map(first));if(F.some((f,i)=>i&&f.eng<F[i-1].eng))bad.push('the presets are not grouped by engine');
+S.screen='menu';S.menuIdx=G.menu.findIndex(m=>m.k==='ENGINE');S.mlv=0;tap('a');tap('right');await frame();
+if(G.ctls('ENGINE').map(c=>c.n).join()!=='ENGINE,VOICE,SOUND')bad.push('ENGINE holds '+G.ctls('ENGINE').map(c=>c.n));if(/RATE|TEST/.test(H()))bad.push('ENGINE says '+H());let w=await look();if(w.some(x=>/RATE|TEST/.test(x)))bad.push('ENGINE draws '+w.filter(x=>/RATE|TEST/.test(x)));
+tap('x');if(S.test)bad.push('X still starts a TEST');tap('right');tap('left');if(rat()!==r0)bad.push('a rating changed on ENGINE');
+S.screen='menu';S.menuIdx=G.menu.findIndex(m=>m.k==='SAVES');S.mlv=1;S.ctl=G.ctls('SAVES').findIndex(c=>c.k==='saves');S.bank=1;S.facSel=0;S.recipe=false;await frame();if(/RATE/.test(H()))bad.push('PRESETS says '+H());w=await look();if(w.includes('RATE'))bad.push('PRESETS draws RATE');
+tap('right');if(rat()!==r0)bad.push('a rating changed on PRESETS');if(S.bank!==0)bad.push('right does not go over to USER');S.bank=1;S.facSel=0;
+tap('a');await frame();S.bpm=S.bpm===97?98:97;G.au.setTempo(S.bpm);const bpm=S.bpm;S.screen='menu';S.menuIdx=G.menu.findIndex(m=>m.k==='SAVES');S.mlv=1;S.ctl=G.ctls('SAVES').findIndex(c=>c.k==='saves');S.bank=1;S.facSel=0;await frame();
+if(ARP.owner){if(!/A SAVE/.test(H()))bad.push('a changed preset does not offer A SAVE: '+H());tap('a');tap('a');const e=JSON.parse(localStorage.getItem(FK)||'{}')[F[0].name];if(!e||e.bpm!==bpm)bad.push('saving over a preset did not work')}
+else if(/A SAVE/.test(H()))bad.push('a player is offered A SAVE');
+if(ls0===null)localStorage.removeItem(FK);else localStorage.setItem(FK,ls0);G.loadPatch(keep);S.mlv=0;S.screen='play';
+return bad.length?'FAIL '+bad.join('; '):'ok (Build 86) '+(ARP.owner?'the owner':'a player')+': strongest first on ENGINE and PRESETS, no RATE or TEST anywhere, '+(ARP.owner?'and a FACTORY preset can still be saved over':'and FACTORY stays as it is')})()

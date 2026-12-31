@@ -14,21 +14,22 @@ const evs = (d, files) => files.map(f => ({eval: fs.readFileSync(path.join(A, d,
 const plan = (d, f) => JSON.parse(fs.readFileSync(path.join(A, d, f), 'utf8'));
 const runs = [], add = (name, url, w, h, steps) => runs.push({name, url, w, h, steps});
 const OWNONLY = new Set(['SAME75.js']);   // (Build 75) A SAVE is only ever offered in the owner's build
-const std = (d, last) => { let f = js(d, x => !OWNONLY.has(x)); if (last) f = f.filter(x => x !== last).concat([last]); add(d, PAGE + '?skipintro', 600, 1000, [{wait: 900}, ...evs(d, f), ...(NOLOG.has(d) ? [] : [{eval: LOG}])]) };
+const std = (d, last) => { let f = js(d, x => !OWNONLY.has(x) && !x.endsWith('.plain.js')); if (last) f = f.filter(x => x !== last).concat([last]); add(d, PAGE + '?skipintro', 600, 1000, [{wait: 900}, ...evs(d, f), ...(NOLOG.has(d) ? [] : [{eval: LOG}])]) };
 for (const d of ['theory', 'copy', 'state', 'controls', 'audiograph', 'synth']) std(d);
 // (Build 82) the sequencer's ninety guards outgrew one run's ten minutes: two runs, the Build 77-81 guards and the older ones with the long phrase counts
 { const f = js('sequencer'), n = x => /^B\d+-/.test(x); for (const [name, l] of [['sequencer', f.filter(n)], ['sequencer-long', f.filter(x => !n(x))]]) add(name, PAGE + '?skipintro', 600, 1000, [{wait: 900}, ...evs('sequencer', l)]) }
 // (Build 69) the guards of the owner's tools run a second time in the owner's build (the flag set before the page loads, as his apps and the staged preview do)
 const OWN = {state: ['L1.js', 'L2.js', 'L6.js', 'L9.js', 'S2.js', 'SAME75.js'], controls: ['L7.js', 'M5.js', 'M8.js']};
 for (const d in OWN) OWN[d].push(...js(d, f => /^B\d+-OWN-/.test(f)));   // (Build 77) a guard named B<build>-OWN-… is about the owner's tools: it joins this pass by its name (in the public pass it answers that it is the owner's)
-for (const d in OWN) add(d + '-owner', PAGE + '?skipintro', 600, 1000, [{owner: true}, {wait: 900}, ...evs(d, OWN[d]), {eval: LOG}]);
+for (const d in OWN) add(d + '-owner', PAGE + '?skipintro', 600, 1000, [{owner: true, rate: true}, {wait: 900}, ...evs(d, OWN[d]), {eval: LOG}]);
 std('arcade', 'L4.js');   // L4 marks an app controller as connected for the rest of its page: last
 add('worlds', PAGE + '?skipintro', 600, 1000, [{wait: 900}, ...evs('worlds', ['4c.js']), ...evs('worlds', js('worlds', f => !/^4/.test(f))), {eval: LOG}]);   // 4c on the title, first
 add('worlds-4a', PAGE, 600, 1000, [{wait: 400}, ...evs('worlds', ['4a.js'])]);   // a fresh launch, before any press
 add('worlds-4b', PAGE, 600, 1000, [{wait: 400}, ...evs('worlds', ['4b.js'])]);
 for (const p of fs.readdirSync(path.join(A, 'state')).filter(f => f.endsWith('.reload.json')).sort()) add('state-' + p.split('.')[0], PAGE + '?skipintro', 600, 1000, plan('state', p));
 add('arcade-L7', PAGE + '?skipintro', 600, 1000, plan('arcade', 'L7_H1.plan.json'));
-add('state-M4b-owner', PAGE + '?skipintro', 600, 1000, [{owner: true}, ...plan('state', 'M4b.reload.json')]);   // (Build 69) damaged ratings, and rating them, in the owner's build
+add('state-M4b-owner', PAGE + '?skipintro', 600, 1000, [{owner: true, rate: true}, ...plan('state', 'M4b.reload.json')]);   // (Build 69) damaged ratings, and rating them, in the owner's build
+for (const own of [true, false]) add('state-B86' + (own ? '-owner' : ''), PAGE + '?skipintro', 600, 1000, [...(own ? [{owner: true}] : []), {wait: 900}, ...evs('state', ['B86-lists.plain.js', 'B86-nine.plain.js', 'B86-heard.plain.js', 'B86-dropouts.plain.js']), {eval: LOG}]);   // (Build 86) the lists as they really are, strongest first, without the retired tools: the owner's copy and a player's
 add('pages', PAGE + '?skipintro', 600, 1000, plan('pages', 'all.json'));
 add('pages-phone', PAGE + '?skipintro', 390, 844, plan('pages', 'all.phone.json'));
 add('platform', PAGE + '?skipintro', 600, 1000, plan('platform', 'plan_all.json'));
@@ -37,7 +38,7 @@ add('platform', PAGE + '?skipintro', 600, 1000, plan('platform', 'plan_all.json'
 // Now a run below its floor, or missing, fails before any browser opens. A new guard needs nothing here; taking one away on purpose means lowering its number.
 //   node tests/audit.mjs --floors     only this count, no browser
 const FLOOR = {theory: 11, copy: 15, state: 15, controls: 31, sequencer: 40, 'sequencer-long': 22, audiograph: 9, synth: 11, 'state-owner': 7, 'controls-owner': 4, arcade: 12, worlds: 18, 'worlds-4a': 1, 'worlds-4b': 1,
-  'state-EVO': 1, 'state-L8': 1, 'state-M2': 1, 'state-M4a': 1, 'state-M4b': 1, 'arcade-L7': 2, 'state-M4b-owner': 1, pages: 10, 'pages-phone': 10, platform: 3, 'platform-static': 29, 'platform-sw': 1, 'platform-pack': 2};
+  'state-EVO': 1, 'state-L8': 1, 'state-M2': 1, 'state-M4a': 1, 'state-M4b': 1, 'arcade-L7': 2, 'state-M4b-owner': 1, 'state-B86': 4, 'state-B86-owner': 4, pages: 10, 'pages-phone': 10, platform: 3, 'platform-static': 29, 'platform-sw': 1, 'platform-pack': 2};
 const NOPAGE = ['platform-static', 'platform-sw', 'platform-pack'], checksOf = r => r.steps.filter(s => s.eval && /FAIL/.test(s.eval) && /\bok\b/.test(s.eval)).length;
 const dry = process.argv[2] === '--floors', lane = /^--lane=[12]$/.test(process.argv[2] || '') ? +process.argv[2].slice(-1) : 0, only = dry || lane ? undefined : process.argv[2], LANE2 = new Set(['controls', 'audiograph', 'pages', 'pages-phone', 'state', 'state-owner', 'worlds', 'theory', 'copy']) /* (Build 84) --lane=1 and --lane=2: the two halves, side by side (never more than two browsers) */, sel = lane ? runs.filter(r => LANE2.has(r.name) === (lane === 2)) : only ? runs.filter(r => r.name === only || r.name.startsWith(only + '-')) : runs;
 { const short = Object.keys(FLOOR).filter(k => !NOPAGE.includes(k) && (!only || k === only || k.startsWith(only + '-'))).map(k => { const r = runs.find(x => x.name === k), n = r ? checksOf(r) : 0; return !r ? k + ' (the run is gone)' : n < FLOOR[k] ? k + ' (' + n + ' check' + (n === 1 ? '' : 's') + ' where ' + FLOOR[k] + ' are expected)' : '' }).filter(Boolean);
@@ -54,7 +55,7 @@ for (const r of sel) {
   const pf = path.join(OUT, 'plan-' + r.name + '.json'); fs.writeFileSync(pf, JSON.stringify(r.steps));
   // a check is a step that can answer both ok and FAIL; set-up steps answer anything
   const want = checksOf(r);
-  const res = spawnSync('node', [path.join(HERE, 'drive.mjs'), r.url, path.join(OUT, r.name), String(r.w), String(r.h), pf], {encoding: 'utf8', env: {...process.env, DRIVE_TIMEOUT: '1200000'}, maxBuffer: 1 << 26});
+  const res = spawnSync('node', [path.join(HERE, 'drive.mjs'), r.url, path.join(OUT, r.name), String(r.w), String(r.h), pf], {encoding: 'utf8', env: {...process.env, DRIVE_TIMEOUT: '1200000', FULL_MENUS: r.name.startsWith('state-B86') ? '0' : '1'}, maxBuffer: 1 << 26});
   const out = res.stdout || '', got = (out.match(/→ "ok /g) || []).length, fails = out.split('\n').filter(l => /FAIL|EXC|TIMEOUT|Uncaught/.test(l));
   const clean = /^no console errors/m.test(out), pass = clean && want > 0 && got >= want && !fails.length;   // (a reload plan's set-up steps may answer ok too)
   fs.writeFileSync(path.join(OUT, r.name + '.log'), out); total += got;

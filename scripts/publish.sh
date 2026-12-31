@@ -34,7 +34,7 @@ nt() { local out; out=$(node tests/$1.js 2>&1) || { print -r -- "$out" | tail -8
 nt comment_lint '^comments ok$'; nt theory_test ' fails 0$'; nt arp_test '^arp ok$'; nt glyphs_test ' all glyphs present$'; nt scenes_test ' solids ok$'; nt progressions_test ' fails 0 · progressions ok$'; nt static_test '^static ok'
 echo "  ok  logic tests · version $V"
 # the behaviour gate: sound, sequencer, inputs and saved settings, run in a hidden muted browser
-gate behaviour "file://$PWD/index.html?skipintro" 600 1000 tests/regress.json 900000   # (its checks are counted from the plan; some of them play for seconds: about 8 minutes)
+FULL_MENUS=1 gate behaviour "file://$PWD/index.html?skipintro" 600 1000 tests/regress.json 900000   # (its checks are counted from the plan; some of them play for seconds: about 8 minutes)
 # (Build 69) the owner gate: the owner's build (the flag set before the page loads, as his apps and the staged preview do) — ratings, TEST, the saves
 gate owner "file://$PWD/index.html?skipintro" 600 1000 tests/owner_gate.json 300000
 # the phone gate: real touches on a phone-sized screen — every button lands on itself, the menu answers the d-pad, CONTROLS, the launch on a locked iPhone-style sound
