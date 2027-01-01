@@ -44,7 +44,7 @@ const QUALITIES = [
   {sym:'7♭9',     name:'7th flat 9',       iv:[0,4,7,10,13]},
   {sym:'7♯9',     name:'7th sharp 9',      iv:[0,4,7,10,15]},
   {sym:'7♯11',    name:'7th sharp 11',     iv:[0,4,7,10,18]},
-  {sym:'maj7♯11', name:'Lydian major 7th', iv:[0,4,7,11,18]},
+  {sym:'maj7♯11', name:'Major 7th sharp 11', iv:[0,4,7,11,18]},
   {sym:'11',      name:'Dominant 11th',    iv:[0,4,7,10,14,17]},
   {sym:'m11',     name:'Minor 11th',       iv:[0,3,7,10,14,17]},
   {sym:'maj11',   name:'Major 11th',       iv:[0,4,7,11,14,17]},
@@ -58,6 +58,8 @@ QUALITIES.forEach(q => { q.pcs = [...new Set(q.iv.map(i => i % 12))].sort((a,b)=
 /* (Build 67 audit) a thirteenth chord in full has its eleventh too (1 3 5 ♭7 9 11 13); the library keeps the voicing players use, without it. By name
    they are the same chord, so the full stack on its root is recognised as that thirteenth */
 QUALITIES.forEach(q => { if (/^(13|maj13|m13)$/.test(q.sym)) q.full = [...q.pcs, 5].sort((a, b) => a - b) });
+/* (Build 88 audit) and a thirteenth is played without its ninth as often as with it (root, third, seventh and thirteenth carry it): by name the same chord again */
+QUALITIES.forEach(q => { if (/^(13|m13)$/.test(q.sym)) q.lean = q.pcs.filter(p => p !== 2) });
 /* every chord's formula: which degrees of the scale it is built from (a minor 7th is 1 ♭3 5 ♭7) */
 const DEG = {0:'1',1:'♭2',2:'2',3:'♭3',4:'3',5:'4',6:'♭5',7:'5',8:'♯5',9:'6',10:'♭7',11:'7',13:'♭9',14:'9',15:'♯9',17:'11',18:'♯11',20:'♭13',21:'13'};
 QUALITIES.forEach(q => { if (!q.deg) q.deg = q.iv.map(i => DEG[i]) });
@@ -150,6 +152,10 @@ function nameChord(notes, ctx) {
       if (!best || score < best.score) best = {score, r, q};
     });
   }
+  /* (Build 88 audit) THE BASS IS THE NINTH. B♭ D F over C is B♭/C, and F A C E over G is Fmaj7/G: the bass was counted twice, as the chord's ninth and after the slash (B♭add9/C). The root stays */
+  if (best && best.r !== bass && pc(bass - best.r) === 2 && best.q.iv.includes(14)) { const k2 = key(best.q.pcs.filter(p => p !== 2)), q2 = QUALITIES.find(q => !q.iv.includes(14) && key(q.pcs) === k2); if (q2) best = {r: best.r, q: q2} }
+  /* (Build 88 audit) THE NINTH LEFT OUT. C E G B♭ A is C13 and C E♭ G B♭ A is Cm13 (they read C6 +B♭ and Cm6 +B♭): only on the bass note, and only where no chord fits exactly, so no chord changes its root */
+  if (!best) { const rel = key(set.map(p => pc(p - bass)).sort((a,b)=>a-b)), q = QUALITIES.find(x => x.lean && key(x.lean) === rel); if (q) best = {r: bass, q} }
   if (best) {
     const rn = ctx ? rootInKey(best.r, ctx.key, ctx.mode, best.q) : rootName(best.r, best.q);
     const name = rn + best.q.sym + (best.r === bass ? '' : '/' + toneName(best.r, best.q, bass, rn));
@@ -161,13 +167,13 @@ function nameChord(notes, ctx) {
   const f5 = pc(bass + 7), shell = q => q.pcs.includes(7) && (q.pcs.includes(3) || q.pcs.includes(4)) && (q.pcs.includes(10) || q.pcs.includes(11));
   const no5 = (q, extra) => { const rn = ctx ? rootInKey(bass, ctx.key, ctx.mode, q) : rootName(bass, q), base = rn + q.sym + '(no5)', add = extra.map(p => toneName(bass, q, bass + p, rn, ctx)).join(',');
     return {name: base + (add ? ' +' + add : ''), root: bass, quality: q.sym, rootName: rn, base, no5: true} };
-  if (!set.includes(f5)) { const rel = key([...set, f5].map(p => pc(p - bass)).sort((a,b)=>a-b)), q = QUALITIES.find(x => shell(x) && key(x.pcs) === rel); if (q) return no5(q, []) }
+  if (!set.includes(f5)) { const rel = key([...set, f5].map(p => pc(p - bass)).sort((a,b)=>a-b)), q = QUALITIES.find(x => shell(x) && key(x.pcs) === rel) || QUALITIES.find(x => shell(x) && x.lean && key(x.lean) === rel) /* (Build 88 audit) C B♭ E A = C13(no5) */; if (q) return no5(q, []) }
   // nearest: the biggest library chord fully inside the set, extra notes listed
   let near = null;
   for (const r of set) {
     const rel = new Set(set.map(p => pc(p - r)));
     QUALITIES.forEach((q, qi) => {
-      const less5 = r === bass && !set.includes(f5) && shell(q);   // on the bass, a shell may be read with its fifth left out here too: C B♭ E A = C7(no5) +A
+      const less5 = r === bass && !set.includes(f5) && shell(q);   // on the bass, a shell may be read with its fifth left out here too: C B♭ E F = C7(no5) +F
       if (!q.pcs.every(p => rel.has(p) || (less5 && p === 7))) return;
       const extra = [...rel].filter(p => !q.pcs.includes(p));
       const score = extra.length * 10 - (q.pcs.length - (less5 ? 1 : 0)) * 3 + (r === bass ? 0 : 4 + (q.sym === '6' || q.sym === 'm6' ? .1 : 0)) + (less5 ? 1 : 0) + qi * 0.01;   // (off the bass, thirds before the added sixth here too)
@@ -235,8 +241,11 @@ const PROG_ALIAS = {'POP': 'I V vi IV', 'SENSITIVE': 'I V vi IV', 'THREE MOONS':
   'AEOLIAN': 'ANDALUSIAN', 'DRAMA': 'ANDALUSIAN', 'EMBER STEPS': 'ANDALUSIAN', 'IRON VEIL': 'ANDALUSIAN', 'COLD LANTERN': 'ANDALUSIAN', 'NOIR THREAD': 'LINE CLICHE', 'SEVEN DOORS': 'MINOR BLUES', 'OUTWARD BLOOM': 'MINOR BLUES',
   'MINOR TWO FIVE': 'ii V i', 'RISE': 'AEOLIAN CADENCE', 'DORIAN': 'DORIAN VAMP', 'DEEP': 'DORIAN VAMP', 'SULFUR': 'DORIAN VAMP', 'CAIRN': 'DORIAN VAMP', 'HONEY DUSK': 'DORIAN VAMP', 'SLIPPED GEAR': 'DORIAN VAMP', 'STEAM VENT': 'DORIAN VAMP'};
 const progAlias = name => Object.prototype.hasOwnProperty.call(PROG_ALIAS, name) ? PROG_ALIAS[name] : name, progIndex = (mode, name) => { const nm = progAlias(name); return progsFor(mode).findIndex(p => p.name === nm) };   // (the place in its scale's list, -1 for none)
-/* a progression in a key, as playable notes: every chord in root position, its root between G2 and F♯3 (where the chord library puts them) */
-function buildProgression(key, p) { return p.chords.map(([semi, sym]) => { const r = pc(key + semi); return buildChord(r, QUALITIES.findIndex(q => q.sym === sym), r > 6 ? 36 : 48) }) }
+/* a progression in a key, as playable notes: every chord in root position, its root between G2 and F♯3 (where the chord library puts them).
+   (Build 88 audit) A root one step from the chord before it sits in the octave next to it: a bass that walks by step is no longer broken by a leap of a seventh (ANDALUSIAN in A minor went A2 G2 F3 E3).
+   Chord 1 never moves; where the walk would pass under E2 the whole progression stays as it was. old: every root in its own octave, as a song kept before this was built */
+function buildProgression(key, p, old) { const at = p.chords.map(([semi]) => { const r = pc(key + semi); return (r > 6 ? 36 : 48) + r }), walk = []; at.forEach((m, i) => { const v = walk[i - 1]; walk.push(i && Math.abs(m - v) > 2 ? [m - 12, m + 12].find(x => Math.abs(x - v) <= 2) ?? m : m) });
+  const roots = old || Math.min(...walk) < 40 ? at : walk; return p.chords.map(([semi, sym], i) => buildChord(key + semi, QUALITIES.findIndex(q => q.sym === sym), roots[i] - pc(key + semi))) }
 /* the name of a key: G♯ MINOR, A♭ MAJOR */
 const keyName = (key, mode) => (mode ? ROOT_MIN : ROOT_MAJ)[pc(key)] + ' ' + MODES[mode];
 /* any chord as a Roman numeral in a key: upper case major, lower case minor, ° diminished, ø half diminished */

@@ -1,0 +1,9 @@
+(() => { try { /* (Build 88 audit) a punch on a loaded handheld makes room once per count of the notes: three presses in a row took a third off the cap each time (24 voices down to 4, half a minute to come back) */
+  const G = ARP.game, S = G.S, au = G.au, keep = {loadNow: au.loadNow, nodes: au.synthNodes, on: au.synthOn, pOn: au.punchOn, pOff: au.punchOff, screen: S.screen}, bad = [], say = [];
+  try { if (S.screen === 'boot') G.enterPlay(); S.screen = 'play'; au.synthOn = true; au.synthNodes = {0: {nv: 2, port: {postMessage() {}}}, 1: {nv: 27, port: {postMessage() {}}}}; au.punchOn = au.punchOff = () => {}; au.loadNow = () => .55;
+    const keys = Object.keys(S.punchMap).filter(k => S.punchMap[k] !== 'octave'), o = []; if (keys.length < 3) return 'FAIL E2 fewer than three punch buttons are mapped';
+    for (const k of keys.slice(0, 3)) { G.press(k); G.release(k); o.push(au.voiceSoft()) } say.push('three presses at once, voices ' + o.join(' > '));
+    if (o[0] >= 24) bad.push('the first press made no room (voices ' + o[0] + ')'); if (o[2] < o[0]) bad.push('three presses in a row cut the voices three times: ' + o.join(' > '));
+    au.synthNodes[1].soft = 24; au.loadNow = () => .3; G.press(keys[0]); G.release(keys[0]); say.push('a light load: ' + au.voiceSoft()); if (au.voiceSoft() !== 24) bad.push('a press under a light load cut the voices to ' + au.voiceSoft())
+  } finally { au.loadNow = keep.loadNow; au.synthNodes = keep.nodes; au.synthOn = keep.on; au.punchOn = keep.pOn; au.punchOff = keep.pOff; S.screen = keep.screen === 'boot' ? 'play' : keep.screen }
+  return (bad.length ? 'FAIL ' + bad.join(' · ') : 'ok') + ' E2 room for a punch, once (Build 88 audit): ' + say.join(' · ') } catch (e) { return 'FAIL E2 the check itself broke: ' + String(e && e.stack || e).slice(0, 400) } })()

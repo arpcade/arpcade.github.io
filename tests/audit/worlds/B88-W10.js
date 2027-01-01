@@ -1,0 +1,11 @@
+(async()=>{const G=ARP.game,S=G.S,au=G.au,bad=[],w=ms=>new Promise(r=>setTimeout(r,ms)),tap=k=>{G.press(k);G.release(k)};if(S.screen==="boot")G.enterPlay();
+/* (Build 88) BITCRUSH's squares keep clear of the play screen's corner lettering: none is lit under the two names or under the line below them (the engine and its level, the tempo).
+   An orange square swallowed the level's orange cells, and grey ones stood behind the grey words */
+const keep=G.capture(),was=S.playing,st0=localStorage.getItem('arpcade.v1'),wo=document.getElementById('world');let lab=0,nam=0,mid=0;
+const zone=(x0,y0,x1,y1,right)=>{const k=wo.height/240,U=wo.width/k,X0=Math.round((right?U-x1:x0)*k),X1=Math.round((right?U-x0:x1)*k),Y0=Math.round(y0*k),Y1=Math.round(y1*k),d=wo.getContext('2d').getImageData(X0,Y0,Math.max(1,X1-X0),Math.max(1,Y1-Y0)).data;let mx=0;for(let i=0;i<d.length;i+=4)mx=Math.max(mx,d[i],d[i+1],d[i+2]);return mx};
+try{S.screen='play';S.mlv=0;if(S.playing){tap('select');await w(200)}
+ for(const nm of ['STITCHWORK','SUN ON WATER']){G.loadFactory(G.factory.findIndex(f=>f.name===nm));S.screen='play';S.cx=8;tap('select');for(const dial of [60,100]){au.setWet('crush',dial);await w(600);for(let i=0;i<8;i++){for(const r of [false,true]){lab=Math.max(lab,zone(9,17.8,58,20.8,r));nam=Math.max(nam,zone(9,7,125,12.8,r))}mid=Math.max(mid,zone(60,60,260,180,false));await w(90)}}au.setWet('crush',0);tap('select');await w(150)}
+ if(mid<100)bad.push('the display itself was dark (brightest '+mid+'): BITCRUSH was not on, nothing proven');if(lab>12)bad.push('a lit square stands under the engine, level and tempo line (brightest '+lab+' of 255)');if(nam>12)bad.push('a lit square stands under a name (brightest '+nam+' of 255)');
+}catch(e){bad.push('threw '+(e&&e.message||e))}
+finally{au.setWet('crush',0);S.screen='play';S.mlv=0;if(S.playing!==was)tap('select');G.loadPatch(keep);S.screen='play';await w(60);if(st0===null)localStorage.removeItem('arpcade.v1');else localStorage.setItem('arpcade.v1',st0)}
+return (bad.length?'FAIL '+bad.join('; '):'ok')+' BITCRUSH KEEPS CLEAR OF THE CORNER LETTERING (Build 88): under the names the brightest point is '+nam+', under the line below them '+lab+' (the display itself '+mid+')'})()

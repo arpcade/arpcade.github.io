@@ -1,0 +1,16 @@
+/* (Build 88 audit, ST-9) THE LIST BEFORE THE LAST CHANGE IS KEPT, also when it cannot be read: a store cut short (a full disk) held songs, and the next SAVE wrote over it with no copy left */
+(async()=>{const G=ARP.game,S=G.S,M=G.menu,bad=[],SK='arpcade.saves.v1',KK='arpcade.saves.kept',frame=()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))),tap=k=>{G.press(k);G.release(k)};
+if(S.screen==='boot')G.enterPlay();const wasPlaying=S.playing;if(wasPlaying)tap('select');
+const ui={screen:S.screen,menuIdx:S.menuIdx,mlv:S.mlv,ctl:S.ctl,bank:S.bank,saveSel:S.saveSel,presetName:S.presetName,userLoaded:S.userLoaded},st0=localStorage.getItem(SK),kp0=localStorage.getItem(KK),mem0=G.saves().slice();
+const page=i=>{S.screen='menu';S.menuIdx=M.findIndex(m=>m.k==='SAVES');S.mlv=1;S.ctl=G.ctls('SAVES').findIndex(c=>c.k==='saves');S.bank=0;S.recipe=false;S.saveSel=i;S.replaceUntil=0;S.saveMsgUntil=0;S.userLoaded=-1},save=async i=>{page(i);await frame();tap('x');await frame();if(S.naming)tap('a');await frame()};
+try{const m=G.saves(),a=92;if(m[a])bad.push('slot '+(a+1)+' was not empty to start with');else{const one=JSON.stringify({name:'ST9 SONG',patch:G.capture()});
+ /* the store holds text that cannot be read (two songs, the second cut short): the SAVE goes in, and the text is kept beside it */
+ const cut='['+one+','+one.slice(0,Math.floor(one.length/2));localStorage.removeItem(KK);localStorage.setItem(SK,cut);await save(a);
+ let now=null;try{now=JSON.parse(localStorage.getItem(SK))}catch(e){}if(!Array.isArray(now)||!now[a])bad.push('with an unreadable store the SAVE did not go in');if(localStorage.getItem(KK)!==cut)bad.push('an unreadable list of saves was written over with no copy kept ('+String(localStorage.getItem(KK)).slice(0,40)+')');
+ /* the rule as it was: a write that leaves two or more fewer saves keeps the list as it stood; one fewer (a delete) and a plain SAVE keep nothing */
+ const full=JSON.stringify(Array.from({length:99},(_,i)=>i>=80&&i<84?JSON.parse(one):null));localStorage.removeItem(KK);localStorage.setItem(SK,full);m[a]=null;await save(a);if(localStorage.getItem(KK)!==full)bad.push('a write that would lose four saves kept no copy of the list');
+ localStorage.removeItem(KK);await save(a+1);if(localStorage.getItem(KK)!==null)bad.push('a plain SAVE kept a copy it had no need of');
+ for(const had of [null,'null','[]','{"a":1}']){localStorage.removeItem(KK);if(had===null)localStorage.removeItem(SK);else localStorage.setItem(SK,had);await save(a+2);if(localStorage.getItem(KK)!==null)bad.push('a store of '+had+' was kept as if it held songs')}}}
+catch(e){bad.push('threw '+String(e&&e.message||e).slice(0,120))}
+finally{S.naming=null;S.replaceUntil=0;S.saveMsgUntil=0;if(st0===null)localStorage.removeItem(SK);else localStorage.setItem(SK,st0);if(kp0===null)localStorage.removeItem(KK);else localStorage.setItem(KK,kp0);const m=G.saves();for(let i=0;i<m.length;i++)m[i]=mem0[i];Object.assign(S,ui);if(wasPlaying&&!S.playing)tap('select');await frame()}
+return (bad.length?'FAIL '+bad.join('; '):'ok')+' ST-9 a list of saves that cannot be read is kept (arpcade.saves.kept) before a SAVE writes over it; the old rule (two or more lost) holds, and a plain SAVE keeps nothing'})()

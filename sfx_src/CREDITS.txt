@@ -16,6 +16,32 @@ press start:
   ko_chime ← ui/new_continue.wav (the KO / scene sting; trimmed 6 s, fade from 2.5 s)
 
 
-Everything else that sounds in ARPCADE — all 99 instrument sounds, the drum voices, all 12 effects — is synthesized in code
-(js/synth.js, js/lab.js, js/audio.js): no samples, nothing third-party. The TR-808-style metal for the hats + ride is a well-known synthesis technique
-(six square waves at unrelated pitches), written from scratch here.
+Everything else that sounds in ARPCADE
+======================================
+Made here, nothing third-party:
+  the synthesized sounds of the three engines (js/synth.js, js/lab.js) and every effect (js/audio.js, js/effects.js), written in code
+  our own sampled sounds (js/samples.js): strings and voices worked out by our own models, nothing taken from any record or library
+  the drum voices written in code (js/audio.js): they play wherever a kit holds no recording of a voice (the swell, the reverse) and
+  until a recorded kit has loaded. The metal of their hats and ride is a
+  well-known synthesis technique (six square waves at unrelated pitches), written from scratch here.
+
+Recorded instruments (js/recordings.js). Each set was given away by its makers as public domain or under CC0 1.0
+(https://creativecommons.org/publicdomain/zero/1.0/), which asks for no credit; they are named here in thanks.
+Every one was cut, tuned, levelled and faded here.
+  Fuchs & Möhr felt piano, recorded by Tom Guder (public domain)
+  Versilian Community Sample Library, Versilian Studios LLC (CC0 1.0): Knight upright piano, folk harp, dan tranh, vibraphone, balafon
+  Meta Open Sound, Meta (CC0 1.0): nylon guitar, electric bass, piano
+  Sitar, Dr. Narayan Bhagawan Raikar (CC0)
+  VS Chamber Orchestra: Community Edition, Versilian Studios LLC (CC0 1.0): the cello inside three layered sounds
+
+Recorded drum kits (js/kits.js), all CC0 1.0; cut, mixed, tuned and driven here.
+  Virtuosity Drums, Versilian Studios and Karoryfer Samples, played by Austin McMahon
+  Swirly Drums, Karoryfer Samples
+  Versilian Community Sample Library, Versilian Studios LLC (claps, shakers)
+  the Meadowlark factory library (kicks)
+
+Drum playing (js/drums.js). The beats named at the head of that file start from bars of the Groove MIDI Dataset
+(https://magenta.tensorflow.org/datasets/groove) by Jon Gillick, Adam Roberts, Jesse Engel, Douglas Eck and David Bamman
+("Learning to Groove with Inverse Sequence Transformations", International Conference on Machine Learning, 2019), made available
+by Google LLC under the Creative Commons Attribution 4.0 International License (https://creativecommons.org/licenses/by/4.0/).
+Changed here: levels, timing, hits left out and added. The other beats are written here.

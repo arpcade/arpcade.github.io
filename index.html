@@ -99,8 +99,10 @@ kbd svg.rw{vertical-align:middle}
 body.phone .phfoot,body.appmode .phfoot{top:calc(100% + var(--up) * .5);transform:translateY(-50%);gap:8px}
 body.phone .phfoot p,body.appmode .phfoot p{font-size:8px}
 body.phone .phfoot .ctlbtn,body.appmode .phfoot .ctlbtn{font-size:7.5px;padding:4px 9px 3px}
+/* (Build 88 audit) the two pills on a phone are drawn 17 px tall, too small a target for a finger: the drawing stays, the touch reaches 14 px above and below it */
+body.phone .phfoot .ctlbtn:after,body.appmode .phfoot .ctlbtn:after{content:"";position:absolute;top:-14px;bottom:-14px;left:-3px;right:-3px}
 .phfoot p{margin:0;color:var(--ink);font-size:14px;letter-spacing:.26em}
-.phfoot .ctlbtn{margin:0;color:var(--ember);border-color:var(--ember);font-size:17px;padding:9px 18px 8px;letter-spacing:.22em;border-radius:99px}
+.phfoot .ctlbtn{position:relative;margin:0;color:var(--ember);border-color:var(--ember);font-size:17px;padding:9px 18px 8px;letter-spacing:.22em;border-radius:99px}
 .phfoot .ctlbtn:hover{color:#fff;border-color:#fff}
 /* (Build 75, Zac 12-24: "Downloads button on the GitHub screen ... click to open a menu of download options") beside CONTROLS, the same pill; never inside the apps */
 .phbtns{display:flex;gap:12px;justify-content:center}body.phone .phbtns,body.appmode .phbtns{gap:7px}body.inapp #dl-open{display:none}.dlup{margin:14px 0 4px;color:#fff}
@@ -118,7 +120,7 @@ body.phone .phfoot .ctlbtn,body.appmode .phfoot .ctlbtn{font-size:7.5px;padding:
 .ethaddr{margin:0 0 10px;font:11px/1.5 ui-monospace,Menlo,Consolas,monospace;color:#a8a69f;text-transform:none;letter-spacing:0;overflow-wrap:anywhere;user-select:all;-webkit-user-select:all}
 @media (max-width:420px){.dlgo{margin-left:0}}@media (max-width:600px){.gvm{grid-template-columns:28px 1fr;gap:12px}.qrp{margin-left:40px}}
 .help{position:fixed;inset:0;z-index:50;}.logv{z-index:60}.help{background:#000;overflow-y:auto;overscroll-behavior:contain;padding:max(14px,env(safe-area-inset-top)) 14px 28px}
-.help[hidden]{display:none}
+.help[hidden]{display:none}.help:focus{outline:none}   /* (Build 88 audit) a sheet takes the focus as it opens (see its script): no ring is drawn round the whole window */
 /* THE WINDOW = the in-game MENU (Zac 12-15 "same vibe"): black, a hairline frame with crop marks at its corners, grey spaced caps for
    names, white for what you read, orange only for A and the lit bar. Keys are hairline boxes like the menu's chord cards. */
 .sheet{position:relative;width:min(600px,100%);margin:0 auto;border:1px solid #2c2c2e;padding:6px 18px 18px;font:400 13.5px/1.6 ui-monospace,"SF Mono",Menlo,monospace;letter-spacing:.08em;text-transform:uppercase;color:var(--ink)}
@@ -172,6 +174,9 @@ body.phone .z.s.shl,body.appmode .z.s.shl{left:16% !important;width:34% !importa
 body.phone .z.s.shr,body.appmode .z.s.shr{left:50% !important;width:34% !important}
 body.phone .z.s.shrb,body.appmode .z.s.shrb{left:84% !important;width:16% !important}
 body.phone .z.s.down,body.appmode .z.s.down{background:none;box-shadow:none}
+/* (Build 88 audit) on a phone each drawn button also takes a finger up to 5 px outside its cap (a d-pad arm: at its tip and its sides, the middle of the cross stays free): a thumb that landed just beside a cap pressed nothing. Nothing is drawn */
+body.phone .z.c:not(#stick)::after,body.phone .z.p::after,body.phone .z.r::after,body.appmode .z.c:not(#stick)::after,body.appmode .z.p::after,body.appmode .z.r::after{content:"";position:absolute;inset:-5px;border-radius:inherit}
+body.phone .z.r[data-k=up]::after,body.appmode .z.r[data-k=up]::after{bottom:0}body.phone .z.r[data-k=down]::after,body.appmode .z.r[data-k=down]::after{top:0}body.phone .z.r[data-k=left]::after,body.appmode .z.r[data-k=left]::after{right:0}body.phone .z.r[data-k=right]::after,body.appmode .z.r[data-k=right]::after{left:0}
 body.phone .lbl,body.appmode .lbl{bottom:auto;top:calc(var(--up) / -2);transform:translateY(-50%);margin:0;font-size:13px}
 body.phone .lbl:after,body.appmode .lbl:after{content:"";position:absolute;left:50%;top:calc(100% + 8px);width:1px;height:calc(var(--up) / 2 - 22px);background:currentColor;opacity:.45}
 body.full .lbl{display:none}
@@ -270,7 +275,6 @@ body.phone,body.appmode{touch-action:none}
 </head>
 <body>
 <script>(function(){var q=location.search,b=document.body.classList;if(/[?&](nova|full)(&|=|$)/.test(q))b.add('full');if(/[?&]ios(&|=|$)/.test(q))b.add('appmode');else if(!b.contains('full')&&window.matchMedia&&matchMedia('(pointer:coarse)').matches&&Math.min(screen.width,screen.height)<820)b.add('phone')})()</script>
-<div class="testbar">AN ACTIVE TEST</div>
 <header><img class="mark" src="img/logo-mark.svg" alt="" width="44" height="44"><h1>ARPCADE</h1><p class="hook">AN ARCADE INSPIRED SYNTHESIZER</p></header>
 <noscript><p class="cant">ARPCADE NEEDS JAVASCRIPT. TURN IT ON AND RELOAD THE PAGE.</p></noscript><p class="cant" id="cant">ARPCADE COULD NOT START IN THIS BROWSER. IT NEEDS A CURRENT ONE: UPDATE YOUR BROWSER AND RELOAD THE PAGE.</p>
 <div class="dev">
@@ -311,7 +315,7 @@ body.phone,body.appmode{touch-action:none}
     <div class="sys"><button class="tp pl hm" data-k="home" aria-label="home"><span>●</span></button><button class="tp pl" data-k="start" aria-label="start"><span>START</span></button></div>
   </div>
 </div>
-<section class="help" id="help" aria-label="Controls" hidden>
+<section class="help" id="help" role="dialog" aria-modal="true" aria-label="Controls" tabindex="-1" hidden>
  <div class="sheet">
   <div class="shead"><button class="title" id="ctl-title" type="button" aria-label="Close controls">CONTROLS</button><button class="close" id="ctl-close" type="button" aria-label="Close controls">✕</button></div>
   <div class="grp"><h2>Play</h2>
@@ -348,7 +352,7 @@ body.phone,body.appmode{touch-action:none}
     <div class="row"><span class="keys quad"><kbd>5</kbd><kbd>6</kbd><kbd>7</kbd><kbd class="o">8</kbd></span><span>Y · X · B · A</span></div>
     <div class="row"><span class="keys quad"><kbd>9</kbd><kbd>0</kbd><kbd>-</kbd><kbd>=</kbd></span><span>LT · LB · RB · RT</span></div>
     <div class="row"><span class="keys quad"><kbd>↑</kbd><kbd>↓</kbd><kbd>←</kbd><kbd>→</kbd></span><span>Move. ENTER opens, BACKSPACE goes back</span></div>
-    <div class="row"><span class="keys"><kbd class="w">SPACE</kbd></span><span>Play / stop</span></div>
+    <div class="row"><span class="keys"><kbd class="w">SPACE</kbd><kbd>ESC</kbd></span><span>Play / stop</span></div>
     <div class="row"><span class="keys"><kbd>S</kbd></span><span>Menu</span></div>
     <div class="row"><span class="keys"><kbd>R</kbd></span><span>Random preset</span></div>
     <div class="row"><span class="keys"><kbd class="w">TAB</kbd></span><span>Next engine</span></div>
@@ -358,14 +362,14 @@ body.phone,body.appmode{touch-action:none}
   </div>
   <div class="grp"><h2>Controller</h2>
     <div class="row"><span class="keys"><kbd class="w">PLUG</kbd></span><span>Plug in and play</span></div>
-    <div class="row"><span class="keys"><kbd class="w">SHARE</kbd></span><span>Random preset. SELECT + START does it too</span></div>
+    <div class="row"><span class="keys"><kbd class="w">CLICK STICK</kbd></span><span>Random preset. SELECT + START does it too</span></div>
     <div class="row"><span class="keys"><kbd class="w">SWAPPED?</kbd></span><span>MENU › BUTTONS</span></div>
   </div>
   <p class="sfoot">TAP CONTROLS TO CLOSE</p>
   <p class="sfoot2"><button class="ctlbtn" id="log-open" type="button">GAME LOG</button></p>
  </div>
 </section>
-<section class="help logv" id="logv" aria-label="Game log" hidden>
+<section class="help logv" id="logv" role="dialog" aria-modal="true" aria-label="Game log" tabindex="-1" hidden>
  <div class="sheet">
   <div class="shead"><button class="title" id="log-title" type="button" aria-label="Close the log">GAME LOG</button><button class="close" id="log-close" type="button" aria-label="Close the log">✕</button></div>
   <p class="lhint">Kept on this device only. If something goes wrong, COPY and send it to us.</p>
@@ -374,17 +378,19 @@ body.phone,body.appmode{touch-action:none}
  </div>
 </section>
 <!-- (Build 75) DOWNLOADS: one sheet like CONTROLS, every way to get ARPCADE (the words: OK by Zac 12-24). The APK and the Linux app are the newest GitHub release's: scripts/lockin.sh attaches both at every LOCK IN -->
-<section class="help" id="dl" aria-label="Downloads" hidden>
+<section class="help" id="dl" role="dialog" aria-modal="true" aria-label="Downloads" tabindex="-1" hidden>
  <div class="sheet">
   <div class="shead"><button class="title" id="dl-title" type="button" aria-label="Close downloads">DOWNLOADS</button><button class="close" id="dl-close" type="button" aria-label="Close downloads">✕</button></div>
   <p class="dlup" id="dl-up" role="status" hidden></p>
   <div class="grp"><h2>Get ARPCADE</h2>
-    <div class="row"><span class="keys"><kbd class="w o">ANDROID</kbd></span><span>Phones and handhelds</span></div>
-    <p class="dlgo"><a class="ctlbtn" id="dl-apk" href="https://github.com/arpcade/arpcade.github.io/releases/latest/download/ARPCADE.apk">DOWNLOAD THE APK</a></p>
-    <div class="row"><span class="keys"><kbd class="w o">LINUX</kbd></span><span>Steam Deck and 64-bit PCs. Allow it to run as a program. On a Deck: Desktop Mode, then add it to Steam</span></div>
-    <p class="dlgo"><a class="ctlbtn" id="dl-linux" href="https://github.com/arpcade/arpcade.github.io/releases/latest/download/ARPCADE.AppImage">DOWNLOAD FOR LINUX</a></p>
-    <div class="row"><span class="keys"><kbd class="w">MAC · PC</kbd></span><span>Coming soon</span></div>
-    <div class="row"><span class="keys"><kbd class="w">IPHONE · IPAD</kbd></span><span>Coming soon</span></div>
+    <div class="row"><span class="keys"><kbd class="w o">ANDROID</kbd></span><span>Phones and handhelds. Open, allow, install</span></div>
+    <p class="dlgo"><a class="ctlbtn" id="dl-apk" href="https://github.com/arpcade/arpcade.github.io/releases/latest/download/ARPCADE.apk">DOWNLOAD FOR ANDROID · 31 MB</a></p>
+    <div class="row"><span class="keys"><kbd class="w o">LINUX</kbd></span><span>64-bit PCs. Allow it to run as a program</span></div>
+    <p class="dlgo"><a class="ctlbtn" id="dl-linux" href="https://github.com/arpcade/arpcade.github.io/releases/latest/download/ARPCADE.AppImage">DOWNLOAD FOR LINUX · 140 MB</a></p>
+    <div class="row"><span class="keys"><kbd class="w o" style="gap:6px">STEAM DECK</kbd></span><span>Desktop Mode. The Linux file. Add to Steam</span></div>
+    <div class="row"><span class="keys"><kbd class="w">IPHONE · IPAD</kbd></span><span>Plays here. Share, then Add to Home Screen</span></div>
+    <div class="row"><span class="keys"><kbd class="w">MAC · PC</kbd></span><span>Plays here. Apps coming soon</span></div>
+    <div class="row"><span class="keys"><kbd class="w">UPDATE</kbd></span><span>Download again, replace the old. Saves stay</span></div>
   </div>
   <div class="grp" id="dl-give"><h2>Support the creator</h2>
     <p class="givewhy">If you love ARPCADE, please consider a donation to the creator. Thank you</p>
@@ -399,7 +405,8 @@ body.phone,body.appmode{touch-action:none}
     <div class="give"><button class="gvm" aria-expanded="false" aria-controls="qr-btc" type="button"><span class="keys"><svg class="gico" viewBox="0 0 28 28" aria-hidden="true"><rect x=".5" y=".5" width="27" height="27"/><path d="M10.5 8v12.5M10.5 8h4.3c1.9 0 3 1.1 3 2.9s-1.100 2.900-3 2.900h-4.300M14.800 13.800c2.200 0 3.700 1.200 3.700 3.300s-1.500 3.400-3.700 3.400h-4.300M12.300 5.500v2.500M15 5.500v2.500M12.300 20.500v2.500M15 20.500v2.500"/></svg></span><span class="gvl"><span class="gvn">BITCOIN</span></span></button><button class="cpy" type="button" data-copy="3GVsmaV8E2KrayV6AkFPqBbdqLaEdkHfHG" aria-label="Copy the Bitcoin address" title="Copy"><svg class="cpi" viewBox="0 0 28 28" aria-hidden="true"><path class="c1" d="M11 11h9.5v9.5H11zM17 8V7.5H7.5V17H8"/><path class="c2" d="M8 14.5l4.5 4.5L20.5 9.5"/></svg></button></div>
     <div class="qrp" id="qr-btc" hidden><svg class="qr" viewBox="0 0 37 37" shape-rendering="crispEdges" role="img" aria-label="QR code: Bitcoin"><path fill="#fff" d="M0 0h37v37H0z"/><path d="M4 4h7v1h-7zM12 4h1v1h-1zM17 4h3v1h-3zM21 4h2v1h-2zM26 4h7v1h-7zM4 5h1v1h-1zM10 5h1v1h-1zM12 5h8v1h-8zM21 5h4v1h-4zM26 5h1v1h-1zM32 5h1v1h-1zM4 6h1v1h-1zM6 6h3v1h-3zM10 6h1v1h-1zM12 6h3v1h-3zM17 6h2v1h-2zM22 6h1v1h-1zM26 6h1v1h-1zM28 6h3v1h-3zM32 6h1v1h-1zM4 7h1v1h-1zM6 7h3v1h-3zM10 7h1v1h-1zM13 7h3v1h-3zM18 7h4v1h-4zM24 7h1v1h-1zM26 7h1v1h-1zM28 7h3v1h-3zM32 7h1v1h-1zM4 8h1v1h-1zM6 8h3v1h-3zM10 8h1v1h-1zM12 8h4v1h-4zM17 8h1v1h-1zM19 8h1v1h-1zM21 8h2v1h-2zM26 8h1v1h-1zM28 8h3v1h-3zM32 8h1v1h-1zM4 9h1v1h-1zM10 9h1v1h-1zM14 9h2v1h-2zM17 9h2v1h-2zM20 9h2v1h-2zM24 9h1v1h-1zM26 9h1v1h-1zM32 9h1v1h-1zM4 10h7v1h-7zM12 10h1v1h-1zM14 10h1v1h-1zM16 10h1v1h-1zM18 10h1v1h-1zM20 10h1v1h-1zM22 10h1v1h-1zM24 10h1v1h-1zM26 10h7v1h-7zM13 11h1v1h-1zM18 11h1v1h-1zM22 11h3v1h-3zM4 12h1v1h-1zM7 12h7v1h-7zM15 12h7v1h-7zM23 12h3v1h-3zM28 12h1v1h-1zM30 12h3v1h-3zM4 13h1v1h-1zM7 13h3v1h-3zM11 13h1v1h-1zM14 13h1v1h-1zM18 13h1v1h-1zM20 13h1v1h-1zM23 13h1v1h-1zM27 13h2v1h-2zM30 13h2v1h-2zM4 14h1v1h-1zM7 14h1v1h-1zM9 14h2v1h-2zM12 14h1v1h-1zM16 14h1v1h-1zM18 14h5v1h-5zM24 14h2v1h-2zM27 14h1v1h-1zM29 14h1v1h-1zM5 15h5v1h-5zM14 15h1v1h-1zM18 15h2v1h-2zM21 15h1v1h-1zM25 15h5v1h-5zM5 16h1v1h-1zM10 16h1v1h-1zM12 16h1v1h-1zM14 16h8v1h-8zM23 16h1v1h-1zM26 16h1v1h-1zM29 16h1v1h-1zM32 16h1v1h-1zM4 17h1v1h-1zM9 17h1v1h-1zM12 17h1v1h-1zM14 17h1v1h-1zM16 17h1v1h-1zM20 17h4v1h-4zM25 17h4v1h-4zM31 17h1v1h-1zM5 18h1v1h-1zM7 18h1v1h-1zM9 18h6v1h-6zM16 18h1v1h-1zM18 18h3v1h-3zM23 18h1v1h-1zM25 18h1v1h-1zM27 18h1v1h-1zM32 18h1v1h-1zM4 19h1v1h-1zM6 19h3v1h-3zM15 19h4v1h-4zM20 19h1v1h-1zM22 19h2v1h-2zM25 19h2v1h-2zM29 19h3v1h-3zM4 20h4v1h-4zM9 20h2v1h-2zM12 20h1v1h-1zM14 20h3v1h-3zM24 20h1v1h-1zM27 20h2v1h-2zM4 21h2v1h-2zM7 21h1v1h-1zM9 21h1v1h-1zM12 21h1v1h-1zM21 21h2v1h-2zM24 21h3v1h-3zM28 21h1v1h-1zM32 21h1v1h-1zM4 22h2v1h-2zM7 22h1v1h-1zM10 22h2v1h-2zM15 22h1v1h-1zM17 22h7v1h-7zM26 22h2v1h-2zM30 22h1v1h-1zM32 22h1v1h-1zM4 23h3v1h-3zM8 23h2v1h-2zM12 23h1v1h-1zM17 23h1v1h-1zM19 23h2v1h-2zM24 23h1v1h-1zM26 23h1v1h-1zM28 23h1v1h-1zM30 23h3v1h-3zM4 24h8v1h-8zM13 24h3v1h-3zM17 24h1v1h-1zM19 24h2v1h-2zM24 24h5v1h-5zM31 24h2v1h-2zM12 25h2v1h-2zM16 25h2v1h-2zM19 25h1v1h-1zM22 25h1v1h-1zM24 25h1v1h-1zM28 25h4v1h-4zM4 26h7v1h-7zM12 26h2v1h-2zM15 26h1v1h-1zM17 26h1v1h-1zM19 26h1v1h-1zM21 26h1v1h-1zM23 26h2v1h-2zM26 26h1v1h-1zM28 26h1v1h-1zM31 26h1v1h-1zM4 27h1v1h-1zM10 27h1v1h-1zM12 27h2v1h-2zM15 27h3v1h-3zM20 27h2v1h-2zM23 27h2v1h-2zM28 27h1v1h-1zM4 28h1v1h-1zM6 28h3v1h-3zM10 28h1v1h-1zM12 28h1v1h-1zM16 28h2v1h-2zM20 28h1v1h-1zM23 28h6v1h-6zM31 28h2v1h-2zM4 29h1v1h-1zM6 29h3v1h-3zM10 29h1v1h-1zM12 29h3v1h-3zM16 29h1v1h-1zM18 29h1v1h-1zM20 29h1v1h-1zM22 29h1v1h-1zM24 29h1v1h-1zM27 29h1v1h-1zM29 29h1v1h-1zM32 29h1v1h-1zM4 30h1v1h-1zM6 30h3v1h-3zM10 30h1v1h-1zM13 30h2v1h-2zM19 30h1v1h-1zM23 30h1v1h-1zM28 30h2v1h-2zM31 30h2v1h-2zM4 31h1v1h-1zM10 31h1v1h-1zM15 31h2v1h-2zM19 31h2v1h-2zM22 31h1v1h-1zM24 31h7v1h-7zM32 31h1v1h-1zM4 32h7v1h-7zM12 32h1v1h-1zM14 32h1v1h-1zM17 32h1v1h-1zM23 32h4v1h-4zM28 32h1v1h-1zM30 32h1v1h-1z"/></svg><p class="givewhy">Scan with your wallet app</p><p class="ethaddr">3GVsmaV8E2KrayV6AkFPqBbdqLaEdkHfHG</p></div>
   </div>
-  <p class="sfoot">EVERY DOWNLOAD IS THE SAME INSTRUMENT AS THIS PAGE</p>
+  <p class="sfoot" id="dl-foot">NOTHING COLLECTED</p>
+  <p class="sfoot2"><a class="ctlbtn" id="dl-priv" href="privacy.html" target="_blank" rel="noopener">PRIVACY</a></p>
  </div>
 </section>
 <script src="js/sfx.js"></script>
@@ -416,10 +423,13 @@ body.phone,body.appmode{touch-action:none}
 <script src="js/samples.js"></script>
 <script src="js/drums.js"></script>
 <script src="js/main.js"></script>
-<script async src="js/recordings.js"></script>
-<script async src="js/kits.js"></script>
+<!-- (Build 88 audit) the two big data files wait until the game itself has run (the check below starts them): started with the page, they shared a slow line with the game's own scripts and doubled the wait for the first screen -->
+<script async src="js/recordings.js" type="arp/later"></script>
+<script async src="js/kits.js" type="arp/later"></script>
 <script>/* (Build 67 audit) the game did not start: say so. Old-style script on purpose — it must run where the game's own scripts cannot. Inside the apps the engine is the system's own web view. */
-if(!window.ARP||!ARP.game){var cant=document.getElementById('cant');if(/[?&](native|ios)(&|=|$)/.test(location.search))cant.firstChild.nodeValue='ARPCADE COULD NOT START ON THIS DEVICE: ITS SYSTEM WEB VIEW IS TOO OLD. UPDATE THE SYSTEM, THEN OPEN ARPCADE AGAIN.';cant.style.display='block'}</script>
+if(!window.ARP||!ARP.game){var cant=document.getElementById('cant');if(/[?&](native|ios)(&|=|$)/.test(location.search)){var av=/Android (\d+)/.exec(navigator.userAgent);/* (Build 88 audit) on Android the web view is an app of its own (before Android 10, the browser's): "update the system" sent the player to a menu that had nothing to offer */cant.firstChild.nodeValue='ARPCADE COULD NOT START ON THIS DEVICE: ITS SYSTEM WEB VIEW IS TOO OLD. UPDATE '+(!av?'THE SYSTEM':+av[1]<10?'CHROME':'ANDROID SYSTEM WEBVIEW')+', THEN OPEN ARPCADE AGAIN.'}cant.style.display='block'}
+/* (Build 88 audit) the game has started: now its two big data files are fetched, in the places marked above. Where it could not start they are never fetched */
+else{var later=document.querySelectorAll('script[type="arp/later"]');for(var li=0;li<later.length;li++){var ls=document.createElement('script');ls.src=later[li].getAttribute('src');ls.async=true;later[li].parentNode.replaceChild(ls,later[li])}}</script>
 <script>
 (function(){
   const q = new URLSearchParams(location.search);
@@ -438,12 +448,14 @@ if(!window.ARP||!ARP.game){var cant=document.getElementById('cant');if(/[?&](nat
 /* CONTROLS opens one sheet over the page; ✕, a click outside it or Esc closes it. While it's open the keys belong to the sheet, not the game. */
 (function(){
   const letGo = () => { if (window.ARP && ARP.native) ARP.native.reset() };   // (Build 77) a sheet takes the keys: whatever is held is let go first, as when the window loses focus (a punch stayed on, an arrow kept repeating under the sheet)
-  const h = document.getElementById('help'), open = () => { letGo(); h.hidden = false; h.scrollTop = 0 }, close = () => { h.hidden = true };
+  /* (Build 88 audit) a sheet is a dialog: the focus goes into it as it opens, so a screen reader says its name and the keys scroll it, and back to where it was as it closes */
+  const into = el => { if (!el.contains(document.activeElement)) el._from = document.activeElement; try { el.focus({preventScroll: true}) } catch (e) {} }, back = el => { const b = el._from; el._from = null; if (b && b !== document.body && document.contains(b)) try { b.focus({preventScroll: true}) } catch (e) {} };
+  const h = document.getElementById('help'), open = () => { letGo(); h.hidden = false; h.scrollTop = 0; into(h) }, close = () => { h.hidden = true; back(h) };
   for (const id of ['ctl-open']) { const b = document.getElementById(id); if (b) b.addEventListener('click', open) }
   for (const id of ['ctl-close', 'ctl-title']) document.getElementById(id).addEventListener('click', close);
   /* the game log: opens over the controls; ?log in the address opens it straight away */
   const lv = document.getElementById('logv'), lt = document.getElementById('log-text');
-  const lopen = () => { letGo(); lt.textContent = (window.ARP && ARP.logText ? ARP.logText() : '') || '(nothing logged yet)'; lv.hidden = false; lv.scrollTop = 1e9 }, lclose = () => { lv.hidden = true };
+  const lopen = () => { letGo(); lt.textContent = (window.ARP && ARP.logText ? ARP.logText() : '') || '(nothing logged yet)'; lv.hidden = false; lv.scrollTop = 1e9; into(lv) }, lclose = () => { lv.hidden = true; back(lv) };
   document.getElementById('log-open').addEventListener('click', lopen);
   for (const id of ['log-close', 'log-title']) document.getElementById(id).addEventListener('click', lclose);
   document.getElementById('log-clear').addEventListener('click', () => { if (ARP.logClear) ARP.logClear(); lt.textContent = '(nothing logged yet)' });
@@ -452,7 +464,7 @@ if(!window.ARP||!ARP.game){var cant=document.getElementById('cant');if(/[?&](nat
     else { const r = document.createRange(); r.selectNodeContents(lt); const sel = getSelection(); sel.removeAllRanges(); sel.addRange(r) } });
   if (/[?&]log(&|=|$)/.test(location.search)) setTimeout(lopen, 600);
   /* (Build 75) DOWNLOADS: the same kind of sheet. GIVE: the donation link, shown only once there is one */
-  const dl = document.getElementById('dl'), dopen = () => { letGo(); dl.hidden = false; dl.scrollTop = 0 }, dclose = () => { dl.hidden = true };
+  const dl = document.getElementById('dl'), dopen = () => { letGo(); dl.hidden = false; dl.scrollTop = 0; into(dl); const f = document.getElementById('dl-foot'); if (f && !f.dataset.b && window.ARP && ARP.build) { f.dataset.b = 1; f.textContent = f.dataset.text = 'BUILD ' + ARP.build + ' · NOTHING COLLECTED'; if (ARP.retro) ARP.retro.letter(f) } }   /* (Build 88 audit) the foot names the build these buttons give: the page's own (js/main.js) */, dclose = () => { dl.hidden = true; back(dl) };
   if (/[?&](native|ios)(&|=|$)/.test(location.search)) document.body.classList.add('inapp');
   document.getElementById('dl-open').addEventListener('click', dopen); for (const id of ['dl-close', 'dl-title']) document.getElementById(id).addEventListener('click', dclose);
   dl.addEventListener('click', e => { if (e.target === dl) dclose() });
@@ -472,7 +484,7 @@ if(!window.ARP||!ARP.game){var cant=document.getElementById('cant');if(/[?&](nat
   addEventListener('keydown', e => { if (dl.hidden) return; e.stopImmediatePropagation(); if (e.key === 'Escape') dclose() }, true);
   addEventListener('keyup', e => { if (!dl.hidden) e.stopImmediatePropagation() }, true);
   h.addEventListener('click', e => { if (e.target === h) close() });
-  addEventListener('keydown', e => { const lvv = document.getElementById('logv'); if (h.hidden && lvv.hidden) return; e.stopImmediatePropagation(); if (e.key === 'Escape') { if (!lvv.hidden) lvv.hidden = true; else close() } }, true);
+  addEventListener('keydown', e => { const lvv = document.getElementById('logv'); if (h.hidden && lvv.hidden) return; e.stopImmediatePropagation(); if (e.key === 'Escape') { if (!lvv.hidden) lclose(); else close() } }, true);
   addEventListener('keyup', e => { if (!h.hidden || !document.getElementById('logv').hidden) e.stopImmediatePropagation() }, true);
 })();
 </script>

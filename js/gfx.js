@@ -103,7 +103,9 @@ Hi.prototype.flush = function () {};
 Hi.prototype.commit = function () { return this.ctx.commit() };   // (Build 71) the end of a frame: painted only if it changed (see Rec)
 /* (Build 64, Zac 12-18 "make sure these button texts are centered") on a small screen a caption is drawn bigger than asked so it stays readable;
    scOf is that size, textW measures what is really drawn, and text() grows a boosted caption about its middle, so it stays centred in its button */
-Hi.prototype.scOf = function (sc) { sc = sc || 1; return this.css && this.css < 1.4 ? Math.max(sc, .74) : sc };
+/* (Build 88 audit) the handheld apps open the page with ?nova: a screen held in the hand is small whatever its pixel count (the play screen's captions stood a millimetre tall), so the play screen (hud, set by the frame loop) takes the same floor there; the menu's pages stay as they were */
+const HAND = typeof location !== 'undefined' && /[?&]nova(&|=|$)/.test(location.search || '');
+Hi.prototype.scOf = function (sc) { sc = sc || 1; return this.css && (this.css < 1.4 || HAND && this.hud) ? Math.max(sc, .74) : sc };
 Hi.prototype.textW = function (s, sc) { return textW(s, this.scOf(sc)) };
 const css = (c, a) => a == null || a >= 255 ? 'rgb(' + (c[0] | 0) + ',' + (c[1] | 0) + ',' + (c[2] | 0) + ')' : 'rgba(' + (c[0] | 0) + ',' + (c[1] | 0) + ',' + (c[2] | 0) + ',' + (a / 255).toFixed(3) + ')';
 Hi.prototype.edge = function (v) { return Math.round(v * this.k) / this.k };                       // the side of a filled shape, on the screen's own pixel grid
@@ -228,8 +230,8 @@ Vec.prototype.mosaic = function (src, c, P, m, t, beat) { const w = src.width, h
   const cell = Math.max(3, Math.round(2 * Math.pow(11.5, c) * k)), gw = Math.ceil(w / cell), gh = Math.ceil(h / cell), ox = Math.round((w - gw * cell) / 2), oy = Math.round((h - gh * cell) / 2);
   const sm = this.sm || (this.sm = document.createElement('canvas')), sx = this.smx || (this.smx = sm.getContext('2d', {willReadFrequently: true}));
   /* the rings' clock: it runs at the tempo all the time, and while the music plays it is pulled onto the beat itself, so a ring leaves the centre on each one */
-  { const dt = Math.min(.1, Math.max(0, t - (this.mzT === undefined ? t : this.mzT))); this.mzT = t; this.rg = (this.rg || 0) + dt * beat;
-    if (P.play && P.bars !== undefined) { let e = (P.bars * 4 - this.rg) % 1; if (e > .5) e -= 1; else if (e < -.5) e += 1; this.rg += e * .15 } }
+  { const dt = Math.min(.1, Math.max(0, t - (this.mzT === undefined ? t : this.mzT))); this.mzT = t; const rk = beat > 3 ? .25 : beat > 1.5 ? .5 : 1; this.rg = (this.rg || 0) + dt * beat * rk;   // (Build 88 audit) a ring leaves the centre at most one and a half times a second: on every beat up to 90 BPM, on every second beat up to 180, on every fourth above (a ring on every beat of a fast tempo made over a quarter of the screen flash)
+    if (P.play && P.bars !== undefined) { let e = (P.bars * 4 * rk - this.rg) % 1; if (e > .5) e -= 1; else if (e < -.5) e += 1; this.rg += e * .15 } }
   this.mzN = (this.mzN || 0) + 1;
   if (sm.width !== gw || sm.height !== gh || (this.mzN & 1)) {   // every other frame (and whenever the grid changes) the display is worked out afresh: 30 times a second
     if (sm.width !== gw || sm.height !== gh) { sm.width = gw; sm.height = gh }
@@ -246,11 +248,14 @@ Vec.prototype.mosaic = function (src, c, P, m, t, beat) { const w = src.width, h
     const N = gw * gh, mv = this.mv && this.mv.length >= N ? this.mv : (this.mv = new Float32Array(N)), mp = this.mp && this.mp.length >= N ? this.mp : (this.mp = new Float32Array(N));
     let mh = this.mh && this.mh.length >= N ? this.mh : (this.mh = new Uint8Array(N)), m2 = this.m2 && this.m2.length >= N ? this.m2 : (this.m2 = new Uint8Array(N));
     const TH = c < .3 ? .5 : c < .45 ? .5 - (c - .3) * 2.2 : c < .6 ? .17 : .17 + (c - .6) * .325, barRow = y => oy + (y + .5) * cell < 20 * k || oy + (y + 1) * cell > 210 * k + 1;   // barRow: a row under the top bar, or one that reaches into the bottom strip — never orange (the strip's dark glass would turn it brown)
+    /* (Build 88 audit) THE DISPLAY KEEPS CLEAR OF THE CORNER LETTERING on the play screen: a square that reaches under the two names (130 units in from either side) or under
+       the line below them (the engine and its level, the tempo: 66 units in) stays dark. Lit, an orange square swallowed the level's orange cells and a grey one the grey words */
+    const hud = !!P.hud, zRow = y => { const a = (oy + y * cell) / k, b = a + cell / k; return (a < 13.5 && b > 5.5 ? 1 : 0) | (a < 22 && b > 16.5 ? 2 : 0) }, zSq = (z, x) => { const e = Math.min(ox + x * cell, w - ox - (x + 1) * cell) / k; return !!(z & 1 && e < 130 || z & 2 && e < 66) };
     // 1 · each square's brightness, and whether it burns orange (1 the picture's own orange · 2 a spark · 3 lit by a ring's crest); + 4 = part of the picture, 8 = dark
-    for (let y = 0, i = 0, j = 0; y < gh; y++) { const ay = Math.abs(y - cyg) / (gh / 2), bar = barRow(y);
+    for (let y = 0, i = 0, j = 0; y < gh; y++) { const ay = Math.abs(y - cyg) / (gh / 2), bar = barRow(y), zy = hud ? zRow(y) : 0;
       for (let x = 0; x < gw; x++, i += 4, j++) { const r = d[i], g2 = d[i + 1], b = d[i + 2], mx = r > g2 ? (r > b ? r : b) : (g2 > b ? g2 : b);
-      const ax = Math.abs(x - cxg) / (gw / 2), hx = x < cxg ? x : gw - 1 - x, ph = rg - (ax + ay) * .5 * RN, f = ph - Math.floor(ph), q = 1 - f, pulse = q * q, h1 = hash(hx + tick * 57, y + tick * 131);
-      let v = 0, own = 0, hot = 0; mp[j] = pulse;
+      const ax = Math.abs(x - cxg) / (gw / 2), hx = x < cxg ? x : gw - 1 - x, ph = rg - (ax + ay) * .5 * RN, f = ph - Math.floor(ph), q = 1 - f, pulse = q * q, tk = (tick + ((hash(hx, y + 977) * 4) | 0)) >> 2, h1 = hash(hx + tk * 57, y + tk * 131);   // (Build 88 audit) a square keeps its shimmer for four sixteenths and a quarter of the squares change on each one (every square changed on every sixteenth: up to sixteen changes a second)
+      let v = 0, own = 0, hot = 0; mp[j] = pulse; if (zy && zSq(zy, x)) { mh[j] = 24; mv[j] = 0; continue }   // (16: kept clear, see above)
       if (mx > 2) { const mn = r < g2 ? (r < b ? r : b) : (g2 < b ? g2 : b); if (1 - Math.exp(-(mx - mn) / 255 * lift) >= TH) hot = 1; v = (1 - Math.exp(-mx / 255 * lift)) * (1 - shim + 2 * shim * h1) * (.8 + .42 * pulse); own = 4 }
       else { v = bgA * pulse * q; if (h1 < spark) { v = .4 + .6 * hash(hx + tick * 13, y + 7 + tick * 29); hot = 2 } }
       if (v <= off && hot !== 1) { mh[j] = 8; mv[j] = 0; continue }
@@ -259,7 +264,7 @@ Vec.prototype.mosaic = function (src, c, P, m, t, beat) { const w = src.width, h
       if (!hot && pulse > .55 && hash(hx + tick * 91, y + 3 + tick * 17) < 2.5 * heat * heat * Math.pow((pulse - .55) / .45, 1.4) * (own ? 1 : .8 * Math.min(1, v * 2))) hot = 3;   // a few sparks along the crest low on the dial, the whole crest alight at the top
       mv[j] = v; mh[j] = (bar ? 0 : hot) | own } }
     // 2 · close the holes inside an orange shape: a square with five or more orange neighbours burns too (from the middle of the dial up)
-    if (c >= .38) for (let n = 0; n < 3; n++) { m2.set(mh.subarray(0, N)); for (let y = 0, j = 0; y < gh; y++) { const bar = barRow(y); for (let x = 0; x < gw; x++, j++) { if (bar || (mh[j] & 3) === 1) continue; let o = 0;
+    if (c >= .38) for (let n = 0; n < 3; n++) { m2.set(mh.subarray(0, N)); for (let y = 0, j = 0; y < gh; y++) { const bar = barRow(y); for (let x = 0; x < gw; x++, j++) { if (bar || mh[j] & 16 || (mh[j] & 3) === 1) continue; let o = 0;
           for (let q = -1; q <= 1; q++) for (let p = -1; p <= 1; p++) { const X = x + p, Y = y + q; if ((p || q) && X >= 0 && X < gw && Y >= 0 && Y < gh && (mh[Y * gw + X] & 3) === 1) o++ }
           if (o >= 5) m2[j] = 5 } } const sw = mh; mh = m2; m2 = sw } this.mh = mh; this.m2 = m2;
     // 3 · its colour — a grey or an orange, never a mix: an orange shape's shade follows the ring (travelling bands, not blotches); the rest show their brightness in grey

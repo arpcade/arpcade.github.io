@@ -1,0 +1,12 @@
+(() => { const G = ARP.game, S = G.S; if (S.screen === 'boot') G.enterPlay(); const keep = G.capture(); try { const bad = [], out = [];
+  /* (Build 88 audit) YOUR OWN BASS SOUND COMES BACK. A preset that names a bass sound left it standing for every preset after it that names none: one preset, three basses, by what was dealt
+     before it. A preset that names none plays yours, after any number of presets that brought their own · a save made under a preset's bass keeps that bass and still gives yours back ·
+     an older save's bass sound is yours */
+  const none = G.factory.find(f => f.eng > 0 && !Number.isInteger(f.bsnd) && !f.bass), named = G.factory.filter(f => Number.isInteger(f.bsnd)); if (!none || named.length < 2) return 'FAIL MIX-7 the presets no longer show it (' + named.length + ' name a bass sound)';
+  const mine = [20, 5].find(k => !named.some(f => f.bsnd === k)); S.bassSnd = mine; S.bassOwn = null; G.applyFactory(none); if (S.bassSnd !== mine) bad.push(none.name + ' changed your bass sound to ' + S.bassSnd);
+  for (const f of named) { G.applyFactory(f); if (S.bassSnd !== f.bsnd) bad.push(f.name + ' did not bring its bass sound ' + f.bsnd); G.applyFactory(none); if (S.bassSnd !== mine) bad.push('after ' + f.name + ', ' + none.name + ' plays bass sound ' + S.bassSnd + ', not yours (' + mine + ')') }
+  G.applyFactory(named[0]); G.applyFactory(named[1]); G.applyFactory(named[0]); G.applyFactory(none); if (S.bassSnd !== mine) bad.push('after three presets with a bass in a row: ' + S.bassSnd + ', not yours'); out.push(named.length + ' presets name a bass sound, yours (' + mine + ') back after each');
+  { G.applyFactory(named[0]); const p = G.capture(); S.bassSnd = 7; S.bassOwn = null; G.loadPatch(p); if (S.bassSnd !== named[0].bsnd) bad.push('a save made under ' + named[0].name + ' lost its bass sound'); G.applyFactory(none); if (S.bassSnd !== mine) bad.push('after that save: bass sound ' + S.bassSnd + ', not yours'); out.push('a save under a preset\'s bass keeps both') }
+  { const q = G.capture(); delete q.bassOwn; q.bassSnd = 7; G.loadPatch(q); G.applyFactory(none); if (S.bassSnd !== 7) bad.push('an older save\'s bass sound (7) is not yours after it: ' + S.bassSnd); out.push('an older save\'s is yours') }
+  return (bad.length ? 'FAIL ' : 'ok ') + 'MIX-7 your own bass sound comes back (' + out.join(' · ') + ')' + (bad.length ? ' — ' + bad.slice(0, 6).join(' · ') : '')
+} catch (e) { return 'FAIL MIX-7 threw: ' + String(e && e.stack || e).slice(0, 300) } finally { G.loadPatch(keep) } })()

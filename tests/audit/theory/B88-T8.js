@@ -1,0 +1,7 @@
+(() => { try { const T = ARP.theory, bad = [];
+  /* (Build 88 audit) THREE READINGS A PLAYER WRITES. A thirteenth without its ninth (root, third, seventh, thirteenth carry it) read C7(no5) +A and C6 +B♭; a chord over its own ninth counted the bass twice (B♭add9/C).
+     Names only: the root of no chord moves, because a written line and the bass sit on it — so the two voicings whose plainer name would move the root keep theirs */
+  for (const [n, key, mode, exp, root] of [[[48, 58, 64, 69], 5, 0, 'C13(no5)', 0], [[48, 52, 55, 58, 69], 5, 0, 'C13', 0], [[48, 51, 55, 58, 69], 10, 0, 'Cm13', 0], [[48, 51, 58, 69], 10, 0, 'Cm13(no5)', 0], [[48, 58, 62, 65], 5, 0, 'B♭/C', 10], [[43, 53, 57, 60, 64], 0, 0, 'Fmaj7/G', 5], [[50, 60, 64, 67], 0, 0, 'C/D', 0],
+    [[48, 58, 64, 65], 5, 0, 'C7(no5) +F', 0], [[48, 52, 58, 62, 69], 5, 0, 'C13(no5)', 0], [[48, 52, 55, 57, 59], 0, 0, 'Am9/C', 9], [[48, 51, 55, 58, 65], 3, 0, 'E♭6/9/C', 3], [[48, 52, 55, 62], 0, 0, 'Cadd9', 0], [[52, 60, 67], 0, 0, 'C/E', 0]]) { const nm = T.nameChord(n, {key, mode}), pl = T.nameChord(n);
+    if (nm.name !== exp) bad.push(n.join(' ') + ' reads ' + nm.name + ', not ' + exp); if (nm.root !== root || pl.root !== root) bad.push(exp + ' has its root on ' + nm.root + ', not ' + root) }
+  return (bad.length ? 'FAIL ' + bad.slice(0, 5).join('; ') : 'ok') + ' a thirteenth without its ninth is a thirteenth (C13, Cm13, C13(no5)), a chord over its ninth is written once (B♭/C, Fmaj7/G), and no root moved (Am9/C, E♭6/9/C stay)' } catch (e) { return 'FAIL ' + e.message } })()

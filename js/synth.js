@@ -607,11 +607,10 @@ function dsp() {
         /* (Build 69) A NOTE OF A PITCH THAT IS STILL RINGING STARTS A QUARTER-TURN FROM IT: with every note exactly on its pitch, a POLY note met the tail of the same
            note at a fixed phase, and the two added or cancelled by up to 4 dB depending only on the pitch and the tempo (the few random cents each note used to get
            blurred it). Now a BEDS or LEAD note of one wave (or of waves in unison) starts a quarter of a cycle on from what is still ringing of its pitch (a note still rising counted at its peak, the new note's own fall into its pitch allowed for), the whole voice shifted in time so its own
-           waves stay in step: they add by their power, every time, however many overlap; a stack of detuned waves starts from a random point instead. Worked out once per note, never per sample */
-        if (!ev.mono && ev.eng !== 0) { const fq = o => (o.mul || 1) * Math.pow(2, (o.det || 0) / 1200), on1 = o => o.type !== 'ks' && o.type !== 'pno' && o.type !== 'bank' && o.type !== 'smp' && Math.abs(fq(o) - 1) < .03; let sx = 0, sy = 0, mx = 0, my = 0, q0 = 0, stack = false;
-          for (const o of v.osc) if (on1(o)) { if (o.hz || (q0 && Math.abs(fq(o) - q0) > 1e-9)) stack = true; q0 = q0 || fq(o) }
-          if (stack) { const d = ev.rnd || 0; for (const o of v.osc) { const q = fq(o); o.ph = (o.ph + d * q) % 1; if (o.type === 'fm') o.mph = (o.mph + d * q * o.ratio) % 1 } }   // a stack of detuned waves already beats against itself: a random point in the cycle is enough, as the random cents were
-          else {
+           waves stay in step: they add by their power, every time, however many overlap. Worked out once per note, never per sample.
+           (Build 88 audit) A stack of detuned waves takes the same quarter-turn: started from a random point in its cycle, a note struck again while it still rang came out up to 13 dB different on every play */
+        if (!ev.mono && ev.eng !== 0) { const fq = o => (o.mul || 1) * Math.pow(2, (o.det || 0) / 1200), on1 = o => o.type !== 'ks' && o.type !== 'pno' && o.type !== 'bank' && o.type !== 'smp' && Math.abs(fq(o) - 1) < .03; let sx = 0, sy = 0, mx = 0, my = 0;
+          {
           for (const o of v.osc) if (on1(o)) { mx += o.lv * Math.cos(TAU * o.ph); my += o.lv * Math.sin(TAU * o.ph) }
           for (const x of this.v) if (!x.done && !x.fading && x.ev.f === ev.f && x.ev.eng === ev.eng && x.ev.snd === ev.snd && x.ev.lid === ev.lid) { const g = (x.stage === 0 ? 1 : x.env) * x.lv * x.fade, el = Math.max(0, at - (x.at || 0)) * ev.f / sampleRate;
             for (const o of x.osc) if (on1(o)) { const a = TAU * (o.ph + el * fq(o)), l = g * (o.lvNow === undefined ? o.lv : o.lvNow); sx += l * Math.cos(a); sy += l * Math.sin(a) } }

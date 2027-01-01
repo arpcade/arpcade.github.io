@@ -1,15 +1,16 @@
 /* (Build 83, Zac 12-29: "I really need this latency fixed on the manual drums too" · "if I'm holding or clicking ABXY, that left thumbstick should be a filter") MANUAL DRUMS brings the short buffer once and the music comes back;
-   the left stick filters the drums both ways and gives the FILTER knob back; the right stick stays SWIRL; without MANUAL the left stick leaves the drums alone */
+   the left stick filters the drums and gives the FILTER knob back; the right stick stays SWIRL · (Build 88, Zac 12-31) the left stick is the drum stick now, with MANUAL on or off: down darkens, left drives, and let go the knobs
+   are back (B88-drum-stick has all four ways) */
 (async()=>{const G=ARP.game,S=G.S,au=G.au,w=ms=>new Promise(r=>setTimeout(r,ms)),bad=[],rep=[],own=Object.getOwnPropertyDescriptor(navigator,'getGamepads');if(S.screen==='boot')G.enterPlay();const keep=G.capture(),was=S.playing;let pads=[];
 const p={id:'Microsoft X-Box 360 pad 0 (STANDARD GAMEPAD Vendor: 28de Product: 11ff)',index:0,connected:true,mapping:'standard',timestamp:1,axes:[0,0,0,0],buttons:Array.from({length:17},()=>({pressed:false,value:0}))},set=(i,v)=>{p.buttons[i]={pressed:v,value:+v}},
  cut=()=>[au.dk.lp.frequency.value,au.dk.hp.frequency.value];
 try{Object.defineProperty(navigator,'getGamepads',{configurable:true,value:()=>pads});pads=[p];S.screen='play';S.held=null;if(!S.playing){G.press('select');G.release('select')}await w(700);
- p.axes=[-1,0,0,0];await w(400);if(cut()[0]<15000)bad.push('without MANUAL the left stick turned the drums dark');p.axes=[0,0,0,0];await w(300);
+ p.axes=[-1,0,0,0];await w(400);if(cut()[0]<15000)bad.push('a lean to the left turned the drums dark');p.axes=[0,0,0,0];await w(300);
  const ac0=au.ac,l0=ac0.baseLatency;S.screen='menu';G.ctls('DRUMS').find(c=>c.n==='MANUAL').put(1);S.screen='play';await w(1800);if(!S.mdr)bad.push('MANUAL did not come on');
  rep.push('buffer '+(l0*1000).toFixed(1)+' to '+(au.ac.baseLatency*1000).toFixed(1)+' ms');if(![.01,'interactive'].includes(au.latency))bad.push('the short buffer was not asked for ('+au.latency+')');if(au.ac.baseLatency>l0+.0005)bad.push('the buffer grew');if(!S.playing||au.ac.state!=='running')bad.push('the music did not come back');
  const ac1=au.ac;await w(1200);if(au.ac!==ac1)bad.push('the sound system was built again and again');
- set(1,true);await w(60);p.axes=[-1,0,0,0];await w(500);const d=cut();p.axes=[0,0,0,0];await w(600);const m=cut();p.axes=[0,-1,0,0];await w(500);const u=cut();p.axes=[0,0,0,0];await w(600);const e=cut();set(1,false);
- rep.push('left '+Math.round(d[0])+' Hz, up '+Math.round(u[1])+' Hz');if(!(d[0]<900))bad.push('left did not darken the drums');if(!(u[1]>1200))bad.push('up did not thin the drums');if(!(m[0]>15000&&m[1]<40&&e[1]<40))bad.push('let go, the drums stayed filtered');if(S.dfx[0]!==0||au.dfx[0]!==0)bad.push('the FILTER knob was moved');
+ const dr=()=>au.dk.pre.gain.value,b0=dr();set(1,true);await w(60);p.axes=[0,1,0,0];await w(500);const d=cut();p.axes=[0,0,0,0];await w(600);const m=cut();p.axes=[-1,0,0,0];await w(500);const u=dr();p.axes=[0,0,0,0];await w(600);const e=cut(),u0=dr();set(1,false);
+ rep.push('down '+Math.round(d[0])+' Hz, left drive '+b0.toFixed(2)+' to '+u.toFixed(2));if(!(d[0]<900))bad.push('down did not darken the drums');if(!(u>b0+1))bad.push('left did not drive the drums');if(!(m[0]>15000&&m[1]<40&&e[1]<40&&Math.abs(u0-b0)<.05))bad.push('let go, the drums stayed changed');if(S.dfx[0]!==0||au.dfx[0]!==0)bad.push('the FILTER knob was moved');
  p.axes=[0,0,.8,0];await w(300);if(!S.swirlXY)bad.push('the right stick is no longer SWIRL');if(cut()[0]<15000||cut()[1]>40)bad.push('SWIRL moved the drums');p.axes=[0,0,0,0];await w(400)
 }catch(x){bad.push('threw '+String(x&&x.stack||x).slice(0,300))}finally{pads=[];await w(100);if(own)Object.defineProperty(navigator,'getGamepads',own);else delete navigator.getGamepads;S.mdr=false;G.loadPatch(keep);S.screen='play';if(S.playing!==was){G.press('select');G.release('select')}}await w(100);
 return (bad.length?'FAIL '+bad.join('; '):'ok')+' B83 HANDS ON THE DRUMS ('+rep.join(' · ')+')'})()

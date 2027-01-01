@@ -1,0 +1,11 @@
+(() => { try { const T = ARP.theory, pc = x => ((x % 12) + 12) % 12, bad = []; let leaps = 0, n = 0, low = 99; const left = [];
+  /* (Build 88 audit) A BASS THAT WALKS BY STEP IS NOT BROKEN BY A LEAP. Every root sat alone between G2 and F♯3, so a step from one chord to the next was played as a seventh 29 times in the 18 progressions x 12 keys
+     (ANDALUSIAN in A minor: A2 G2 F3 E3). Now a root one step from the chord before sits next to it; chord 1 never moves; no root goes under E2 (E1 on BASS); only the two keys whose walk would pass under it stay as they were;
+     and the old layout, which a song kept before must load with, is still there on request */
+  for (const mode of [0, 1]) for (const p of T.progsFor(mode)) for (let key = 0; key < 12; key++) { const c = T.buildProgression(key, p), o = T.buildProgression(key, p, 1), id = p.name + ' in ' + T.keyName(key, mode); n++;
+    const r0 = pc(key + p.chords[0][0]); if (c[0][0] !== (r0 > 6 ? 36 : 48) + r0) bad.push(id + ': chord 1 moved');
+    o.forEach((x, i) => { const r = pc(key + p.chords[i][0]); if (x[0] !== (r > 6 ? 36 : 48) + r) bad.push(id + ': the old layout is not the old one'); if (pc(c[i][0]) !== r || c[i].map(v => v - c[i][0]).join() !== x.map(v => v - x[0]).join()) bad.push(id + ': chord ' + (i + 1) + ' is another chord') });
+    c.forEach((x, i) => { low = Math.min(low, x[0]); if (!i) return; const d = pc(x[0] - c[i - 1][0]); if ((d <= 2 || d >= 10) && d && Math.abs(x[0] - c[i - 1][0]) > 2) { leaps++; left.push(id) } }) }
+  const am = T.buildProgression(9, T.progsFor(1).find(p => p.name === 'ANDALUSIAN')).map(c => c[0]).join(); if (am !== '45,43,41,40') bad.push('ANDALUSIAN in A minor has the roots ' + am);
+  if (low < 40) bad.push('a root at ' + low + ', under E2'); if (leaps > 2 || left.some(x => !/^ANDALUSIAN in G♯? MINOR$/.test(x))) bad.push(leaps + ' steps are still played as a leap: ' + left.slice(0, 4).join(', '));
+  return (bad.length ? 'FAIL ' + bad.slice(0, 4).join('; ') : 'ok') + ' in ' + n + ' progressions x keys a root one step from the chord before it sits next to it (' + leaps + ' leaps left, both where the walk would pass under E2), chord 1 where it was, the old layout on request' } catch (e) { return 'FAIL ' + e.message } })()

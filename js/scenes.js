@@ -364,12 +364,12 @@ const HOME = (() => {
   const blockSVG = (str, color, gap = 2) => { let x = 0, rects = ''; for (const ch of str) { const g = GLYPHS[ch]; if (!g) { x += SPACE_W + gap; continue }
       for (let r = 0; r < 5; r++) for (let c = 0; c < g[r].length; c++) if (g[r][c] === '#') rects += `<rect x="${x + c}" y="${r}" width="1.02" height="1.02"/>`; x += g[0].length + gap }
     return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${x - gap} 5" fill="${color}" shape-rendering="crispEdges">${rects}</svg>` };
-  return {T, blockSVG, draw(c, w, h, t) { ctx = c; DW = w; DH = h; S = DH / REF_H; { const o = Math.max(0, (DW / S - REF_W) / 2), n = o < .5 ? 0 : o; if (n !== OX) { OX = n; SKYS = n ? STARS.concat(FAR.filter(s => s.d < n)) : STARS } }
-    if (madeFor !== DH) { madeFor = DH; tagCanvas = makeTextCanvas('AN ARCADE INSPIRED SYNTHESIZER', 2, C.tagline, true); bylineCanvas = makeTextCanvas('A BAZOOKA ZAC PRODUCTION', 2, C.byline, true); startCanvas = makeTextCanvas('PRESS START', 4.5, C.orange) }   // the soft nebula and the small lettering are made once per screen size
+  return {T, blockSVG, draw(c, w, h, t, say) { ctx = c; DW = w; DH = h; S = DH / REF_H; { const o = Math.max(0, (DW / S - REF_W) / 2), n = o < .5 ? 0 : o; if (n !== OX) { OX = n; SKYS = n ? STARS.concat(FAR.filter(s => s.d < n)) : STARS } }
+    if (madeFor !== DH + (say || '')) { madeFor = DH + (say || ''); /* (Build 88 audit) say: the line that tells how to begin, in the names of the keys when a keyboard is in use (made again when it changes) */ tagCanvas = makeTextCanvas('AN ARCADE INSPIRED SYNTHESIZER', 2, C.tagline, true); bylineCanvas = makeTextCanvas('A BAZOOKA ZAC PRODUCTION', 2, C.byline, true); startCanvas = makeTextCanvas(say || 'PRESS START', 4.5, C.orange) }   // the soft nebula and the small lettering are made once per screen size
     draw(t); ctx.globalAlpha = 1 }};
 })();
 /* before the first press the screen is black; from then on it is the home screen's own film */
-Boot.prototype.draw = function (v, c) { if (c.wait) return; const x = v.ctx; HOME.draw(x, v.cv.width, v.cv.height, c.t); x.setTransform(v.k, 0, 0, v.k, v.ox, 0); x.lineCap = 'round'; x.lineJoin = 'round' };
+Boot.prototype.draw = function (v, c) { if (c.wait) return; const x = v.ctx; HOME.draw(x, v.cv.width, v.cv.height, c.t, c.say); x.setTransform(v.k, 0, 0, v.k, v.ox, 0); x.lineCap = 'round'; x.lineJoin = 'round' };
 
 /* ───────── THE BLUEPRINT LOOK: a black field with room to breathe, hairlines, a few flat shapes, one orange. Nothing is shaded,
    nothing is textured; what moves is a part of the machine, and every part is the music. ───────── */
@@ -532,8 +532,8 @@ Saturn.prototype.draw = function (g, c) {
   /* the beat: its moon flashes orange on the bar's downbeat — (Build 68) from level 6; below that it is a grey moon that only turns white on the one, and its
      circles light without throwing rings, so it keeps the time without pulling the eye from the notes */
   const loud = calm > .2, tracks = [{r: SC, n: 4, on: () => true, hitT: s0 => bT[s0], pos: bars % 1, mr: 1.8, cr: s0 => s0 ? 1.4 : 1.9, moon: loud ? C.ink : C.g1, flash: loud ? C.or : C.ink, acc: s0 => s0 === 0, al: 1, ring: loud}];
-  for (let li = 0; li < NL; li++) { const ln = lanes[li], n = ln.n, m = mem[li] || [], cyc = n * sd * 1.5;
-    tracks.push({r: ORBS[li], n, on: s0 => !!ln.hits[s0] || !!(m[s0] && t - m[s0].t < cyc), hitT: s0 => m[s0] && !m[s0].soon ? m[s0].t : -9 /* (Build 83) soon: a step of a new pattern, there before it has sounded: its circle, unlit */, pos: c.stepF >= 0 ? (c.stepF % n) / n : 0, mr: li ? 2.1 : 2.5, cr: () => li ? 1.6 : 1.9, moon: li ? C.ink : C.or, flash: li ? C.or : C.ink, acc: s0 => li > 0 || (m[s0] && m[s0].vel >= .85), al: lp[li], ring: true}) }   // the arp's moon flashes white on its accents; the sparse lanes' moons orange on every hit
+  for (let li = 0; li < NL; li++) { const ln = lanes[li], n = ln.n, m = mem[li] || [], cyc = n * sd * 1.5, hs = !li && c.own && c.own.length === n ? c.own : ln.hits;   // (Build 88 audit) own: the steps the line really sounds in the pass being heard, when a machine or a written line places them (the groove's marks stood as circles that never lit, and the lit ones sat between them)
+    tracks.push({r: ORBS[li], n, on: s0 => !!hs[s0] || !!(m[s0] && t - m[s0].t < cyc), hitT: s0 => m[s0] && !m[s0].soon ? m[s0].t : -9 /* (Build 83) soon: a step of a new pattern, there before it has sounded: its circle, unlit */, pos: c.stepF >= 0 ? (c.stepF % n) / n : 0, mr: li ? 2.1 : 2.5, cr: () => li ? 1.6 : 1.9, moon: li ? C.ink : C.or, flash: li ? C.or : C.ink, acc: s0 => li > 0 || (m[s0] && m[s0].vel >= .85), al: lp[li], ring: true}) }   // the arp's moon flashes white on its accents; the sparse lanes' moons orange on every hit
   const side = far => { for (const k of tracks) { const n = k.n, rx = k.r, ry = rx * tilt, A0 = k.al; if (A0 < .02) continue; let lT = -9, lS = 0;   // (Build 68) A0: the lane's presence — a lane not heard is not drawn
       for (let s0 = 0; s0 < n; s0++) { if (!k.on(s0)) continue; const hT = k.hitT(s0), f = Math.max(0, 1 - (t - hT) / .45); if (hT > lT) { lT = hT; lS = s0 } const a = at(s0, n); if ((Math.sin(a) < 0) !== far) continue;
         const px = cx + Math.cos(a) * rx, py = cy + Math.sin(a) * ry, r = k.cr(s0), ahead = ((s0 - k.pos * n) % n + n) % n, near = ahead > 0 && ahead < 1 ? 1 - ahead : 0;
@@ -550,7 +550,10 @@ Saturn.prototype.draw = function (g, c) {
      every beat at 8 — the meridians turn half their spacing with each step and hold between (they used to turn all the time) */
   const ek = c.cx >= 8 ? 1 : c.cx >= 6 ? 2 : 4; if (this.ecN == null) { this.ecN = 8; this.ecT = -99 }
   if (bm.kT === t && ((bm.beat % ek) + ek) % ek === 0) { this.ecN++; this.ecT = t }
-  const es = this.ecN - 1 + easeQ((t - this.ecT) * (c.beat || 2) / .45), lun = (((es / 16) % 1) + 1) % 1, th = PI * Math.abs(1 - 2 * lun), cth = Math.cos(th), spin = es * PI / 8, o = lun >= .5 ? PI : 0;
+  /* (Build 88 audit) AT REST THE GLOBE IS FULL, as a fresh load shows it: stopped, the light glides to the nearest full globe in about half a second, and the next start counts on
+     from there. It kept the light of the moment of the stop: a full globe after one stop, half of it dark after another, so the resting picture was balanced or lopsided by chance */
+  if (c.playingNow === false) { const g = 8 + 16 * Math.round((this.ecN - 8) / 16) - this.ecN, r = this.ecR || 0; this.ecR = Math.abs(g - r) < .02 ? g : r + (g - r) * (1 - Math.pow(.88, c.steps || 1)) } else if (this.ecR) { this.ecN = Math.round(this.ecN + this.ecR); this.ecR = 0 }
+  const es = this.ecN - 1 + (this.ecR || 0) + easeQ((t - this.ecT) * (c.beat || 2) / .45), lun = (((es / 16) % 1) + 1) % 1, th = PI * Math.abs(1 - 2 * lun), cth = Math.cos(th), spin = es * PI / 8, o = lun >= .5 ? PI : 0;
   const lit = () => { x.beginPath(); x.arc(cx, cy, R, -PI / 2 + o, PI / 2 + o); x.ellipse(cx, cy, Math.max(.01, R * Math.abs(cth)), R, o, PI / 2, PI * 1.5, cth < 0) }, gb = this.gb || (this.gb = new Float64Array(2100)); let gn = 0;   // (Build 67 audit) the graticule's points are worked out once a frame into a kept buffer (it is drawn twice, dark side and lit side): no array per point
   {
     /* THE GRATICULE (Build 63, Zac 12-17: "can they be improved somehow to really get that longitude, latitude kind of feeling?"): a true globe — latitudes at

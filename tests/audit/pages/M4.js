@@ -17,9 +17,13 @@
     const bad = [], keep = [S.rate, S.pattern, S.bpm, S.drums]; S.pattern = 0; S.drums = 0; S.bpm = 120; au.setTempo(120); const bars = [];
     for (const rate of [0, 1, 2]) { S.rate = rate; page('TEMPO', -1); const F = await frame(), t = F.t.filter(q => /^[0-9]+\.[0-9][0-9]$/.test(q.s)).pop(); bars.push(t ? t.s : '?') }
     if (bars.some(b => b !== '2.00')) bad.push('ONE BAR at 120 BPM reads ' + bars.join(' / ') + ' on HALF / NORMAL / DOUBLE (2.00 each)');
-    const lights = []; for (const rate of [0, 2]) { S.rate = rate; page('TEMPO', -1); tap('select'); await wait(400); const seq = []; let b0 = -1, t0 = 0; const end = performance.now() + 2300;
+    /* (Build 88) the sound system's own repair (on a starved test machine the clock watch builds a new one) sets the heard clock back to zero in the middle of a measurement: "beat lights" of -11.30 s.
+       Such a run is thrown away and measured again, three times at most; the measurement itself is as strict as it was */
+    const lights = []; let redo = 0; for (const rate of [0, 2]) { let m = [], whole = false; for (let go = 0; go < 3 && !whole; go++) { S.rate = rate; page('TEMPO', -1); const ac0 = au.ac; tap('select'); await wait(400); const seq = []; let b0 = -1, t0 = 0; const end = performance.now() + 2300;
       while (performance.now() < end) { const F = await frame(), lit = F.r.filter(r => Math.abs(r[1] - 8.75) < .01 && Math.abs(r[2] - 2.5) < .01), b = lit.length ? Math.round((lit[0][0] - 149.75) / 6) : -1, t = au.heard(); if (b !== b0) { if (b0 >= 0 && t0) seq.push(t - t0); b0 = b; t0 = t } }
-      tap('select'); await wait(120); const m = seq.slice(1); lights.push(m.length ? m.reduce((a, v) => a + v, 0) / m.length : 0); if (!m.length || m.some(v => Math.abs(v - .5) > .12)) bad.push('RATE ' + R.RATES[rate].name + ': a beat light stays ' + m.map(v => v.toFixed(2)).join(' ') + ' s (a beat is 0.50 s)') }
+      tap('select'); await wait(120); m = seq.slice(1); whole = au.ac === ac0; if (!whole) { redo++; await wait(2500) } }
+      if (!whole) { bad.push('RATE ' + R.RATES[rate].name + ': the sound system was rebuilt during each of three measurements'); lights.push(0); continue }
+      lights.push(m.length ? m.reduce((a, v) => a + v, 0) / m.length : 0); if (!m.length || m.some(v => Math.abs(v - .5) > .12)) bad.push('RATE ' + R.RATES[rate].name + ': a beat light stays ' + m.map(v => v.toFixed(2)).join(' ') + ' s (a beat is 0.50 s)') }
     [S.rate, S.pattern, S.bpm, S.drums] = keep; au.setTempo(S.bpm);
-    return (bad.length ? 'FAIL ' + bad.join(' | ') : 'ok') + ' TEMPO follows the tempo, not RATE: ONE BAR ' + bars.join(' / ') + ' s on HALF / NORMAL / DOUBLE at 120 BPM, and a beat light lasts ' + lights.map(v => v.toFixed(2)).join(' / ') + ' s on HALF / DOUBLE';
+    return (bad.length ? 'FAIL ' + bad.join(' | ') : 'ok') + ' TEMPO follows the tempo, not RATE: ONE BAR ' + bars.join(' / ') + ' s on HALF / NORMAL / DOUBLE at 120 BPM, and a beat light lasts ' + lights.map(v => v.toFixed(2)).join(' / ') + ' s on HALF / DOUBLE' + (redo ? ' (measured again ' + redo + ' time' + (redo > 1 ? 's' : '') + ': the sound system rebuilt itself meanwhile)' : '');
   })() } catch (e) { res = 'FAIL the check itself threw: ' + (e && e.message) } done(); return res })()

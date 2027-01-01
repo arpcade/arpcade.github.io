@@ -48,10 +48,13 @@ else {
   // CHECK FOR UPDATES (never in the Steam build): the website's address goes to the player's own browser. The game makes no connection itself, and what follows the # stays in that browser
   ipcMain.on('arp-update', e => { const go = ours(e) && KIND.updates === true; e.returnValue = go; if (go) shell.openExternal('https://arpcade.github.io/#update=' + KIND.build).catch(er => console.error('ARPCADE could not open the browser: ' + er.message)) });
   /* EXPORT: a loop or a MIDI file into Downloads/ARPCADE. A name already there gets a number, as on Android: nothing of the player's is ever written over */
+  let pair = null;   // (Build 88 audit) THE LOOP AND ITS MIDI FILE TAKE ONE NUMBER: each looked for a free name of its own, so with an older loop still in the folder and its MIDI file since deleted, an export came out as "name (2).wav" beside "name.mid". The first file of an export takes the first number free for both, and the other file follows it
   const save = (name, b64) => {   // (one answer, at the end: the first one given is the one the game hears)
     try { const n = path.basename(String(name)).replace(/[\x00-\x1f/\\:*?"<>|]/g, '_'), x = path.extname(n).toLowerCase(); if (!['.wav', '.mid'].includes(x)) return 'failed';
       const dl = app.getPath('downloads'), dir = path.join(dl === app.getPath('home') ? path.join(dl, 'Downloads') : dl, 'ARPCADE') /* (a system that never named its folders answers with the home folder) */, data = Buffer.from(String(b64), 'base64'); fs.mkdirSync(dir, {recursive: true});
-      for (let i = 0; i < 1000; i++) { try { fs.writeFileSync(path.join(dir, i ? path.basename(n, path.extname(n)) + ' (' + i + ')' + x : n), data, {flag: 'wx'}); return 'ok' } catch (er) { if (er.code !== 'EEXIST') throw er } }
+      const stem = path.basename(n, path.extname(n)), at = (i, q) => path.join(dir, i ? stem + ' (' + i + ')' + q : q === x ? n : stem + q), put = i => { try { fs.writeFileSync(at(i, x), data, {flag: 'wx'}); return true } catch (er) { if (er.code !== 'EEXIST') throw er; return false } };
+      if (pair && pair.stem === stem && pair.x !== x && Date.now() - pair.t < 60000 && put(pair.i)) { pair = null; return 'ok' }
+      for (let i = 0; i < 1000; i++) if (!fs.existsSync(at(i, '.wav')) && !fs.existsSync(at(i, '.mid')) && put(i)) { pair = {stem, x, i, t: Date.now()}; return 'ok' }
     } catch (er) { console.error('ARPCADE could not save: ' + er.message) }
     return 'failed' };
   ipcMain.on('arp-save', (e, name, b64) => { e.returnValue = ours(e) ? save(name, b64) : 'failed' });

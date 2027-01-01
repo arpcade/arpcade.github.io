@@ -1,0 +1,16 @@
+/* (Build 88 audit, ST-4 with platform P9) EXPORT SAYS WHAT HAPPENED: a browser is handed the two files and the page is never told whether they were kept, so it says SENT TO DOWNLOADS (it said SAVED); a share that went through says SHARED, one the player closed says CANCELLED, and one the browser refuses goes to the downloads and says so */
+(async()=>{const G=ARP.game,S=G.S,w=ms=>new Promise(r=>setTimeout(r,ms)),hadN=Object.prototype.hasOwnProperty.call(window,'ArpNative'),keepN=window.ArpNative,k0={bars:S.exportBars,idx:S.menuIdx,mlv:S.mlv,ctl:S.ctl,screen:S.screen},out={},clicks={},bad=[];
+const AC=HTMLAnchorElement.prototype,oc=AC.click,mm=window.matchMedia;let now='';AC.click=function(){if(this.download){(clicks[now]=clicks[now]||[]).push(this.download);return}return oc.apply(this,arguments)};
+if(S.screen==='boot')G.enterPlay();const was=S.playing;if(S.playing){G.press('select');G.release('select')}
+try{delete window.ArpNative;if(window.ArpNative)bad.push('this page is the app: the browser\'s EXPORT cannot be tried here');else{
+ S.screen='play';G.press('start');G.release('start');await w(80);S.menuIdx=G.menu.findIndex(m=>m.k==='EXPORT');S.mlv=0;G.press('right');G.release('right');await w(80);S.exportBars=0;
+ const run=async(name,coarse,share)=>{now=name;window.matchMedia=q=>/coarse/.test(q)?{matches:coarse}:mm.call(window,q);if(share){Object.defineProperty(navigator,'canShare',{configurable:true,value:()=>true});Object.defineProperty(navigator,'share',{configurable:true,value:share})}
+  S.exportMsgUntil=0;G.press('a');G.release('a');await w(150);for(let i=0;i<300&&S.exporting;i++)await w(100);out[name]=S.exportMsg;S.exportMsgUntil=0;delete navigator.canShare;delete navigator.share},err=n=>()=>Promise.reject(Object.assign(new Error(n),{name:n}));
+ await run('computer',false,null);await run('shared',true,()=>Promise.resolve());await run('closed',true,err('AbortError'));await run('refused',true,err('NotAllowedError'));
+ const two=n=>{const c=clicks[n]||[];return c.length===2&&/\.wav$/.test(c[0])&&/\.mid$/.test(c[1])};
+ if(out.computer!=='SENT TO DOWNLOADS')bad.push('a computer\'s browser, handed the two files, says "'+out.computer+'"');if(!two('computer'))bad.push('a computer\'s browser was handed '+JSON.stringify(clicks.computer||[]));
+ if(out.shared!=='SHARED'||clicks.shared)bad.push('a share that went through says "'+out.shared+'"'+(clicks.shared?' and downloads too':''));if(out.closed!=='CANCELLED'||clicks.closed)bad.push('a share the player closed says "'+out.closed+'"'+(clicks.closed?' and downloads too':''));
+ if(out.refused!=='SENT TO DOWNLOADS'||!two('refused'))bad.push('a share the browser refused says "'+out.refused+'" with '+JSON.stringify(clicks.refused||[]))}}
+catch(e){bad.push('threw '+String(e&&e.message||e).slice(0,120))}
+finally{AC.click=oc;window.matchMedia=mm;delete navigator.canShare;delete navigator.share;if(hadN)window.ArpNative=keepN;S.exportBars=k0.bars;S.exportMsgUntil=0;if(S.screen==='menu'){G.press('b');G.release('b')}S.menuIdx=k0.idx;if(S.screen==='menu'){G.press('start');G.release('start')}if(was&&!S.playing){G.press('select');G.release('select')}}
+return (bad.length?'FAIL '+bad.join('; '):'ok')+' ST-4 EXPORT in a browser says what happened: SENT TO DOWNLOADS for the two files handed over (also when a share is refused), SHARED, CANCELLED'})()

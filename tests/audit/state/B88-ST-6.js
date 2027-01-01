@@ -1,0 +1,17 @@
+/* (Build 88 audit, ST-6) AFTER THE FIRST SAVE OF A VISIT THE BROWSER IS ASKED TO KEEP THE SITE'S STORAGE (navigator.storage.persist): once, only when the save went in, with nothing shown by the game and no error when the browser has no such thing or says no */
+(async()=>{const G=ARP.game,S=G.S,M=G.menu,bad=[],SK='arpcade.saves.v1',frame=()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))),w=ms=>new Promise(r=>setTimeout(r,ms)),tap=k=>{G.press(k);G.release(k)};
+if(S.screen==='boot')G.enterPlay();const wasPlaying=S.playing;if(wasPlaying)tap('select');
+const ui={screen:S.screen,menuIdx:S.menuIdx,mlv:S.mlv,ctl:S.ctl,bank:S.bank,saveSel:S.saveSel,presetName:S.presetName,userLoaded:S.userLoaded,keepAsked:S.keepAsked},st0=localStorage.getItem(SK),kp0=localStorage.getItem('arpcade.saves.kept'),mem0=G.saves().slice(),sm=navigator.storage,had=!!sm&&Object.prototype.hasOwnProperty.call(sm,'persist'),own=sm&&sm.persist,set=Storage.prototype.setItem,errs=()=>ARP.logText().split('\n').filter(l=>/ ERROR/.test(l)).length,e0=errs();
+const save=async i=>{S.screen='menu';S.menuIdx=M.findIndex(m=>m.k==='SAVES');S.mlv=1;S.ctl=G.ctls('SAVES').findIndex(c=>c.k==='saves');S.bank=0;S.recipe=false;S.saveSel=i;S.replaceUntil=0;S.saveMsgUntil=0;S.userLoaded=-1;await frame();tap('x');await frame();const named=!!S.naming;if(S.naming)tap('a');await frame();return named};
+let n=0;try{if(!sm)bad.push('this browser has no navigator.storage to ask');else{const a=89;if(mem0[a]||mem0[a+1]||mem0[a+2]||mem0[a+3])bad.push('slots '+(a+1)+' to '+(a+4)+' were not empty to start with');else{
+ sm.persist=()=>{n++;return Promise.resolve(false)};
+ /* a save the store refuses: nothing is asked */
+ S.keepAsked=false;Storage.prototype.setItem=function(k){if(k===SK)throw new Error('full');return set.apply(this,arguments)};await save(a);Storage.prototype.setItem=set;if(n!==0)bad.push('a SAVE that did not go in asked the browser to keep the storage');
+ /* the first SAVE that goes in asks once; the next does not ask again */
+ await save(a+1);if(n!==1)bad.push('the first SAVE asked the browser '+n+' times to keep the storage (1 expected)');await save(a+2);if(n!==1)bad.push('a second SAVE of the same visit asked again ('+n+')');
+ /* a browser that says no by throwing, or by a refused promise: the SAVE still goes in and nothing reaches the log */
+ for(const f of [()=>{n++;throw new Error('no')},()=>{n++;return Promise.reject(new Error('no'))},undefined]){S.keepAsked=false;sm.persist=f;const m=G.saves();m[a+3]=null;const named=await save(a+3);await w(60);if(!G.saves()[a+3])bad.push('with a browser that refuses, the SAVE did not go in')}
+ if(errs()!==e0)bad.push('a refused request left '+(errs()-e0)+' ERROR lines in the log')}}}
+catch(e){bad.push('threw '+String(e&&e.message||e).slice(0,120))}
+finally{Storage.prototype.setItem=set;if(sm){if(had)sm.persist=own;else delete sm.persist}S.naming=null;S.replaceUntil=0;S.saveMsgUntil=0;if(st0===null)localStorage.removeItem(SK);else localStorage.setItem(SK,st0);if(kp0===null)localStorage.removeItem('arpcade.saves.kept');else localStorage.setItem('arpcade.saves.kept',kp0);const m=G.saves();for(let i=0;i<m.length;i++)m[i]=mem0[i];Object.assign(S,ui);if(wasPlaying&&!S.playing)tap('select');await frame()}
+return (bad.length?'FAIL '+bad.join('; '):'ok')+' ST-6 the first SAVE of a visit asks the browser to keep the site\'s storage: once, only when the save went in, and a browser that refuses changes nothing'})()

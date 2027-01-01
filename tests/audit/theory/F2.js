@@ -4,7 +4,7 @@
   G.enterPlay(); if (S.playing) G.press('select'); const keep = G.capture(), scr = [S.screen, S.menuIdx, S.mlv, S.ctl, S.cursor];
   try { for (const id in au.wets) au.setWet(id, 0); S.src = 0; S.key = 4; S.mode = 0; S.progIdx = -1; S.slots = [[52, 56, 59]]; S.orders = [[]]; S.slot = 0; S.auto = false; S.octs = [0, null, null]; S.pattern = 0; S.rate = 1; S.poly = 0; S.chance = 0; S.swing = 0;
     /* the chord editor's cursor, on the G♯ of E in E major */
-    S.screen = 'chords'; S.cursor = 56; let tx = await frames(); if (!tx.includes('G♯3') || tx.includes('A♭3')) bad.push('editor cursor reads ' + tx.filter(s => /^[A-G][♯♭×]*\d$/.test(s)).join(' ') + ', not G♯3');
+    S.screen = 'chords'; S.cursor = 56; let tx = await frames(); const oe = 2 + S.engine;   /* (Build 88 audit) the octave printed is the one this engine sounds (one keyboard on here): BASS 2, PADS 3, LEAD 4, in the editor and on NOTES alike */ if (!tx.includes('G♯' + oe) || tx.includes('A♭' + oe)) bad.push('editor cursor reads ' + tx.filter(s => /^[A-G][♯♭×]*\d$/.test(s)).join(' ') + ', not G♯' + oe);
     /* the DIRECTION staff under machines: no flat may label a note of E major's own chord */
     S.screen = 'menu'; S.menuIdx = G.menu.findIndex(m => m.k === 'DIRECTION'); S.mlv = 1; S.ctl = 0; let sharp = 0;
     for (const id of ['turing', 'lights', 'glass', 'rule', 'dejavu', 'berlin']) { S.dir = R.DIRECTIONS.findIndex(d => d.id === id); for (const [cx, seed] of [[1, 1], [1, 2], [3, 3]]) { S.cx = cx; S.machSeed = seed; G.mach.state().key = ''; tx = (await frames()).filter(s => /^[A-G][♯♭×]*-?\d$/.test(s));
@@ -13,7 +13,7 @@
     /* NOTES mode: your own notes are not spelled by the CHANGES key (B major here) */
     S.dir = 0; S.cx = 2; S.key = 11; S.src = 1; S.notes = [63, 66, 70]; tx = (await frames()).filter(s => /^[A-G][♯♭×]*-?\d$/.test(s)); if (!tx.some(s => /^E♭/.test(s)) || tx.some(s => /^D♯|^A♯/.test(s))) bad.push('NOTES mode on DIRECTION reads ' + [...new Set(tx)].join(' '));
     /* the NOTES page, notes lit by hand */
-    S.notes = [64, 68, 71]; S.menuIdx = G.menu.findIndex(m => m.k === 'CHORDS');   /* (Build 69) NOTES is the NOTES · CHANGES page with NOTES chosen (S.src 1) */ tx = await frames(); if (!tx.some(s => /E4\s+G♯4\s+B4/.test(s)) || tx.some(s => /A♭4/.test(s))) bad.push('NOTES page reads ' + tx.filter(s => /\d\s+[A-G]/.test(s)).join(' | '));
+    S.notes = [64, 68, 71]; S.menuIdx = G.menu.findIndex(m => m.k === 'CHORDS');   /* (Build 69) NOTES is the NOTES · CHANGES page with NOTES chosen (S.src 1) */ tx = await frames(); if (!tx.some(s => new RegExp('E' + oe + '\\s+G♯' + oe + '\\s+B' + oe).test(s)) || tx.some(s => /A♭\d/.test(s))) bad.push('NOTES page reads ' + tx.filter(s => /\d\s+[A-G]/.test(s)).join(' | '));
     /* the play screen's NOTE: the G♯ of E, and no blank between two notes more than 0.6 s apart */
     S.src = 0; S.key = 4; S.dir = 0; S.cx = 1; S.bpm = 96; au.setTempo(96); S.screen = 'play'; seen = []; G.press('select'); await wait(3400); G.press('select');
     const notes = seen.filter(s => /^NOTE /.test(s)), first = notes.findIndex(s => s !== 'NOTE --'), after = first < 0 ? [] : notes.slice(first);

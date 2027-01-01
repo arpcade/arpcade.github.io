@@ -40,7 +40,7 @@ if (plan[0] && plan[0].owner && plan[0].rate) await cmd('Page.addScriptToEvaluat
 await cmd('Emulation.setDeviceMetricsOverride', {width: +w, height: +h, deviceScaleFactor: phone ? 2 : 1, mobile: phone});
 if (phone) await cmd('Emulation.setTouchEmulationEnabled', {enabled: true, maxTouchPoints: 5});
 await cmd('Page.navigate', {url}); await sleep(phone ? 1500 : 800);
-const KEY = {up: 'ArrowUp', down: 'ArrowDown', left: 'ArrowLeft', right: 'ArrowRight', select: ' ', start: 'Enter', l: 'w', r: 'e', l2: 'q', r2: 'r', home: 'h', a: 'd', b: 'x', x: 's', y: 'z', f: 'f'};   // (2.25.1 keyboard: the S Z D X diamond, Q W E R shoulders)
+const KEY = {up: 'ArrowUp', down: 'ArrowDown', left: 'ArrowLeft', right: 'ArrowRight', select: ' ', start: 's', l: '0', r: '-', l2: '9', r2: '=', home: 'r', a: '8', b: '7', x: '6', y: '5', f: 'f'};   // (Build 88 audit) the keys the game reads today: 8 7 6 5 the diamond, 0 - 9 = the shoulders, R is HOME, S is START (Enter is A inside a menu); a button's name wins over a key's letter (r is RB, home is HOME)
 const codeOf = key => key === ' ' ? 'Space' : /^[0-9]$/.test(key) ? 'Digit' + key : key === '-' ? 'Minus' : key === '=' ? 'Equal' : key.length === 1 ? 'Key' + key.toUpperCase() : key;   // (Build 67 audit) the key's real place on the keyboard, as a keyboard reports it
 const key = async (type, k) => { const key = KEY[k] || k; await cmd('Input.dispatchKeyEvent', {type, key, code: codeOf(key), text: type === 'keyDown' && key.length === 1 ? key : undefined}) };
 for (const st of plan) {

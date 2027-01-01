@@ -1,0 +1,5 @@
+(() => { try { const T = ARP.theory, bad = [], q = T.QUALITIES.find(x => x.sym === 'maj7♯11'), s = T.QUALITIES.find(x => x.sym === '7♯11');
+  /* (Build 88 audit) ONE WAY TO NAME A SHARP ELEVENTH. maj7♯11 was called "Lydian major 7th" beside its sibling "7th sharp 11": the standard name is "Major 7th sharp 11". The library's size is unchanged */
+  if (!q || q.name !== 'Major 7th sharp 11') bad.push('maj7♯11 is called ' + (q && q.name)); if (!s || s.name !== '7th sharp 11') bad.push('7♯11 is called ' + (s && s.name)); if (T.QUALITIES.some(x => /lydian/i.test(x.name))) bad.push('a chord is still named after a mode');
+  if (T.QUALITIES.length !== 41) bad.push('the library holds ' + T.QUALITIES.length + ' chords'); if (new Set(T.QUALITIES.map(x => x.name)).size !== T.QUALITIES.length) bad.push('two chords share a name');
+  return (bad.length ? 'FAIL ' + bad.join('; ') : 'ok') + ' maj7♯11 is named Major 7th sharp 11, as 7♯11 is 7th sharp 11, in a library of ' + T.QUALITIES.length + ' chords' } catch (e) { return 'FAIL ' + e.message } })()

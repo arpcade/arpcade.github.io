@@ -1,0 +1,17 @@
+[
+{
+"wait": 800
+},
+{
+"eval": "(()=>{const G=ARP.game,S=G.S,R=ARP.arp;if(S.screen==='boot')G.enterPlay();if(S.playing){G.press('select');G.release('select')}G.loadFactory(G.factory.findIndex(f=>f.name==='STITCHWORK'));\n/* the pattern the preset came with, then a turn away from it on DIRECTION: the first turn notes the pattern to go back to (S.own) */\nconst was={dir:S.dir,seed:S.machSeed,take:S.take,one:S.one78,ch:S.chNew,life:S.life},to=R.dirIndex(R.DIRECTIONS[S.dir].id==='up'?'down':'up');S.own=was;S.dir=to;S.take=1;\ndispatchEvent(new Event('pagehide'));const o=JSON.parse(localStorage.getItem('arpcade.v1')||'{}');\nreturn (Array.isArray(o.own)&&o.own.length===6&&o.dirId===R.DIRECTIONS[to].id?'ok':'FAIL the settings were not stored with the pattern to go back to ('+JSON.stringify(o.own)+')')+' ST-10 step 1: a preset, DIRECTION turned away from its own pattern, the settings stored with that pattern beside them'})()"
+},
+{
+"reload": true
+},
+{
+"eval": "(()=>{if(!window.ARP||!ARP.game)return 'FAIL ST-10 the game did not start';const G=ARP.game,S=G.S,R=ARP.arp,bad=[],o=JSON.parse(localStorage.getItem('arpcade.v1')||'{}'),w=o.own,log=ARP.logText().split('\\n').filter(l=>/ERROR loadSettings/.test(l));\nif(log.length)bad.push('the settings load threw: '+log[0].slice(0,160));\nif(!Array.isArray(w))bad.push('step 1 left no pattern to go back to in the store');else{if(!S.own)bad.push('the pattern to go back to did not come back with the settings (S.own is '+S.own+'): the load stopped at its last line');else if(R.DIRECTIONS[S.own.dir].id!==w[0]||S.own.seed!==w[1]||S.own.take!==w[2]||S.own.one!==!!w[3]||S.own.ch!==!!w[4]||S.own.life!==w[5])bad.push('it came back as another pattern: '+JSON.stringify(S.own)+' for '+JSON.stringify(w));\n if(R.DIRECTIONS[S.dir].id!==o.dirId)bad.push('the direction turned to came back as '+R.DIRECTIONS[S.dir].id+' (stored '+o.dirId+')');if(G.dirRows&&!G.dirRows().includes(R.DIRECTIONS[S.dir].name))bad.push('the DIRECTION list lost the row of the direction turned to ('+R.DIRECTIONS[S.dir].name+'): the preset\\'s name now stands over it and the preset\\'s own pattern is gone')}\n/* and stored again as it was: nothing the store held has changed its meaning */\ndispatchEvent(new Event('pagehide'));const o2=JSON.parse(localStorage.getItem('arpcade.v1')||'{}');if(JSON.stringify(o2.own)!==JSON.stringify(w))bad.push('stored again, the pattern to go back to reads '+JSON.stringify(o2.own)+' (was '+JSON.stringify(w)+')');\nfor(const k of ['dirId','patId','machSeed','take','one78','chNew','life','slots','key','mode','bpm','sound','shape','notes'])if(JSON.stringify(o2[k])!==JSON.stringify(o[k]))bad.push('stored again, '+k+' reads '+JSON.stringify(o2[k]).slice(0,60)+' (was '+JSON.stringify(o[k]).slice(0,60)+')');\nlocalStorage.removeItem('arpcade.v1');\nreturn (bad.length?'FAIL '+bad.slice(0,5).join('; '):'ok')+' ST-10 after a restart the settings load runs to its end: the pattern to go back to on DIRECTION comes back with the rest, and nothing is said in the log'})()"
+},
+{
+"eval": "Storage.prototype.setItem=function(){};'ok ST-10 step 3: nothing written on leaving'"
+}
+]

@@ -1,6 +1,6 @@
 /* ARPCADE offline: everything the game needs is cached on first visit, so it plays with no internet.
    Bump VERSION on every release so players get the new files. */
-const VERSION = 'arpcade-87';
+const VERSION = 'arpcade-88';
 const FILES = ['./', 'index.html', 'privacy.html', 'manifest.webmanifest', 'js/sfx.js', 'js/theory.js', 'js/arp.js', 'js/synth.js', 'js/effects.js', 'js/audio.js', 'js/gfx.js', 'js/retro.js', 'js/scenes.js', 'js/punchart.js', 'js/lab.js', 'js/samples.js', 'js/recordings.js', 'js/drums.js', 'js/kits.js', 'js/main.js',
   'img/device.jpg', 'img/stick.png', 'img/dpad.png', 'img/caps.png', 'img/shoulders.png', 'img/icon-192.png', 'img/icon-512.png', 'img/apple-touch-icon.png', 'img/favicon-32.png', 'img/icon-maskable-512.png', 'img/logo-mark.svg'];
 // (Build 67 audit) asked afresh from the site, file by file, past the browser's own short-term copy: an unchanged file is confirmed with a short answer instead of being downloaded again, and a new release is never stored from ten-minute-old files
@@ -22,9 +22,14 @@ const saved = req => caches.match(req, {ignoreSearch: true}).then(r => r ? mine(
 const slow = req => { slowUntil = Date.now() + 10000; return saved(req) };
 const ask = () => timed('sw.js', 3000).then(r => r.ok ? r.text() : '').then(t => !t ? 0 : t.includes("'" + VERSION + "'") ? 1 : 2, () => 0);
 /* an answer that is an error (the site is down: 500, 503 …) is no answer: the saved copy plays instead, as it does with no connection at all */
-const live = (req, p) => (p || timed(req, 3000)).then(r => { if (r.ok) { const cp = r.clone(); caches.open(VERSION).then(c => c.put(req, cp)); return mine(r) }
+const live0 = (req, p) => (p || timed(req, 3000)).then(r => { if (r.ok) { const cp = r.clone(); caches.open(VERSION).then(c => c.put(req, cp)); return mine(r) }
     if (r.status < 500) return r; slowUntil = Date.now() + 10000; return caches.match(req, {ignoreSearch: true}).then(c => c ? mine(c) : r) })
   .catch(() => slow(req));
+/* (Build 88 audit) the big data files are asked for with the tag of this worker's own copy: "the same" (304) plays that copy, any other answer is taken and saved as before. The browser's own cache, which "has it changed?" relied on, keeps no file larger than an eighth of itself: where that is too small for the recordings they were downloaded whole on every visit */
+const DATA = /\/js\/(recordings|kits|samples|sfx)\.js$/;
+const same = (req, tag) => new Promise(ok => { const t = setTimeout(() => ok(null), 3000), done = r => { clearTimeout(t); ok(r) }; fetch(req.url, {cache: 'no-store', headers: {'If-None-Match': tag}}).then(done, () => done(null)) });
+const live = (req, p) => p || !DATA.test(new URL(req.url).pathname) ? live0(req, p)
+  : caches.open(VERSION).then(c => c.match(req, {ignoreSearch: true})).then(c => { const tag = c && c.headers.get('ETag'); return !tag ? live0(req) : same(req, tag).then(r => !r ? slow(req) : r.status === 304 ? mine(c) : live0(req, Promise.resolve(r))) });
 self.addEventListener('fetch', e => {
   const req = e.request, nav = req.mode === 'navigate'; if (req.method !== 'GET' || new URL(req.url).origin !== location.origin) return;
   if (Date.now() < slowUntil) { if (nav) rel = Promise.resolve(0); e.respondWith(saved(req)); return }

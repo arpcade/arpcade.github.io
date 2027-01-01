@@ -1,0 +1,4 @@
+/* (Build 88 audit, ST-11) THE RATING CLEAN-UPS OF BUILDS 74 AND 79 ARE THE OWNER'S: a player's copy holds no ratings, and its first start no longer runs them (they wrote arpcade.ratings, arpcade.dash74, arpcade.ratings.before79 and arpcade.dash79 into every player's storage, and a line into the console) */
+(()=>{const own=window.ARP_OWNER===true,m=['arpcade.dash74','arpcade.dash79','arpcade.ratings.before79'].filter(k=>localStorage.getItem(k)!==null);
+if(own)return (m.includes('arpcade.dash74')&&m.includes('arpcade.dash79')?'ok':'FAIL the owner\'s copy did not run its rating clean-ups (marks: '+(m.join(', ')||'none')+')')+' ST-11 the owner\'s copy ran the rating clean-ups of Builds 74 and 79, once';
+return (m.length?'FAIL a player\'s copy ran the owner\'s rating clean-ups and wrote '+m.join(', '):'ok')+' ST-11 a player\'s copy runs neither rating clean-up and writes none of their keys'})()

@@ -8,8 +8,8 @@ S.screen='play';
 ARP.dealReset();let off=0;for(let q=0;q<10;q++){const r=G.roll();if(F[S.facSel].name!==r.recipe)off++}if(off)bad.push(off+' of 10 deals left the PRESETS cursor on another preset');
 /* L5 · never the preset you are on, however it got there; and still every preset once per deck */
 let same=0,n=0;for(let rep=0;rep<12;rep++)for(let i=0;i<F.length;i++){ARP.dealReset();G.loadFactory(i);const r=G.roll();n++;if(r.recipe===F[i].name)same++}if(same)bad.push(same+' of '+n+' first deals after a LOAD dealt the preset already on');
-let midSame=0;for(let i=0;i<F.length;i++){ARP.dealReset();for(let q=0;q<20;q++)G.roll();G.loadFactory(i);for(let q=0;q<16;q++){const before=G.lastPreset();G.roll();if(G.lastPreset()===before)midSame++}}if(midSame)bad.push(midSame+' deals later in a deck dealt the preset already on');
+let midSame=0;for(let i=0;i<F.length;i++){ARP.dealReset();for(let q=0;q<20;q++)G.roll();G.loadFactory(i);/* (Build 88) by name: the two presets kept with AUTO (MALLET WHEEL, SPIRAL STAIR) both count as no preset loaded once dealt, so one dealt right after the other read as the same preset */let on=F[i].name;for(let q=0;q<16;q++){const r=G.roll();if(r.recipe===on)midSame++;on=r.recipe}}if(midSame)bad.push(midSame+' deals later in a deck dealt the preset already on');
 ARP.dealReset();const seq=[];for(let q=0;q<F.length*4;q++)seq.push(G.roll().recipe);for(let d=0;d<4;d++)if(new Set(seq.slice(d*F.length,(d+1)*F.length)).size!==F.length)bad.push('deck '+(d+1)+' did not deal every preset once');if(seq.some((x,q)=>q&&x===seq[q-1]))bad.push('the same preset twice running');
 ARP.dealReset();
 await back();
-return (bad.length?'FAIL '+bad.slice(0,6).join('; '):'ok')+' L4 L5 RANDOM: PRESETS opens on the dealt preset; '+n+' first deals after a LOAD and 576 later ones never dealt the preset already on; four decks each dealt all '+F.length+' once'})()
+return (bad.length?'FAIL '+bad.slice(0,6).join('; '):'ok')+' L4 L5 RANDOM: PRESETS opens on the dealt preset; '+n+' first deals after a LOAD and '+F.length*16+' later ones never dealt the preset already on; four decks each dealt all '+F.length+' once'})()

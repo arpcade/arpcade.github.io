@@ -1,14 +1,31 @@
 # ARPCADE
 
-An arcade inspired synthesizer. A Bazooka Zac production.
+An arcade inspired synthesizer: an arpeggiator you play with a controller. A Bazooka Zac production.
 
-Plays at **https://arpcade.github.io** — on a phone, on a computer, or full-screen on a 4:3 handheld with a controller (add `?nova` for screen-only).
+**Play it now: https://arpcade.github.io** · nothing to install, on a phone or a computer.
 
-Three engines (BASS, PADS, LEAD) with 39, 39 and 48 sounds, 126 in all, played by an arpeggiator: 9 directions or 25 machines, 8 grooves, 8 levels of complexity, 4 effect racks (30 effects) and EVOLUTION, which moves them, drums, 67 FACTORY presets, and ARCADE, a rhythm game played on the arp itself.
+| | |
+|---|---|
+| Android phones and handhelds | [ARPCADE.apk](https://github.com/arpcade/arpcade.github.io/releases/latest/download/ARPCADE.apk) · open it, allow it, install |
+| Linux PCs and Steam Deck | [ARPCADE.AppImage](https://github.com/arpcade/arpcade.github.io/releases/latest/download/ARPCADE.AppImage) · allow it to run as a program; on a Deck, add it to Steam from Desktop Mode |
+| iPhone and iPad | plays in the browser · Share, then Add to Home Screen |
+| Mac and Windows | plays in the browser · apps coming soon |
+
+Three engines (BASS, PADS, LEAD) with 41, 41 and 51 sounds, 133 in all, played by an arpeggiator: 9 directions or 25 machines, 8 grooves, 8 levels of complexity, 6 kinds of effect (30 effects) and EVOLUTION, which moves them, drums, 75 FACTORY presets, and ARCADE, a rhythm game played on the arp itself.
+
+What you make with ARPCADE is yours. No ads, no accounts, nothing collected ([privacy](https://arpcade.github.io/privacy)).
+
+Something wrong, or something to say: bazookazac@gmail.com · [what is new](CHANGELOG.md) · [credits](#credits)
+
+© 2026 Bazooka Zac. The instrument itself (its code, sounds and pictures): all rights reserved.
+
+## For developers
+On a 4:3 handheld with a controller the page plays full-screen (add `?nova` for screen-only).
 
 - `index.html` — the page and the handheld
 - `js/theory.js` — chords, their names, keys and progressions · `js/arp.js` — directions, grooves, complexity
-- `js/synth.js` — the synth engine (on the audio thread) · `js/effects.js` — the eighteen newer effects (on the audio thread) · `js/audio.js` — the sound system: each engine's own sounds, 4 effect racks (30 effects) and EVOLUTION, which moves them, drums, limiter · `js/lab.js` — the further sound patches (with the engines' own: 33 sounds per engine)
+- `js/synth.js` — the synth engine (on the audio thread) · `js/effects.js` — the eighteen newer effects (on the audio thread) · `js/audio.js` — the sound system: each engine's own sounds, 4 effect racks (30 effects) and EVOLUTION, which moves them, drums, limiter · `js/lab.js` — the further sound patches (with the engines' own: 39, 39 and 48 sounds)
+- `js/samples.js` — our own sampled sounds · `js/recordings.js` — the recorded instruments · `js/drums.js` — the drum kits' maps and the beats · `js/kits.js` — the kits' recordings (see Credits; the two files of recordings load beside the game)
 - `js/sfx.js` — the intro and Start sounds, baked in (see Sound effects)
 - `js/gfx.js` + `js/scenes.js` — the vector drawing layers and the worlds · `js/punchart.js` — the punch-in pictures · `js/retro.js` — the page's lettering · `js/main.js` — the game
 - `sw.js` — the website's offline copy and its updates · `manifest.webmanifest` · `privacy.html`
@@ -18,13 +35,11 @@ Three engines (BASS, PADS, LEAD) with 39, 39 and 48 sounds, 126 in all, played b
 - `scripts/lockin.sh` — a whole release: publish, tag, the public APK and Linux app on the GitHub release (the page's two download buttons), snapshot, then the test devices. Which devices, which signing team and where the snapshots go are read from `scripts/local.env`, which is never committed.
 - `scripts/artifact_stage.py` — stages a copy of the page for a hosted preview
 
-© 2026 Bazooka Zac. All rights reserved.
-
 ## The version
 One build number in four places: `VERSION` in `sw.js` and in `js/main.js`, `versionName` in `android/AndroidManifest.xml`, and `MARKETING_VERSION` in the iOS project.
 Android's `versionCode` goes with it: the build × 1000, and it may only ever go up.
 
-## Android handhelds (Retroid Pocket Nova and friends)
+## Android phones and handhelds
 `android/build.sh` packs the game into a small Android app (`android/out/ARPCADE-<version>.apk`) that runs offline, full-screen,
 and reads the handheld's buttons and sticks directly. Install with `adb install -r android/out/ARPCADE-<version>.apk`.
 - `./build.sh plain` makes a test build (`ARPCADE-<version>-plain.apk`): it can be inspected over USB, and it has the internet permission so that it can look for a newer release on the website.
@@ -47,3 +62,12 @@ is made by passing `ARP_LIVE_UPDATE=YES` to `xcodebuild` (`scripts/lockin.sh` do
 The intro and Start sounds are Bazooka Zac's own sound effects from Cosmic Creatures (provenance in `sfx_src/CREDITS.txt`). They ship only
 baked into the app (`js/sfx.js`). The separate audio files are kept off this repository on purpose: they must never be published as
 standalone files or as a pack.
+
+## Credits
+Recorded instruments (`js/recordings.js`), each set given away by its makers as public domain or under CC0 1.0: the Fuchs & Möhr felt piano recorded by Tom Guder · the Versilian Community Sample Library and VS Chamber Orchestra: Community Edition (Versilian Studios) · Meta Open Sound · the sitar of Dr. Narayan Bhagawan Raikar.
+
+Drum kits (`js/kits.js`), all CC0 1.0: Virtuosity Drums (Versilian Studios and Karoryfer Samples, played by Austin McMahon) · Swirly Drums (Karoryfer Samples) · the Versilian Community Sample Library · the Meadowlark factory library.
+
+Drum playing (`js/drums.js`): the beats named at the head of that file start from bars of the [Groove MIDI Dataset](https://magenta.tensorflow.org/datasets/groove) by Jon Gillick, Adam Roberts, Jesse Engel, Douglas Eck and David Bamman, made available by Google LLC under the [Creative Commons Attribution 4.0 International License](https://creativecommons.org/licenses/by/4.0/). Changed here: levels, timing, hits left out and added.
+
+Everything else that sounds is made here. The whole list: `sfx_src/CREDITS.txt`.
