@@ -62,7 +62,8 @@ Allow it to run as a program, then open it. On a Deck: in Desktop Mode, right-cl
 
 No ads, no accounts, nothing collected: https://arpcade.github.io/privacy
 The two "Source code" files are GitHub's own. You do not need them.
-EOF; SIG=2765f7945cd20c3b5e8efffaa3b1aaa972d3d19a949eaf607401a986ba5ca126
+EOF
+SIG=2765f7945cd20c3b5e8efffaa3b1aaa972d3d19a949eaf607401a986ba5ca126
 android/build.sh web > /tmp/arpcade-apk.log 2>&1 && cp android/out/ARPCADE-$V-web.apk "$PUB/ARPCADE.apk" && cp linux/out/ARPCADE-$V-web.AppImage "$PUB/ARPCADE.AppImage" || { tail -15 /tmp/arpcade-apk.log; echo "the public APK did not build, or the public Linux app is missing: nothing was published"; exit 1; }
 pubcheck() { local BT=$HOME/Library/Android/sdk/build-tools/36.1.0 A="$PUB/ARPCADE.apk" L=linux/out/ARPCADE-$V-web.AppImage W=linux/build/web/dist/linux-unpacked/resources/app.asar X=$(mktemp -d) b d f r=0
   no() { echo "  the public download: $*"; r=1 }

@@ -1,5 +1,8 @@
 # ARPCADE · what is new
 
+## Build 89
+- Housekeeping: a fix to how each release is built. The instrument plays and sounds as in Build 88.
+
 ## Build 88
 - Eight new presets, seven of them on new sounds: DUST DEVIL, ROOT SYSTEM, CRATE GOLD, TALKING WOOD, DUNE CARAVAN, UPHILL RIVER, CALL SIGN, SPIRAL STAIR.
 - The left stick plays the drums: up stutter, down filter, left drive, right reverb. Let go and the beat is as it was.

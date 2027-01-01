@@ -55,4 +55,10 @@ say(has('.nojekyll'), '.nojekyll is present', '.nojekyll is missing');
   say(run(path.join(T, 'real')) !== 0 && fs.existsSync(path.join(T, 'real', 'notes.txt')), 'artifact_stage.py refuses a folder that holds other things (nothing touched)', 'artifact_stage.py cleared or wrote into a folder that was not its own');
   say(run(path.join(T, 'new')) === 0 && run(path.join(T, 'new')) === 0 && fs.existsSync(path.join(T, 'new', 'files.txt')), 'artifact_stage.py stages into a new folder and over its own earlier staging', 'artifact_stage.py no longer stages');
   fs.rmSync(T, {recursive: true, force: true}) }
+/* (Build 89) EVERY HERE-DOCUMENT IN THE RELEASE SCRIPTS ENDS ON A LINE OF ITS OWN. Build 88's lock-in script had its ending written as `EOF; SIG=...`: the shell never saw
+   the end, took the rest of the script for the release notes and stopped with nothing published and no error. No gate runs that script, so this one reads it */
+{ const open = [];
+  for (const f of ['scripts/lockin.sh', 'scripts/publish.sh', 'android/build.sh', 'linux/build.sh']) { if (!has(f)) continue; const L = rd(f).split('\n');
+    L.forEach((l, i) => { if (/^\s*#/.test(l)) return; for (const m of l.matchAll(/<<-?\s*(['"]?)([A-Za-z_][A-Za-z0-9_]*)\1/g)) if (!L.slice(i + 1).some(x => x === m[2])) open.push(f + ':' + (i + 1) + ' <<' + m[2]) }) }
+  say(!open.length, 'every here-document in the release scripts ends on a line of its own', 'a here-document that never ends (the rest of the script would be swallowed): ' + open.join(', ')) }
 console.log(bad ? 'static FAIL (' + bad + ')' : 'static ok'); if (bad) process.exitCode = 1;
